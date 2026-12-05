@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gllm"
+version = "0.1.0"
+description = "A graph-based language and code modeling prototype"
+requires-python = ">=3.10"
+dependencies = ["lark>=1.2", "torch>=2.9"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

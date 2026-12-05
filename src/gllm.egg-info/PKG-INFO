@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: gllm
+Version: 0.1.0
+Summary: A graph-based language and code modeling prototype
+Requires-Python: >=3.10
+Requires-Dist: lark>=1.2
+Requires-Dist: torch>=2.9
