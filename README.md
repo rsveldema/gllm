@@ -29,11 +29,16 @@ tree containing `_ambig` nodes, which can be much larger for highly ambiguous
 inputs. Grammars support quoted literal terminals and regex terminals written
 as `/pattern/`; whitespace is ignored between matched tokens.
 
-The starter English grammar uses a small explicit vocabulary. The C++ grammar
+The English grammar first tries the starter rules. Its technical prose rules
+accept open-class terms in noun phrases and use explicit rules for predicates,
+clause attachments, and punctuation. The C++ grammar
 covers common declarations, templates, control flow, and expressions used in
 the algorithm examples. It recognizes comments at declaration and statement
-boundaries and supports common preprocessor directives. It covers a subset of
-C++ and does not expand macros or compile the source.
+boundaries and supports common preprocessor directives. Recognized `/* ... */`
+comments are parsed with the English grammar when it is available. Parsed
+sentences contribute their nodes and relations to the C/C++ tree, and unmatched
+prose stays as comment text. The C++ subset does not expand macros or compile
+the source.
 
 Production attributes use child aliases, synthesized attributes, and `edge`
 annotations. An edge can have an optional fixed probability, and `$child.attr`
@@ -95,8 +100,8 @@ held-out validation split.
 ```
 
 `train_single_example.sh` runs the starter English examples without requiring
-arguments. For a different corpus or grammar, invoke `train.py` directly with
-the desired CLI options.
+arguments and writes `checkpoints/english-demo.pt`. For a
+different corpus or grammar, invoke `train.py` directly with the desired CLI options.
 
 Training starts from scratch with the design defaults (128 hidden dimensions,
 4 layers, 0.1 dropout), masks nodes for prediction, and stops after three
@@ -108,7 +113,7 @@ refine the grammar, then rerun training with the updated grammar.
 To try next-word prediction with a saved checkpoint, run:
 
 ```bash
-uv run --no-sync python cli.py checkpoints/english-demo.pt
+uv run --no-sync python cli.py checkpoints/curriculum.pt
 ```
 
 Enter a sentence prefix such as `the curious child reads a`. Enter `/quit` or
@@ -120,18 +125,24 @@ checkpoint vocabulary. It masks the unseen tokens and uses the model's score
 for the first masked word. Prediction depends on the grammar, vocabulary, and
 the bounded completion search.
 
-To run separate models against the compatible files under `curriculum/`, use:
+To train one model from all BNF files in `grammars/` and compatible curriculum
+samples, run:
 
 ```bash
 ./train_curriculum.sh
+./cli.sh
 ```
 
-It checks the two starter English examples and the curriculum `.txt` files
-against the starter English grammar. It checks `.cpp` and `.c` files against the
-C++ subset grammar. It reports and skips samples the grammars cannot parse and
-files with unsupported extensions. Set
-`TRAIN_EPOCHS` or `TRAIN_DEVICE` to override the default training settings
-without command-line arguments.
+The trainer uses the starter examples and curriculum `.txt`, `.cpp`, and `.c`
+files. Each run refreshes `checkpoints/curriculum-omitted.log` with every skipped
+file and rejected sample, including line numbers for text samples. The trainer saves the grammar list in
+`checkpoints/curriculum.pt`, which the no-argument launcher opens. Set
+`TRAIN_EPOCHS` or `TRAIN_DEVICE` to override the training defaults.
+Curriculum parsing uses four CPU processes by default. Set
+`TRAIN_PARSE_WORKERS=1` for serial parsing or choose another worker count.
+To supply
+grammar files explicitly, pass a list to `GrammarParser.from_file` or give
+`train.py --grammar` multiple paths.
 
 For a CPU-only setup, install PyTorch first, then the project and run its tests:
 

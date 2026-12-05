@@ -14,6 +14,18 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_multiple_grammar_files_keep_their_rules_and_annotations(self) -> None:
+        parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
+
+        relations = parser.parse(read_example("english_relations.txt")).to_relations()
+        self.assertIn(("agent", "barked", "dog"), {
+            (edge.name, edge.source_text, edge.target_text) for edge in relations
+        })
+        parser.parse(read_example("cpp_subset.cpp")).to_annotated_tree()
+        parser.parse("n + n * n").to_annotated_tree(resolve_ambiguity=True)
+        with self.assertRaises(ParseError):
+            parser.parse("int value = 2 n;")
+
     def test_ambiguous_expression_returns_packed_forest_and_ambiguous_tree(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "ambiguous_expression.bnf")
 
@@ -54,14 +66,24 @@ class GrammarParserTests(unittest.TestCase):
 
         self.assertEqual(forest.start_symbol, "sentence")
 
-    def test_english_foundations_lesson_produces_annotated_trees(self) -> None:
-        parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
-        lesson = ROOT / "curriculum" / "english" / "01-foundations.txt"
+    def test_english_lessons_produce_annotated_trees(self) -> None:
+        parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
+        curriculum = ROOT / "curriculum" / "english"
 
-        for line_number, sentence in enumerate(lesson.read_text(encoding="utf-8").splitlines(), 1):
-            if sentence.strip():
-                with self.subTest(line=line_number, sentence=sentence):
-                    parser.parse(sentence.strip()).to_annotated_tree(resolve_ambiguity=True)
+        names = [
+            "01-foundations.txt",
+            "02-grammar.txt",
+            "03-dialogue.txt",
+            "04-technical-explanations.txt",
+            "english.txt",
+            *(path.name for path in sorted(curriculum.glob("explain*.txt"))),
+        ]
+        for name in names:
+            lines = (curriculum / name).read_text(encoding="utf-8").splitlines()
+            for line_number, sentence in enumerate(lines, 1):
+                if sentence.strip():
+                    with self.subTest(file=name, line=line_number, sentence=sentence):
+                        parser.parse(sentence.strip()).to_annotated_tree(resolve_ambiguity=True)
 
     def test_english_example_emits_relations_for_the_dog_sentence(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
@@ -98,6 +120,34 @@ class GrammarParserTests(unittest.TestCase):
                 parser.parse(path.read_text(encoding="utf-8")).to_annotated_tree(
                     resolve_ambiguity=True
                 )
+
+    def test_cpp_block_comments_parse_english_and_preserve_unmatched_prose(self) -> None:
+        grammars = ROOT / "grammars"
+        source = (
+            "/**\n * The device was tested by the engineer.\n"
+            " * @unsupported.\n * You have an answer.\n */\n"
+            'int /* I have a question. */ count;\n'
+            '// I am here.\nconst char* text = "/* She has a red pen. */";'
+        )
+        for paths in (grammars / "cpp_subset.bnf", sorted(grammars.glob("*.bnf"))):
+            with self.subTest(paths=paths):
+                parser = GrammarParser.from_file(paths)
+                forest = parser.parse(source)
+                tree = forest.to_annotated_tree(resolve_ambiguity=True)
+                relations = {
+                    (edge.name, edge.source_text, edge.target_text)
+                    for edge in forest.to_relations(resolve_ambiguity=True)
+                }
+                self.assertIn(("patient", "tested", "device"), relations)
+                self.assertIn(("patient", "have", "answer"), relations)
+                self.assertIn(("patient", "have", "question"), relations)
+                self.assertNotIn(("patient", "has", "pen"), relations)
+                comments = list(tree.find_data("block_comment"))
+                self.assertEqual(len(comments), 2)
+                tokens = list(tree.scan_values(lambda node: isinstance(node, str)))
+                answer = next(token for token in tokens if token == "answer")
+                self.assertEqual(answer.start_pos, source.index("answer"))
+                self.assertIn("@unsupported.", tokens)
 
     def test_cpp_subset_parses_preprocessor_class_and_function(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")

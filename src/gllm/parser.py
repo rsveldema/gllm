@@ -3,9 +3,9 @@ from __future__ import annotations
 import ast
 import json
 import re
-from collections import defaultdict
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -100,6 +100,7 @@ class ParseForest:
     _rule_names: Mapping[str, str] = field(repr=False)
     _production_names: Mapping[str, Production] = field(repr=False)
     _callbacks: Mapping[Any, Any] = field(repr=False)
+    _comment_parser: GrammarParser | None = field(default=None, repr=False)
 
     def to_ambiguous_tree(self, resolve_ambiguity: bool = False) -> Tree:
         """Expand the forest, optionally selecting one parse instead of `_ambig` nodes."""
@@ -116,6 +117,13 @@ class ParseForest:
             children = [restore_rule_names(child) for child in node.children]
             production = self._production_names.get(name)
             if production is not None:
+                if (
+                    self._comment_parser is not None
+                    and production.lhs == "block_comment"
+                    and len(children) == 1
+                    and isinstance(children[0], Token)
+                ):
+                    return self._parse_block_comment(children[0], resolve_ambiguity)
                 restored = Tree(production.lhs, children, meta=node.meta)
                 restored.meta.production = production
                 return restored
@@ -131,6 +139,48 @@ class ParseForest:
         if not isinstance(tree, Tree):
             raise ParseError("the parse forest did not produce a tree")
         return restore_rule_names(tree)
+
+    def _parse_block_comment(self, token: Token, resolve_ambiguity: bool) -> Tree:
+        parser = self._comment_parser
+        assert parser is not None
+        assert token.start_pos is not None
+        body = str(token)[2:-2]
+        # Preserve offsets while removing the leading stars used in doc comments.
+        prose = re.sub(r"(?m)^[ \t]*\*+(?=[ \t]|$)", lambda m: " " * len(m[0]), body)
+        parts: list[Tree | Token] = []
+        parsed_any = False
+
+        separators = re.finditer(r"(?<=[.!?])(?=\s)|\n[ \t]*\n", prose)
+        boundaries = [0, *(match.end() for match in separators), len(prose)]
+        for start, end in zip(boundaries, boundaries[1:]):
+            chunk = prose[start:end]
+            text = chunk.strip()
+            if not text:
+                continue
+            start += len(chunk) - len(chunk.lstrip())
+            absolute_start = token.start_pos + 2 + start
+            try:
+                subtree = parser.parse(text).to_ambiguous_tree(resolve_ambiguity)
+            except ParseError:
+                parts.append(Token(
+                    "COMMENT_TEXT", text,
+                    start_pos=absolute_start,
+                    end_pos=absolute_start + len(text),
+                ))
+                continue
+            parsed_any = True
+            # Tokens are local to the embedded parse. Rebase their source offsets
+            # so callers can locate them in the original C/C++ input.
+            for node in subtree.iter_subtrees():
+                for index, child in enumerate(node.children):
+                    if isinstance(child, Token):
+                        node.children[index] = Token(
+                            child.type, str(child),
+                            start_pos=absolute_start + child.start_pos,
+                            end_pos=absolute_start + child.end_pos,
+                        )
+            parts.append(subtree)
+        return Tree("block_comment", parts if parsed_any else [token])
 
     def to_relations(self, resolve_ambiguity: bool = False) -> tuple[RelationEdge, ...]:
         """Return relation edges, optionally selecting one ambiguous parse."""
@@ -491,8 +541,16 @@ def load_bnf(path: str | Path, start_symbol: str | None = None) -> Grammar:
 class GrammarParser:
     """Parses source text with a loaded BNF grammar and retains ambiguity."""
 
-    def __init__(self, grammar: Grammar) -> None:
+    def __init__(
+        self,
+        grammar: Grammar,
+        *,
+        comment_parser: GrammarParser | None = None,
+        prose_parser: GrammarParser | None = None,
+    ) -> None:
         self.grammar = grammar
+        self._comment_parser = comment_parser
+        self._prose_parser = prose_parser
         nonterminals = list(dict.fromkeys(p.lhs for p in grammar.productions))
         generated_names = {name: f"rule_{index}" for index, name in enumerate(nonterminals)}
         terminal_names: dict[tuple[str, bool], str] = {}
@@ -554,10 +612,95 @@ class GrammarParser:
         self._production_names = production_names
 
     @classmethod
-    def from_file(cls, path: str | Path, start_symbol: str | None = None) -> GrammarParser:
-        return cls(load_bnf(path, start_symbol))
+    def _technical_prose_parser(cls, grammar: Grammar | None) -> GrammarParser | None:
+        if grammar is not None and grammar.start_symbol == "sentence" and any(
+            rule.lhs == "technical_sentence" for rule in grammar.productions
+        ):
+            return cls(replace(grammar, start_symbol="technical_sentence"))
+        return None
+
+    @classmethod
+    def from_file(
+        cls, path: str | Path | Sequence[str | Path], start_symbol: str | None = None
+    ) -> GrammarParser:
+        """Load standalone grammars as alternatives, keeping their rules independent."""
+        files = [path] if isinstance(path, (str, Path)) else list(path)
+        if not files:
+            raise GrammarError("at least one grammar file is required")
+        if len(files) == 1:
+            grammar = load_bnf(files[0], start_symbol)
+            english_path = Path(files[0]).with_name("simple_english.bnf")
+            comment_parser = None
+            if any(rule.lhs == "block_comment" for rule in grammar.productions) and english_path.is_file():
+                english = load_bnf(english_path)
+                comment_parser = cls(english, prose_parser=cls._technical_prose_parser(english))
+            return cls(
+                grammar, comment_parser=comment_parser,
+                prose_parser=cls._technical_prose_parser(grammar),
+            )
+
+        grammars = [load_bnf(path) for path in files]
+        definitions = [{rule.lhs for rule in grammar.productions} for grammar in grammars]
+        counts = Counter(name for names in definitions for name in names)
+        used_names = set(counts)
+
+        def unused_name(base: str) -> str:
+            name = base
+            while name in used_names:
+                name = "_" + name
+            used_names.add(name)
+            return name
+
+        combined_start = unused_name("grammar_start")
+        entry_rules = []
+        productions = []
+        for index, (grammar, names) in enumerate(zip(grammars, definitions)):
+            renamed = {
+                name: unused_name(f"grammar_{index}_{name}")
+                for name in sorted(names)
+                if counts[name] > 1
+            }
+            entry = start_symbol if start_symbol is not None else grammar.start_symbol
+            if entry in names:
+                entry_rules.append(Production(
+                    combined_start, (Symbol(renamed.get(entry, entry), terminal=False),)
+                ))
+            for rule in grammar.productions:
+                rhs = tuple(
+                    replace(symbol, name=renamed[symbol.name], alias=symbol.alias or symbol.name)
+                    if not symbol.terminal and symbol.name in renamed else symbol
+                    for symbol in rule.rhs
+                )
+                productions.append(replace(rule, lhs=renamed.get(rule.lhs, rule.lhs), rhs=rhs))
+        if not entry_rules:
+            raise GrammarError(f"start symbol {start_symbol!r} has no production")
+        english = next((grammar for grammar in grammars if grammar.start_symbol == "sentence"), None)
+        prose_parser = cls._technical_prose_parser(english)
+        comment_parser = None
+        if "block_comment" in counts and english is not None:
+            comment_parser = cls(english, prose_parser=prose_parser)
+        combined = Grammar(tuple(entry_rules + productions), combined_start)
+        return cls(
+            combined, comment_parser=comment_parser,
+            prose_parser=prose_parser if start_symbol in (None, "sentence") else None,
+        )
 
     def parse(self, source: str) -> ParseForest:
+        try:
+            return self._parse(source)
+        except ParseError as primary_error:
+            if self._prose_parser is None:
+                raise
+            try:
+                forest = self._prose_parser._parse(source)
+            except ParseError as prose_error:
+                if prose_error.expected_at_eof:
+                    expected = tuple(dict.fromkeys(primary_error.expected_at_eof + prose_error.expected_at_eof))
+                    raise ParseError(str(prose_error), expected) from prose_error
+                raise primary_error from None
+            return replace(forest, start_symbol=self.grammar.start_symbol)
+
+    def _parse(self, source: str) -> ParseForest:
         try:
             root = self._parser.parse(source)
         except UnexpectedEOF as exc:
@@ -573,4 +716,5 @@ class GrammarParser:
             self._rule_names,
             self._production_names,
             self._callbacks,
+            self._comment_parser,
         )

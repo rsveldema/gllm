@@ -16,3 +16,9 @@ htmlcov/
 # Build artifacts
 build/
 dist/
+
+# Training output
+/checkpoints/
+
+# Local model checkpoints and training output
+/checkpoints/

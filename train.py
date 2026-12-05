@@ -5,9 +5,14 @@ import json
 import random
 import sys
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
+from functools import lru_cache, partial
+from multiprocessing import get_context
 from pathlib import Path
-from typing import Any
+from time import monotonic
+from typing import Any, TextIO
 
 import torch
 from lark import Token, Tree
@@ -129,6 +134,7 @@ def _parse_graph(source_name: str, text: str, parser: GrammarParser) -> ParsedGr
 def _input_documents(
     inputs: list[Path],
     skip_unreadable: bool = False,
+    omitted_log: TextIO | None = None,
 ) -> list[tuple[str, str]]:
     files: set[Path] = set()
     for input_path in inputs:
@@ -153,7 +159,14 @@ def _input_documents(
         except UnicodeDecodeError as exc:
             if not skip_unreadable:
                 raise ValueError(f"data file is not UTF-8: {path}") from exc
-            print(f"skipping non-UTF-8 data file: {path}", file=sys.stderr)
+            message = f"skipping non-UTF-8 data file: {path}"
+            print(message, file=sys.stderr)
+            if omitted_log is not None:
+                print(message, file=omitted_log)
+            continue
+        if not text.strip():
+            if omitted_log is not None:
+                print(f"empty data file: {path}", file=omitted_log)
             continue
         if path.suffix.lower() == ".txt":
             documents.extend(
@@ -161,7 +174,7 @@ def _input_documents(
                 for line_number, line in enumerate(text.splitlines(), 1)
                 if line.strip()
             )
-        elif text.strip():
+        else:
             documents.append((str(path), text.strip()))
 
     if len(documents) < 2:
@@ -169,6 +182,38 @@ def _input_documents(
             "at least two non-empty documents are required for a train/validation split"
         )
     return documents
+
+
+@lru_cache(maxsize=1)
+def _parser_for_grammars(grammars: tuple[Path, ...]) -> GrammarParser:
+    return GrammarParser.from_file(grammars)
+
+
+def _parse_document(
+    document: tuple[str, str], *, grammars: tuple[Path, ...],
+) -> ParsedGraph | ValueError:
+    parser = _parser_for_grammars(grammars)
+    try:
+        return _parse_graph(*document, parser)
+    except ValueError as exc:
+        return exc
+
+
+def _parse_results(
+    documents: list[tuple[str, str]], grammars: tuple[Path, ...], workers: int,
+) -> Iterator[ParsedGraph | ValueError]:
+    parse = partial(_parse_document, grammars=grammars)
+    if workers == 1:
+        yield from map(parse, documents)
+        return
+
+    # Keep the queue bounded, preserving source order even when workers finish
+    # at different times. Spawn keeps workers independent of CUDA state.
+    with get_context("spawn").Pool(workers) as pool:
+        batch_size = workers * 16
+        for start in range(0, len(documents), batch_size):
+            batch = documents[start:start + batch_size]
+            yield from pool.imap(parse, batch, chunksize=2)
 
 
 def _split_graphs(
@@ -338,7 +383,7 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Train a masked-node relational graph predictor for one grammar."
     )
-    parser.add_argument("--grammar", type=Path, required=True, help="BNF grammar file")
+    parser.add_argument("--grammar", type=Path, nargs="+", required=True, help="BNF grammar files")
     parser.add_argument(
         "--data",
         type=Path,
@@ -359,9 +404,18 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=_device, default="auto")
     parser.add_argument(
+        "--parse-workers", type=_positive_int, default=1,
+        help="number of CPU processes that parse documents",
+    )
+    parser.add_argument(
         "--skip-unparseable",
         action="store_true",
         help="skip and report documents that do not match the selected grammar",
+    )
+    parser.add_argument(
+        "--omitted-log",
+        type=Path,
+        help="append skipped file and sample details to this log",
     )
     parser.add_argument(
         "--check-data",
@@ -390,27 +444,68 @@ def main() -> None:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
-    documents = _input_documents(args.data, skip_unreadable=args.skip_unparseable)
-    grammar_parser = GrammarParser.from_file(args.grammar)
-    parsed_graphs: list[ParsedGraph] = []
-    skipped_count = 0
-    skipped_examples: list[tuple[str, str]] = []
-    for source, text in documents:
-        try:
-            parsed_graphs.append(_parse_graph(source, text, grammar_parser))
-        except ValueError as exc:
-            if not args.skip_unparseable:
-                raise
-            skipped_count += 1
-            if len(skipped_examples) < 10:
-                skipped_examples.append((source, str(exc)))
+    if args.omitted_log is not None:
+        args.omitted_log.parent.mkdir(parents=True, exist_ok=True)
+    log_context = (
+        args.omitted_log.open("a", encoding="utf-8")
+        if args.omitted_log is not None else nullcontext()
+    )
+    with log_context as omitted_log:
+        print("Reading training inputs...", file=sys.stderr, flush=True)
+        documents = _input_documents(args.data, args.skip_unparseable, omitted_log)
+        total_documents = len(documents)
+        workers = min(args.parse_workers, total_documents)
+        print(
+            f"Loaded {total_documents:,} samples. Parsing with {workers} CPU "
+            f"process(es) and {len(args.grammar)} grammar files...",
+            file=sys.stderr,
+            flush=True,
+        )
+        parsed_graphs: list[ParsedGraph] = []
+        skipped_count = 0
+        skipped_examples: list[str] = []
+        parse_started = monotonic()
+        next_update = parse_started
+        previous_file = None
+        with closing(_parse_results(documents, tuple(args.grammar), workers)) as results:
+            for index, (source, _) in enumerate(documents, 1):
+                path, _, suffix = source.rpartition(":")
+                file_path = path if suffix.isdecimal() and path.lower().endswith(".txt") else source
+                now = monotonic()
+                if file_path != previous_file or now >= next_update:
+                    print(
+                        f"Parsing {index:,}/{total_documents:,}: {source} "
+                        f"({len(parsed_graphs):,} accepted, {skipped_count:,} skipped, "
+                        f"{now - parse_started:.0f}s elapsed)",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    previous_file = file_path
+                    next_update = now + 5
+                result = next(results)
+                if isinstance(result, ValueError):
+                    if not args.skip_unparseable:
+                        raise result
+                    skipped_count += 1
+                    if omitted_log is not None:
+                        print(result, file=omitted_log)
+                    if len(skipped_examples) < 10:
+                        skipped_examples.append(str(result))
+                else:
+                    parsed_graphs.append(result)
+        print(
+            f"Finished parsing {total_documents:,} samples in {monotonic() - parse_started:.1f}s "
+            f"({len(parsed_graphs):,} accepted, {skipped_count:,} skipped).",
+            file=sys.stderr,
+            flush=True,
+        )
     if skipped_count:
         print(
             f"skipped {skipped_count} documents that did not match the grammar",
             file=sys.stderr,
         )
-        for source, error in skipped_examples:
-            print(f"  {source}: {error}", file=sys.stderr)
+        for error in skipped_examples:
+            print(f"  {error}", file=sys.stderr)
         if skipped_count > len(skipped_examples):
             print(
                 f"  ... {skipped_count - len(skipped_examples)} additional documents omitted",
@@ -519,7 +614,10 @@ def main() -> None:
                     },
                     "vocabulary": label_to_id,
                     "relations": relation_to_id,
-                    "grammar": str(args.grammar),
+                    "grammar": (
+                        str(args.grammar[0]) if len(args.grammar) == 1
+                        else [str(path) for path in args.grammar]
+                    ),
                     "config": {
                         "hidden_dim": args.hidden_dim,
                         "layers": args.layers,

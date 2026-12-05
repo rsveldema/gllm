@@ -7,7 +7,13 @@ if (($# > 0)); then
 fi
 
 cd "$(dirname "$0")"
-if [[ -x .venv/bin/python ]]; then
-  exec .venv/bin/python cli.py checkpoints/english-demo.pt
+checkpoint=checkpoints/curriculum.pt
+if [[ ! -f "$checkpoint" ]]; then
+  echo "Run ./train_curriculum.sh to create $checkpoint." >&2
+  exit 1
 fi
-exec uv run --no-sync python cli.py checkpoints/english-demo.pt
+
+if [[ -x .venv/bin/python ]]; then
+  exec .venv/bin/python cli.py "$checkpoint"
+fi
+exec uv run --no-sync python cli.py "$checkpoint"

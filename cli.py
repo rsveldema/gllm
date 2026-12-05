@@ -9,13 +9,22 @@ from pickle import UnpicklingError
 
 import torch
 
-from gllm import GrammarParser, ParseError, RelationalGraphPredictor
+from gllm import GrammarParser, ParseError, RelationalGraphPredictor, Symbol
 from train import MASK_LABEL, ParsedGraph, _parse_graph, _tensorize_graphs
 
 
 MAX_SUFFIX_TOKENS = 6
 MAX_PARSE_ATTEMPTS = 96
 WORD = re.compile(r"[^\W\d_][\w'-]*")
+
+
+def _matching_tokens(tokens: tuple[str, ...], expected: tuple[Symbol, ...]) -> tuple[str, ...]:
+    literals = {terminal.name for terminal in expected if not terminal.regex}
+    patterns = [re.compile(terminal.name) for terminal in expected if terminal.regex]
+    return tuple(
+        token for token in tokens
+        if token in literals or any(pattern.fullmatch(token) for pattern in patterns)
+    )
 
 
 def _complete_graph(
@@ -42,11 +51,7 @@ def _complete_graph(
             continue
         seen_expectations.add(state)
         literals = {terminal.name for terminal in expected if not terminal.regex}
-        patterns = [re.compile(terminal.name) for terminal in expected if terminal.regex]
-        known = [
-            token for token in vocabulary_tokens
-            if token in literals or any(pattern.fullmatch(token) for pattern in patterns)
-        ]
+        known = _matching_tokens(vocabulary_tokens, expected)
         other_literals = sorted(literals.difference(known), key=lambda word: (len(word), word))
         for token in (*known, *other_literals[:8]):
             pending.append((f"{source} {token}", depth + 1))
@@ -54,16 +59,21 @@ def _complete_graph(
 
 
 class NextWordPredictor:
-    def __init__(self, checkpoint_path: Path, grammar_path: Path | None = None) -> None:
+    def __init__(self, checkpoint_path: Path, grammar_paths: list[Path] | None = None) -> None:
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         self.vocabulary = checkpoint["vocabulary"]
         self.relations = checkpoint["relations"]
         config = checkpoint["config"]
-        if grammar_path is None:
-            grammar_path = Path(checkpoint["grammar"])
-            if not grammar_path.is_absolute() and not grammar_path.is_file():
-                grammar_path = Path(__file__).resolve().parent / grammar_path
-        self.parser = GrammarParser.from_file(grammar_path)
+        if grammar_paths is None:
+            stored = checkpoint["grammar"]
+            names = [stored] if isinstance(stored, str) else stored
+            grammar_paths = []
+            for name in names:
+                path = Path(name)
+                if not path.is_absolute() and not path.is_file():
+                    path = Path(__file__).resolve().parent / path
+                grammar_paths.append(path)
+        self.parser = GrammarParser.from_file(grammar_paths)
         self.model = RelationalGraphPredictor(
             vocab_size=len(self.vocabulary),
             hidden_dim=config["hidden_dim"],
@@ -85,10 +95,16 @@ class NextWordPredictor:
         prefix = prefix.strip()
         if not prefix:
             return None
+        words = self.words
+        try:
+            self.parser.parse(prefix)
+        except ParseError as error:
+            if error.expected_at_eof:
+                words = _matching_tokens(words, error.expected_at_eof)
         offset = len(prefix) + 1
         best_word = None
         best_score = float("-inf")
-        for word in self.words:
+        for word in words:
             graph = _complete_graph(f"{prefix} {word}", self.parser, self.tokens)
             if graph is None:
                 continue
@@ -117,7 +133,7 @@ class NextWordPredictor:
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word from a gllm checkpoint.")
     arguments.add_argument("checkpoint", type=Path)
-    arguments.add_argument("--grammar", type=Path, help="Override the grammar path in the checkpoint.")
+    arguments.add_argument("--grammar", type=Path, nargs="+", help="Override the grammar files in the checkpoint.")
     args = arguments.parse_args()
 
     torch.set_num_threads(1)
