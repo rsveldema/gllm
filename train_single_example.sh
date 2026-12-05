@@ -7,7 +7,4 @@ if [[ -x .venv/bin/python ]]; then
 else
   python_command=(uv run --no-sync python)
 fi
-exec "${python_command[@]}" train.py \
-  --grammar grammars/simple_english.bnf \
-  --data tests/examples/english_basic.txt tests/examples/english_relations.txt \
-  --output checkpoints/english-demo.pt
+exec "${python_command[@]}" train.py --config configs/train-single-example.json

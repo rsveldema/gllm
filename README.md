@@ -90,7 +90,11 @@ relations scale their messages.
 
 ## Training
 
-Pass a grammar and parseable corpus files (or directories) to `train.py`.
+Set the input files or directories under `data` and the allowed suffixes
+under `data_extensions` in `configs/train-config.json`. The same config uses
+`output` for the best-model checkpoint and `omitted_log` for the skipped-sample
+log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
+from the repository root.
 Each `.txt` file is treated as one sentence per non-empty line; other files
 are parsed as one document each. At least two documents are required for the
 held-out validation split.
@@ -99,16 +103,41 @@ held-out validation split.
 ./train_single_example.sh
 ```
 
-`train_single_example.sh` runs the starter English examples without requiring
-arguments and writes `checkpoints/english-demo.pt`. For a
-different corpus or grammar, invoke `train.py` directly with the desired CLI options.
+`train_single_example.sh` uses `configs/train-single-example.json` and writes
+`checkpoints/english-demo.pt`. To run another corpus, use
+`train.py --config path/to/overrides.json` to override the default config.
 
-Training starts from scratch with the design defaults (128 hidden dimensions,
-4 layers, 0.1 dropout), masks nodes for prediction, and stops after three
+Training starts from scratch. `configs/train-config.json` sets the default layer
+count, hidden features per node, and maximum epochs. The flags `--layers`,
+`--hidden-dim`, and `--epochs` override those values for a direct `train.py`
+invocation. Training uses 0.1 dropout by default, masks nodes for prediction,
+and stops after three
 validation checks without a 0.5% improvement. It saves the best model and a
 JSON report of validation loss grouped by parent rule and relation, including
 the highest-loss nodes. Grammar mutation is not automatic: use the report to
 refine the grammar, then rerun training with the updated grammar.
+
+Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
+after each completed epoch. It records elapsed time, epoch duration, loss,
+masked-node perplexity, validation accuracy, and the learning rate used for
+that epoch. Perplexity is the exponential of mean cross-entropy over masked
+nodes, including grammar-rule nodes.
+
+The trainer also saves `checkpoint-<UTC timestamp>.pt` snapshots beside the
+best-model checkpoint. The `checkpoint_interval_seconds` setting in
+`configs/train-config.json` defaults to 60. Snapshots are written at the next
+completed training step or validation pass after the interval expires. Only
+the three most recent timestamped snapshots are retained in the output directory.
+
+```bash
+python visualize.py checkpoints/curriculum.metrics.csv
+```
+
+This opens the Matplotlib report in a desktop window. If your Python has no
+GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
+Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
+headless machine, or `--x-axis elapsed_seconds` to plot against elapsed time.
+For the starter examples, pass `checkpoints/english-demo.metrics.csv` instead.
 
 To try next-word prediction with a saved checkpoint, run:
 
@@ -125,8 +154,8 @@ checkpoint vocabulary. It masks the unseen tokens and uses the model's score
 for the first masked word. Prediction depends on the grammar, vocabulary, and
 the bounded completion search.
 
-To train one model from all BNF files in `grammars/` and compatible curriculum
-samples, run:
+To train one model from the BNF files listed in `configs/train-config.json`
+and compatible curriculum samples, run:
 
 ```bash
 ./train_curriculum.sh
@@ -136,10 +165,20 @@ samples, run:
 The trainer uses the starter examples and curriculum `.txt`, `.cpp`, and `.c`
 files. Each run refreshes `checkpoints/curriculum-omitted.log` with every skipped
 file and rejected sample, including line numbers for text samples. The trainer saves the grammar list in
-`checkpoints/curriculum.pt`, which the no-argument launcher opens. Set
-`TRAIN_EPOCHS` or `TRAIN_DEVICE` to override the training defaults.
-Curriculum parsing uses four CPU processes by default. Set
-`TRAIN_PARSE_WORKERS=1` for serial parsing or choose another worker count.
+`checkpoints/curriculum.pt`, which the no-argument launcher opens.
+Set `device` in the config to `auto`, `cpu`, or `cuda`. The
+`skip_unparseable` setting controls whether parsing errors are logged and
+skipped or stop training.
+The `excluded_dirs` list in `configs/train-config.json` controls which
+directories are skipped. Relative paths are resolved from the repository root.
+Parsed graphs and rejected samples are cached per source file in
+`checkpoints/parse-cache/`. Changes to a source file invalidate that entry.
+When the parser or a grammar changes, the next run removes the old entries
+for that grammar selection before parsing. Delete the cache directory to
+force a fresh parse.
+The `parse_workers` setting in `configs/train-config.json` defaults to four CPU
+processes. Set it to one for serial parsing, or override it with
+`train.py --parse-workers`.
 To supply
 grammar files explicitly, pass a list to `GrammarParser.from_file` or give
 `train.py --grammar` multiple paths.

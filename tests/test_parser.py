@@ -76,6 +76,7 @@ class GrammarParserTests(unittest.TestCase):
             "03-dialogue.txt",
             "04-technical-explanations.txt",
             "english.txt",
+            "progr2.txt",
             *(path.name for path in sorted(curriculum.glob("explain*.txt"))),
         ]
         for name in names:

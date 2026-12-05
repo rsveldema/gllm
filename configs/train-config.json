@@ -1,0 +1,24 @@
+{
+  "layers": 4,
+  "hidden_dim": 128,
+  "epochs": 40,
+  "checkpoint_interval_seconds": 60,
+  "parse_workers": 4,
+  "device": "auto",
+  "skip_unparseable": true,
+  "output": "checkpoints/curriculum.pt",
+  "omitted_log": "checkpoints/curriculum-omitted.log",
+  "excluded_dirs": ["curriculum/english-large"],
+  "data": [
+    "curriculum",
+    "tests/examples/english_basic.txt",
+    "tests/examples/english_relations.txt",
+    "tests/examples/ambiguous_expression.txt"
+  ],
+  "data_extensions": [".txt", ".cpp", ".c"],
+  "grammars": [
+    "grammars/ambiguous_expression.bnf",
+    "grammars/cpp_subset.bnf",
+    "grammars/simple_english.bnf"
+  ]
+}

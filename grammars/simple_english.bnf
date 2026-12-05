@@ -300,6 +300,9 @@ pronoun ::= "this"
 technical_sentence ::= technical_clause { head=technical_clause.head }
 technical_sentence ::= technical_clause end_mark { head=technical_clause.head }
 technical_sentence ::= technical_question "?" { head=technical_question.head }
+technical_sentence ::= first:technical_np "," "&" second:technical_nominal { head=first.head; edge(conjunction, first.head, second.head) }
+technical_sentence ::= first:technical_nominal linker:technical_link second:technical_nominal end_mark { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+technical_sentence ::= "To" purpose:technical_vp "," main:technical_clause end_mark { head=main.head; edge(purpose, main.head, purpose.head) }
 technical_sentence ::= first:technical_nominal "&" second:technical_nominal { head=first.head; edge(conjunction, first.head, second.head) }
 technical_sentence ::= modifier:technical_adverb "like" example:technical_np "?" { head=example.head; edge(modifier, example.head, modifier.head) }
 technical_sentence ::= first:technical_clause "," linker:technical_link second:technical_clause end_mark { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
@@ -320,7 +323,7 @@ technical_np ::= technical_nominal { head=technical_nominal.head }
 technical_np ::= determiner:technical_determiner nominal:technical_nominal { head=nominal.head; edge(determiner, nominal.head, determiner.head) }
 technical_np ::= technical_pronoun { head=technical_pronoun.head }
 technical_pronoun ::= pronoun { head=pronoun.head }
-technical_pronoun ::= "this" | "that" | "those" | "others" | "both"
+technical_pronoun ::= "this" | "that" | "those" | "others" | "both" | "itself"
 technical_np ::= verb:technical_gerund object:technical_determined_np { head=verb.head; edge(patient, verb.head, object.head) }
 technical_np ::= verb:technical_gerund object:technical_nominal { head=verb.head; edge(patient, verb.head, object.head) }
 technical_np ::= marker:technical_focus object:technical_np { head=object.head; edge(modifier, object.head, marker.head) }
@@ -346,9 +349,15 @@ technical_np ::= nominal:technical_np "such" "as" examples:technical_np { head=n
 technical_np ::= nominal:technical_np "like" examples:technical_np { head=nominal.head; edge(example, nominal.head, examples.head) }
 technical_np ::= first:technical_np linker:technical_link second:technical_determined_np { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
 technical_determined_np ::= determiner:technical_determiner nominal:technical_nominal { head=nominal.head; edge(determiner, nominal.head, determiner.head) }
+technical_nominal ::= modifier:control_keyword head_word:technical_word { head=head_word.head; edge(modifier, head_word.head, modifier.head) }
+control_keyword ::= "if" | "while"
 technical_nominal ::= technical_word { head=technical_word.head }
 technical_nominal ::= modifier:technical_nominal head_word:technical_word { head=head_word.head; edge(modifier, head_word.head, modifier.head) }
 technical_nominal ::= modifier:technical_nominal "," head_word:technical_word { head=head_word.head; edge(modifier, head_word.head, modifier.head) }
+technical_indirect_question ::= query:technical_wh clause:technical_clause { head=clause.head; edge(query, clause.head, query.head) }
+technical_indirect_question ::= query:technical_wh extent:technical_word clause:technical_clause { head=clause.head; edge(query, clause.head, query.head); edge(modifier, query.head, extent.head) }
+technical_indirect_question ::= first:technical_indirect_question linker:technical_link next:technical_indirect_question { head=first.head; edge(conjunction, first.head, next.head); edge(connective, next.head, linker.head) }
+technical_pp ::= preposition:technical_preposition object:technical_indirect_question { head=preposition.head; object=object.head }
 technical_pp ::= first:technical_preposition linker:technical_link second:technical_preposition object:technical_np { head=first.head; object=object.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
 technical_pp ::= preposition:technical_preposition object:technical_np { head=preposition.head; object=object.head }
 technical_pp ::= preposition:technical_preposition object:technical_participle_phrase { head=preposition.head; object=object.head }
@@ -361,6 +370,7 @@ technical_participle_phrase ::= modifier:technical_adverb verb:technical_partici
 technical_vp ::= technical_lexical_verb { head=technical_lexical_verb.head }
 technical_vp ::= verb:technical_lexical_verb object:technical_np { head=verb.head; edge(patient, verb.head, object.head) }
 technical_lexical_verb ::= "do" | "does" | "did" | "have" | "has" | "had"
+technical_vp ::= verb:technical_bare_control object:technical_np action:technical_vp { head=verb.head; edge(patient, verb.head, object.head); edge(complement, verb.head, action.head); edge(agent, action.head, object.head) }
 technical_vp ::= verb:technical_bare_control predicate:technical_vp { head=verb.head; edge(complement, verb.head, predicate.head) }
 technical_bare_control ::= "help" | "helps"
 technical_vp ::= verb:technical_verb { head=verb.head }
@@ -392,18 +402,18 @@ technical_vp ::= predicate:technical_vp "," linker:technical_link next:technical
 technical_copula ::= "am" | "is" | "are" | "be" | "was" | "were" | "being" | "been"
 technical_modal ::= /(?i:(?:can|could|may|might|must|shall|should|will|would|cannot|do|does|did|has|have|had))\b/
 technical_determiner ::= /(?i:(?:a|an|the|this|that|these|those|some|any|each|every|few|many|most|another|both|either|one|two|three|zero|no|all|my|your|his|her|its|their|our|other|several|more|much|enough))\b/ | /[0-9]+\b/
-technical_preposition ::= /(?i:(?:at|from|into|in|on|of|for|by|with|without|within|through|about|over|before|after|behind|beside|between|across|outside|during|toward|inside|throughout|as))\b/ | "to" | "according to" | "instead of" | "out of"
+technical_preposition ::= /(?i:(?:at|from|into|in|on|of|for|by|with|without|within|through|about|over|before|after|behind|beside|between|under|across|outside|during|toward|inside|throughout|as))\b/ | "to" | "according to" | "instead of" | "out of"
 technical_link ::= /(?i:(?:and|or|but|so))\b/
-technical_subordinator ::= /(?i:(?:although|because|unless|when|while|before|after|where|as|so))\b/ | "even while"
+technical_subordinator ::= /(?i:(?:although|because|unless|when|while|before|after|where|as|so|if|until))\b/ | "even while"
 technical_relative ::= "that" | "which" | "who" | "when" | "where" | "whether"
 technical_wh ::= "how" | "where" | "which" | "what" | "why"
-technical_adverb ::= /(?i:(?:[a-z][a-z-]+ly|not|never|also|often|just|very|even|already|normally|usually|sometimes|too|next|first|only|no longer|back|early|later|here|solely|well))\b/
+technical_adverb ::= /(?i:(?:[a-z][a-z-]+ly|not|never|also|often|just|very|even|already|normally|usually|sometimes|too|next|first|only|no longer|back|early|later|here|solely|well|again|down|forward))\b/
 technical_gerund ::= /(?i:[a-z][a-z-]+ing)\b/
 technical_participle ::= /(?i:(?:[a-z][a-z-]+ed|built|caught|held|known|lost|made|read|run|seen|set|shown|stored|taken|taught|typed|used|written|overwritten|overridden))\b/
 technical_focus ::= "either" | "both"
 technical_word ::= "Is"
 technical_word ::= /(?:[A-Za-z][A-Za-z0-9+-]*(?:\/[A-Za-z][A-Za-z0-9+-]*)+\.?|(?:C\+\+(?:[0-9]+)?)(?![A-Za-z0-9+])|(?:[A-Za-z]+)'s\b)/
-technical_word ::= /(?!(?i:a|an|the|this|that|these|those|some|any|each|every|another|both|either|all|most|many|more|much|several|enough|my|your|its|their|our|no|and|or|but|so|to|at|from|into|in|on|of|for|by|with|without|within|through|about|over|before|after|behind|beside|between|across|outside|during|toward|inside|throughout|as|although|because|unless|when|while|where|which|who|whether|how|what|why|am|is|are|be|was|were|been|being|can|could|may|might|must|shall|should|will|would|cannot|do|does|did|has|have|had|not)\b)[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?![A-Za-z0-9+\/-])/
+technical_word ::= /(?!(?i:a|an|the|this|that|these|those|some|any|each|every|another|both|either|all|most|many|more|much|several|enough|my|your|its|their|our|no|and|or|but|so|to|at|from|into|in|on|of|for|by|with|without|within|through|about|over|before|after|behind|beside|between|under|across|outside|during|toward|inside|throughout|as|although|because|unless|if|until|when|while|where|which|who|whether|how|what|why|am|is|are|be|was|were|been|being|can|could|may|might|must|shall|should|will|would|cannot|do|does|did|has|have|had|not)\b)[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?![A-Za-z0-9+\/-])/
 technical_verb ::= /(?i:(?:access|accesses|act|acts|add|adds|advance|advances|allow|allows|allocate|allocates))\b/
 technical_verb ::= /(?i:(?:alter|alters|appear|appears|assign|assigns|associate|associates|begin|begins|belong|belongs))\b/
 technical_verb ::= /(?i:(?:borrow|borrows|build|builds|call|calls|capture|captures|carry|carries|catch|catches))\b/
@@ -435,3 +445,12 @@ technical_verb ::= /(?i:(?:encodes|encode|copying|consists|consist|design|design
 technical_verb ::= "references" | "reference" | "take" | "takes"
 technical_link ::= "rather than"
 technical_verb ::= "conflict" | "conflicts" | "reads"
+
+technical_word ::= /[0-9]+-?[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?![A-Za-z0-9-])/
+technical_verb ::= /(?i:(?:activate|activates|arrive|arrives|block|blocks|boot|boots|cache|caches|conceal|conceals))\b/
+technical_verb ::= /(?i:(?:deliver|delivers|detect|detects|draw|draws|erase|erases|exist|exists|exit|exits))\b/
+technical_verb ::= /(?i:(?:export|exports|finish|finishes|fit|fits|get|gets|grant|grants|increase|increases))\b/
+technical_verb ::= /(?i:(?:inherit|inherits|learn|learns|lock|locks|model|models|occupy|occupies|open|opens))\b/
+technical_verb ::= /(?i:(?:override|overrides|pause|pauses|populate|populates|press|presses|print|prints|receive|receives))\b/
+technical_verb ::= /(?i:(?:repeat|repeats|resize|resizes|restart|restarts|share|shares|skip|skips|stay|stays))\b/
+technical_verb ::= /(?i:(?:stop|stops|succeed|succeeds|tick|ticks|trigger|triggers|turn|turns|update|updates))\b/
