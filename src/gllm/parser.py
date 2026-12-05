@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from lark import Lark, Token, Tree
-from lark.exceptions import UnexpectedInput
+from lark.exceptions import UnexpectedEOF, UnexpectedInput
 from lark.parsers.earley_forest import ForestToParseTree
 
 
@@ -20,6 +20,10 @@ class GrammarError(ValueError):
 
 class ParseError(ValueError):
     """Raised when source text does not match the loaded grammar."""
+
+    def __init__(self, message: str, expected_at_eof: tuple[Symbol, ...] = ()) -> None:
+        super().__init__(message)
+        self.expected_at_eof = expected_at_eof
 
 
 @dataclass(frozen=True)
@@ -528,6 +532,10 @@ class GrammarParser:
             for terminal_name, (pattern, is_regex) in terminal_patterns.items()
         )
         grammar_lines.extend(["%import common.WS", "%ignore WS"])
+        self._terminals = {
+            name: Symbol(pattern, terminal=True, regex=is_regex)
+            for name, (pattern, is_regex) in terminal_patterns.items()
+        }
         self._parser = Lark(
             "\n".join(grammar_lines),
             parser="earley",
@@ -552,6 +560,9 @@ class GrammarParser:
     def parse(self, source: str) -> ParseForest:
         try:
             root = self._parser.parse(source)
+        except UnexpectedEOF as exc:
+            expected = tuple(dict.fromkeys(self._terminals[name] for name in exc.expected))
+            raise ParseError("input ended before the grammar matched", expected) from exc
         except UnexpectedInput as exc:
             location = f"line {exc.line}, column {exc.column}"
             raise ParseError(f"input does not match the grammar at {location}") from exc

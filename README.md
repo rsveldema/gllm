@@ -30,10 +30,10 @@ inputs. Grammars support quoted literal terminals and regex terminals written
 as `/pattern/`; whitespace is ignored between matched tokens.
 
 The starter English grammar uses a small explicit vocabulary. The C++ grammar
-recognizes simple preprocessor directives, classes, declarations, and function
-bodies; identifiers and numbers use regex terminals. It is an educational
-subset, not a complete C++ grammar (for example, it does not handle comments,
-templates, or general string literals).
+covers common declarations, templates, control flow, and expressions used in
+the algorithm examples. It recognizes comments at declaration and statement
+boundaries and supports common preprocessor directives. It covers a subset of
+C++ and does not expand macros or compile the source.
 
 Production attributes use child aliases, synthesized attributes, and `edge`
 annotations. An edge can have an optional fixed probability, and `$child.attr`
@@ -91,12 +91,12 @@ are parsed as one document each. At least two documents are required for the
 held-out validation split.
 
 ```bash
-./train.sh
+./train_single_example.sh
 ```
 
-`train.sh` runs the starter English examples without requiring arguments. For a
-different corpus or grammar, invoke `train.py` directly with the desired CLI
-options.
+`train_single_example.sh` runs the starter English examples without requiring
+arguments. For a different corpus or grammar, invoke `train.py` directly with
+the desired CLI options.
 
 Training starts from scratch with the design defaults (128 hidden dimensions,
 4 layers, 0.1 dropout), masks nodes for prediction, and stops after three
@@ -105,18 +105,31 @@ JSON report of validation loss grouped by parent rule and relation, including
 the highest-loss nodes. Grammar mutation is not automatic: use the report to
 refine the grammar, then rerun training with the updated grammar.
 
+To try next-word prediction with a saved checkpoint, run:
+
+```bash
+uv run --no-sync python cli.py checkpoints/english-demo.pt
+```
+
+Enter a sentence prefix such as `the curious child reads a`. Enter `/quit` or
+press Ctrl+D to exit. If the checkpoint's grammar has moved, pass
+`--grammar path/to/grammar.bnf`.
+
+The CLI searches for short grammatical completions using words from the
+checkpoint vocabulary. It masks the unseen tokens and uses the model's score
+for the first masked word. Prediction depends on the grammar, vocabulary, and
+the bounded completion search.
+
 To run separate models against the compatible files under `curriculum/`, use:
 
 ```bash
 ./train_curriculum.sh
 ```
 
-It uses the starter English grammar for `.txt` files and the C++ subset grammar
-for `.cpp`/`.c` files, reporting and skipping samples those grammars cannot
-parse. Other extensions are listed as skipped because this project does not
-yet include grammars for them. With the current curriculum and starter
-grammars, no English lines match and only two C++ documents parse, so this is
-currently a smoke-test corpus rather than useful model training. Set
+It checks the two starter English examples and the curriculum `.txt` files
+against the starter English grammar. It checks `.cpp` and `.c` files against the
+C++ subset grammar. It reports and skips samples the grammars cannot parse and
+files with unsupported extensions. Set
 `TRAIN_EPOCHS` or `TRAIN_DEVICE` to override the default training settings
 without command-line arguments.
 

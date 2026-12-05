@@ -34,6 +34,7 @@ class ParsedGraph:
     parent_rules: tuple[str, ...]
     incident_relations: tuple[tuple[str, ...], ...]
     edges: tuple[tuple[str, int, int, float], ...]
+    token_positions: tuple[int | None, ...]
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def _parse_graph(source_name: str, text: str, parser: GrammarParser) -> ParsedGr
         raise ValueError(f"cannot parse {source_name}: {exc}") from exc
 
     labels: list[str] = []
+    token_positions: list[int | None] = []
     parent_rules: list[str] = []
     children_by_node: list[list[int]] = []
     node_indices: dict[int, int] = {}
@@ -68,6 +70,7 @@ def _parse_graph(source_name: str, text: str, parser: GrammarParser) -> ParsedGr
         node_index = len(labels)
         node_indices[id(node)] = node_index
         labels.append(_node_label(node))
+        token_positions.append(node.start_pos if isinstance(node, Token) else None)
         parent_rules.append(parent_rule)
         children_by_node.append([])
         if isinstance(node, Tree):
@@ -119,6 +122,7 @@ def _parse_graph(source_name: str, text: str, parser: GrammarParser) -> ParsedGr
         tuple(parent_rules),
         tuple(tuple(sorted(names)) for names in incident),
         tuple(edges),
+        tuple(token_positions),
     )
 
 

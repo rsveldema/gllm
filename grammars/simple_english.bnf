@@ -2,7 +2,23 @@ sentence ::= clause { head=clause.head }
 sentence ::= clause "." { head=clause.head }
 sentence ::= main:clause "as" subordinate:clause { head=main.head; edge($subordinate.predicate, subordinate.object, main.target, 0.9); edge($subordinate.predicate, subordinate.object, main.subject, 0.1); edge(overlaps_in_time, main.head, subordinate.head) }
 sentence ::= left:clause "and" right:clause { head=left.head; edge(conjunction, left.head, right.head) }
+sentence ::= question "?" { head=question.head }
+sentence ::= imperative "." { head=imperative.head }
+sentence ::= marker:discourse_marker "," clause "." { head=clause.head; edge(discourse, clause.head, marker.head) }
+sentence ::= marker:sentence_adverb clause "." { head=clause.head; edge(modifier, clause.head, marker.head) }
+sentence ::= left:clause "," "and" right:clause "." { head=left.head; edge(conjunction, left.head, right.head) }
+
+question ::= subject:interrogative predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head) }
+question ::= query:question_adverb auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head) }
+question ::= query:question_adverb verb:copula subject:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head) }
+question ::= query:question_adverb verb:copula subject:noun_phrase complement:adjective_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(complement, verb.head, complement.head) }
+question ::= query:question_adverb verb:copula subject:noun_phrase location:location_adverb { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(complement, verb.head, location.head) }
+question ::= verb:copula subject:noun_phrase complement:adjective_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head) }
+imperative ::= predicate:verb_phrase { head=predicate.head }
+imperative ::= marker:politeness predicate:verb_phrase { head=predicate.head; edge(discourse, predicate.head, marker.head) }
+
 clause ::= subject:noun_phrase predicate:verb_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=predicate.object; target=predicate.target; edge(agent, predicate.head, subject.head) }
+noun_phrase ::= left:noun "and" right:noun { head=left.head; edge(conjunction, left.head, right.head) }
 noun_phrase ::= pronoun { head=pronoun.head }
 noun_phrase ::= noun { head=noun.head }
 noun_phrase ::= determiner noun { head=noun.head; edge(determiner, noun.head, determiner.head) }
@@ -11,19 +27,77 @@ noun_phrase ::= adjective_phrase noun { head=noun.head; edge(modifier, noun.head
 adjective_phrase ::= adjective { head=adjective.head }
 adjective_phrase ::= adjective adjective_phrase { head=adjective.head; edge(adjective_modifier, adjective.head, adjective_phrase.head) }
 verb_phrase ::= verb:transitive_verb object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
-verb_phrase ::= verb:transitive_verb object:noun_phrase manner:adverb { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head); edge(manner, verb.head, manner.head) }
 verb_phrase ::= verb:intransitive_verb { head=verb.head; object=verb.head; target=verb.head }
-verb_phrase ::= verb:intransitive_verb manner:adverb { head=verb.head; object=verb.head; target=verb.head; edge(manner, verb.head, manner.head) }
-verb_phrase ::= verb:intransitive_verb target:preposition_phrase { head=verb.head; object=verb.head; target=target.object; edge(target, verb.head, target.object) }
+verb_phrase ::= modifier:frequency_adverb predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(frequency, predicate.head, modifier.head) }
+verb_phrase ::= predicate:verb_phrase modifier:adverb { head=predicate.head; object=predicate.object; target=predicate.target; edge(manner, predicate.head, modifier.head) }
+verb_phrase ::= predicate:verb_phrase target:preposition_phrase { head=predicate.head; object=predicate.object; target=target.object; edge(target, predicate.head, target.object); edge(preposition, target.object, target.head) }
+verb_phrase ::= predicate:verb_phrase "to" purpose:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(purpose, predicate.head, purpose.head) }
+verb_phrase ::= predicate:verb_phrase time:time_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(time, predicate.head, time.head) }
+verb_phrase ::= predicate:verb_phrase linker:subordinator subordinate:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
+verb_phrase ::= auxiliary:auxiliary predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(auxiliary, predicate.head, auxiliary.head) }
+verb_phrase ::= auxiliary:do_auxiliary marker:negation predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(auxiliary, predicate.head, auxiliary.head); edge(negation, predicate.head, marker.head) }
+verb_phrase ::= verb:copula location:location_adverb { head=verb.head; object=location.head; target=location.head; edge(complement, verb.head, location.head) }
+verb_phrase ::= verb:copula location:preposition_phrase { head=verb.head; object=location.object; target=location.object; edge(target, verb.head, location.object); edge(preposition, location.object, location.head) }
+verb_phrase ::= verb:copula marker:negation complement:adjective_phrase { head=verb.head; object=complement.head; target=verb.head; edge(negation, verb.head, marker.head); edge(complement, verb.head, complement.head) }
+verb_phrase ::= verb:causative_verb actor:noun_phrase action:verb_phrase { head=verb.head; object=actor.head; target=action.head; edge(patient, verb.head, actor.head); edge(complement, verb.head, action.head); edge(agent, action.head, actor.head) }
 verb_phrase ::= auxiliary:copula verb:transitive_verb object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(patient, verb.head, object.head) }
 verb_phrase ::= verb:copula complement:adjective_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
 verb_phrase ::= verb:copula complement:noun_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
-preposition_phrase ::= "at" object:noun_phrase { object=object.head }
-pronoun ::= "I" | "you" | "he" | "she" | "it" | "we" | "they"
-determiner ::= "a" | "an" | "the" | "this" | "that" | "these" | "those" | "my" | "your" | "his" | "her" | "our" | "their"
-noun ::= "cat" | "cats" | "dog" | "dogs" | "bird" | "birds" | "child" | "children" | "teacher" | "teachers" | "student" | "students" | "book" | "books" | "garden" | "gardens" | "computer" | "computers" | "John"
+preposition_phrase ::= preposition object:noun_phrase { head=preposition.head; object=object.head }
+noun_phrase ::= determiner count:number noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(quantity, noun.head, count.head) }
+noun_phrase ::= count:number noun { head=noun.head; edge(quantity, noun.head, count.head) }
+noun_phrase ::= determiner modifier:noun head_noun:noun { head=head_noun.head; edge(determiner, head_noun.head, determiner.head); edge(modifier, head_noun.head, modifier.head) }
+time_phrase ::= quantifier noun { head=noun.head; edge(determiner, noun.head, quantifier.head) }
+adjective_phrase ::= degree adjective { head=adjective.head; edge(modifier, adjective.head, degree.head) }
+preposition ::= "at" | "on" | "beside" | "under" | "above" | "through" | "in" | "to" | "during" | "inside"
+preposition ::= "for" | "with" | "before" | "after" | "by" | "from" | "of" | "across" | "into" | "against"
+preposition ::= "about"
+subordinator ::= "when" | "before" | "after" | "because"
+number ::= "one" | "One" | "two" | "Two" | "three" | "four" | "five"
+quantifier ::= "each" | "every"
+frequency_adverb ::= "usually" | "often" | "always"
+degree ::= "very" | "more" | "less"
+location_adverb ::= "here" | "there" | "on" | "off" | "away"
+auxiliary ::= "will" | "can" | "may" | "should" | "must" | "could" | "would"
+do_auxiliary ::= "do" | "does" | "did"
+negation ::= "not"
+interrogative ::= "Who" | "What"
+question_adverb ::= "Where" | "When" | "Why" | "How"
+discourse_marker ::= "Yes" | "No"
+sentence_adverb ::= "Maybe"
+politeness ::= "Please"
+causative_verb ::= "help" | "helps" | "let" | "lets"
+pronoun ::= "I" | "you" | "You" | "he" | "He" | "she" | "She" | "it" | "we" | "they"
+pronoun ::= "him" | "her" | "me" | "us" | "them" | "We" | "They" | "It" | "This" | "That"
+pronoun ::= "These" | "Those"
+determiner ::= "a" | "an" | "the" | "this" | "that" | "these" | "those" | "my" | "your" | "his"
+determiner ::= "her" | "our" | "their" | "A" | "An" | "The" | "Every" | "every" | "another" | "each"
+determiner ::= "some" | "no"
+noun ::= "cat" | "cats" | "dog" | "dogs" | "bird" | "birds" | "child" | "children" | "teacher" | "teachers"
+noun ::= "student" | "students" | "book" | "books" | "garden" | "gardens" | "computer" | "computers" | "John" | "question"
+noun ::= "answer" | "pen" | "notebook" | "table" | "boxes" | "room" | "windows" | "window" | "chair" | "door"
+noun ::= "key" | "clock" | "cup" | "shelf" | "path" | "apple" | "apples" | "plate" | "bowl" | "station"
+noun ::= "morning" | "night" | "story" | "lesson" | "notes" | "person" | "work" | "sun" | "air" | "afternoon"
+noun ::= "Clouds" | "sky" | "Rain" | "box" | "meeting" | "light" | "machine" | "corner" | "moment" | "part"
+noun ::= "words" | "sentence" | "letter" | "statement" | "period" | "mark" | "language" | "ideas" | "people" | "day"
+noun ::= "verb" | "tense" | "action" | "progress" | "page" | "task" | "lunch" | "map" | "noon" | "word"
+noun ::= "event" | "engineer" | "device" | "thing" | "adjectives" | "nouns" | "adverbs" | "verbs" | "reader" | "error"
+noun ::= "Software" | "engineers" | "systems" | "production" | "environments" | "failures" | "Logic" | "rules" | "results" | "Generics"
+noun ::= "classes" | "methods" | "behavior" | "Evidence" | "conclusions" | "assumptions"
 adjective ::= "big" | "small" | "blue" | "green" | "happy" | "quiet" | "quick" | "young" | "old" | "curious"
-intransitive_verb ::= "sleep" | "sleeps" | "slept" | "run" | "runs" | "ran" | "arrive" | "arrives" | "laughed" | "laughs" | "bark" | "barks" | "barked"
-transitive_verb ::= "see" | "sees" | "saw" | "like" | "likes" | "liked" | "read" | "reads" | "reading" | "chase" | "chases" | "chased" | "write" | "writes"
-copula ::= "am" | "is" | "are" | "was" | "were"
-adverb ::= "quickly" | "quietly" | "happily" | "slowly" | "today"
+adjective ::= "red" | "ready" | "large" | "first" | "second" | "full" | "empty" | "clean" | "short" | "careful"
+adjective ::= "bright" | "cold" | "warm" | "correct" | "last" | "Small" | "clear" | "capital" | "Clear" | "simple"
+adjective ::= "present" | "continuous" | "past" | "completed" | "future" | "active" | "passive" | "Careful" | "reliable" | "operational"
+adjective ::= "explicit"
+intransitive_verb ::= "sleep" | "sleeps" | "slept" | "run" | "runs" | "ran" | "arrive" | "arrives" | "laughed" | "laughs"
+intransitive_verb ::= "bark" | "barks" | "barked" | "sits" | "waits" | "goes" | "walk" | "walked" | "listen" | "speaks"
+intransitive_verb ::= "finishes" | "begin" | "begins" | "work" | "works" | "Turn" | "Wait" | "ends" | "call" | "changes"
+intransitive_verb ::= "check"
+transitive_verb ::= "see" | "sees" | "saw" | "like" | "likes" | "liked" | "read" | "reads" | "reading" | "chase"
+transitive_verb ::= "chases" | "chased" | "write" | "writes" | "have" | "has" | "checks" | "cover" | "open" | "opened"
+transitive_verb ::= "close" | "put" | "Tell" | "understand" | "check" | "form" | "share" | "describe" | "describes" | "found"
+transitive_verb ::= "completed" | "bring" | "tested" | "emphasizes" | "noticed" | "help" | "follow" | "follows" | "produce" | "design"
+transitive_verb ::= "reduce" | "allow" | "supports"
+copula ::= "remain" | "remains" | "be" | "am" | "is" | "are" | "was" | "were"
+adverb ::= "quickly" | "quietly" | "happily" | "slowly" | "today" | "yesterday" | "tomorrow" | "later" | "left" | "here"
+adverb ::= "again" | "now" | "home" | "well" | "carefully"

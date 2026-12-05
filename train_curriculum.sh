@@ -5,7 +5,15 @@ ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CURRICULUM_DIR="$ROOT_DIR/curriculum"
 EPOCHS="${TRAIN_EPOCHS:-40}"
 DEVICE="${TRAIN_DEVICE:-auto}"
-english_files=()
+if [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
+  python_command=("$ROOT_DIR/.venv/bin/python")
+else
+  python_command=(uv run --no-sync python)
+fi
+english_files=(
+  "$ROOT_DIR/tests/examples/english_basic.txt"
+  "$ROOT_DIR/tests/examples/english_relations.txt"
+)
 cpp_files=()
 unsupported_files=()
 
@@ -23,25 +31,21 @@ while IFS= read -r -d '' file; do
   esac
 done < <(find "$CURRICULUM_DIR" -type f -print0 | sort -z)
 
-if ((${#english_files[@]} == 0 || ${#cpp_files[@]} == 0)); then
-  echo "curriculum must contain at least one .txt and one .cpp/.c file" >&2
-  exit 1
-fi
-
 if ((${#unsupported_files[@]} > 0)); then
   echo "Skipping ${#unsupported_files[@]} files without a matching starter grammar:" >&2
   printf '  %s\n' "${unsupported_files[@]}" >&2
 fi
 
-echo "Checking English grammar compatibility in curriculum .txt files"
-english_count=$(uv run --no-sync python "$ROOT_DIR/train.py" \
+echo "Checking English grammar compatibility in the starter examples and curriculum .txt files"
+english_count=$("${python_command[@]}" "$ROOT_DIR/train.py" \
   --grammar "$ROOT_DIR/grammars/simple_english.bnf" \
   --data "${english_files[@]}" \
   --skip-unparseable \
   --check-data)
 trained_models=0
 if ((english_count >= 2)); then
-  uv run --no-sync python "$ROOT_DIR/train.py" \
+  echo "Training the English model from $english_count parseable documents"
+  "${python_command[@]}" "$ROOT_DIR/train.py" \
     --grammar "$ROOT_DIR/grammars/simple_english.bnf" \
     --data "${english_files[@]}" \
     --skip-unparseable \
@@ -53,15 +57,18 @@ else
   echo "Skipping English training: only $english_count documents match the grammar"
 fi
 
-echo "Checking C++ subset compatibility in curriculum .cpp/.c files"
-cpp_count=$(uv run --no-sync python "$ROOT_DIR/train.py" \
-  --grammar "$ROOT_DIR/grammars/cpp_subset.bnf" \
-  --data "${cpp_files[@]}" \
-  --skip-unparseable \
-  --check-data)
+cpp_count=0
+if ((${#cpp_files[@]} > 0)); then
+  echo "Checking C++ subset compatibility in curriculum .cpp/.c files"
+  cpp_count=$("${python_command[@]}" "$ROOT_DIR/train.py" \
+    --grammar "$ROOT_DIR/grammars/cpp_subset.bnf" \
+    --data "${cpp_files[@]}" \
+    --skip-unparseable \
+    --check-data)
+fi
 if ((cpp_count >= 2)); then
   echo "Training the C++ subset model from $cpp_count parseable documents"
-  uv run --no-sync python "$ROOT_DIR/train.py" \
+  "${python_command[@]}" "$ROOT_DIR/train.py" \
     --grammar "$ROOT_DIR/grammars/cpp_subset.bnf" \
     --data "${cpp_files[@]}" \
     --skip-unparseable \

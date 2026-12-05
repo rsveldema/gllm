@@ -10,10 +10,10 @@
 #include <stdlib.h>
 #include <string>
 #include <vector>
-#define LOG_TRAINING_PROGRESS(...)
 static constexpr bool verbose = true;
-if (verbose){
-std::println(__VA_ARGS__);
+#define LOG_TRAINING_PROGRESS(...) \
+if (verbose) { \
+std::println(__VA_ARGS__); \
 }
 enum class A{
 car,

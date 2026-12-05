@@ -54,6 +54,15 @@ class GrammarParserTests(unittest.TestCase):
 
         self.assertEqual(forest.start_symbol, "sentence")
 
+    def test_english_foundations_lesson_produces_annotated_trees(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
+        lesson = ROOT / "curriculum" / "english" / "01-foundations.txt"
+
+        for line_number, sentence in enumerate(lesson.read_text(encoding="utf-8").splitlines(), 1):
+            if sentence.strip():
+                with self.subTest(line=line_number, sentence=sentence):
+                    parser.parse(sentence.strip()).to_annotated_tree(resolve_ambiguity=True)
+
     def test_english_example_emits_relations_for_the_dog_sentence(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
         forest = parser.parse(read_example("english_relations.txt"))
@@ -75,6 +84,20 @@ class GrammarParserTests(unittest.TestCase):
         self.assertIn(("overlaps_in_time", "barked", "reading"), relations)
         self.assertIn(("reading", "book", "John", 0.9), weighted_relations)
         self.assertIn(("reading", "book", "dog", 0.1), weighted_relations)
+
+    def test_cpp_subset_parses_algorithm_and_grammar_curriculum(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        curriculum = ROOT / "curriculum"
+        paths = sorted((curriculum / "algos").glob("*.cpp"))
+        paths.extend(curriculum / "grammar" / name for name in (
+            "simple.cpp", "simple10.cpp", "simple11.cpp",
+        ))
+
+        for path in paths:
+            with self.subTest(path=path.name):
+                parser.parse(path.read_text(encoding="utf-8")).to_annotated_tree(
+                    resolve_ambiguity=True
+                )
 
     def test_cpp_subset_parses_preprocessor_class_and_function(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")

@@ -1,38 +1,124 @@
 translation_unit ::= external_declaration translation_unit | ε
-external_declaration ::= preprocessor_directive | class_declaration | function_definition | declaration
-preprocessor_directive ::= "#" "include" "<" header_name ">" | "#" "include" "\"" header_name "\"" | "#" "define" identifier macro_value | "#" "undef" identifier | "#" "ifdef" identifier | "#" "ifndef" identifier | "#" "if" expression | "#" "elif" expression | "#" "else" | "#" "endif" | "#" "pragma" identifier
-header_name ::= identifier | identifier "." identifier
-macro_value ::= expression | ε
-class_declaration ::= "class" class_name:identifier inheritance_opt "{" members:class_body "}" ";" { edge(contains, class_name, members) }
+external_declaration ::= preprocessor_directive | comment | class_declaration | function_definition | function_declaration | declaration | template_declaration | namespace_definition | using_declaration | enum_declaration | static_assertion | ";"
+namespace_definition ::= "namespace" "{" translation_unit "}"
+namespace_definition ::= "namespace" name:qualified_name "{" body:translation_unit "}" { edge(contains, name, body) }
+template_declaration ::= "template" "<" parameters:template_parameters_opt ">" comments_opt item:external_declaration { edge(takes_parameters, item, parameters) }
+template_parameters_opt ::= template_parameters | ε
+template_parameters ::= template_parameter | template_parameter "," template_parameters
+template_parameter ::= type_parameter_keyword "..." identifier | type_parameter_keyword identifier | type_parameter_keyword identifier "=" type_specifier | parameter
+type_parameter_keyword ::= "typename" | "class"
+using_declaration ::= "using" name:identifier "=" target:type_specifier ";" { edge(alias_of, name, target) }
+using_declaration ::= "using" qualified_name ";" | "using" "namespace" qualified_name ";" | "typedef" type_specifier declarator ";"
+enum_declaration ::= "enum" enum_scope identifier enum_base_opt "{" enumerators "}" ";"
+enum_base_opt ::= ":" type_specifier | ε
+enum_scope ::= "class" | "struct" | ε
+enumerators ::= enumerator | enumerator "," enumerators | enumerator ","
+enumerator ::= identifier | identifier "=" expression
+comments_opt ::= comment comments_opt | ε
+comment ::= /\/\/[^\r\n]*/ | /\/\*(?s:.*?)\*\//
+preprocessor_directive ::= "#" "include" "<" header_name ">" | "#" "include" "\"" header_name "\"" | macro_definition | "#" "undef" identifier | "#" "ifdef" identifier | "#" "ifndef" identifier | "#" "error" string_literal | "#" "if" expression | "#" "elif" expression | "#" "else" | "#" "endif" | "#" "pragma" identifier
+header_name ::= /[A-Za-z_][A-Za-z0-9_.\/-]*/
+macro_definition ::= /\#[ \t]*define[ \t]+[A-Za-z_][A-Za-z0-9_]*(?:[^\r\n\\]|\\[^\r\n]|\\\r?\n)*/
+class_declaration ::= class_key class_name:identifier inheritance_opt "{" members:class_body "}" ";" { edge(contains, class_name, members) }
+class_key ::= "class" | "struct" | "union"
 inheritance_opt ::= ":" access_specifier qualified_name | ε
 class_body ::= member:class_member rest:class_body { edge(next_member, member, rest) } | ε
-class_member ::= access_specifier ":" | function_definition | function_declaration | constructor_definition | declaration
+class_member ::= access_specifier ":" | function_definition | function_declaration | constructor_definition | destructor_declaration | declaration | comment | using_declaration | preprocessor_directive
 access_specifier ::= "public" | "private" | "protected"
-constructor_definition ::= constructor_name:identifier "(" parameters:parameter_list_opt ")" body:block { edge(constructs, constructor_name, body); edge(takes_parameters, constructor_name, parameters) }
-function_definition ::= return_type:type_specifier function_name:identifier "(" parameters:parameter_list_opt ")" body:block { edge(returns_type, function_name, return_type); edge(takes_parameters, function_name, parameters); edge(has_body, function_name, body) }
-function_declaration ::= return_type:type_specifier function_name:identifier "(" parameters:parameter_list_opt ")" ";" { edge(returns_type, function_name, return_type); edge(takes_parameters, function_name, parameters) }
-declaration ::= declared_type:type_specifier declarators:declarator_list ";" { edge(declared_type, declarators, declared_type) }
-declarator_list ::= declarator | declarator "," declarator_list
+constructor_definition ::= explicit_opt constructor_name:identifier "(" parameters:parameter_list_opt ")" initializer_list_opt body:block { edge(constructs, constructor_name, body); edge(takes_parameters, constructor_name, parameters) }
+explicit_opt ::= "explicit" | ε
+initializer_list_opt ::= ":" member_initializers | ε
+member_initializers ::= member_initializer | member_initializer "," member_initializers
+member_initializer ::= name:identifier "(" values:argument_list_opt ")" { edge(initializes, name, values) }
+destructor_declaration ::= function_specifier_opt "~" identifier "(" ")" "=" "default" ";"
+function_definition ::= function_specifier_opt return_type:type_specifier pointer_opt function_name:qualified_name "(" parameters:parameter_list_opt ")" function_qualifiers comments_opt body:block { edge(returns_type, function_name, return_type); edge(takes_parameters, function_name, parameters); edge(has_body, function_name, body) }
+function_declaration ::= function_specifier_opt return_type:type_specifier pointer_opt function_name:qualified_name "(" parameters:parameter_list_opt ")" function_qualifiers ";" { edge(returns_type, function_name, return_type); edge(takes_parameters, function_name, parameters) }
+function_specifier_opt ::= "virtual" | "inline" | "constexpr" | ε
+function_qualifiers ::= "const" function_qualifiers | "override" function_qualifiers | "noexcept" function_qualifiers | ε
+declaration ::= storage_specifiers declared_type:type_specifier declarators:declarator_list ";" { edge(declared_type, declarators, declared_type) }
+storage_specifiers ::= "static" storage_specifiers | "constexpr" storage_specifiers | ε
+declarator_list ::= initialized_declarator | initialized_declarator "," declarator_list
+initialized_declarator ::= declarator
+initialized_declarator ::= variable:declarator "=" comments_opt value:expression { edge(initializes, variable, value) }
+initialized_declarator ::= variable:declarator value:braced_initializer { edge(initializes, variable, value) }
+initialized_declarator ::= variable:declarator "(" values:argument_list ")" { edge(initializes, variable, values) }
 declarator ::= pointer_opt identifier array_opt
-pointer_opt ::= "*" pointer_opt | "&" | ε
-array_opt ::= "[" number "]" | ε
+pointer_opt ::= "*" pointer_qualifier pointer_opt | "&" | "&&" | ε
+pointer_qualifier ::= "const" | ε
+array_opt ::= "[" expression_opt "]" array_opt | ε
 parameter_list_opt ::= parameter_list | ε
 parameter_list ::= parameter | parameter "," parameter_list
-parameter ::= parameter_type:type_specifier variable:declarator { edge(parameter_type, variable, parameter_type) }
-type_specifier ::= builtin_type | qualified_name | "const" type_specifier | "unsigned" builtin_type
+parameter ::= type_specifier "(" "&" ")" "[" expression "]"
+parameter ::= parameter_type:type_specifier variable:declarator default_argument { edge(parameter_type, variable, parameter_type) }
+default_argument ::= "=" expression | ε
+type_specifier ::= builtin_type | qualified_name | "const" type_specifier | "typename" qualified_name | "unsigned" | "unsigned" builtin_type
 builtin_type ::= "void" | "bool" | "char" | "short" | "int" | "long" | "float" | "double" | "auto"
-qualified_name ::= identifier | identifier "::" qualified_name
+qualified_name ::= name_segment | name_segment "::" qualified_name
+name_segment ::= identifier | identifier "<" template_arguments_opt ">"
+template_arguments_opt ::= template_arguments | ε
+template_arguments ::= template_argument | template_argument "," template_arguments
+template_argument ::= type_specifier "(" template_arguments_opt ")" | type_specifier pointer_opt | number | sizeof_expression
 block ::= "{" statement_list "}"
 statement_list ::= statement statement_list | ε
-statement ::= return_statement | declaration | expression ";" | block | "if" "(" expression ")" statement | "while" "(" expression ")" statement
+statement ::= return_statement | declaration | using_declaration | comment | expression ";" | block | ";" | preprocessor_directive | "break" ";" | "continue" ";" | case_label
+statement ::= "if" "(" condition:if_condition ")" then_branch:statement { edge(controls, condition, then_branch) }
+statement ::= "if" "(" condition:if_condition ")" then_branch:statement "else" else_branch:statement { edge(controls, condition, then_branch); edge(controls, condition, else_branch) }
+if_condition ::= expression | type_specifier declarator "=" expression
+statement ::= "do" body:statement "while" "(" condition:expression ")" ";" { edge(controls, condition, body) }
+statement ::= "while" "(" condition:expression ")" body:statement { edge(controls, condition, body) }
+statement ::= "switch" "(" condition:expression ")" body:block { edge(controls, condition, body) }
+statement ::= "for" "(" initializer:for_initializer condition:expression_opt ";" update:expression_opt ")" body:statement { edge(controls, condition, body); edge(updates, update, body) }
+statement ::= "for" "(" variable:parameter ":" range:expression ")" body:statement { edge(iterates_over, variable, range); edge(controls, range, body) }
+case_label ::= "case" expression ":" | "default" ":"
+for_initializer ::= declaration | expression_opt ";"
 return_statement ::= "return" expression_opt ";"
 expression_opt ::= expression | ε
-expression ::= identifier "=" expression | binary_expression
-binary_expression ::= primary_expression | binary_expression binary_operator primary_expression
-binary_operator ::= "+" | "-" | "*" | "/" | "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||"
-primary_expression ::= number | identifier | function_call | "(" expression ")"
-function_call ::= function:identifier "(" arguments:argument_list_opt ")" { edge(calls, function, arguments) }
+expression ::= target:postfix_expression assignment_operator value:expression { edge(assigns, target, value) } | conditional_expression
+conditional_expression ::= binary_expression
+conditional_expression ::= condition:binary_expression "?" then_value:expression ":" else_value:expression { edge(controls, condition, then_value); edge(controls, condition, else_value) }
+assignment_operator ::= "=" | "+=" | "-=" | "*=" | "/="
+binary_expression ::= logical_and | left:binary_expression operator:binary_expression_operator right:logical_and { edge(operand, operator, left); edge(operand, operator, right) }
+binary_expression_operator ::= "||"
+logical_and ::= bitwise_or | left:logical_and operator:logical_and_operator right:bitwise_or { edge(operand, operator, left); edge(operand, operator, right) }
+logical_and_operator ::= "&&"
+bitwise_or ::= bitwise_xor | left:bitwise_or operator:bitwise_or_operator right:bitwise_xor { edge(operand, operator, left); edge(operand, operator, right) }
+bitwise_or_operator ::= "|"
+bitwise_xor ::= bitwise_and | left:bitwise_xor operator:bitwise_xor_operator right:bitwise_and { edge(operand, operator, left); edge(operand, operator, right) }
+bitwise_xor_operator ::= "^"
+bitwise_and ::= equality | left:bitwise_and operator:bitwise_and_operator right:equality { edge(operand, operator, left); edge(operand, operator, right) }
+bitwise_and_operator ::= "&"
+equality ::= comparison | left:equality operator:equality_operator right:comparison { edge(operand, operator, left); edge(operand, operator, right) }
+equality_operator ::= "==" | "!="
+comparison ::= shift | left:comparison operator:comparison_operator right:shift { edge(operand, operator, left); edge(operand, operator, right) }
+comparison_operator ::= "<" | ">" | "<=" | ">="
+shift ::= additive | left:shift operator:shift_operator right:additive { edge(operand, operator, left); edge(operand, operator, right) }
+shift_operator ::= "<<" | ">>"
+additive ::= multiplicative | left:additive operator:additive_operator right:multiplicative { edge(operand, operator, left); edge(operand, operator, right) }
+additive_operator ::= "+" | "-"
+multiplicative ::= unary_expression | left:multiplicative operator:multiplicative_operator right:unary_expression { edge(operand, operator, left); edge(operand, operator, right) }
+multiplicative_operator ::= "*" | "/" | "%"
+unary_expression ::= postfix_expression | unary_operator unary_expression
+unary_operator ::= "*" | "&" | "!" | "~" | "+" | "-" | "++" | "--"
+postfix_expression ::= primary_expression | function_call
+postfix_expression ::= object:postfix_expression member_operator member:identifier { edge(member_of, member, object) }
+postfix_expression ::= object:postfix_expression "[" index:expression "]" { edge(indexes, index, object) }
+postfix_expression ::= postfix_expression "++" | postfix_expression "--"
+member_operator ::= "." | "->"
+primary_expression ::= number | string_literal | char_literal | "true" | "false" | "nullptr" | qualified_name | "(" expression ")" | braced_initializer | qualified_name braced_initializer | sizeof_expression | lambda_expression | cast_expression | "typeid" "(" expression ")" | "__has_include" "(" "<" header_name ">" ")"
+sizeof_expression ::= "sizeof" "(" type_specifier ")"
+braced_initializer ::= "{" argument_list_opt "}"
+cast_expression ::= "static_cast" "<" type_specifier ">" "(" expression ")"
+lambda_expression ::= "[" capture_list_opt "]" lambda_parameters_opt block
+lambda_parameters_opt ::= "(" parameter_list_opt ")" | ε
+capture_list_opt ::= "&" | "=" | capture_list | ε
+capture_list ::= lambda_capture | lambda_capture "," capture_list
+lambda_capture ::= identifier | "&" identifier | identifier "=" expression
+function_call ::= function:postfix_expression "(" arguments:argument_list_opt ")" { edge(calls, function, arguments) }
+statement ::= static_assertion
+static_assertion ::= "static_assert" "(" argument_list ")" ";"
+string_literal ::= /"(?:[^"\\\r\n]|\\.)*"/
+char_literal ::= /'(?:[^'\\\r\n]|\\.)+'/
 argument_list_opt ::= argument_list | ε
 argument_list ::= expression | expression "," argument_list
-number ::= /[0-9]+(?:\.[0-9]+)?/
-identifier ::= /(?!(?:class|return|if|while|public|private|protected|const|unsigned|void|bool|char|short|int|long|float|double|auto|using|include|define|undef|ifdef|ifndef|elif|else|endif|pragma)\b)[A-Za-z_][A-Za-z0-9_]*/
+number ::= /(?:0[xX][0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?)(?:[uU][lL]{0,2}|[lL]{1,2}[uU]?|[fF])?/
+identifier ::= /(?!(?:class|return|if|while|public|private|protected|const|unsigned|void|bool|char|short|int|long|float|double|auto|using|include|define|undef|ifdef|ifndef|elif|else|endif|pragma|struct|union|enum|template|typename|namespace|typedef|constexpr|static|virtual|inline|override|noexcept|default|break|continue|for|switch|case|true|false|nullptr|sizeof|typeid|static_cast|static_assert|do|explicit|__has_include)\b)[A-Za-z_][A-Za-z0-9_]*/
