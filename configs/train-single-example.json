@@ -3,6 +3,7 @@
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",
   "grammars": ["grammars/simple_english.bnf"],
+  "qa_data": [],
   "data": [
     "tests/examples/english_basic.txt",
     "tests/examples/english_relations.txt"

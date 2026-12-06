@@ -1,0 +1,89 @@
+algebra_sample ::= equation:algebra_equation "." { head=equation.head }
+algebra_sample ::= marker:algebra_if premise:algebra_equation "," "then" conclusion:algebra_equation "." { head=conclusion.head; edge(condition, conclusion.head, premise.head); edge(connective, premise.head, marker.head) }
+algebra_sample ::= "To" "solve" equation:algebra_equation "," instruction:algebra_instruction "." { head=instruction.head; edge(applies_to, instruction.head, equation.head) }
+algebra_sample ::= marker:algebra_when premise:algebra_equation "," "the" "expression" result:algebra_equation "." { head=result.head; edge(condition, result.head, premise.head); edge(connective, premise.head, marker.head) }
+algebra_sample ::= left:algebra_quantity operator:algebra_is right:algebra_sum "." { head=operator.head; edge(lhs, operator.head, left.head); edge(rhs, operator.head, right.head) }
+algebra_sample ::= geometry_statement "." { head=geometry_statement.head }
+algebra_if ::= "If"
+algebra_when ::= "When"
+
+algebra_instruction ::= action:algebra_subtract operand:algebra_sum "from" "both" "sides" { head=action.head; edge(operand, action.head, operand.head) }
+algebra_instruction ::= action:algebra_divide "both" "sides" "by" operand:algebra_sum { head=action.head; edge(operand, action.head, operand.head) }
+algebra_subtract ::= "subtract"
+algebra_divide ::= "divide"
+
+algebra_equation ::= left:algebra_sum operator:algebra_equals right:algebra_sum { head=operator.head; edge(lhs, operator.head, left.head); edge(rhs, operator.head, right.head) }
+algebra_equals ::= "=" | "equals"
+algebra_sum ::= algebra_product { head=algebra_product.head }
+algebra_sum ::= left:algebra_sum operator:algebra_additive right:algebra_product { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+algebra_additive ::= "+" | "-" | "plus" | "minus"
+algebra_product ::= algebra_factor { head=algebra_factor.head }
+algebra_product ::= coefficient:algebra_coefficient variable:algebra_variable { head=variable.head; edge(coefficient, variable.head, coefficient.head) }
+algebra_coefficient ::= algebra_number { head=algebra_number.head }
+algebra_coefficient ::= sign:algebra_additive amount:algebra_number { head=sign.head; edge(operand, sign.head, amount.head) }
+algebra_product ::= left:algebra_product operator:algebra_multiplicative right:algebra_factor { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+algebra_multiplicative ::= "*" | "/" | "times"
+algebra_multiplicative ::= algebra_divided "by" { head=algebra_divided.head }
+algebra_divided ::= "divided"
+algebra_factor ::= algebra_number { head=algebra_number.head }
+algebra_factor ::= algebra_number_word { head=algebra_number_word.head }
+algebra_factor ::= algebra_variable { head=algebra_variable.head }
+algebra_factor ::= "(" algebra_sum ")" { head=algebra_sum.head }
+algebra_factor ::= operator:algebra_additive operand:algebra_factor { head=operator.head; edge(operand, operator.head, operand.head) }
+algebra_number ::= /[0-9]+(?:\.[0-9]+)?/
+algebra_number_word ::= /(?i:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b/
+algebra_variable ::= /(?!(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)[a-z][A-Za-z0-9_]*/
+
+algebra_is ::= "is"
+algebra_the ::= "The" | "the"
+algebra_quantity ::= algebra_the operator:algebra_of_operation "of" left:algebra_sum "and" right:algebra_sum { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+algebra_quantity ::= algebra_the operator:algebra_difference "between" left:algebra_sum "and" right:algebra_sum { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+algebra_quantity ::= fraction:algebra_fraction "of" value:algebra_sum { head=fraction.head; edge(operand, fraction.head, value.head) }
+algebra_quantity ::= algebra_the operator:algebra_remainder "when" dividend:algebra_sum "is" "divided" "by" divisor:algebra_sum { head=operator.head; edge(operand, operator.head, dividend.head); edge(operand, operator.head, divisor.head) }
+algebra_of_operation ::= "sum" | "product" | "quotient"
+algebra_difference ::= "difference"
+algebra_remainder ::= "remainder"
+algebra_fraction ::= "Half" | "half"
+algebra_fraction ::= count:algebra_number_word denominator:algebra_quarter { head=denominator.head; edge(operand, denominator.head, count.head) }
+algebra_quarter ::= "quarter" | "quarters"
+
+geometry_statement ::= shape:geometry_shape "has" count:geometry_count feature:geometry_feature { head=shape.head; edge(has_part, shape.head, feature.head); edge(quantity, feature.head, count.head) }
+geometry_statement ::= "The" metric:geometry_metric "of" shape:geometry_shape "with" dimensions:geometry_dimensions "is" result:algebra_number { head=metric.head; edge(measures, metric.head, shape.head); edge(value, metric.head, result.head); edge(dimension, shape.head, dimensions) }
+geometry_statement ::= "A" qualifier:geometry_qualifier angle:geometry_angle "measures" measurement:geometry_measurement { head=angle.head; edge(modifier, angle.head, qualifier.head); edge(value, angle.head, measurement.head) }
+geometry_statement ::= "The" angles:geometry_feature_name "inside" shape:geometry_shape "add" "to" measurement:geometry_measurement { head=angles.head; edge(has_part, shape.head, angles.head); edge(value, angles.head, measurement.head) }
+geometry_shape ::= article:geometry_article shape:geometry_shape_name { head=shape.head; edge(determiner, shape.head, article.head) }
+geometry_article ::= "A" | "a"
+geometry_shape_name ::= "triangle" | "square" | "rectangle" | "circle"
+geometry_count ::= algebra_number_word { head=algebra_number_word.head }
+geometry_count ::= algebra_number { head=algebra_number.head }
+geometry_count ::= "no"
+geometry_feature ::= geometry_feature_name { head=geometry_feature_name.head }
+geometry_feature ::= qualifier:geometry_qualifier feature:geometry_feature_name { head=feature.head; edge(modifier, feature.head, qualifier.head) }
+geometry_feature_name ::= "sides" | "angles"
+geometry_qualifier ::= "equal" | "right" | "straight"
+geometry_metric ::= "area" | "perimeter" | "circumference"
+geometry_dimensions ::= geometry_dimension
+geometry_dimensions ::= first:geometry_dimension "and" second:geometry_dimension { edge(conjunction, first, second) }
+geometry_dimension ::= kind:geometry_dimension_name result:algebra_number { head=kind.head; edge(value, kind.head, result.head) }
+geometry_dimension_name ::= "side" | "base" | "width" | "length" | "height" | "radius"
+geometry_angle ::= "angle"
+geometry_measurement ::= amount:algebra_number unit:geometry_unit { head=amount.head; edge(unit, amount.head, unit.head) }
+geometry_unit ::= "degrees"
+
+math_question ::= math_query "?"
+math_question ::= math_command math_query_end
+math_query_end ::= "?" | "." | ε
+math_query ::= math_what "is" algebra_sum | math_what "is" algebra_quantity
+math_query ::= math_what "is" "the" geometry_metric "of" geometry_shape "with" geometry_dimensions
+math_query ::= math_what "is" "the" "sum" "of" "the" "interior" "angles" "of" geometry_shape
+math_query ::= math_how "many" geometry_feature_name "does" geometry_shape "have"
+math_command ::= math_solve algebra_equation
+math_command ::= math_solve "for" algebra_variable ":" algebra_equation
+math_command ::= math_evaluate algebra_sum
+math_what ::= "What" | "what"
+math_how ::= "How" | "how"
+math_solve ::= "Solve" | "solve"
+math_evaluate ::= "Calculate" | "calculate" | "Evaluate" | "evaluate"
+algebra_sample ::= math_question
+algebra_sample ::= math_question "Answer:" math_result "."
+math_result ::= algebra_sum | algebra_equation | geometry_measurement

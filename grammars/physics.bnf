@@ -1,0 +1,40 @@
+physics_sample ::= "In" "physics" "," concept:physics_measure description:physics_description "." { edge(physics_definition, concept.head, description) }
+physics_sample ::= "The" unit:physics_unit "is" "a" "unit" "of" measure:physics_measure "." { edge(physics_unit_of, unit.head, measure.head) }
+physics_sample ::= "Unit" "conversion" ":" left:physics_quantity relation:physics_equals right:physics_quantity "." { edge(physics_conversion, left, right); edge(lhs, relation.head, left); edge(rhs, relation.head, right) }
+physics_sample ::= "Unit" "conversion" ":" left:physics_quantity relation:physics_approximately right:physics_quantity "." { edge(physics_approximate_conversion, left, right); edge(lhs, relation.head, left); edge(rhs, relation.head, right) }
+physics_sample ::= "At" "constant" "acceleration" "," left:physics_measure relation:physics_equals right:physics_formula "." { edge(physics_formula, left.head, right); edge(lhs, relation.head, left.head); edge(rhs, relation.head, right) }
+physics_sample ::= left:physics_measure relation:physics_equals right:physics_formula "." { edge(physics_formula, left.head, right); edge(lhs, relation.head, left.head); edge(rhs, relation.head, right) }
+
+physics_formula ::= left:physics_measure operator:physics_times right:physics_measure { edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+physics_formula ::= left:physics_measure operator:physics_divided "by" right:physics_measure { edge(lhs, operator.head, left.head); edge(rhs, operator.head, right.head) }
+physics_quantity ::= amount:physics_number unit:physics_unit { edge(physics_has_unit, amount.head, unit.head) }
+physics_equals ::= "equals" | "="
+physics_approximately ::= "is" marker:physics_approximation "equal" "to" { head=marker.head }
+physics_approximation ::= "approximately"
+physics_times ::= "times"
+physics_divided ::= "divided"
+physics_number ::= /[0-9]+(?:\.[0-9]+)?/
+
+physics_measure ::= "weight" | "mass" | "velocity" | "acceleration" | "speed" | "volume" | "distance" | "time" | "displacement"
+physics_measure ::= "gravitational" acceleration:physics_measure_acceleration { head=acceleration.head }
+physics_measure ::= "average" kind:physics_average_measure { head=kind.head }
+physics_measure ::= "change" "in" kind:physics_average_measure { head=kind.head }
+physics_measure ::= "elapsed" time:physics_measure_time { head=time.head }
+physics_measure_acceleration ::= "acceleration"
+physics_measure_time ::= "time"
+physics_average_measure ::= "speed" | "velocity" | "acceleration"
+physics_description ::= "measures" "inertia" | "is" "the" "gravitational" "force" "on" "an" "object" | "has" "magnitude" "and" "direction" | "is" "the" "rate" "of" "change" "of" "velocity"
+
+physics_unit ::= physics_volume_unit { head=physics_volume_unit.head }
+physics_unit ::= physics_mass_unit { head=physics_mass_unit.head }
+physics_unit ::= physics_length_unit { head=physics_length_unit.head }
+physics_unit ::= physics_time_unit { head=physics_time_unit.head }
+physics_unit ::= physics_rate_unit { head=physics_rate_unit.head }
+physics_unit ::= "newton" | "newtons"
+physics_volume_unit ::= /(?:liter|milliliter)s?\b/
+physics_mass_unit ::= /(?:kilogram|gram)s?\b/
+physics_length_unit ::= /(?:meter|kilometer|centimeter|millimeter|light-year|lightyear|light-second|lightsecond)s?\b/
+physics_time_unit ::= /(?:second|minute|hour|day|year|millisecond|microsecond|nanosecond)s?\b/
+physics_time_unit ::= "Julian" year:physics_year { head=year.head }
+physics_year ::= "year" | "years"
+physics_rate_unit ::= "km/h" | "m/s" | "m/s^2"

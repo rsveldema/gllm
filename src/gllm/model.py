@@ -87,6 +87,7 @@ class RelationalGraphPredictor(nn.Module):
         num_relations: int,
         num_layers: int = 2,
         dropout: float = 0.1,
+        qa_enabled: bool = False,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -100,8 +101,9 @@ class RelationalGraphPredictor(nn.Module):
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
+        self.answer_projection = nn.Linear(hidden_dim, 1) if qa_enabled else None
 
-    def forward(
+    def encode(
         self,
         node_ids: Tensor,
         edge_index_by_relation: Mapping[int, Tensor],
@@ -113,4 +115,24 @@ class RelationalGraphPredictor(nn.Module):
         features = self.node_embedding(node_ids)
         for layer in self.layers:
             features = layer(features, edge_index_by_relation, edge_weight_by_relation)
-        return self.output_projection(features)
+        return features
+
+    def forward(
+        self,
+        node_ids: Tensor,
+        edge_index_by_relation: Mapping[int, Tensor],
+        edge_weight_by_relation: Mapping[int, Tensor] | None = None,
+    ) -> Tensor:
+        return self.output_projection(self.encode(node_ids, edge_index_by_relation, edge_weight_by_relation))
+
+    def answer_scores(
+        self,
+        node_ids: Tensor,
+        edge_index_by_relation: Mapping[int, Tensor],
+        edge_weight_by_relation: Mapping[int, Tensor],
+        candidates: Tensor,
+    ) -> Tensor:
+        if self.answer_projection is None:
+            raise ValueError("the model has no question-answering head")
+        features = self.encode(node_ids, edge_index_by_relation, edge_weight_by_relation)
+        return self.answer_projection(features[candidates]).squeeze(-1)

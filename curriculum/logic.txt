@@ -1,0 +1,117 @@
+If X is a M and M is a Y, then X is a Y.
+If a robin is a bird and a bird is an animal, then a robin is an animal.
+If a salmon is a fish and a fish is a vertebrate, then a salmon is a vertebrate.
+If a square is a rectangle and a rectangle is a quadrilateral, then a square is a quadrilateral.
+If a clarinet is a woodwind and a woodwind is an instrument, then a clarinet is an instrument.
+If a ruby is a corundum and a corundum is a mineral, then a ruby is a mineral.
+
+If all X are Z and A is an X, then A is a Z.
+If all robins are birds and Pip is a robin, then Pip is a bird.
+If all mammals are vertebrates and Nori is a mammal, then Nori is a vertebrate.
+If all squares are rectangles and TileA is a square, then TileA is a rectangle.
+If all copperheads are snakes and Cedar is a copperhead, then Cedar is a snake.
+If all spruces are conifers and Blue is a spruce, then Blue is a conifer.
+
+If all X are Z and all Z are Y, then all X are Y.
+If all robins are birds and all birds are animals, then all robins are animals.
+If all squares are rectangles and all rectangles are quadrilaterals, then all squares are quadrilaterals.
+If all roses are plants and all plants are organisms, then all roses are organisms.
+If all spruces are conifers and all conifers are plants, then all spruces are plants.
+If all salmon are fish and all fish are vertebrates, then all salmon are vertebrates.
+
+For all P, it cannot be true that P holds and not P holds.
+For all Q, it cannot be true that Q holds and not Q holds.
+For all R, it cannot be true that R holds and not R holds.
+It cannot be true that the door is open and the door is not open.
+It cannot be true that the light is on and the light is not on.
+It cannot be true that the switch is engaged and the switch is not engaged.
+
+For all P, either P holds or not P holds.
+For all Q, either Q holds or not Q holds.
+For all R, either R holds or not R holds.
+Either the door is open or the door is not open.
+Either the light is on or the light is not on.
+Either the switch is engaged or the switch is not engaged.
+
+for-all P: f(P).
+for-all X: is_visible(X).
+For all N: is_equal_to_itself(N).
+For all rectangles, they have four right angles and two equal diagonals.
+For all squares, they have four equal sides and four right angles.
+All rectangles have four sides and four right angles.
+All triangles have three sides and three vertices.
+All animals have cells.
+All mammals have a heart and blood and cells.
+
+exists P: f(P).
+exists N: is_prime(N).
+Exists X: is_a_rectangle(X).
+Some rectangles have four equal sides.
+Some triangles have a right angle.
+Some birds have webbed feet and long necks.
+There exists a rectangle that has four equal sides.
+There exists an animal that has eight arms and a soft body.
+
+All rectangles are quadrilaterals.
+All sparrows are birds.
+Some rectangles are squares.
+Some mammals are swimmers.
+No triangles are rectangles.
+No odd-integers are even-integers.
+Ada belongs to the group volunteers.
+Mira belongs to the group trained-volunteers.
+The group trained-volunteers is included in the group volunteers.
+The group percussionists is included in the group musicians.
+All members of the group library-staff have building access.
+Some members of the group library-staff have first-aid training.
+All members of the group emergency-team have radios and identification badges.
+Some members of the group volunteers have first-aid training and driving licenses.
+
+
+If P holds then Q holds
+If K holds then W holds
+If P holds then Q holds; if Q holds then R holds; if R holds then S holds; therefore if P holds then S holds.
+If A holds then B holds; if B holds then C holds; if C holds then D holds; if D holds then E holds; therefore if A holds then E holds.
+If the request is approved then the job is queued; if the job is queued then the worker is notified; if the worker is notified then the log is updated; therefore if the request is approved then the log is updated.
+If the parcel is shipped then the tracking is active; if the tracking is active then the status is visible; therefore if the parcel is shipped then the status is visible.
+Given that P holds; if P holds then Q holds; if Q holds then R holds; if R holds then S holds; therefore S holds.
+Given that W holds; if W holds then X holds; if X holds then Y holds; if Y holds then Z holds; therefore Z holds.
+Given that the permit is approved; if the permit is approved then the project is scheduled; if the project is scheduled then the team is notified; therefore the team is notified.
+Given that the document is signed; if the document is signed then the record is filed; if the record is filed then the index is updated; if the index is updated then the entry is searchable; therefore the entry is searchable.
+
+Every X is a Y. Some Z’s are X’s. Therefore Some Z’s are Y’s.
+
+If rain holds then the ground is wet.
+If the ground is wet then the path is slippery.
+If the switch is on then the circuit is closed.
+If the circuit is closed then the lamp is lit.
+If the request is approved then the job is queued.
+If the job is queued then the worker is notified.
+
+Given that rain holds; if rain holds then the ground is wet; if the ground is wet then the path is slippery; therefore the path is slippery.
+Given that the switch is on; if the switch is on then the circuit is closed; if the circuit is closed then the lamp is lit; therefore the lamp is lit.
+Given that the request is approved; if the request is approved then the job is queued; if the job is queued then the worker is notified; therefore the worker is notified.
+
+It cannot be true that the server is available and the server is not available.
+Either the server is available or the server is not available.
+It cannot be true that the door is locked and the door is not locked.
+Either the door is locked or the door is not locked.
+
+P holds and Q holds.
+P holds or Q holds.
+P holds xor Q holds.
+Either P holds or Q holds, but not both.
+
+If P holds then Q holds.
+If Q holds then R holds.
+If P holds then Q holds; if Q holds then R holds; therefore if P holds then R holds.
+Given that P holds; if P holds then Q holds; if Q holds then R holds; therefore R holds.
+If the door is locked then the alarm is armed.
+If the alarm is armed then the warning is active.
+
+Every robin is a bird. Some songbirds are robins. Therefore Some songbirds are birds.
+Every oak is a tree. Some plants are oaks. Therefore Some plants are trees.
+Every pianist is a musician. Some teachers are pianists. Therefore Some teachers are musicians.
+Every triangle is a polygon. Some shapes are triangles. Therefore Some shapes are polygons.
+Every copperhead is a snake. Some reptiles are copperheads. Therefore Some reptiles are snakes.
+Every sparrow is a bird. Some garden-visitors are sparrows. Therefore Some garden-visitors are birds.

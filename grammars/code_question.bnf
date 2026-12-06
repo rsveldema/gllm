@@ -1,0 +1,14 @@
+code_question ::= "Which" "function" action:query_action target:query_type "?" { intent=action.head; requested_type=target.head; edge(query, action.head, target.head) }
+code_question ::= action:refactor_action target:query_type "using" openmp punctuation_opt { intent=action.head; requested_function=target.head; edge(query, action.head, target.head) }
+code_question ::= "Which" "follows" "from" premise:query_logic_term "," first:query_logic_term "or" second:query_logic_term "?" { logic_premise=premise.head; first_choice=first.head; second_choice=second.head }
+code_question ::= "Which" "unit" "measures" measure:physics_query_term "," first:physics_query_term "or" second:physics_query_term "?" { physics_measure=measure.head; physics_first_choice=first.head; physics_second_choice=second.head }
+code_question ::= "Which" "quantity" "is" left:physics_query_term "times" right:physics_query_term "," first:physics_query_term "or" second:physics_query_term "?" { physics_times_left=left.head; physics_right=right.head; physics_first_choice=first.head; physics_second_choice=second.head }
+code_question ::= "Which" "quantity" "is" left:physics_query_term "divided" "by" right:physics_query_term "," first:physics_query_term "or" second:physics_query_term "?" { physics_divided_left=left.head; physics_right=right.head; physics_first_choice=first.head; physics_second_choice=second.head }
+physics_query_term ::= value:physics_query_word { head=value.head }
+physics_query_word ::= /(?!(?:times|divided|by|or)\b)[A-Za-z][A-Za-z0-9_]*/
+query_logic_term ::= /[A-Za-z][A-Za-z0-9_-]*/
+query_action ::= "returns" | "takes"
+refactor_action ::= /[Pp]arallelize/
+openmp ::= /[Oo]pen[Mm][Pp]/
+punctuation_opt ::= "?" | "." | ε
+query_type ::= /[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*/

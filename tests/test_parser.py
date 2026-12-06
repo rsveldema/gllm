@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -112,15 +113,85 @@ class GrammarParserTests(unittest.TestCase):
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
         curriculum = ROOT / "curriculum"
         paths = sorted((curriculum / "algos").glob("*.cpp"))
-        paths.extend(curriculum / "grammar" / name for name in (
-            "simple.cpp", "simple10.cpp", "simple11.cpp",
-        ))
+        paths.extend(sorted(curriculum.rglob("simple*.cpp")))
 
         for path in paths:
             with self.subTest(path=path.name):
                 parser.parse(path.read_text(encoding="utf-8")).to_annotated_tree(
                     resolve_ambiguity=True
                 )
+
+    def test_math_curriculum_parses_with_operator_precedence(self) -> None:
+        parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
+        for name in ("algebra.txt", "arithmetic.txt", "geometry.txt"):
+            lesson = ROOT / "curriculum" / "math" / name
+            for line in lesson.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    with self.subTest(file=name, line=line):
+                        parser.parse(line).to_annotated_tree(resolve_ambiguity=True)
+
+        relations = {
+            (edge.name, edge.source_text, edge.target_text)
+            for edge in parser.parse("When x = 4, the expression 2 * x + 1 equals 9.").to_relations()
+        }
+        self.assertIn(("operand", "+", "*"), relations)
+        self.assertIn(("rhs", "equals", "9"), relations)
+        self.assertIn(("condition", "equals", "="), relations)
+        remainder = parser.parse("The remainder when 17 is divided by 5 is 2.").to_relations()
+        self.assertIn(
+            ("operand", "remainder", "5"),
+            {(edge.name, edge.source_text, edge.target_text) for edge in remainder},
+        )
+        area = parser.parse("The area of a rectangle with width 3 and height 5 is 15.").to_relations()
+        self.assertIn(
+            ("value", "area", "15"),
+            {(edge.name, edge.source_text, edge.target_text) for edge in area},
+        )
+
+    def test_c_recovery_handles_c11_anonymous_unions(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        source = "struct Record { union { int number; float fraction; }; };"
+        tree = parser.parse_cpp_excerpt(source, language="c")
+        self.assertEqual(tree.data, "translation_unit")
+        self.assertFalse(list(tree.find_data("cpp_error")))
+        self.assertFalse(list(tree.find_data("cpp_missing")))
+
+    def test_cpp_excerpt_recovers_after_a_malformed_function(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        source = (
+            "// café\n/** You have an answer. */\n"
+            "constexpr int size() noexcept\n// missing opening brace{\nreturn 1;\n}\n"
+            "int after() { return 2; }\n"
+        )
+        with self.assertRaises(ParseError):
+            parser.parse(source)
+        tree = parser.parse_cpp_excerpt(source)
+        self.assertTrue(list(tree.find_data("cpp_error")))
+        edges = [edge for node in tree.iter_subtrees() for edge in getattr(node.meta, "relations", ())]
+        self.assertTrue(any(edge.name == "has_body" and edge.source_text == "after" for edge in edges))
+        answer = next(edge.target for edge in edges if edge.name == "patient" and edge.target_text == "answer")
+        self.assertEqual(answer.start_pos, source.index("answer"))
+
+    def test_split_llvm_sources_recover_as_bounded_cpp_graphs(self) -> None:
+        config = json.loads((ROOT / "configs" / "train-config.json").read_text(encoding="utf-8"))
+        paths = [
+            ROOT / path for path in config["cpp_excerpt_files"]
+            if path.startswith("curriculum/large/llvm/")
+        ]
+        self.assertEqual(len(paths), 56)
+        self.assertFalse((ROOT / "curriculum" / "large" / "llvm.cpp").exists())
+
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        for path in paths:
+            with self.subTest(path=path.name):
+                tree = parser.parse_cpp_excerpt(path.read_text(encoding="utf-8"))
+                pending = [tree]
+                node_count = 0
+                while pending:
+                    node = pending.pop()
+                    node_count += 1
+                    pending.extend(getattr(node, "children", ()))
+                self.assertLess(node_count, 60_000)
 
     def test_cpp_block_comments_parse_english_and_preserve_unmatched_prose(self) -> None:
         grammars = ROOT / "grammars"
@@ -171,6 +242,56 @@ class GrammarParserTests(unittest.TestCase):
             relations,
         )
         self.assertIn(("returns_type", "main", "int"), relations)
+
+    def test_cpp_subset_parses_preprocessor_curriculum_macros(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        source = (ROOT / "curriculum" / "syntax" / "preprocessor.cpp").read_text(encoding="utf-8")
+        tree = parser.parse(source).to_annotated_tree(resolve_ambiguity=True)
+        macros = {
+            str(node.children[0].children[0])
+            for node in tree.find_data("macro_expansion")
+        }
+        self.assertTrue({"DEFINE_INT_TYPES", "STATIC_ASSERT", "ENUM_CLASS_OPERATORS"} <= macros)
+
+    def test_cpp_comments_link_to_documented_and_visible_declarations(self) -> None:
+        parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
+        source = (
+            "int shared_value = 1;\n"
+            "int lookup(int key);\n"
+            "int lookup(bool key);\n"
+            "void earlier() { int only_here; }\n"
+            "/** The value uses shared_value, lookup, and only_here. */\n"
+            "int read_value() { return shared_value; }\n"
+            "void work() {\n"
+            "    /* The global shared_value is ready. */\n\n"
+            "    int shared_value = 2;\n"
+            "    /* The local shared_value is ready. */\n\n"
+            "    int other;\n"
+            "}\n"
+        )
+        edges = parser.parse(source).to_relations(resolve_ambiguity=True)
+        mentions = [edge for edge in edges if edge.name == "mentions_symbol"]
+        self.assertEqual(
+            {(edge.source.start_pos, edge.target.start_pos) for edge in mentions},
+            {
+                (source.index("shared_value, lookup"), source.index("shared_value = 1")),
+                (source.index("shared_value is ready"), source.index("shared_value = 1")),
+                (source.rindex("shared_value is ready"), source.index("shared_value = 2")),
+            },
+        )
+        for edge in mentions:
+            self.assertTrue(any(
+                reverse.name == "mentioned_in"
+                and reverse.source is edge.target and reverse.target is edge.source
+                for reverse in edges
+            ))
+        documents = [edge for edge in edges if edge.name == "documents"]
+        self.assertEqual([edge.target_text for edge in documents], ["read_value"])
+        self.assertTrue(any(
+            edge.name == "documented_by"
+            and edge.source is documents[0].target and edge.target is documents[0].source
+            for edge in edges
+        ))
 
 
 if __name__ == "__main__":

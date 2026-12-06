@@ -1,0 +1,95 @@
+logic_sample ::= "If" first:logic_classification "and" second:logic_classification "," "then" conclusion:logic_classification "." { edge(logic_transitive, first, conclusion); edge(logic_transitive, second, conclusion); edge(logic_same_term, first.category, second.subject); edge(logic_same_term, first.subject, conclusion.subject); edge(logic_same_term, second.category, conclusion.category) }
+logic_sample ::= "If" rule:logic_universal "and" member:logic_classification "," "then" conclusion:logic_classification "." { edge(logic_instantiation, rule, conclusion); edge(logic_instantiation, member, conclusion); edge(logic_same_term, rule.subject, member.category); edge(logic_same_term, member.subject, conclusion.subject); edge(logic_same_term, rule.category, conclusion.category) }
+logic_sample ::= "If" first:logic_universal "and" second:logic_universal "," "then" conclusion:logic_universal "." { edge(logic_universal_chain, first, conclusion); edge(logic_universal_chain, second, conclusion); edge(logic_same_term, first.category, second.subject); edge(logic_same_term, first.subject, conclusion.subject); edge(logic_same_term, second.category, conclusion.category) }
+
+logic_sample ::= "By" "commutativity" "," "if" premise:logic_addition "," "then" conclusion:logic_addition "." { edge(logic_commutative, premise, conclusion); edge(logic_same_term, premise.left, conclusion.right); edge(logic_same_term, premise.right, conclusion.left); edge(logic_same_term, premise.result, conclusion.result) }
+logic_sample ::= "By" "commutativity" "," "if" premise:logic_multiplication "," "then" conclusion:logic_multiplication "." { edge(logic_commutative, premise, conclusion); edge(logic_same_term, premise.left, conclusion.right); edge(logic_same_term, premise.right, conclusion.left); edge(logic_same_term, premise.result, conclusion.result) }
+
+logic_classification ::= logic_article_opt subject:logic_term relation:logic_is logic_article category:logic_term { subject=subject.head; category=category.head; edge(logic_subject, relation.head, subject.head); edge(logic_category, relation.head, category.head) }
+logic_universal ::= quantifier:logic_all subject:logic_term "are" category:logic_term { subject=subject.head; category=category.head; edge(logic_quantifies, quantifier.head, subject.head); edge(logic_category, quantifier.head, category.head) }
+logic_is ::= "is"
+logic_all ::= "all"
+logic_article ::= "a" | "an"
+logic_article_opt ::= logic_article | ε
+logic_term ::= /(?!(?:a|an|all|and|are|is|then)\b)[A-Za-z][A-Za-z0-9_-]*/
+
+logic_addition ::= left:logic_value operator:logic_plus right:logic_value "=" result:logic_value { left=left.head; right=right.head; result=result.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head); edge(logic_result, operator.head, result.head) }
+logic_multiplication ::= left:logic_value operator:logic_times right:logic_value "=" result:logic_value { left=left.head; right=right.head; result=result.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head); edge(logic_result, operator.head, result.head) }
+logic_plus ::= "+"
+logic_times ::= "*"
+logic_value ::= /[A-Za-z][A-Za-z0-9_]*|[0-9]+/
+
+logic_sample ::= "For" "all" variable:logic_term "," "it" denial:logic_cannot "be" "true" "that" conflict:logic_contradiction "." { edge(logic_noncontradiction, denial.head, conflict); edge(logic_quantifies, variable.head, conflict); edge(logic_same_term, variable.head, conflict.affirmed); edge(logic_same_term, variable.head, conflict.denied) }
+logic_sample ::= "It" denial:logic_cannot "be" "true" "that" conflict:logic_contradiction "." { edge(logic_noncontradiction, denial.head, conflict) }
+logic_contradiction ::= positive:logic_proposition conjunction:logic_and negative:logic_negated_proposition { affirmed=positive.head; denied=negative.head; edge(operand, conjunction.head, positive); edge(operand, conjunction.head, negative); edge(logic_same_proposition, positive.head, negative.head) }
+logic_proposition ::= name:logic_term "holds" { head=name.head }
+logic_proposition ::= "the" subject:logic_term "is" property:logic_term { head=property.head; edge(logic_subject, property.head, subject.head) }
+logic_sample ::= left:logic_proposition operator:logic_and right:logic_proposition "." { edge(logic_conjunction, operator.head, left.head); edge(logic_conjunction, operator.head, right.head) }
+logic_sample ::= left:logic_proposition operator:logic_or right:logic_proposition "." { edge(logic_disjunction, operator.head, left.head); edge(logic_disjunction, operator.head, right.head) }
+logic_sample ::= left:logic_proposition operator:logic_xor right:logic_proposition "." { edge(logic_xor, operator.head, left.head); edge(logic_xor, operator.head, right.head) }
+logic_sample ::= marker:logic_either left:logic_proposition operator:logic_or right:logic_proposition "," "but" "not" "both" "." { edge(logic_xor, marker.head, left.head); edge(logic_xor, marker.head, right.head) }
+logic_negated_proposition ::= negation:logic_not assertion:logic_proposition { head=assertion.head; edge(logic_negates, negation.head, assertion) }
+logic_negated_proposition ::= "the" subject:logic_term "is" negation:logic_not property:logic_term { head=property.head; edge(logic_subject, property.head, subject.head); edge(logic_negates, negation.head, property.head) }
+logic_cannot ::= "cannot"
+logic_and ::= "and"
+logic_xor ::= "xor" | "XOR"
+logic_not ::= "not"
+
+logic_sample ::= "For" "all" variable:logic_term "," alternatives:logic_excluded_middle "." { edge(logic_quantifies, variable.head, alternatives); edge(logic_same_term, variable.head, alternatives.affirmed); edge(logic_same_term, variable.head, alternatives.denied) }
+logic_sample ::= logic_excluded_middle "."
+logic_excluded_middle ::= marker:logic_either positive:logic_proposition conjunction:logic_or negative:logic_negated_proposition { affirmed=positive.head; denied=negative.head; edge(logic_excluded_middle, marker.head, conjunction.head); edge(operand, conjunction.head, positive); edge(operand, conjunction.head, negative); edge(logic_same_proposition, positive.head, negative.head) }
+logic_either ::= "either" | "Either"
+logic_or ::= "or"
+
+logic_sample ::= quantifier:logic_for_all variable:logic_term ":" application:logic_application "." { edge(logic_quantifies, quantifier.head, variable.head); edge(logic_quantifier_scope, quantifier.head, application); edge(logic_same_term, variable.head, application.argument) }
+logic_sample ::= quantifier:logic_for_all domain:logic_term "," pronoun:logic_they predicate:logic_have_predicate "." { edge(logic_quantifies, quantifier.head, domain.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_same_term, domain.head, pronoun.head); edge(logic_predicate_argument, predicate.head, pronoun.head) }
+logic_sample ::= quantifier:logic_initial_all domain:logic_term predicate:logic_have_predicate "." { edge(logic_quantifies, quantifier.head, domain.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_predicate_argument, predicate.head, domain.head) }
+logic_for_all ::= "For" all:logic_all { head=all.head } | "for" all:logic_all { head=all.head } | "for-all"
+logic_initial_all ::= "All" | "all"
+logic_they ::= "they"
+logic_application ::= name:logic_term "(" value:logic_term ")" { argument=value.head; edge(logic_predicate_argument, name.head, value.head) }
+logic_have_predicate ::= verb:logic_have traits:logic_traits { head=verb.head; edge(logic_traits, verb.head, traits) }
+logic_have ::= "have"
+logic_traits ::= logic_trait
+logic_traits ::= first:logic_trait conjunction:logic_and rest:logic_traits { edge(operand, conjunction.head, first); edge(operand, conjunction.head, rest) }
+logic_trait ::= logic_trait_word | logic_trait_word logic_trait
+logic_trait_word ::= /(?!(?:and|or)\b)[A-Za-z][A-Za-z0-9_-]*/
+
+logic_sample ::= quantifier:logic_exists variable:logic_term ":" application:logic_application "." { edge(logic_exists, quantifier.head, variable.head); edge(logic_quantifier_scope, quantifier.head, application); edge(logic_same_term, variable.head, application.argument) }
+logic_sample ::= quantifier:logic_some domain:logic_term predicate:logic_have_predicate "." { edge(logic_exists, quantifier.head, domain.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_predicate_argument, predicate.head, domain.head) }
+logic_sample ::= quantifier:logic_there_exists logic_article domain:logic_term "that" predicate:logic_has_predicate "." { edge(logic_exists, quantifier.head, domain.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_predicate_argument, predicate.head, domain.head) }
+logic_exists ::= "exists" | "Exists"
+logic_some ::= "some" | "Some"
+logic_there_exists ::= "There" quantifier:logic_exists { head=quantifier.head }
+logic_has_predicate ::= verb:logic_has traits:logic_traits { head=verb.head; edge(logic_traits, verb.head, traits) }
+logic_has ::= "has"
+
+logic_sample ::= logic_category_inclusion "."
+logic_category_inclusion ::= quantifier:logic_initial_all specific:logic_term relation:logic_are general:logic_term { edge(logic_quantifies, quantifier.head, specific.head); edge(logic_quantifier_scope, quantifier.head, relation.head); edge(logic_subset, specific.head, general.head) }
+logic_sample ::= quantifier:logic_some first:logic_term relation:logic_are second:logic_term "." { edge(logic_exists, quantifier.head, first.head); edge(logic_quantifier_scope, quantifier.head, relation.head); edge(logic_overlap, first.head, second.head); edge(logic_overlap, second.head, first.head) }
+logic_sample ::= quantifier:logic_no first:logic_term relation:logic_are second:logic_term "." { edge(logic_quantifies, quantifier.head, first.head); edge(logic_quantifier_scope, quantifier.head, relation.head); edge(logic_disjoint, first.head, second.head); edge(logic_disjoint, second.head, first.head) }
+logic_are ::= "are"
+logic_no ::= "No" | "no"
+
+logic_sample ::= member:logic_term "belongs" "to" group:logic_group "." { edge(logic_member_of, member.head, group.head) }
+logic_sample ::= subset:logic_group "is" "included" "in" superset:logic_group "." { edge(logic_subset, subset.head, superset.head) }
+logic_sample ::= quantifier:logic_initial_all "members" "of" group:logic_group predicate:logic_have_predicate "." { edge(logic_quantifies, quantifier.head, group.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_member_predicate, predicate.head, group.head) }
+logic_sample ::= quantifier:logic_some "members" "of" group:logic_group predicate:logic_have_predicate "." { edge(logic_exists, quantifier.head, group.head); edge(logic_quantifier_scope, quantifier.head, predicate); edge(logic_member_predicate, predicate.head, group.head) }
+logic_group ::= logic_group_article "group" name:logic_term { head=name.head }
+logic_group_article ::= "The" | "the"
+
+logic_sample ::= chain:logic_implication_chain ";" "therefore" conclusion:logic_implication "." { edge(logic_chain_conclusion, chain, conclusion); edge(logic_same_proposition, chain.antecedent, conclusion.antecedent); edge(logic_same_proposition, chain.consequent, conclusion.consequent) }
+logic_sample ::= "Given" "that" fact:logic_proposition ";" chain:logic_implication_chain ";" "therefore" conclusion:logic_proposition "." { edge(logic_chain_assumption, fact, chain); edge(logic_same_proposition, fact, chain.antecedent); edge(logic_chain_conclusion, chain, conclusion); edge(logic_same_proposition, chain.consequent, conclusion) }
+logic_implication_chain ::= first:logic_implication { antecedent=first.antecedent; consequent=first.consequent }
+logic_implication_chain ::= first:logic_implication ";" rest:logic_implication_chain { antecedent=first.antecedent; consequent=rest.consequent; edge(logic_chain_step, first, rest); edge(logic_same_proposition, first.consequent, rest.antecedent) }
+logic_implication ::= logic_if antecedent:logic_proposition "then" consequent:logic_proposition { antecedent=antecedent; consequent=consequent; edge(logic_implies, antecedent, consequent) }
+logic_if ::= "If" | "if"
+logic_sample ::= logic_implication | logic_implication "."
+logic_qa_context ::= logic_implication "." | logic_implication "." logic_qa_context
+
+logic_sample ::= universal:logic_every_classification "." premise:logic_some_classification "." "Therefore" conclusion:logic_some_classification "." { edge(logic_existential_syllogism, universal, conclusion); edge(logic_existential_syllogism, premise, conclusion); edge(logic_same_term, universal.subject, premise.category); edge(logic_same_term, premise.subject, conclusion.subject); edge(logic_same_term, universal.category, conclusion.category) }
+logic_every_classification ::= quantifier:logic_every subject:logic_term relation:logic_is logic_article category:logic_term { subject=subject.head; category=category.head; edge(logic_quantifies, quantifier.head, subject.head); edge(logic_quantifier_scope, quantifier.head, relation.head); edge(logic_subset, subject.head, category.head) }
+logic_some_classification ::= quantifier:logic_some subject:logic_syllogism_term relation:logic_are category:logic_syllogism_term { subject=subject.head; category=category.head; edge(logic_exists, quantifier.head, subject.head); edge(logic_quantifier_scope, quantifier.head, relation.head); edge(logic_overlap, subject.head, category.head); edge(logic_overlap, category.head, subject.head) }
+logic_every ::= "Every"
+logic_syllogism_term ::= term:logic_term logic_plural_suffix { head=term.head }
+logic_plural_suffix ::= "’s" | "'s" | ε

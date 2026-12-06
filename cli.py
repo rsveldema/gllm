@@ -2,20 +2,76 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 from pickle import UnpicklingError
 
 import torch
+from lark import Tree
 
 from gllm import GrammarParser, ParseError, RelationalGraphPredictor, Symbol
-from train import MASK_LABEL, ParsedGraph, _parse_graph, _tensorize_graphs
+from gllm.math_qa import math_answer
+from gllm.qa import (
+    LOGIC_SUPPORTED,
+    OPENMP_ELIGIBLE,
+    PHYSICS_SUPPORTED,
+    ground_question,
+    insert_openmp_directive,
+)
+from gllm.tool_call import parse_tool_call
+from train import (
+    MASK_LABEL,
+    ParsedGraph,
+    _answer_candidates,
+    _graph_from_tree,
+    _logic_candidates,
+    _openmp_candidates,
+    _parse_graph,
+    _physics_candidates,
+    _tensorize_graphs,
+)
 
 
 MAX_SUFFIX_TOKENS = 6
 MAX_PARSE_ATTEMPTS = 96
 WORD = re.compile(r"[^\W\d_][\w'-]*")
+CPP_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*")
+
+
+@lru_cache(maxsize=1)
+def _tool_parser() -> GrammarParser:
+    return GrammarParser.from_file([Path(__file__).resolve().parent / "grammars/tool_call.bnf"])
+
+
+@lru_cache(maxsize=1)
+def _math_parser() -> GrammarParser:
+    grammar = Path(__file__).resolve().parent / "grammars/algebra.bnf"
+    return GrammarParser.from_file([grammar], start_symbol="math_question")
+
+
+@lru_cache(maxsize=1)
+def _parse_qa_context(source: str, grammars: tuple[Path, ...], start_symbol: str) -> Tree:
+    parser = GrammarParser.from_file(grammars, start_symbol=start_symbol)
+    return parser.parse(source).to_annotated_tree(resolve_ambiguity=True)
+
+
+def _clang_format(source: str) -> str:
+    try:
+        result = subprocess.run(
+            ["clang-format", "--style=LLVM", "--assume-filename=example.cpp"],
+            input=source, encoding="utf-8", capture_output=True, check=True, timeout=30,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("clang-format was not found on PATH") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.strip() or f"exit status {exc.returncode}"
+        raise ValueError(f"clang-format failed: {detail}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("clang-format timed out") from exc
+    return result.stdout
 
 
 def _matching_tokens(tokens: tuple[str, ...], expected: tuple[Symbol, ...]) -> tuple[str, ...]:
@@ -74,12 +130,20 @@ class NextWordPredictor:
                     path = Path(__file__).resolve().parent / path
                 grammar_paths.append(path)
         self.parser = GrammarParser.from_file(grammar_paths)
+        self.grammar_paths = grammar_paths
+        self.question_parser = None
+        if question_grammar := checkpoint.get("question_grammar"):
+            path = Path(question_grammar)
+            if not path.is_absolute() and not path.is_file():
+                path = Path(__file__).resolve().parent / path
+            self.question_parser = GrammarParser.from_file([path])
         self.model = RelationalGraphPredictor(
             vocab_size=len(self.vocabulary),
             hidden_dim=config["hidden_dim"],
             num_relations=len(self.relations),
             num_layers=config["layers"],
             dropout=config["dropout"],
+            qa_enabled=self.question_parser is not None,
         )
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.eval()
@@ -89,6 +153,88 @@ class NextWordPredictor:
             if label.startswith("token:")
         ))
         self.words = tuple(token for token in self.tokens if WORD.fullmatch(token))
+
+    @torch.inference_mode()
+    def answer(self, question: str, source: str | None = None) -> str:
+        question = question.strip()
+        if result := math_answer(question, _math_parser()):
+            return result
+        if question.casefold().rstrip(".?") == "call clang format to format the example":
+            question = '<tool>{"name":"clang_format","arguments":{}}</tool>'
+        if question.startswith("<tool"):
+            call = parse_tool_call(question, _tool_parser())
+            if call.name == "solve_math":
+                problem = call.arguments.get("question")
+                if call.arguments.keys() != {"question"} or not isinstance(problem, str):
+                    raise ValueError("solve_math requires one math question")
+                if result := math_answer(problem.strip(), _math_parser()):
+                    return result
+                raise ValueError("unsupported math question")
+            if source is None:
+                raise ValueError("this tool requires --context")
+            if call.name == "clang_format":
+                if call.arguments:
+                    raise ValueError("clang_format formats the context and takes no arguments")
+                return _clang_format(source)
+            if call.name != "parallelize_openmp":
+                raise ValueError(f"unknown tool: {call.name}")
+            function = call.arguments.get("function")
+            if (
+                call.arguments.keys() != {"function"} or not isinstance(function, str)
+                or not CPP_NAME.fullmatch(function)
+            ):
+                raise ValueError("parallelize_openmp requires one C++ function name")
+            question = f"Parallelize {function} using OpenMP"
+        if source is None:
+            raise ValueError("expected a supported math question or a grounded question with --context")
+        if self.question_parser is None:
+            raise ValueError("the checkpoint has no question-answering head")
+        query = self.question_parser.parse(question).to_annotated_tree(resolve_ambiguity=True)
+        is_logic = "logic_premise" in query.meta.attributes
+        is_physics = any(
+            name in query.meta.attributes
+            for name in ("physics_measure", "physics_times_left", "physics_divided_left")
+        )
+        if is_logic and LOGIC_SUPPORTED not in self.relations:
+            raise ValueError("train the checkpoint with the logic QA examples first")
+        if is_physics and PHYSICS_SUPPORTED not in self.relations:
+            raise ValueError("train the checkpoint with the physics QA examples first")
+        start = (
+            "logic_qa_context" if is_logic
+            else "physics_sample" if is_physics
+            else "translation_unit"
+        )
+        context = _parse_qa_context(source, tuple(self.grammar_paths), start)
+        tree = ground_question(query, context)
+        graph = _graph_from_tree("<question>", tree)
+        candidates = _answer_candidates(graph)
+        openmp = _openmp_candidates(graph)
+        if openmp and OPENMP_ELIGIBLE not in self.relations:
+            raise ValueError("train the checkpoint with the OpenMP QA examples first")
+        (inputs,) = _tensorize_graphs([graph], self.vocabulary, self.relations)
+        scores = self.model.answer_scores(
+            inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
+            torch.tensor(candidates),
+        )
+        eligible = (
+            _logic_candidates(graph) if is_logic
+            else _physics_candidates(graph) if is_physics
+            else openmp
+        )
+        if eligible:
+            best = max(
+                (index for index, node in enumerate(candidates) if node in eligible),
+                key=lambda index: scores[index].item(),
+            )
+        else:
+            best = scores.argmax().item()
+        selected = candidates[best]
+        if openmp:
+            offset = graph.token_positions[selected]
+            if offset is None:
+                raise ValueError("the selected loop has no source position")
+            return insert_openmp_directive(source, offset)
+        return graph.labels[selected].removeprefix("token:")
 
     @torch.inference_mode()
     def predict(self, prefix: str) -> str | None:
@@ -131,9 +277,13 @@ class NextWordPredictor:
 
 
 def main() -> None:
-    arguments = argparse.ArgumentParser(description="Predict the next word from a gllm checkpoint.")
+    arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
     arguments.add_argument("checkpoint", type=Path)
     arguments.add_argument("--grammar", type=Path, nargs="+", help="Override the grammar files in the checkpoint.")
+    arguments.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
+    arguments.add_argument(
+        "--question", help="Answer a math question, ask about --context, or run a tagged tool call."
+    )
     args = arguments.parse_args()
 
     torch.set_num_threads(1)
@@ -141,6 +291,20 @@ def main() -> None:
         predictor = NextWordPredictor(args.checkpoint, args.grammar)
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint or grammar: {exc}\n")
+    context = None
+    if args.context is not None:
+        try:
+            with args.context.open(encoding="utf-8", newline="") as context_file:
+                context = context_file.read()
+        except (OSError, ValueError) as exc:
+            arguments.exit(1, f"Could not load context {args.context}: {exc}\n")
+    if args.question is not None:
+        try:
+            answer = predictor.answer(args.question, context)
+            print(answer, end="" if answer.endswith("\n") else "\n")
+        except ValueError as exc:
+            arguments.exit(1, f"Could not answer question: {exc}\n")
+        return
 
     interactive = sys.stdin.isatty()
     if interactive:
@@ -149,18 +313,31 @@ def main() -> None:
         except ImportError:
             pass
 
+    prompt = "Question> " if context is not None else "Sentence prefix or math question> "
     while True:
         try:
-            prefix = input("Sentence prefix> " if interactive else "").strip()
+            prefix = input(prompt if interactive else "").strip()
         except (EOFError, KeyboardInterrupt):
             if interactive:
                 print()
             return
         if prefix == "/quit":
             return
-        if prefix:
-            prediction = predictor.predict(prefix)
-            print(prediction if prediction is not None else "No grammatical next word found.")
+        if not prefix:
+            continue
+        try:
+            if context is not None or prefix.startswith("<tool"):
+                answer = predictor.answer(prefix, context)
+            else:
+                answer = math_answer(prefix, _math_parser())
+            if answer is not None:
+                print(answer, end="" if answer.endswith("\n") else "\n")
+                continue
+        except ValueError as exc:
+            print(f"Could not answer question: {exc}", file=sys.stderr)
+            continue
+        prediction = predictor.predict(prefix)
+        print(prediction if prediction is not None else "No grammatical next word found.")
 
 
 if __name__ == "__main__":

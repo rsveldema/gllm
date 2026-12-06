@@ -24,7 +24,7 @@ from multiprocessing import get_context
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
-from typing import Any, TextIO
+from typing import Any, TextIO, TypeVar
 
 import torch
 from lark import Token, Tree
@@ -32,6 +32,13 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from gllm import GrammarParser, ParseError, RelationalGraphPredictor
+from gllm.qa import (
+    ANSWER_CANDIDATE,
+    LOGIC_SUPPORTED,
+    OPENMP_ELIGIBLE,
+    PHYSICS_SUPPORTED,
+    question_tree,
+)
 
 
 MASK_LABEL = "<MASK>"
@@ -46,6 +53,8 @@ METRIC_COLUMNS = (
     "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
     "train_perplexity", "validation_perplexity", "validation_accuracy", "learning_rate",
 )
+QA_METRIC_COLUMNS = ("qa_train_loss", "qa_validation_loss", "qa_validation_accuracy")
+Sample = TypeVar("Sample")
 PERIODIC_CHECKPOINT_NAME = re.compile(r"checkpoint-[0-9]{8}T[0-9]{12}Z\.pt")
 
 
@@ -87,6 +96,95 @@ class ParsedGraph:
 
 
 @dataclass(frozen=True)
+class QuestionSample:
+    graph: ParsedGraph
+    target: int
+
+
+def _answer_candidates(graph: ParsedGraph) -> list[int]:
+    return [target for name, _, target, _ in graph.edges if name == ANSWER_CANDIDATE]
+
+
+def _openmp_candidates(graph: ParsedGraph) -> set[int]:
+    return {target for name, _, target, _ in graph.edges if name == OPENMP_ELIGIBLE}
+
+
+def _logic_candidates(graph: ParsedGraph) -> set[int]:
+    return {target for name, _, target, _ in graph.edges if name == LOGIC_SUPPORTED}
+
+
+def _physics_candidates(graph: ParsedGraph) -> set[int]:
+    return {target for name, _, target, _ in graph.edges if name == PHYSICS_SUPPORTED}
+
+
+def _question_groups(
+    paths: list[Path], grammars: tuple[Path, ...], question_parser: GrammarParser,
+) -> list[list[QuestionSample]]:
+    groups: dict[tuple[str, str], list[QuestionSample]] = {}
+    contexts: dict[tuple[str, str], Tree] = {}
+    parsers: dict[str, GrammarParser] = {}
+    for path in paths:
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            source = f"{path}:{line_number}"
+            try:
+                record = json.loads(line)
+                context = record["context"].strip()
+                domain = record.get("domain", "code")
+                questions = record["questions"]
+                if not context or not isinstance(questions, list) or not questions:
+                    raise ValueError("expected a context and a nonempty questions list")
+                if domain not in ("code", "logic", "physics"):
+                    raise ValueError("QA domain must be code, logic, or physics")
+                key = (domain, context)
+                if domain not in parsers:
+                    start = {
+                        "code": "translation_unit",
+                        "logic": "logic_qa_context",
+                        "physics": "physics_sample",
+                    }[domain]
+                    parsers[domain] = GrammarParser.from_file(grammars, start_symbol=start)
+                if key not in contexts:
+                    contexts[key] = parsers[domain].parse(context).to_annotated_tree(
+                        resolve_ambiguity=True
+                    )
+                for item in questions:
+                    question, answer = item["question"], item["answer"]
+                    if not isinstance(question, str):
+                        raise ValueError("question must be a string")
+                    tree = question_tree(question, contexts[key], question_parser)
+                    graph = _graph_from_tree(source, tree)
+                    candidates = _answer_candidates(graph)
+                    if eligible := _openmp_candidates(graph):
+                        if type(answer) is not int or not 1 <= answer <= len(candidates):
+                            raise ValueError("the OpenMP answer must be a one-based loop number")
+                        target = answer - 1
+                        if candidates[target] not in eligible:
+                            raise ValueError("the labeled loop is outside the supported OpenMP pattern")
+                    else:
+                        targets = [
+                            index for index, node in enumerate(candidates)
+                            if graph.labels[node] == f"token:{answer}"
+                        ]
+                        if not isinstance(answer, str) or len(targets) != 1:
+                            raise ValueError("expected a unique answer name")
+                        (target,) = targets
+                        if domain == "logic" and candidates[target] not in _logic_candidates(graph):
+                            raise ValueError("the labeled answer does not follow from the premises")
+                        if domain == "physics" and candidates[target] not in _physics_candidates(graph):
+                            raise ValueError("the labeled answer does not match the physics context")
+                    if len(candidates) < 2:
+                        raise ValueError("training requires at least two candidates")
+                    groups.setdefault(key, []).append(QuestionSample(graph, target))
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{source}: {exc}") from exc
+    if len(groups) < 2:
+        raise ValueError("QA needs at least two distinct contexts for training and validation")
+    return list(groups.values())
+
+
+@dataclass(frozen=True)
 class InputFile:
     path: Path
     content_hash: str
@@ -110,12 +208,21 @@ def _node_label(node: Tree | Token) -> str:
     return f"rule:{node.data}"
 
 
-def _parse_graph(source_name: str, text: str, parser: GrammarParser) -> ParsedGraph:
+def _parse_graph(
+    source_name: str, text: str, parser: GrammarParser, *, recover_cpp: bool = False,
+) -> ParsedGraph:
     try:
-        tree = parser.parse(text).to_annotated_tree(resolve_ambiguity=True)
+        if recover_cpp:
+            language = "c" if Path(source_name).suffix.lower() == ".c" else "cpp"
+            tree = parser.parse_cpp_excerpt(text, language=language)
+        else:
+            tree = parser.parse(text).to_annotated_tree(resolve_ambiguity=True)
     except ParseError as exc:
         raise ValueError(f"cannot parse {source_name}: {exc}") from exc
+    return _graph_from_tree(source_name, tree)
 
+
+def _graph_from_tree(source_name: str, tree: Tree) -> ParsedGraph:
     labels: list[str] = []
     token_positions: list[int | None] = []
     parent_rules: list[str] = []
@@ -267,61 +374,99 @@ def _input_files(
     return sources
 
 
-def _parse_cache_fingerprint(grammars: tuple[Path, ...]) -> str:
-    digest = hashlib.sha256(b"gllm-parse-cache-v1")
-    digest.update(version("lark").encode())
-    paths = [*grammars, Path(inspect.getfile(GrammarParser))]
+def _parse_cache_fingerprints(grammars: tuple[Path, ...]) -> tuple[str, str]:
+    grammar_hashes = [hashlib.sha256(path.read_bytes()).digest() for path in grammars]
+    sibling_hash = b""
     if len(grammars) == 1:
         # Standalone C/C++ parsing can also use its sibling English grammar.
         english = grammars[0].with_name("simple_english.bnf")
         if english != grammars[0] and english.is_file():
-            paths.append(english)
-    for path in paths:
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
-    for item in (ParsedGraph, _node_label, _parse_graph):
+            sibling_hash = hashlib.sha256(english.read_bytes()).digest()
+    grammar_checksum = hashlib.sha256(b"".join(grammar_hashes) + sibling_hash).hexdigest()
+
+    # Retain the previous entry fingerprint so valid caches can be moved into
+    # the checksum directory without reparsing.
+    digest = hashlib.sha256(b"gllm-parse-cache-v1")
+    digest.update(version("lark").encode())
+    digest.update(b"".join(grammar_hashes))
+    digest.update(hashlib.sha256(Path(inspect.getfile(GrammarParser)).read_bytes()).digest())
+    digest.update(sibling_hash)
+    for item in (ParsedGraph, _node_label, _parse_graph, _graph_from_tree):
         digest.update(inspect.getsource(item).encode())
-    return digest.hexdigest()
+    return grammar_checksum, digest.hexdigest()
+
+
+CACHE_ENTRY_NAME = re.compile(r"[0-9a-f]{64}\.json\.gz")
+
+
+def _migrate_cache_entries(source: Path, destination: Path, fingerprint: str) -> None:
+    key_prefix = b'{"key":"' + fingerprint.encode("ascii")
+    for entry in source.glob("*.json.gz"):
+        if not CACHE_ENTRY_NAME.fullmatch(entry.name) or not entry.is_file():
+            continue
+        try:
+            with gzip.open(entry, "rb") as stream:
+                matches = stream.read(len(key_prefix)) == key_prefix
+        except (OSError, EOFError, zlib.error):
+            matches = False
+        target = destination / entry.name
+        if matches and not target.exists():
+            try:
+                entry.replace(target)
+            except FileNotFoundError:
+                continue
+        else:
+            entry.unlink(missing_ok=True)
+
+
+def _remove_cache_generation(directory: Path) -> None:
+    try:
+        shutil.rmtree(directory)
+    except FileNotFoundError:
+        return
+    print(f"Removed stale parse cache: {directory}", file=sys.stderr, flush=True)
 
 
 def _prepare_parse_cache(
-    root: Path, grammars: tuple[Path, ...], fingerprint: str,
+    root: Path, grammars: tuple[Path, ...], grammar_checksum: str, fingerprint: str,
 ) -> Path | None:
     grammar_paths = json.dumps([str(path.resolve()) for path in grammars])
-    namespace = root / hashlib.sha256(grammar_paths.encode()).hexdigest()
-    current = namespace / fingerprint
+    selection = hashlib.sha256(grammar_paths.encode()).hexdigest()
+    current = root / grammar_checksum
     try:
         current.mkdir(parents=True, exist_ok=True)
-        for generation in namespace.iterdir():
-            if (
-                generation != current
-                and re.fullmatch(r"[0-9a-f]{64}", generation.name)
-                and generation.is_dir()
-                and not generation.is_symlink()
-            ):
-                try:
-                    shutil.rmtree(generation)
-                except FileNotFoundError:
-                    continue
-                print(f"Removed stale parse cache: {generation}", file=sys.stderr, flush=True)
-
-        # Older runs stored entries directly under the cache root. Reuse an
-        # entry with the current fingerprint and remove entries from old rules.
-        key_prefix = b'{"key":"' + fingerprint.encode("ascii")
-        for entry in root.glob("*.json.gz"):
-            if not re.fullmatch(r"[0-9a-f]{64}\.json\.gz", entry.name) or not entry.is_file():
-                continue
+        fingerprint_path = current / ".parse-fingerprint"
+        try:
+            previous_fingerprint = fingerprint_path.read_text(encoding="ascii")
+        except FileNotFoundError:
+            previous_fingerprint = None
+        if previous_fingerprint != fingerprint:
+            for entry in current.glob("*.json.gz"):
+                if CACHE_ENTRY_NAME.fullmatch(entry.name):
+                    entry.unlink(missing_ok=True)
+            with NamedTemporaryFile(mode="w", dir=current, encoding="ascii", delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(fingerprint)
             try:
-                with gzip.open(entry, "rb") as stream:
-                    matches = stream.read(len(key_prefix)) == key_prefix
-            except (OSError, EOFError, zlib.error):
-                matches = False
-            if matches and not (current / entry.name).exists():
-                try:
-                    entry.replace(current / entry.name)
-                except FileNotFoundError:
-                    continue
-            else:
-                entry.unlink(missing_ok=True)
+                temporary.replace(fingerprint_path)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+        # Migrate caches written before content checksums became top-level
+        # directories, where the path selection was an extra directory layer.
+        legacy = root / selection
+        legacy_generation = legacy / fingerprint
+        if (
+            legacy != current
+            and not legacy.is_symlink()
+            and not legacy_generation.is_symlink()
+            and legacy_generation.is_dir()
+        ):
+            _migrate_cache_entries(legacy_generation, current, fingerprint)
+        for generation in root.iterdir():
+            if generation != current and not generation.is_symlink() and generation.is_dir():
+                _remove_cache_generation(generation)
+        _migrate_cache_entries(root, current, fingerprint)
     except OSError as exc:
         print(f"Could not prepare parse cache {root}: {exc}", file=sys.stderr)
         return None
@@ -383,19 +528,20 @@ def _parser_for_grammars(grammars: tuple[Path, ...]) -> GrammarParser:
 
 
 def _parse_document(
-    document: tuple[str, str], *, grammars: tuple[Path, ...],
+    document: tuple[str, str], *, grammars: tuple[Path, ...], cpp_excerpts: frozenset[str],
 ) -> ParsedGraph | ValueError:
     parser = _parser_for_grammars(grammars)
     try:
-        return _parse_graph(*document, parser)
+        return _parse_graph(*document, parser, recover_cpp=document[0] in cpp_excerpts)
     except ValueError as exc:
         return exc
 
 
 def _parse_results(
     documents: list[tuple[str, str]], grammars: tuple[Path, ...], workers: int,
+    cpp_excerpts: frozenset[str],
 ) -> Iterator[ParsedGraph | ValueError]:
-    parse = partial(_parse_document, grammars=grammars)
+    parse = partial(_parse_document, grammars=grammars, cpp_excerpts=cpp_excerpts)
     if workers <= 1:
         yield from map(parse, documents)
         return
@@ -410,10 +556,10 @@ def _parse_results(
 
 
 def _split_graphs(
-    graphs: list[ParsedGraph],
+    graphs: list[Sample],
     validation_fraction: float,
     seed: int,
-) -> tuple[list[ParsedGraph], list[ParsedGraph]]:
+) -> tuple[list[Sample], list[Sample]]:
     indices = list(range(len(graphs)))
     random.Random(seed).shuffle(indices)
     validation_count = max(1, round(len(indices) * validation_fraction))
@@ -483,6 +629,29 @@ def _move_graph(
         {key: value.to(device) for key, value in graph.edge_index_by_relation.items()},
         {key: value.to(device) for key, value in graph.edge_weight_by_relation.items()},
     )
+
+
+def _qa_epoch(
+    model: RelationalGraphPredictor,
+    samples: list[tuple[TensorGraph, Tensor, Tensor]],
+    device: torch.device,
+    optimizer: torch.optim.Optimizer | None = None,
+) -> tuple[float, float]:
+    loss_sum = 0.0
+    correct = 0
+    with torch.set_grad_enabled(optimizer is not None):
+        for graph, candidates, target in samples:
+            target = target.to(device)
+            scores = model.answer_scores(*_move_graph(graph, device), candidates.to(device))
+            loss = F.cross_entropy(scores, target)
+            if optimizer is not None:
+                optimizer.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                optimizer.step()
+            loss_sum += loss.item()
+            correct += int(scores.argmax() == target)
+    return loss_sum / len(samples), correct / len(samples)
 
 
 def _evaluate(
@@ -634,12 +803,38 @@ def _arguments() -> argparse.Namespace:
     ):
         parser.error(f"{config_path}: excluded_dirs must be a list of directory paths")
     args.excluded_dirs = tuple((project_dir / path).resolve() for path in excluded_dirs)
+    cpp_excerpts = config.get("cpp_excerpt_files", [])
+    if not isinstance(cpp_excerpts, list) or any(
+        not isinstance(path, str) or not path.strip() for path in cpp_excerpts
+    ):
+        parser.error(f"{config_path}: cpp_excerpt_files must be a list of C or C++ source paths")
+    args.cpp_excerpt_files = frozenset(str((project_dir / path).resolve()) for path in cpp_excerpts)
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
         not isinstance(path, str) or not path.strip() for path in data
     ):
         parser.error(f"{config_path}: data must be a non-empty list of file or directory paths")
     args.data = [project_dir / path for path in data]
+    qa_data = config.get("qa_data", [])
+    if not isinstance(qa_data, list) or any(
+        not isinstance(path, str) or not path.strip() for path in qa_data
+    ):
+        parser.error(f"{config_path}: qa_data must be a list of JSONL file or directory paths")
+    args.qa_data = []
+    for path in qa_data:
+        source = project_dir / path
+        if source.is_dir():
+            files = sorted(file for file in source.rglob("*.jsonl") if file.is_file())
+            if not files:
+                parser.error(f"{config_path}: no QA JSONL files found in {source}")
+            args.qa_data.extend(files)
+        else:
+            args.qa_data.append(source)
+    args.qa_data = list(dict.fromkeys(path.resolve() for path in args.qa_data))
+    question_grammar = config.get("question_grammar", "grammars/code_question.bnf")
+    if not isinstance(question_grammar, str) or not question_grammar.strip():
+        parser.error(f"{config_path}: question_grammar must be a grammar file path")
+    args.question_grammar = project_dir / question_grammar
     extensions = config.get("data_extensions", [])
     if not isinstance(extensions, list) or any(
         not isinstance(suffix, str) or len(suffix) < 2 or not suffix.startswith(".")
@@ -688,14 +883,26 @@ def main() -> None:
     )
     with log_context as omitted_log:
         print("Reading training inputs...", file=sys.stderr, flush=True)
+        grammars = tuple(args.grammar)
+        grammar_checksum, fingerprint = _parse_cache_fingerprints(grammars)
+        cache_dir = _prepare_parse_cache(
+            args.output.parent / "parse-cache", grammars, grammar_checksum, fingerprint,
+        )
+        if cache_dir is not None:
+            print(f"Using parse cache: {cache_dir}", file=sys.stderr, flush=True)
         sources = _input_files(
             args.data, args.skip_unparseable, omitted_log,
             excluded_dirs=args.excluded_dirs, extensions=args.data_extensions,
         )
         total_documents = sum(len(source.documents) for source in sources)
-        grammars = tuple(args.grammar)
-        fingerprint = _parse_cache_fingerprint(grammars)
-        cache_dir = _prepare_parse_cache(args.output.parent / "parse-cache", grammars, fingerprint)
+        cpp_excerpts = args.cpp_excerpt_files.intersection(str(source.path) for source in sources)
+        recovery_key = ""
+        if cpp_excerpts:
+            recovery_source = Path(inspect.getfile(GrammarParser)).with_name("cpp_recovery.py")
+            recovery_digest = hashlib.sha256(recovery_source.read_bytes())
+            for package in ("tree-sitter", "tree-sitter-c", "tree-sitter-cpp"):
+                recovery_digest.update(version(package).encode())
+            recovery_key = recovery_digest.hexdigest()
         cache_entries = {}
         documents = []
         reused_count = 0
@@ -703,6 +910,8 @@ def main() -> None:
             file_id = hashlib.sha256(str(source.path).encode("utf-8", "surrogatepass")).hexdigest()
             cache_path = cache_dir / f"{file_id}.json.gz" if cache_dir is not None else None
             key = fingerprint + source.content_hash
+            if str(source.path) in cpp_excerpts:
+                key += recovery_key
             cached = _load_parse_cache(cache_path, key, source) if cache_path is not None else None
             cache_entries[source.path] = (cache_path, key, cached)
             if cached is None:
@@ -724,7 +933,7 @@ def main() -> None:
         parse_started = monotonic()
         next_update = parse_started
         index = 0
-        with closing(_parse_results(documents, grammars, workers)) as results:
+        with closing(_parse_results(documents, grammars, workers, cpp_excerpts)) as results:
             for source in sources:
                 cache_path, key, cached = cache_entries[source.path]
                 file_results: list[ParsedGraph | ValueError] = []
@@ -777,6 +986,22 @@ def main() -> None:
                 f"  ... {skipped_count - len(skipped_examples)} additional documents omitted",
                 file=sys.stderr,
             )
+    train_questions = []
+    validation_questions = []
+    if args.qa_data:
+        print("Parsing QA questions and contexts...", file=sys.stderr, flush=True)
+        groups = _question_groups(
+            args.qa_data,
+            grammars,
+            GrammarParser.from_file([args.question_grammar]),
+        )
+        train_groups, validation_groups = _split_graphs(groups, args.validation_fraction, args.seed)
+        train_questions = [sample for group in train_groups for sample in group]
+        validation_questions = [sample for group in validation_groups for sample in group]
+        print(
+            f"QA: {len(train_questions)} training questions across {len(train_groups)} contexts, "
+            f"{len(validation_questions)} validation questions across {len(validation_groups)} contexts"
+        )
     if args.check_data:
         print(len(parsed_graphs))
         return
@@ -791,11 +1016,13 @@ def main() -> None:
         args.seed,
     )
 
-    labels = sorted({label for graph in train_graphs for label in graph.labels})
+    qa_train_graphs = [sample.graph for sample in train_questions]
+    qa_validation_graphs = [sample.graph for sample in validation_questions]
+    labels = sorted({label for graph in train_graphs + qa_train_graphs for label in graph.labels})
     label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
     relation_names = {
         name
-        for graph in parsed_graphs
+        for graph in parsed_graphs + qa_train_graphs + qa_validation_graphs
         for name, _, _, _ in graph.edges
     }
     relation_names.update(STRUCTURAL_RELATIONS)
@@ -806,12 +1033,24 @@ def main() -> None:
     train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
     validation_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
 
+    def tensor_questions(samples: list[QuestionSample]) -> list[tuple[TensorGraph, Tensor, Tensor]]:
+        tensors = _tensorize_graphs(
+            [sample.graph for sample in samples], label_to_id, relation_to_id,
+        )
+        return [
+            (tensor, torch.tensor(_answer_candidates(sample.graph)), torch.tensor(sample.target))
+            for tensor, sample in zip(tensors, samples)
+        ]
+
+    qa_train_tensors = tensor_questions(train_questions)
+    qa_validation_tensors = tensor_questions(validation_questions)
     model = RelationalGraphPredictor(
         vocab_size=len(label_to_id),
         hidden_dim=args.hidden_dim,
         num_relations=len(relation_to_id),
         num_layers=args.layers,
         dropout=args.dropout,
+        qa_enabled=bool(train_questions),
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -823,6 +1062,7 @@ def main() -> None:
     mask_id = label_to_id[MASK_LABEL]
     rng = random.Random(args.seed)
     best_validation_loss = float("inf")
+    best_selection_loss = float("inf")
     best_epoch = 0
     stale_epochs = 0
     best_diagnostics: dict[str, Any] | None = None
@@ -833,8 +1073,9 @@ def main() -> None:
     )
     metrics_path = args.output.with_suffix(".metrics.csv")
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    metric_columns = METRIC_COLUMNS + (QA_METRIC_COLUMNS if train_questions else ())
     with metrics_path.open("w", encoding="utf-8", newline="") as metrics_file:
-        csv.writer(metrics_file).writerow(METRIC_COLUMNS)
+        csv.writer(metrics_file).writerow(metric_columns)
     print(f"training metrics: {metrics_path}", flush=True)
 
     checkpoint_metadata = {
@@ -858,6 +1099,8 @@ def main() -> None:
             "seed": args.seed,
         },
     }
+    if train_questions:
+        checkpoint_metadata["question_grammar"] = str(args.question_grammar)
 
     def checkpoint_payload(epoch: int, step: int, validation_loss: float | None) -> dict[str, Any]:
         return {
@@ -906,6 +1149,10 @@ def main() -> None:
             train_target_count += count
             save_if_due(epoch, step)
 
+        qa_metrics = ()
+        if qa_train_tensors:
+            rng.shuffle(qa_train_tensors)
+            qa_train_loss, _ = _qa_epoch(model, qa_train_tensors, device, optimizer)
         train_loss = train_loss_sum / train_target_count
         validation_loss, validation_accuracy, diagnostics = _evaluate(
             model,
@@ -915,6 +1162,12 @@ def main() -> None:
             args.mask_ratio,
             args.seed + 1,
         )
+        selection_loss = validation_loss
+        if qa_validation_tensors:
+            qa_validation_loss, qa_accuracy = _qa_epoch(model, qa_validation_tensors, device)
+            qa_metrics = (qa_train_loss, qa_validation_loss, qa_accuracy)
+            diagnostics["qa"] = dict(zip(QA_METRIC_COLUMNS, qa_metrics))
+            selection_loss += qa_validation_loss
         finished = monotonic()
         save_if_due(epoch, step, validation_loss)
         train_perplexity = _perplexity(train_loss)
@@ -923,15 +1176,16 @@ def main() -> None:
             csv.writer(metrics_file).writerow((
                 epoch, finished - training_started, finished - epoch_started,
                 train_loss, validation_loss, train_perplexity, validation_perplexity,
-                validation_accuracy, learning_rate,
+                validation_accuracy, learning_rate, *qa_metrics,
             ))
-        scheduler.step(validation_loss)
+        scheduler.step(selection_loss)
         improved = (
             best_epoch == 0
-            or validation_loss < best_validation_loss * (1.0 - args.min_improvement)
+            or selection_loss < best_selection_loss * (1.0 - args.min_improvement)
         )
         if improved:
             best_validation_loss = validation_loss
+            best_selection_loss = selection_loss
             best_epoch = epoch
             stale_epochs = 0
             best_diagnostics = diagnostics
@@ -939,17 +1193,43 @@ def main() -> None:
         else:
             stale_epochs += 1
 
+        qa_summary = "".join(
+            f" {name}={value:.4f}" for name, value in zip(QA_METRIC_COLUMNS, qa_metrics)
+        )
         print(
             f"epoch={epoch} train_loss={train_loss:.4f} "
             f"validation_loss={validation_loss:.4f} "
             f"train_perplexity={train_perplexity:.3f} "
             f"validation_perplexity={validation_perplexity:.3f} "
             f"validation_accuracy={validation_accuracy:.3f} "
-            f"learning_rate={learning_rate:.2e}",
+            f"learning_rate={learning_rate:.2e}{qa_summary}",
             flush=True,
         )
         if stale_epochs >= args.patience:
+            plateau_path = args.output.with_suffix(".plateau.json")
+            ranked_rules = sorted(
+                (item for item in diagnostics["by_parent_rule"].items() if item[0] != "<ROOT>"),
+                key=lambda item: (-item[1]["mean_loss"], item[0]),
+            )
+            plateau_path.write_text(
+                json.dumps({
+                    "epoch": epoch,
+                    "validation_loss": validation_loss,
+                    "best_epoch": best_epoch,
+                    "best_validation_loss": best_validation_loss,
+                    **({"qa": diagnostics["qa"], "selection_loss": selection_loss,
+                        "best_selection_loss": best_selection_loss} if qa_metrics else {}),
+                    "checks_without_improvement": stale_epochs,
+                    "min_improvement": args.min_improvement,
+                    "highest_loss_rules": [
+                        {"rule": rule, **stats} for rule, stats in ranked_rules
+                    ],
+                    "highest_loss_nodes": diagnostics["highest_loss_nodes"],
+                }, indent=2) + "\n",
+                encoding="utf-8",
+            )
             print(f"early stopping after {stale_epochs} validation checks without improvement")
+            print(f"plateau report: {plateau_path}")
             break
 
     if best_diagnostics is None:

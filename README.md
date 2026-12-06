@@ -2,7 +2,7 @@
 
 This prototype currently has a BNF grammar loader/parser and a PyTorch model
 for message passing over fixed, labeled graph edges. Starter grammars for
-simple English and a small C++ subset are in `grammars/`.
+English, a C++ subset, and math equations with prose are in `grammars/`.
 
 ## BNF parser
 
@@ -37,8 +37,18 @@ the algorithm examples. It recognizes comments at declaration and statement
 boundaries and supports common preprocessor directives. Recognized `/* ... */`
 comments are parsed with the English grammar when it is available. Parsed
 sentences contribute their nodes and relations to the C/C++ tree, and unmatched
-prose stays as comment text. The C++ subset does not expand macros or compile
-the source.
+prose stays as comment text. A block comment or documentation line directly
+above a declaration contributes `documents` and `documented_by` edges.
+Exact identifier mentions in comments contribute `mentions_symbol` and
+`mentioned_in` edges when a declaration can be resolved in the same file.
+Resolution uses the nearest scope and skips ambiguous names. The C++ subset
+does not expand macros or compile the source.
+The `cpp_excerpt_files` config setting selects sources such as the split
+LLVM/BOLT files under `curriculum/large/llvm/`, `effectivecpp.cpp`, and the
+systems files for Tree-sitter recovery. The trainer uses the C grammar for
+`.c` files and the C++ grammar for `.cpp` files. Recognized code and English
+comments stay in the graph, while unrecoverable syntax and missing tokens are
+marked as `cpp_error` and `cpp_missing` nodes.
 
 Production attributes use child aliases, synthesized attributes, and `edge`
 annotations. An edge can have an optional fixed probability, and `$child.attr`
@@ -117,6 +127,11 @@ JSON report of validation loss grouped by parent rule and relation, including
 the highest-loss nodes. Grammar mutation is not automatic: use the report to
 refine the grammar, then rerun training with the updated grammar.
 
+When early stopping detects a plateau, the trainer writes `*.plateau.json`
+beside the checkpoint. It ranks parent grammar rules by mean masked-node
+validation loss at the stopping epoch and includes sample counts and
+high-loss examples.
+
 Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
 masked-node perplexity, validation accuracy, and the learning rate used for
@@ -154,6 +169,125 @@ checkpoint vocabulary. It masks the unseen tokens and uses the model's score
 for the first masked word. Prediction depends on the grammar, vocabulary, and
 the bounded completion search.
 
+### Grounded questions about C++ code
+
+The default curriculum trains masked-node prediction and answer selection
+together in one checkpoint. It loads the JSONL files under `curriculum_qa`
+through the `qa_data` setting. Set `qa_data` to an empty list in an override
+config to run masked-node training alone.
+Each C++ record contains source in `context` and a list of `questions`, each
+with a `question` and its labeled `answer`. Validation holds out entire QA
+contexts. The metrics CSV reports QA loss and validation accuracy
+separately. Checkpoint selection uses the sum of the two validation losses.
+
+```bash
+./train_curriculum.sh
+uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp
+```
+
+Ask `Which function returns int?` or `Which function takes int?`. The question
+and supplied source file form one graph, and the model selects a function
+name from that source. This profile starts with named C++ function definitions
+and named parameters with a simple type such as `int` or `bool`. Use
+`--question 'Which function returns int?'` to ask once and exit.
+Previously parsed files and earlier questions are outside the current graph.
+
+Ask `Parallelize foo using OpenMP` to print the source with
+`#pragma omp parallel for` above the selected loop. The OpenMP QA examples
+in `curriculum_qa/openmp.jsonl` label the answer as the one-based position
+among the named function's top-level `for` loops. The C++ curriculum also
+includes source examples with the directive already in place.
+
+The refactoring currently covers loops shaped like
+`for (int i = 0; i < N; i++) { data[i]++; }`. The edit assumes an ordinary
+array or pointer to numeric elements with distinct, writable slots and a
+stable bound. Build the result with OpenMP enabled, for example with
+`g++ -fopenmp`.
+
+### Math questions
+
+Ask a math question in `./cli.sh` or pass it to `cli.py --question`.
+Math questions use the arithmetic and geometry grammar and can be answered
+without a source file. Examples include:
+
+- `What is 2 + 3 * 4?` → `14`
+- `Solve for x: 2x + 5 = 17` → `x = 6`
+- `What is the area of a triangle with base 6 and height 4?` → `12`
+
+The solver uses exact fractions for arithmetic and one-variable linear
+equations. Geometry covers side and angle counts, interior angle sums,
+and specified dimensions for squares, rectangles, triangles, and circles.
+Math question–answer examples are included in the default curriculum. The CLI
+computes answers directly from the parsed question using formulas.
+
+The addition and multiplication examples in `curriculum/math/commutativity.txt`
+use the logic grammar to link swapped operands.
+
+### Physics curriculum
+
+`curriculum/physics.txt` covers mass, weight, velocity, acceleration, and
+unit conversions. The grammar links amounts to units, units to the quantities
+they measure, and formulas to their operands. It distinguishes exact
+conversions from approximations.
+Supervised questions in `curriculum_qa/physics.jsonl` ask about units and
+formula results, grounded in the physics statements used as context.
+
+### Logic curriculum
+
+`curriculum/logic.txt` trains on transitive classifications and universal rules. A universal
+rule can apply to a particular member or carry through a chain of categories.
+Universal predicate examples include `for-all P: f(P)` and categories with
+several shared traits, such as rectangles with four sides and four right angles.
+Existential examples include `exists N: is_prime(N)` and “Some rectangles
+have four equal sides.”
+Category and group examples cover inclusion, overlap, disjointness,
+membership, and properties that hold for all or some group members.
+Categorical syllogisms combine universal classifications with existential
+premises, such as “Every X is a Y. Some Z’s are X’s. Therefore Some Z’s are Y’s.”
+Implication chains connect successive premises and derive either an
+end-to-end conditional or a conclusion from a given fact.
+Propositional examples also represent conjunction (`and`), disjunction (`or`),
+exclusive disjunction (`xor`), and conditional implications.
+Non-contradiction and excluded middle examples cover a proposition and its
+negation. They show that the two cannot both hold and that at least one holds.
+The logic grammar gives premises and conclusions explicit graph edges and
+links the corresponding term positions. The default trainer uses these
+examples for masked-node prediction.
+
+For supervised logic QA, `curriculum_qa/logic.jsonl` asks the model which of
+two named propositions follows from the given proposition. Each context
+contains implication rules, with a second chain providing a distractor. For
+answering, the graph follows the directed implication edges and requires
+exactly one choice to be reachable. For example, put these premises in
+`premises.txt`:
+
+```text
+If P holds then Q holds.
+If Q holds then R holds.
+If X holds then Y holds.
+```
+
+Train with `./train_curriculum.sh`, then ask:
+
+```bash
+uv run --no-sync python cli.py checkpoints/curriculum.pt --context premises.txt \
+  --question 'Which follows from P, R or Y?'
+```
+
+### Tool calls
+
+With `clang-format` on your PATH, ask “call clang format to format the example.”
+The CLI formats the supplied C++ file using LLVM style and prints the result.
+
+```bash
+uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
+  --question 'call clang format to format the example'
+```
+
+The equivalent tagged call is
+`<tool>{"name":"clang_format","arguments":{}}</tool>`. The CLI also accepts
+`parallelize_openmp` with a `function` argument.
+
 To train one model from the BNF files listed in `configs/train-config.json`
 and compatible curriculum samples, run:
 
@@ -172,10 +306,12 @@ skipped or stop training.
 The `excluded_dirs` list in `configs/train-config.json` controls which
 directories are skipped. Relative paths are resolved from the repository root.
 Parsed graphs and rejected samples are cached per source file in
-`checkpoints/parse-cache/`. Changes to a source file invalidate that entry.
-When the parser or a grammar changes, the next run removes the old entries
-for that grammar selection before parsing. Delete the cache directory to
-force a fresh parse.
+`checkpoints/parse-cache/<grammar-checksum>/`. The trainer computes the
+checksum from the ordered grammar files before building the parser.
+Changes to a source file invalidate that entry.
+Each run removes all other checksum directories before parsing. Parser
+changes also invalidate entries in the current directory. Delete the cache
+directory to force a fresh parse.
 The `parse_workers` setting in `configs/train-config.json` defaults to four CPU
 processes. Set it to one for serial parsing, or override it with
 `train.py --parse-workers`.

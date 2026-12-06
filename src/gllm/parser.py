@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -123,7 +124,7 @@ class ParseForest:
                     and len(children) == 1
                     and isinstance(children[0], Token)
                 ):
-                    return self._parse_block_comment(children[0], resolve_ambiguity)
+                    return _parse_block_comment(children[0], self._comment_parser, resolve_ambiguity)
                 restored = Tree(production.lhs, children, meta=node.meta)
                 restored.meta.production = production
                 return restored
@@ -139,48 +140,6 @@ class ParseForest:
         if not isinstance(tree, Tree):
             raise ParseError("the parse forest did not produce a tree")
         return restore_rule_names(tree)
-
-    def _parse_block_comment(self, token: Token, resolve_ambiguity: bool) -> Tree:
-        parser = self._comment_parser
-        assert parser is not None
-        assert token.start_pos is not None
-        body = str(token)[2:-2]
-        # Preserve offsets while removing the leading stars used in doc comments.
-        prose = re.sub(r"(?m)^[ \t]*\*+(?=[ \t]|$)", lambda m: " " * len(m[0]), body)
-        parts: list[Tree | Token] = []
-        parsed_any = False
-
-        separators = re.finditer(r"(?<=[.!?])(?=\s)|\n[ \t]*\n", prose)
-        boundaries = [0, *(match.end() for match in separators), len(prose)]
-        for start, end in zip(boundaries, boundaries[1:]):
-            chunk = prose[start:end]
-            text = chunk.strip()
-            if not text:
-                continue
-            start += len(chunk) - len(chunk.lstrip())
-            absolute_start = token.start_pos + 2 + start
-            try:
-                subtree = parser.parse(text).to_ambiguous_tree(resolve_ambiguity)
-            except ParseError:
-                parts.append(Token(
-                    "COMMENT_TEXT", text,
-                    start_pos=absolute_start,
-                    end_pos=absolute_start + len(text),
-                ))
-                continue
-            parsed_any = True
-            # Tokens are local to the embedded parse. Rebase their source offsets
-            # so callers can locate them in the original C/C++ input.
-            for node in subtree.iter_subtrees():
-                for index, child in enumerate(node.children):
-                    if isinstance(child, Token):
-                        node.children[index] = Token(
-                            child.type, str(child),
-                            start_pos=absolute_start + child.start_pos,
-                            end_pos=absolute_start + child.end_pos,
-                        )
-            parts.append(subtree)
-        return Tree("block_comment", parts if parsed_any else [token])
 
     def to_relations(self, resolve_ambiguity: bool = False) -> tuple[RelationEdge, ...]:
         """Return relation edges, optionally selecting one ambiguous parse."""
@@ -200,61 +159,245 @@ class ParseForest:
     def to_annotated_tree(self, resolve_ambiguity: bool = False) -> Tree:
         """Return a tree with synthesized attributes and relation edges attached."""
         tree = self.to_ambiguous_tree(resolve_ambiguity=resolve_ambiguity)
+        return _annotate_tree(tree, self.source)
 
-        def contains_ambiguity(node: Tree | Token) -> bool:
-            if not isinstance(node, Tree):
-                return False
-            if str(node.data) == "_ambig":
-                return True
-            return any(contains_ambiguity(child) for child in node.children)
 
-        if contains_ambiguity(tree):
-            raise ParseError(
-                "attribute evaluation requires an unambiguous parse; resolve the _ambig node first"
+def _parse_block_comment(token: Token, parser: GrammarParser, resolve_ambiguity: bool) -> Tree:
+    assert token.start_pos is not None
+    body = str(token)[2:-2]
+    # Preserve offsets while removing the leading stars used in doc comments.
+    prose = re.sub(r"(?m)^[ \t]*\*+(?=[ \t]|$)", lambda m: " " * len(m[0]), body)
+    parts: list[Tree | Token] = []
+    parsed_any = False
+
+    separators = re.finditer(r"(?<=[.!?])(?=\s)|\n[ \t]*\n", prose)
+    boundaries = [0, *(match.end() for match in separators), len(prose)]
+    for start, end in zip(boundaries, boundaries[1:]):
+        chunk = prose[start:end]
+        text = chunk.strip()
+        if not text:
+            continue
+        start += len(chunk) - len(chunk.lstrip())
+        absolute_start = token.start_pos + 2 + start
+        try:
+            subtree = parser.parse(text).to_ambiguous_tree(resolve_ambiguity)
+        except ParseError:
+            parts.append(Token(
+                "COMMENT_TEXT", text,
+                start_pos=absolute_start,
+                end_pos=absolute_start + len(text),
+            ))
+            continue
+        parsed_any = True
+        # Tokens are local to the embedded parse. Rebase their source offsets
+        # so callers can locate them in the original C/C++ input.
+        for node in subtree.iter_subtrees():
+            for index, child in enumerate(node.children):
+                if isinstance(child, Token):
+                    node.children[index] = Token(
+                        child.type, str(child),
+                        start_pos=absolute_start + child.start_pos,
+                        end_pos=absolute_start + child.end_pos,
+                    )
+        parts.append(subtree)
+    tree = Tree("block_comment", parts if parsed_any else [token])
+    tree.meta.start_pos = token.start_pos
+    tree.meta.end_pos = token.end_pos
+    return tree
+
+
+def _annotate_tree(tree: Tree, source: str) -> Tree:
+    def contains_ambiguity(node: Tree | Token) -> bool:
+        if not isinstance(node, Tree):
+            return False
+        if str(node.data) == "_ambig":
+            return True
+        return any(contains_ambiguity(child) for child in node.children)
+
+    if contains_ambiguity(tree):
+        raise ParseError(
+            "attribute evaluation requires an unambiguous parse; resolve the _ambig node first"
+        )
+
+    has_comment = False
+
+    def evaluate(node: Tree | Token) -> None:
+        nonlocal has_comment
+        if not isinstance(node, Tree):
+            return
+        if node.data == "comment":
+            has_comment = True
+        for child in node.children:
+            evaluate(child)
+        production = getattr(node.meta, "production", None)
+        if production is None:
+            return
+
+        child_nodes = {
+            symbol.alias or symbol.name: child
+            for symbol, child in zip(production.rhs, node.children)
+            if not symbol.terminal
+        }
+
+        def resolve(reference: AttributeReference) -> Tree | Token:
+            child = child_nodes[reference.child]
+            if reference.attribute is None:
+                return child
+            return _get_attribute(child, reference.attribute)
+
+        node.meta.attributes = {
+            assignment.name: resolve(assignment.value)
+            for assignment in production.attributes
+        }
+        node_relations = tuple(
+            RelationEdge(
+                (
+                    _node_text(resolve(relation.name))
+                    if isinstance(relation.name, AttributeReference)
+                    else relation.name
+                ),
+                resolve(relation.source),
+                resolve(relation.target),
+                relation.probability,
             )
+            for relation in production.relations
+        )
+        node.meta.relations = node_relations
 
-        def evaluate(node: Tree | Token) -> None:
-            if not isinstance(node, Tree):
-                return
-            for child in node.children:
-                evaluate(child)
-            production = getattr(node.meta, "production", None)
-            if production is None:
-                return
+    evaluate(tree)
+    if has_comment:
+        _link_code_comments(tree, source)
+    return tree
 
-            child_nodes = {
-                symbol.alias or symbol.name: child
-                for symbol, child in zip(production.rhs, node.children)
-                if not symbol.terminal
+
+@dataclass
+class _CodeScope:
+    parent: _CodeScope | None
+    local: bool = False
+    symbols: dict[str, list[Token]] = field(default_factory=lambda: defaultdict(list))
+    declarations: list[tuple[int, Token]] = field(default_factory=list)
+    comments: list[Tree] = field(default_factory=list)
+
+    def resolve(self, name: str, position: int, documented: Token | None) -> Token | None:
+        scope: _CodeScope | None = self
+        while scope is not None:
+            candidates = scope.symbols.get(name, [])
+            if scope.local:
+                candidates = [
+                    token for token in candidates
+                    if token.start_pos < position or token is documented
+                ]
+            if candidates:
+                return candidates[0] if len(candidates) == 1 else None
+            scope = scope.parent
+        return None
+
+
+_CODE_SCOPES = {
+    "namespace_definition", "class_declaration", "function_definition",
+    "function_declaration", "constructor_definition", "block", "lambda_expression",
+}
+_COMMENT_IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*\b")
+
+
+def _link_code_comments(tree: Tree, source: str) -> None:
+    """Attach documentation and resolve exact mentions against C/C++ declarations."""
+    root = _CodeScope(None)
+    scopes = [root]
+
+    def is_token(node: Tree | Token) -> bool:
+        return isinstance(node, Token)
+
+    def collect(node: Tree, scope: _CodeScope, declaration_start: int | None = None) -> None:
+        if node.data == "comment":
+            if len(node.children) == 1:
+                scope.comments.append(node)
+            return
+
+        if node.data == "template_parameters_opt":
+            return
+        if node.data in {"declaration", "template_declaration"} and declaration_start is None:
+            first = next(node.scan_values(is_token), None)
+            declaration_start = first.start_pos if first is not None else None
+        symbol = getattr(node.meta, "attributes", {}).get("symbol")
+        if isinstance(symbol, Token):
+            name_node = node.meta.attributes.get("symbol_path", symbol)
+            scope.symbols[_node_text(name_node)].append(symbol)
+            start = declaration_start
+            if start is None and node.data != "declarator":
+                first = next(node.scan_values(is_token), None)
+                start = first.start_pos if first is not None else None
+            if start is not None:
+                scope.declarations.append((start, symbol))
+
+        production = getattr(node.meta, "production", None)
+        scoped_statement = (
+            node.data == "statement" and production is not None and production.rhs
+            and production.rhs[0].terminal and production.rhs[0].name in {"for", "if", "while", "switch"}
+        )
+        if node.data in _CODE_SCOPES or scoped_statement:
+            scope = _CodeScope(
+                scope, local=scoped_statement or node.data not in {"namespace_definition", "class_declaration"},
+            )
+            scopes.append(scope)
+            declaration_start = None
+        for child in node.children:
+            if isinstance(child, Tree):
+                collect(child, scope, declaration_start)
+
+    collect(tree, root)
+    for scope in scopes:
+        scope.declarations.sort(key=lambda declaration: declaration[0])
+        positions = [position for position, _ in scope.declarations]
+        for comment in scope.comments:
+            body = comment.children[0]
+            if isinstance(body, Tree) and not hasattr(body.meta, "start_pos"):
+                body = next(body.scan_values(is_token), None)
+                if body is None:
+                    continue
+            span = body.meta if isinstance(body, Tree) else body
+            start, end = span.start_pos, span.end_pos
+            if start is None or end is None:
+                continue
+            raw = source[start:end]
+            edges = list(getattr(comment.meta, "relations", ()))
+
+            documented = None
+            index = bisect_left(positions, end)
+            if index < len(positions) and raw.startswith(("/*", "///", "//!")):
+                before = source[source.rfind("\n", 0, start) + 1:start]
+                gap = source[end:positions[index]]
+                if not before.strip() and not gap.strip() and gap.count("\n") <= 1:
+                    documented = scope.declarations[index][1]
+                    edges.extend((
+                        RelationEdge("documents", comment, documented),
+                        RelationEdge("documented_by", documented, comment),
+                    ))
+
+            tokens = {
+                (token.start_pos, token.end_pos): token for token in comment.scan_values(is_token)
             }
-
-            def resolve(reference: AttributeReference) -> Tree | Token:
-                child = child_nodes[reference.child]
-                if reference.attribute is None:
-                    return child
-                return _get_attribute(child, reference.attribute)
-
-            node.meta.attributes = {
-                assignment.name: resolve(assignment.value)
-                for assignment in production.attributes
-            }
-            node_relations = tuple(
-                RelationEdge(
-                    (
-                        _node_text(resolve(relation.name))
-                        if isinstance(relation.name, AttributeReference)
-                        else relation.name
-                    ),
-                    resolve(relation.source),
-                    resolve(relation.target),
-                    relation.probability,
+            for match in _COMMENT_IDENTIFIER.finditer(raw):
+                name = match[0]
+                backticked = (
+                    raw[match.start() - 1:match.start()] == "`"
+                    and raw[match.end():match.end() + 1] == "`"
                 )
-                for relation in production.relations
-            )
-            node.meta.relations = node_relations
-
-        evaluate(tree)
-        return tree
+                if name in {"a", "A", "I"} and not backticked:
+                    continue
+                declaration = scope.resolve(name, start, documented)
+                if declaration is None:
+                    continue
+                bounds = (start + match.start(), start + match.end())
+                mention = tokens.get(bounds)
+                if mention is None:
+                    mention = Token("COMMENT_IDENTIFIER", name, start_pos=bounds[0], end_pos=bounds[1])
+                    comment.children.append(mention)
+                edges.extend((
+                    RelationEdge("mentions_symbol", mention, declaration),
+                    RelationEdge("mentioned_in", declaration, mention),
+                ))
+            comment.meta.relations = tuple(edges)
 
 
 def _get_attribute(node: Tree | Token, name: str) -> Tree | Token:
@@ -699,6 +842,13 @@ class GrammarParser:
                     raise ParseError(str(prose_error), expected) from prose_error
                 raise primary_error from None
             return replace(forest, start_symbol=self.grammar.start_symbol)
+
+    def parse_cpp_excerpt(self, source: str, *, language: str = "cpp") -> Tree:
+        """Parse C or C++ source with explicit recovery nodes."""
+        from .cpp_recovery import recover_cpp_tree
+
+        tree = recover_cpp_tree(source, self._comment_parser, language=language)
+        return _annotate_tree(tree, source)
 
     def _parse(self, source: str) -> ParseForest:
         try:

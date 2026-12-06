@@ -1,0 +1,6 @@
+By commutativity, if X + Y = Z, then Y + X = Z.
+By commutativity, if X * Y = Z, then Y * X = Z.
+By commutativity, if 3 + 8 = 11, then 8 + 3 = 11.
+By commutativity, if 5 + 2 = 7, then 2 + 5 = 7.
+By commutativity, if 4 * 6 = 24, then 6 * 4 = 24.
+By commutativity, if 7 * 3 = 21, then 3 * 7 = 21.

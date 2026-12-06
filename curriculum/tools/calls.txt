@@ -1,0 +1,4 @@
+<tool>{"name":"clang_format","arguments":{}}</tool>
+<tool>{"name":"parallelize_openmp","arguments":{"function":"increment_cells"}}</tool>
+<tool>{"name":"parallelize_openmp","arguments":{"function":"simulation::advance_bins"}}</tool>
+<tool>{"name":"solve_math","arguments":{"question":"What is 2 + 3 * 4?"}}</tool>

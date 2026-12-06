@@ -1,0 +1,12 @@
+What is 2 + 3 * 4? Answer: 14.
+What is the quotient of 7 and 2? Answer: 7 / 2.
+What is three quarters of 20? Answer: 15.
+What is the remainder when 17 is divided by 5? Answer: 2.
+Solve for x: 2x + 5 = 17? Answer: x = 6.
+Solve (x - 3) / 2 = 4? Answer: x = 11.
+Solve 3x + 1 = x + 8? Answer: x = 7 / 2.
+What is the area of a triangle with base 6 and height 4? Answer: 12.
+What is the perimeter of a square with side 5? Answer: 20.
+What is the circumference of a circle with radius 3? Answer: 6 * pi.
+How many angles does a rectangle have? Answer: 4.
+What is the sum of the interior angles of a triangle? Answer: 180 degrees.

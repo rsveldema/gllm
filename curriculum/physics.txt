@@ -1,0 +1,56 @@
+In physics, mass measures inertia.
+In physics, weight is the gravitational force on an object.
+In physics, velocity has magnitude and direction.
+In physics, acceleration is the rate of change of velocity.
+
+weight equals mass times gravitational acceleration.
+average speed equals distance divided by elapsed time.
+average velocity equals displacement divided by elapsed time.
+average acceleration equals change in velocity divided by elapsed time.
+At constant acceleration, change in velocity equals acceleration times elapsed time.
+
+The liter is a unit of volume.
+The milliliter is a unit of volume.
+The kilogram is a unit of mass.
+The gram is a unit of mass.
+The meter is a unit of distance.
+The second is a unit of time.
+The newton is a unit of weight.
+The km/h is a unit of speed.
+The m/s is a unit of speed.
+The m/s is a unit of velocity.
+The m/s^2 is a unit of acceleration.
+The lightyear is a unit of distance.
+The lightsecond is a unit of distance.
+
+Unit conversion: 1 liter equals 1000 milliliters.
+Unit conversion: 250 milliliters equals 0.25 liters.
+Unit conversion: 1 kilogram equals 1000 grams.
+Unit conversion: 500 grams equals 0.5 kilograms.
+Unit conversion: 1 kilometer equals 1000 meters.
+Unit conversion: 1 meter equals 100 centimeters.
+Unit conversion: 1 centimeter equals 10 millimeters.
+Unit conversion: 1 meter equals 1000 millimeters.
+Unit conversion: 2500 meters equals 2.5 kilometers.
+
+Unit conversion: 1 minute equals 60 seconds.
+Unit conversion: 1 hour equals 60 minutes.
+Unit conversion: 1 hour equals 3600 seconds.
+Unit conversion: 1 day equals 24 hours.
+Unit conversion: 1 Julian year equals 365.25 days.
+Unit conversion: 2 Julian years equals 730.5 days.
+Unit conversion: 365 days is approximately equal to 1 year.
+Unit conversion: 1 second equals 1000 milliseconds.
+Unit conversion: 1 millisecond equals 1000 microseconds.
+Unit conversion: 1 microsecond equals 1000 nanoseconds.
+Unit conversion: 1 second equals 1000000 microseconds.
+Unit conversion: 1 second equals 1000000000 nanoseconds.
+
+Unit conversion: 1 lightsecond equals 299792458 meters.
+Unit conversion: 1 lightsecond equals 299792.458 kilometers.
+Unit conversion: 1 lightyear equals 31557600 lightseconds.
+Unit conversion: 1 lightyear equals 9460730472580800 meters.
+Unit conversion: 1 lightyear is approximately equal to 9460000000000 kilometers.
+Unit conversion: 1 m/s equals 3.6 km/h.
+Unit conversion: 36 km/h equals 10 m/s.
+Unit conversion: 108 km/h equals 30 m/s.

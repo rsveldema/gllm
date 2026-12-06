@@ -7,7 +7,10 @@ name = "gllm"
 version = "0.1.0"
 description = "A graph-based language and code modeling prototype"
 requires-python = ">=3.10"
-dependencies = ["lark>=1.2", "matplotlib", "numpy>=1.26", "torch>=2.9"]
+dependencies = [
+  "lark>=1.2", "matplotlib", "numpy>=1.26", "torch>=2.9",
+  "tree-sitter>=0.25", "tree-sitter-c", "tree-sitter-cpp",
+]
 
 [project.optional-dependencies]
 gui = ["PyQt6"]

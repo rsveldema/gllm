@@ -1,0 +1,45 @@
+import unittest
+from pathlib import Path
+
+from gllm import GrammarParser
+from gllm.qa import ANSWER_CANDIDATE, OPENMP_ELIGIBLE, insert_openmp_directive, question_tree
+
+
+GRAMMARS = Path(__file__).resolve().parents[1] / "grammars"
+
+
+class OpenMPQuestionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.cpp = GrammarParser.from_file([GRAMMARS / "cpp_subset.bnf"])
+        cls.questions = GrammarParser.from_file([GRAMMARS / "code_question.bnf"])
+
+    def test_selects_loop_in_requested_function_and_reparses_edit(self) -> None:
+        source = (
+            "void other(int N) { for (int i=0;i<N;i++) { data[i]++; } }\n"
+            "void foo(int N) { int total=0; for (int i=0;i<N;i++) { total++; }\n"
+            "    for (int i=0;i<N;i++) { data[i]++; } }\n"
+        )
+        context = self.cpp.parse(source).to_annotated_tree(resolve_ambiguity=True)
+        graph = question_tree("parallelize foo using openmp", context, self.questions)
+        candidates = [
+            edge.target for edge in graph.meta.relations if edge.name == ANSWER_CANDIDATE
+        ]
+        eligible = [
+            edge.target for edge in graph.meta.relations if edge.name == OPENMP_ELIGIBLE
+        ]
+        self.assertEqual(len(candidates), 2)
+        (loop,) = eligible
+        self.assertIs(loop, candidates[1])
+        result = insert_openmp_directive(source, loop.start_pos)
+        self.assertIn("    #pragma omp parallel for\n    for", result)
+        self.assertEqual(result.replace("    #pragma omp parallel for\n", ""), source)
+        edited = self.cpp.parse(result).to_annotated_tree(resolve_ambiguity=True)
+        with self.assertRaisesRegex(ValueError, "already contains"):
+            question_tree("Parallelize foo using OpenMP", edited, self.questions)
+
+    def test_shared_scalar_update_is_outside_supported_pattern(self) -> None:
+        source = "void foo(int N) { int total=0; for (int i=0;i<N;i++) { total++; } }"
+        context = self.cpp.parse(source).to_annotated_tree(resolve_ambiguity=True)
+        with self.assertRaisesRegex(ValueError, "no supported elementwise loop"):
+            question_tree("Parallelize foo using OpenMP", context, self.questions)

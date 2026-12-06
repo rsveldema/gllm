@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import math
 import shutil
@@ -28,6 +29,7 @@ class TrainingScriptTests(unittest.TestCase):
                 "output": str(checkpoint),
                 "omitted_log": str(omitted_log),
                 "grammars": [str(grammar)],
+                "qa_data": [],
                 "data": [
                     "tests/examples/english_basic.txt",
                     "tests/examples/english_relations.txt",
@@ -55,6 +57,8 @@ class TrainingScriptTests(unittest.TestCase):
             diagnostics = checkpoint.with_name("model.diagnostics.json")
             self.assertTrue(checkpoint.is_file())
             self.assertTrue(diagnostics.is_file())
+            plateau = checkpoint.with_suffix(".plateau.json")
+            self.assertFalse(plateau.exists())
             metrics = checkpoint.with_suffix(".metrics.csv")
             with metrics.open(encoding="utf-8", newline="") as stream:
                 [epoch] = csv.DictReader(stream)
@@ -79,8 +83,12 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("skipped 1 documents", completed.stderr)
             self.assertIn(f"{invalid_example}:1", omitted_log.read_text(encoding="utf-8"))
             cache_dir = checkpoint.parent / "parse-cache"
-            original_entries = list(cache_dir.rglob("*.json.gz"))
+            checksum = hashlib.sha256(hashlib.sha256(grammar.read_bytes()).digest()).hexdigest()
+            original_entries = list((cache_dir / checksum).glob("*.json.gz"))
             self.assertEqual(len(original_entries), 3)
+            extra_cache = cache_dir / "other-checksum"
+            extra_cache.mkdir()
+            (extra_cache / "stale.json.gz").touch()
 
             cached = subprocess.run(
                 [*command, "--check-data"],
@@ -88,6 +96,7 @@ class TrainingScriptTests(unittest.TestCase):
             )
             self.assertEqual(cached.stdout.strip(), "2")
             self.assertIn("3 cached", cached.stderr)
+            self.assertFalse(extra_cache.exists())
             self.assertIn("skipped 1 documents", cached.stderr)
             self.assertEqual(len(omitted_log.read_text(encoding="utf-8").splitlines()), 1)
 
@@ -112,7 +121,23 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("0 cached", changed_grammar.stderr)
             self.assertIn("Removed stale parse cache", changed_grammar.stderr)
             self.assertFalse(any(path.exists() for path in original_entries))
-            self.assertEqual(len(list(cache_dir.rglob("*.json.gz"))), 2)
+            self.assertFalse((cache_dir / checksum).exists())
+            checksum = hashlib.sha256(hashlib.sha256(grammar.read_bytes()).digest()).hexdigest()
+            self.assertEqual(len(list((cache_dir / checksum).glob("*.json.gz"))), 2)
+
+            plateau_run = subprocess.run(
+                [*command, "--epochs", "2", "--patience", "1", "--min-improvement", "0.99"],
+                cwd=ROOT, check=True, capture_output=True, text=True,
+            )
+            plateau_report = json.loads(plateau.read_text(encoding="utf-8"))
+            self.assertIn("plateau report:", plateau_run.stdout)
+            self.assertEqual(plateau_report["epoch"], 2)
+            self.assertEqual(plateau_report["best_epoch"], 1)
+            rules = plateau_report["highest_loss_rules"]
+            losses = [rule["mean_loss"] for rule in rules]
+            self.assertTrue(losses)
+            self.assertEqual(losses, sorted(losses, reverse=True))
+            self.assertTrue(all(rule["count"] > 0 for rule in rules))
 
 
 if __name__ == "__main__":
