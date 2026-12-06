@@ -298,6 +298,38 @@ The equivalent tagged call is
 `<tool>{"name":"clang_format","arguments":{}}</tool>`. The CLI also accepts
 `parallelize_openmp` with a `function` argument.
 
+`grep`, `find`, and `python` operate on repository-relative paths and do not
+require `--context`. `grep` takes a Python regular-expression `pattern` and an
+optional `path`; `find` takes a filename glob in `name` and an optional `path`.
+Both search tools skip `.git`, `.venv`, `__pycache__`, `.pytest_cache`, and
+`checkpoints`, and return at most 100 results. `grep` reports when it skips
+non-UTF-8 files.
+
+Natural-language requests also route directly: `git status --short` calls the
+read-only Git tool; “Does this project use PyTorch?” searches with `grep`; and
+“Does the project contain Java code?” searches for `*.java` with `find`. The
+Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
+`ls-files` commands, with a restricted set of options. The
+`curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
+patterns as masked tool-call answers.
+
+```bash
+uv run --no-sync python cli.py checkpoints/curriculum.pt \
+  --question '<tool>{"name":"grep","arguments":{"pattern":"TODO","path":"src"}}</tool>'
+uv run --no-sync python cli.py checkpoints/curriculum.pt \
+  --question '<tool>{"name":"find","arguments":{"name":"*.py","path":"src"}}</tool>'
+```
+
+The `python` tool takes a `.py` file path under the repository root and runs it
+with the current Python interpreter, from the repository root, with a 30-second
+timeout. It does not invoke a shell; the script still runs with the current
+user's permissions, so only run trusted scripts.
+
+```bash
+uv run --no-sync python cli.py checkpoints/curriculum.pt \
+  --question '<tool>{"name":"python","arguments":{"path":"scripts/report.py"}}</tool>'
+```
+
 To train one model from the BNF files listed in `configs/train-config.json`
 and compatible curriculum samples, run:
 

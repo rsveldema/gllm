@@ -9,11 +9,39 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from train import _tool_training_graphs
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_tool_routing_records_mask_only_the_tool_answers(self) -> None:
+        dataset = ROOT / "curriculum_qa" / "tool_routing.jsonl"
+        records = [
+            json.loads(line)
+            for line in dataset.read_text(encoding="utf-8").splitlines()
+        ]
+        config = json.loads(
+            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
+        )
+        grammars = tuple(ROOT / name for name in config["grammars"])
+        graphs = _tool_training_graphs([dataset], grammars)
+
+        self.assertEqual(len(graphs), len(records))
+        for record, graph in zip(records, graphs, strict=True):
+            answer_start = len(record["question"]) + len(" <answer> ")
+            answer_end = answer_start + len(record["answer"])
+            expected_targets = tuple(
+                index for index, position in enumerate(graph.token_positions)
+                if position is not None and answer_start <= position < answer_end
+            )
+            self.assertEqual(graph.target_nodes, expected_targets)
+            self.assertTrue(any(
+                graph.labels[index] == "token:<tool>"
+                for index in graph.target_nodes
+            ))
+
     def test_training_saves_checkpoint_and_validation_diagnostics(self) -> None:
         with TemporaryDirectory() as directory:
             checkpoint = Path(directory) / "model.pt"

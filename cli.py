@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 from collections import deque
@@ -21,6 +22,7 @@ from gllm.qa import (
     insert_openmp_directive,
 )
 from gllm.tool_call import parse_tool_call
+from gllm.workspace_tools import run_workspace_tool
 from train import (
     MASK_LABEL,
     ParsedGraph,
@@ -38,6 +40,22 @@ MAX_SUFFIX_TOKENS = 6
 MAX_PARSE_ATTEMPTS = 96
 WORD = re.compile(r"[^\W\d_][\w'-]*")
 CPP_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*")
+LANGUAGE_EXTENSIONS = {
+    "c": "c",
+    "c++": "cpp",
+    "c#": "cs",
+    "f#": "fs",
+    "go": "go",
+    "java": "java",
+    "javascript": "js",
+    "kotlin": "kt",
+    "objective-c": "m",
+    "python": "py",
+    "ruby": "rb",
+    "rust": "rs",
+    "swift": "swift",
+    "typescript": "ts",
+}
 
 
 @lru_cache(maxsize=1)
@@ -71,6 +89,48 @@ def _clang_format(source: str) -> str:
     except subprocess.TimeoutExpired as exc:
         raise ValueError("clang-format timed out") from exc
     return result.stdout
+
+
+def _route_workspace_request(question: str) -> str | None:
+    workspace = Path(__file__).resolve().parent
+    git_request = re.fullmatch(r"git\s+(.+)", question, flags=re.IGNORECASE)
+    if git_request:
+        try:
+            arguments = shlex.split(git_request.group(1))
+        except ValueError as exc:
+            raise ValueError(f"invalid git arguments: {exc}") from exc
+        return run_workspace_tool("git", {"args": arguments}, workspace)
+
+    use_request = re.fullmatch(
+        r"does\s+(?:this|the)\s+project\s+use\s+(.+)",
+        question.rstrip(".!?"),
+        flags=re.IGNORECASE,
+    )
+    if use_request:
+        term = use_request.group(1).strip().strip("\"'")
+        if term:
+            return run_workspace_tool(
+                "grep",
+                {"pattern": re.escape(term), "path": "."},
+                workspace,
+            )
+
+    contains_request = re.fullmatch(
+        r"does\s+(?:this|the)\s+project\s+contain\s+(.+?)\s+code",
+        question.rstrip(".!?"),
+        flags=re.IGNORECASE,
+    )
+    if contains_request:
+        language = contains_request.group(1).strip().casefold()
+        extension = LANGUAGE_EXTENSIONS.get(language, language)
+        if not re.fullmatch(r"[a-z0-9_-]+", extension):
+            raise ValueError(f"unsupported programming language name: {language}")
+        return run_workspace_tool(
+            "find",
+            {"name": f"*.{extension}", "path": "."},
+            workspace,
+        )
+    return None
 
 
 def _matching_tokens(tokens: tuple[str, ...], expected: tuple[Symbol, ...]) -> tuple[str, ...]:
@@ -170,6 +230,12 @@ class NextWordPredictor:
                 if call.arguments.keys() != {"question"} or not isinstance(problem, str):
                     raise ValueError("solve_math requires one math question")
                 return self.answer_math(problem.strip())
+            if call.name in {"grep", "find", "git", "python"}:
+                return run_workspace_tool(
+                    call.name,
+                    call.arguments,
+                    Path(__file__).resolve().parent,
+                )
             if source is None:
                 raise ValueError("this tool requires --context")
             if call.name == "clang_format":
@@ -185,6 +251,8 @@ class NextWordPredictor:
             ):
                 raise ValueError("parallelize_openmp requires one C++ function name")
             question = f"Parallelize {function} using OpenMP"
+        if (result := _route_workspace_request(question)) is not None:
+            return result
         if source is None:
             raise ValueError("expected a supported math question or a grounded question with --context")
         if self.question_parser is None:

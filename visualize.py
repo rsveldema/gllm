@@ -4,6 +4,10 @@ import argparse
 import csv
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from matplotlib.backend_bases import MouseEvent
 
 
 CHARTS = (
@@ -33,7 +37,13 @@ def read_metrics(path: Path) -> list[dict[str, float | None]]:
     return rows
 
 
-def plot_metrics(rows: list[dict[str, float | None]], axis: str, output: Path | None, title: str) -> None:
+def plot_metrics(
+    rows: list[dict[str, float | None]],
+    axis: str,
+    output: Path | None,
+    title: str,
+    reload_path: Path | None = None,
+) -> None:
     from matplotlib.ticker import MaxNLocator, PercentFormatter
 
     if output is None:
@@ -70,6 +80,43 @@ def plot_metrics(rows: list[dict[str, float | None]], axis: str, output: Path | 
         axes[1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
     figure.supxlabel(x_label)
     if output is None:
+        if reload_path is not None:
+            import sys
+
+            from matplotlib.widgets import Button
+
+            button_axes = figure.add_axes([0.88, 0.015, 0.1, 0.04])
+            reload_button = Button(button_axes, "Reload")
+
+            def reload_metrics(event: MouseEvent) -> None:
+                try:
+                    refreshed_rows = read_metrics(reload_path)
+                except (OSError, ValueError, csv.Error) as exc:
+                    reload_button.label.set_text("Reload failed")
+                    print(
+                        f"Could not reload training metrics: {exc}",
+                        file=sys.stderr,
+                    )
+                    event.canvas.draw_idle()
+                    return
+
+                reload_button.label.set_text("Reload")
+                refreshed_x_values = [row[axis] for row in refreshed_rows]
+                for subplot, chart in zip(axes.flat, CHARTS):
+                    for line, key in zip(subplot.lines, chart["series"]):
+                        line.set_data(
+                            refreshed_x_values,
+                            [row[key] for row in refreshed_rows],
+                        )
+                    subplot.relim()
+                    subplot.autoscale_view()
+                    if chart.get("percent"):
+                        subplot.set_ylim(0, 1)
+                if axis == "epoch":
+                    axes[1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
+                event.canvas.draw_idle()
+
+            reload_button.on_clicked(reload_metrics)
         pyplot.show()
     else:
         figure.savefig(output, dpi=160)
@@ -91,7 +138,13 @@ def main() -> None:
         rows = read_metrics(args.metrics)
         if output is not None:
             output.parent.mkdir(parents=True, exist_ok=True)
-        plot_metrics(rows, args.x_axis, output, f"Training metrics · {args.metrics.stem}")
+        plot_metrics(
+            rows,
+            args.x_axis,
+            output,
+            f"Training metrics · {args.metrics.stem}",
+            reload_path=args.metrics,
+        )
     except ImportError as exc:
         arguments.exit(1, f"Matplotlib is required to visualize training metrics: {exc}\n")
     except (OSError, RuntimeError, ValueError, csv.Error) as exc:

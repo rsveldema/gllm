@@ -33,6 +33,7 @@ from torch.nn import functional as F
 
 from gllm import GrammarParser, ParseError, RelationalGraphPredictor
 from gllm.parser import RelationEdge
+from gllm.tool_call import parse_tool_call
 from gllm.qa import (
     ANSWER_CANDIDATE,
     LOGIC_SUPPORTED,
@@ -133,14 +134,14 @@ def _question_groups(
             try:
                 record = json.loads(line)
                 domain = record.get("domain", "code")
-                if domain == "math":
+                if domain in ("math", "tool"):
                     continue
                 context = record["context"].strip()
                 questions = record["questions"]
                 if not context or not isinstance(questions, list) or not questions:
                     raise ValueError("expected a context and a nonempty questions list")
                 if domain not in ("code", "logic", "physics"):
-                    raise ValueError("QA domain must be code, logic, physics, or math")
+                    raise ValueError("QA domain must be code, logic, physics, math, or tool")
                 key = (domain, context)
                 if domain not in parsers:
                     start = {
@@ -222,6 +223,58 @@ def _math_training_graphs(
                     raise ValueError("answer has no trainable tokens")
                 graphs.append(replace(graph, target_nodes=target_nodes))
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{source}: {exc}") from exc
+    return graphs
+
+
+def _tool_training_graphs(
+    paths: list[Path], grammars: tuple[Path, ...],
+) -> list[ParsedGraph]:
+    parser: GrammarParser | None = None
+    tool_parser: GrammarParser | None = None
+    graphs: list[ParsedGraph] = []
+    for path in paths:
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            source = f"{path}:{line_number}"
+            try:
+                record = json.loads(line)
+                if record.get("domain") != "tool":
+                    continue
+                question, answer = record["question"], record["answer"]
+                if (
+                    not isinstance(question, str)
+                    or not isinstance(answer, str)
+                    or not question.strip()
+                    or not answer.strip()
+                ):
+                    raise ValueError("tool question and answer must be nonempty strings")
+                grammar = next(
+                    (grammar for grammar in grammars if grammar.name == "tool_call.bnf"),
+                    None,
+                )
+                if grammar is None:
+                    raise ValueError("tool routing requires tool_call.bnf")
+                if parser is None or tool_parser is None:
+                    parser = GrammarParser.from_file(
+                        grammars,
+                        start_symbol="tool_training_sample",
+                    )
+                    tool_parser = GrammarParser.from_file([grammar])
+                parse_tool_call(answer, tool_parser)
+                sample = f"{question} <answer> {answer}"
+                graph = _parse_graph(source, sample, parser)
+                answer_start = len(question) + len(" <answer> ")
+                answer_end = answer_start + len(answer)
+                target_nodes = tuple(
+                    index for index, position in enumerate(graph.token_positions)
+                    if position is not None and answer_start <= position < answer_end
+                )
+                if not target_nodes:
+                    raise ValueError("tool answer has no trainable tokens")
+                graphs.append(replace(graph, target_nodes=target_nodes))
+            except (AttributeError, KeyError, TypeError, ValueError, ParseError) as exc:
                 raise ValueError(f"{source}: {exc}") from exc
     return graphs
 
@@ -1062,6 +1115,10 @@ def main() -> None:
     parsed_graphs.extend(math_graphs)
     if math_graphs:
         print(f"Added {len(math_graphs)} math question-answer training samples.")
+    tool_graphs = _tool_training_graphs(args.qa_data, grammars)
+    parsed_graphs.extend(tool_graphs)
+    if tool_graphs:
+        print(f"Added {len(tool_graphs)} tool-routing training samples.")
     if skipped_count:
         print(
             f"skipped {skipped_count} documents that did not match the grammar",
