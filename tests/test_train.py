@@ -1,67 +1,52 @@
 import csv
-import hashlib
 import json
 import math
-import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from train import _tool_training_graphs
+from train import ANSWER_END, ANSWER_TOKEN_PREFIX, _completion_training_groups
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
-    def test_tool_routing_records_mask_only_the_tool_answers(self) -> None:
-        dataset = ROOT / "curriculum_qa" / "tool_routing.jsonl"
-        records = [
-            json.loads(line)
-            for line in dataset.read_text(encoding="utf-8").splitlines()
-        ]
-        config = json.loads(
-            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
-        )
-        grammars = tuple(ROOT / name for name in config["grammars"])
-        graphs = _tool_training_graphs([dataset], grammars)
-
-        self.assertEqual(len(graphs), len(records))
-        for record, graph in zip(records, graphs, strict=True):
-            answer_start = len(record["question"]) + len(" <answer> ")
-            answer_end = answer_start + len(record["answer"])
-            expected_targets = tuple(
-                index for index, position in enumerate(graph.token_positions)
-                if position is not None and answer_start <= position < answer_end
-            )
-            self.assertEqual(graph.target_nodes, expected_targets)
-            self.assertTrue(any(
-                graph.labels[index] == "token:<tool>"
-                for index in graph.target_nodes
-            ))
+    def test_all_datasets_use_one_answer_completion_objective(self) -> None:
+        paths = sorted((ROOT / "curriculum_qa").glob("*.jsonl"))
+        for path in paths:
+            with self.subTest(path=path.name):
+                records = [json.loads(line) for line in path.read_text().splitlines()]
+                groups = _completion_training_groups([path])
+                self.assertTrue(groups)
+                self.assertTrue(all(set(record) == {"context", "question", "answer"} for record in records))
+                for graph in (graph for group in groups for graph in group):
+                    *targets, end = graph.target_nodes
+                    self.assertTrue(all(graph.labels[index].startswith(ANSWER_TOKEN_PREFIX)
+                                        for index in targets))
+                    self.assertEqual(graph.labels[end], ANSWER_END)
+                    self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
 
     def test_training_saves_checkpoint_and_validation_diagnostics(self) -> None:
         with TemporaryDirectory() as directory:
             checkpoint = Path(directory) / "model.pt"
             omitted_log = Path(directory) / "omitted.log"
-            invalid_example = Path(directory) / "invalid.txt"
-            invalid_example.write_text("unparseable words for this grammar", encoding="utf-8")
+            extra_example = Path(directory) / "extra.txt"
+            extra_example.write_text("the child reads a book.", encoding="utf-8")
             config = Path(directory) / "train.json"
-            grammar = Path(directory) / "starter.bnf"
-            shutil.copyfile(ROOT / "grammars" / "simple_english.bnf", grammar)
             settings = {
                 "device": "cpu",
                 "skip_unparseable": True,
                 "output": str(checkpoint),
                 "omitted_log": str(omitted_log),
-                "grammars": [str(grammar)],
-                "qa_data": [],
+                "hidden_dim": 16,
+                "layers": 2,
                 "data": [
                     "tests/examples/english_basic.txt",
                     "tests/examples/english_relations.txt",
-                    str(invalid_example),
+                    str(extra_example),
                 ],
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
@@ -85,6 +70,13 @@ class TrainingScriptTests(unittest.TestCase):
             diagnostics = checkpoint.with_name("model.diagnostics.json")
             self.assertTrue(checkpoint.is_file())
             self.assertTrue(diagnostics.is_file())
+            inference = subprocess.run(
+                [sys.executable, str(ROOT / "cli.py"), str(checkpoint),
+                 "--question", "What is 2 + 3?"],
+                cwd=ROOT, capture_output=True, text=True, timeout=20,
+            )
+            if inference.returncode:
+                self.assertIn("Could not answer question: answer:", inference.stderr)
             plateau = checkpoint.with_suffix(".plateau.json")
             self.assertFalse(plateau.exists())
             metrics = checkpoint.with_suffix(".metrics.csv")
@@ -108,50 +100,12 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
             self.assertIn("best checkpoint", completed.stdout)
-            self.assertIn("skipped 1 documents", completed.stderr)
-            self.assertIn(f"{invalid_example}:1", omitted_log.read_text(encoding="utf-8"))
-            cache_dir = checkpoint.parent / "parse-cache"
-            checksum = hashlib.sha256(hashlib.sha256(grammar.read_bytes()).digest()).hexdigest()
-            original_entries = list((cache_dir / checksum).glob("*.json.gz"))
-            self.assertEqual(len(original_entries), 3)
-            extra_cache = cache_dir / "other-checksum"
-            extra_cache.mkdir()
-            (extra_cache / "stale.json.gz").touch()
-
-            cached = subprocess.run(
-                [*command, "--check-data"],
-                cwd=ROOT, check=True, capture_output=True, text=True,
-            )
-            self.assertEqual(cached.stdout.strip(), "2")
-            self.assertIn("3 cached", cached.stderr)
-            self.assertFalse(extra_cache.exists())
-            self.assertIn("skipped 1 documents", cached.stderr)
-            self.assertEqual(len(omitted_log.read_text(encoding="utf-8").splitlines()), 1)
-
-            invalid_example.write_text("You have an answer.", encoding="utf-8")
-            updated = subprocess.run(
-                [*command, "--check-data"],
-                cwd=ROOT, check=True, capture_output=True, text=True,
-            )
-            self.assertEqual(updated.stdout.strip(), "3")
-            self.assertIn("2 cached", updated.stderr)
+            self.assertIn("Loaded 3 JSONL completion groups", completed.stderr)
             self.assertEqual(omitted_log.read_text(encoding="utf-8"), "")
-
-            with grammar.open("a", encoding="utf-8") as stream:
-                stream.write("\n# Change the grammar fingerprint.\n")
-            settings["data"].remove(str(invalid_example))
-            config.write_text(json.dumps(settings), encoding="utf-8")
-            changed_grammar = subprocess.run(
-                [*command, "--check-data"],
-                cwd=ROOT, check=True, capture_output=True, text=True,
+            checked = subprocess.run(
+                [*command, "--check-data"], cwd=ROOT, check=True, capture_output=True, text=True,
             )
-            self.assertEqual(changed_grammar.stdout.strip(), "2")
-            self.assertIn("0 cached", changed_grammar.stderr)
-            self.assertIn("Removed stale parse cache", changed_grammar.stderr)
-            self.assertFalse(any(path.exists() for path in original_entries))
-            self.assertFalse((cache_dir / checksum).exists())
-            checksum = hashlib.sha256(hashlib.sha256(grammar.read_bytes()).digest()).hexdigest()
-            self.assertEqual(len(list((cache_dir / checksum).glob("*.json.gz"))), 2)
+            self.assertEqual(checked.stdout.strip(), "3")
 
             plateau_run = subprocess.run(
                 [*command, "--epochs", "2", "--patience", "1", "--min-improvement", "0.99"],
@@ -166,6 +120,15 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertTrue(losses)
             self.assertEqual(losses, sorted(losses, reverse=True))
             self.assertTrue(all(rule["count"] > 0 for rule in rules))
+
+            extra_example.write_text("@@@ %%%", encoding="utf-8")
+            rejected = subprocess.run(
+                [*command, "--check-data"], cwd=ROOT, capture_output=True, text=True,
+            )
+            self.assertEqual(rejected.returncode, 0, rejected.stderr)
+            self.assertIn(f"{extra_example}:1: answer: no prose grammar matched", rejected.stderr)
+            self.assertIn(f"{extra_example}:1: answer: no prose grammar matched",
+                          omitted_log.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

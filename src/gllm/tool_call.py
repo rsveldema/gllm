@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from .parser import GrammarParser
+from .completion_syntax import parse_tree, tool_payload
+from .parser import ParseError
 
 
 @dataclass(frozen=True)
@@ -23,14 +24,14 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def parse_tool_call(text: str, parser: GrammarParser) -> ToolCall:
-    text = text.strip()
-    parser.parse(text)
-    payload = json.loads(
-        text.removeprefix("<tool>").removesuffix("</tool>"),
-        object_pairs_hook=_unique_keys,
-    )
-    if payload.keys() != {"name", "arguments"}:
+def parse_tool_call(text: str) -> ToolCall:
+    source = tool_payload(text)
+    parse_tree(source, "json")
+    try:
+        payload = json.loads(source, object_pairs_hook=_unique_keys)
+    except json.JSONDecodeError as exc:
+        raise ParseError(str(exc)) from exc
+    if not isinstance(payload, dict) or payload.keys() != {"name", "arguments"}:
         raise ValueError("tool calls require exactly name and arguments")
     if not isinstance(payload["name"], str) or not payload["name"]:
         raise ValueError("tool name must be a nonempty string")

@@ -7,6 +7,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -744,9 +745,7 @@ class GrammarParser:
             start=generated_names[grammar.start_symbol],
         )
         self._callbacks = {
-            rule: (
-                lambda children, name=str(rule.alias or rule.origin.name): Tree(name, children)
-            )
+            rule: partial(Tree, str(rule.alias or rule.origin.name))
             for rule in self._parser.parser.parser_conf.rules
         }
         self._rule_names = {

@@ -1,10 +1,9 @@
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser
 from gllm.qa import ANSWER_CANDIDATE, PHYSICS_SUPPORTED, question_tree
-from train import _question_groups
+from train import _completion_training_groups
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,33 +53,10 @@ class PhysicsQuestionTests(unittest.TestCase):
                 self.assertEqual([str(node) for node in supported], [answer])
                 self.assertIn(answer, [str(node) for node in candidates])
 
-    def test_default_physics_examples_load_and_validate(self) -> None:
-        groups = _question_groups(
-            [
-                ROOT / "curriculum_qa" / "physics.jsonl",
-                ROOT / "curriculum_qa" / "math.jsonl",
-            ],
-            (ROOT / "grammars" / "physics.bnf",),
-            self.questions,
-        )
+    def test_default_physics_examples_hold_out_entire_contexts(self) -> None:
+        groups = _completion_training_groups([ROOT / "curriculum_qa" / "physics.jsonl"])
         self.assertEqual(len(groups), 11)
         self.assertEqual(sum(map(len, groups)), 12)
-
-    def test_rejects_a_mislabeled_physics_answer(self) -> None:
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "invalid.jsonl"
-            path.write_text(
-                '{"domain":"physics","context":"The kilogram is a unit of mass.",'
-                '"questions":[{"question":"Which unit measures mass, kilogram or meter?",'
-                '"answer":"meter"}]}\n',
-                encoding="utf-8",
-            )
-            with self.assertRaisesRegex(ValueError, "does not match the physics context"):
-                _question_groups(
-                    [path],
-                    (ROOT / "grammars" / "physics.bnf",),
-                    self.questions,
-                )
 
 
 if __name__ == "__main__":

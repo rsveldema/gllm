@@ -11,6 +11,8 @@ dependencies = [
   "lark>=1.2", "matplotlib", "numpy>=1.26", "torch>=2.9",
   "tree-sitter>=0.25", "tree-sitter-c", "tree-sitter-cpp",
   "tree-sitter-python", "tree-sitter-rust",
+  "tree-sitter-bash", "tree-sitter-java", "tree-sitter-json",
+  "tree-sitter-markdown>=0.5.4",
 ]
 
 [project.optional-dependencies]

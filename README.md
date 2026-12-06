@@ -2,7 +2,7 @@
 
 This prototype currently has a BNF grammar loader/parser and a PyTorch model
 for message passing over fixed, labeled graph edges. Starter grammars for
-English, a C++ subset, and math equations with prose are in `grammars/`.
+English, JSON, a C++ subset, and math equations with prose are in `grammars/`.
 Python and Rust source files use the corresponding Tree-sitter language
 grammars.
 
@@ -49,13 +49,6 @@ Python `.py` and Rust `.rs` files use the `tree-sitter-python` and
 `tree-sitter-rust` grammars. Their language-prefixed syntax trees preserve
 source token positions, common control-flow and operand relations, and
 explicit error or missing nodes.
-The `cpp_excerpt_files` config setting selects sources such as the split
-LLVM/BOLT files under `curriculum/large/llvm/`, the Effective C++ examples
-under `curriculum/comments/effectivecpp/`, and the systems files for
-Tree-sitter recovery. The trainer uses the C grammar for
-`.c` files and the C++ grammar for `.cpp` files. Recognized code and English
-comments stay in the graph, while unrecoverable syntax and missing tokens are
-marked as `cpp_error` and `cpp_missing` nodes.
 
 Production attributes use child aliases, synthesized attributes, and `edge`
 annotations. An edge can have an optional fixed probability, and `$child.attr`
@@ -93,6 +86,9 @@ english.parse("the curious child reads a book")
 
 cpp = GrammarParser.from_file("grammars/cpp_subset.bnf")
 cpp.parse("#include <iostream>\nclass Box { public: int size; };\nint main() { return 0; }")
+
+json_parser = GrammarParser.from_file("grammars/json.bnf")
+json_parser.parse('{"name": "GLLM", "values": [1, true, null]}')
 ```
 
 ## Graph model
@@ -101,9 +97,8 @@ Edges are directed from source to destination. Pass them as a mapping from
 integer relation IDs to `torch.long` tensors shaped `[2, num_edges]`. Messages
 flow from each source node to its destination. For a masked-node objective,
 use a designated mask token in `node_ids` and compute cross-entropy only at the
-masked node positions. `train.py` converts annotated parse trees into
-parent/child, sibling, and grammar-defined relation edges; weighted grammar
-relations scale their messages.
+masked node positions. The completion trainer uses forward-only edges so
+answer tokens can inform later predictions.
 
 ## Training
 
@@ -112,10 +107,11 @@ under `data_extensions` in `configs/train-config.json`. The same config uses
 `output` for the best-model checkpoint and `omitted_log` for the skipped-sample
 log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
 from the repository root.
-Each `.txt` file is treated as one sentence per non-empty line; other files
-are parsed as one document each. At least two documents are required for the
-held-out validation split. Python and Rust files are parsed with Tree-sitter
-and included by the default `.py` and `.rs` suffix settings.
+Nonempty `.txt` lines and source documents become JSONL completion records in
+memory. The trainer uses `grammars/json.bnf` to parse `.json` documents.
+The only training objective is predicting the next token in the
+`answer` field, including the end-of-answer marker. At least two groups
+are needed for the train and validation split.
 
 ```bash
 ./train_single_example.sh
@@ -128,12 +124,11 @@ and included by the default `.py` and `.rs` suffix settings.
 Training starts from scratch. `configs/train-config.json` sets the default layer
 count, hidden features per node, and maximum epochs. The flags `--layers`,
 `--hidden-dim`, and `--epochs` override those values for a direct `train.py`
-invocation. Training uses 0.1 dropout by default, masks nodes for prediction,
+invocation. Training uses 0.1 dropout by default, masks answer prediction slots,
 and stops after three
 validation checks without a 0.5% improvement. It saves the best model and a
 JSON report of validation loss grouped by parent rule and relation, including
-the highest-loss nodes. Grammar mutation is not automatic: use the report to
-refine the grammar, then rerun training with the updated grammar.
+the highest-loss answer tokens.
 
 When early stopping detects a plateau, the trainer writes `*.plateau.json`
 beside the checkpoint. It ranks parent grammar rules by mean masked-node
@@ -142,9 +137,8 @@ high-loss examples.
 
 Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
-masked-node perplexity, validation accuracy, and the learning rate used for
-that epoch. Perplexity is the exponential of mean cross-entropy over masked
-nodes, including grammar-rule nodes.
+answer-token perplexity, validation accuracy, and the learning rate used for
+that epoch. Perplexity is the exponential of mean answer-token cross-entropy.
 
 The trainer also saves `checkpoint-<UTC timestamp>.pt` snapshots beside the
 best-model checkpoint. The `checkpoint_interval_seconds` setting in
@@ -168,67 +162,70 @@ To try next-word prediction with a saved checkpoint, run:
 uv run --no-sync python cli.py checkpoints/curriculum.pt
 ```
 
-Enter a sentence prefix such as `the curious child reads a`. Enter `/quit` or
-press Ctrl+D to exit. If the checkpoint's grammar has moved, pass
-`--grammar path/to/grammar.bnf`.
+The CLI parses a JSONL record and extends its answer token by token.
+It adds syntax trees for context entries and the question, and parses visible
+answer prefixes and completed fragments during generation. Tree-sitter parses
+JSON, prose, mathematical expressions, and code. For English spans that match
+`grammars/simple_english.bnf`, the model also receives parts of speech, phrase
+nodes, the exact production used at each node, and the grammar's annotated
+relations. Other valid Markdown spans keep their Tree-sitter structure. A complete
+context entry, question, or answer that cannot be parsed raises an error.
+While an answer is still being generated, only successfully parsed portions
+contribute syntax features.
+In an interactive session, each completed question and answer is included
+in the next record's `context`. Enter `/quit` or press Ctrl+D to exit.
+The CLI appends model input records, selected output tokens, completions, and
+tool requests and results to `cli.log` in the working directory. The log can
+contain full prompts, conversation history, and context file contents.
 
-The CLI searches for short grammatical completions using words from the
-checkpoint vocabulary. It masks the unseen tokens and uses the model's score
-for the first masked word. Prediction depends on the grammar, vocabulary, and
-the bounded completion search.
+### Grounded questions
 
-### Grounded questions about C++ code
+Pass a context file and a question. The CLI puts the file contents in the
+JSONL `context` array as a `text`, `code`, or `json` entry, based on the file extension.
+JSON context files use `grammars/json.bnf`.
+The prompt goes in `question`. Each prior question and answer is appended as
+an `exchange` entry. Related examples that share a context stay together in
+the train or validation split.
 
-The default curriculum trains masked-node prediction and answer selection
-together in one checkpoint. It loads the JSONL files under `curriculum_qa`
-through the `qa_data` setting. Set `qa_data` to an empty list in an override
-config to run masked-node training alone.
-Each C++ record contains source in `context` and a list of `questions`, each
-with a `question` and its labeled `answer`. Validation holds out entire QA
-contexts. The metrics CSV reports QA loss and validation accuracy
-separately. Checkpoint selection uses the sum of the two validation losses.
-
-```bash
-./train_curriculum.sh
-uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp
+```json
+{"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1"}
 ```
 
-Ask `Which function returns int?` or `Which function takes int?`. The question
-and supplied source file form one graph, and the model selects a function
-name from that source. This profile starts with named C++ function definitions
-and named parameters with a simple type such as `int` or `bool`. Use
-`--question 'Which function returns int?'` to ask once and exit.
-Previously parsed files and earlier questions are outside the current graph.
+```bash
+uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
+  --question 'Which function returns int?'
+```
 
-Ask `Parallelize foo using OpenMP` to print the source with
-`#pragma omp parallel for` above the selected loop. The OpenMP QA examples
-in `curriculum_qa/openmp.jsonl` label the answer as the one-based position
-among the named function's top-level `for` loops. The C++ curriculum also
-includes source examples with the directive already in place.
-
-The refactoring currently covers loops shaped like
-`for (int i = 0; i < N; i++) { data[i]++; }`. The edit assumes an ordinary
-array or pointer to numeric elements with distinct, writable slots and a
-stable bound. Build the result with OpenMP enabled, for example with
-`g++ -fopenmp`.
+OpenMP examples train the model to emit a loop number as text.
 
 ### Math questions
 
 Ask a math question in `./cli.sh` or pass it to `cli.py --question`.
-Math questions use the arithmetic and geometry grammar and can be answered
-without a source file. Example training targets include:
+Math questions can be answered without a source file. Example training targets include:
 
 - `What is 2 + 3 * 4?` → `14`
 - `Solve for x: 2x + 5 = 17` → `x = 6`
 - `What is the area of a triangle with base 6 and height 4?` → `12`
 
-The math grammar covers arithmetic, one-variable linear equations, side and
-angle counts, interior angle sums, and specified dimensions for common shapes.
 Math question–answer examples live in `curriculum_qa/math.jsonl`. Training
-masks the labeled answer tokens so the model learns to predict them from each
-question. The CLI generates answer tokens from the trained checkpoint; it
-does not calculate answers with formulas. Answer quality depends on the
-training data and checkpoint.
+and the CLI use the Tree-sitter JSON grammar to parse a record containing the
+context, question, and answer prefix. Standalone questions use `"context":[]`.
+At inference the answer prefix starts empty. The
+model predicts the next answer token or stops. All training steps from one
+question stay in the same split. The grammar constrains the record format,
+so question text can use arbitrary wording. Answer quality depends on the
+examples and checkpoint.
+
+Short code completion samples use the same schema. Save them in
+`code_completion.jsonl`, with the full source snippet in `"answer"`.
+Escape line breaks as `\n` in the file. The training encoder preserves code
+punctuation, indentation, and line breaks. See `curriculum_qa/code_completion.jsonl`.
+
+All training inputs are JSONL records. The trainer converts plain corpus text
+and source files into JSONL records in memory, putting their content in
+`"answer"`. Long documents are split into 128-token windows that stay in the
+same train or validation split. Retrain before using the CLI with this format.
+Use `cli.py CHECKPOINT --complete-code PREFIX` to complete code.
 
 The addition and multiplication examples in `curriculum/math/commutativity.txt`
 use the logic grammar to link swapped operands.
@@ -260,114 +257,55 @@ Propositional examples also represent conjunction (`and`), disjunction (`or`),
 exclusive disjunction (`xor`), and conditional implications.
 Non-contradiction and excluded middle examples cover a proposition and its
 negation. They show that the two cannot both hold and that at least one holds.
-The logic grammar gives premises and conclusions explicit graph edges and
-links the corresponding term positions. The default trainer uses these
-examples for masked-node prediction.
-
-For supervised logic QA, `curriculum_qa/logic.jsonl` asks the model which of
-two named propositions follows from the given proposition. Each context
-contains implication rules, with a second chain providing a distractor. For
-answering, the graph follows the directed implication edges and requires
-exactly one choice to be reachable. For example, put these premises in
-`premises.txt`:
-
-```text
-If P holds then Q holds.
-If Q holds then R holds.
-If X holds then Y holds.
-```
-
-Train with `./train_curriculum.sh`, then ask:
-
-```bash
-uv run --no-sync python cli.py checkpoints/curriculum.pt --context premises.txt \
-  --question 'Which follows from P, R or Y?'
-```
+The logic dataset puts implication premises in the JSONL `context` field. Use
+`--context premises.txt --question 'Which follows from P, R or Y?'` to ask
+the model about your own premises.
 
 ### Tool calls
 
-With `clang-format` on your PATH, ask “call clang format to format the example.”
-The CLI formats the supplied C++ file using LLVM style and prints the result.
+The model can emit a tool call such as
+`<tool>{"name":"git","arguments":{"args":["status"]}}</tool>`.
+The CLI validates the generated call, runs the tool, and prints its result.
 
 ```bash
 uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
-  --question 'call clang format to format the example'
+  --question 'git status'
 ```
 
-The equivalent tagged call is
-`<tool>{"name":"clang_format","arguments":{}}</tool>`. The CLI also accepts
-`parallelize_openmp` with a `function` argument.
-
-`grep`, `find`, and `python` operate on repository-relative paths and do not
+`grep` and `find` operate on repository-relative paths and do not
 require `--context`. `grep` takes a Python regular-expression `pattern` and an
 optional `path`; `find` takes a filename glob in `name` and an optional `path`.
 Both search tools skip `.git`, `.venv`, `__pycache__`, `.pytest_cache`, and
 `checkpoints`, and return at most 100 results. `grep` reports when it skips
 non-UTF-8 files.
 
-Natural-language requests also route directly: `git status --short` calls the
-read-only Git tool; “Does this project use PyTorch?” searches with `grep`; and
-“Does the project contain Java code?” searches for `*.java` with `find`. The
-Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
+The Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
 `ls-files` commands, with a restricted set of options. The
 `curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
-patterns as masked tool-call answers.
+patterns as masked tool-call answers. The model can also request `clang_format`
+for a supplied C++ context file when `clang-format` is on PATH.
 
-```bash
-uv run --no-sync python cli.py checkpoints/curriculum.pt \
-  --question '<tool>{"name":"grep","arguments":{"pattern":"TODO","path":"src"}}</tool>'
-uv run --no-sync python cli.py checkpoints/curriculum.pt \
-  --question '<tool>{"name":"find","arguments":{"name":"*.py","path":"src"}}</tool>'
-```
-
-The `python` tool takes a `.py` file path under the repository root and runs it
-with the current Python interpreter, from the repository root, with a 30-second
-timeout. It does not invoke a shell; the script still runs with the current
-user's permissions, so only run trusted scripts.
-
-```bash
-uv run --no-sync python cli.py checkpoints/curriculum.pt \
-  --question '<tool>{"name":"python","arguments":{"path":"scripts/report.py"}}</tool>'
-```
-
-To train one model from the BNF files listed in `configs/train-config.json`
-and compatible curriculum samples, run:
+To train one model from the curriculum listed in `configs/train-config.json`,
+run:
 
 ```bash
 ./train_curriculum.sh
 ./cli.sh
 ```
 
-The trainer parses each nonblank line in a `.txt` file as its own sample. It
-parses each `.md`, `.cpp`, and `.c` file as one sample. The worked long
-division, addition, and multiplication examples use `.md` files, and the
-math grammar links each step to the next within each file.
-For prose such as the `curriculum/english/explain-*.md` files, the trainer can
-parse individual lines and link adjacent sentences in a single document graph.
+The trainer uses each nonblank `.txt` line as its own sample and validates
+each Markdown or source file before splitting it into completion windows.
+The `excluded_dirs` list controls which corpus directories are skipped.
+The `cpp_excerpt_dirs` list enables C++ syntax recovery for incomplete source
+files such as the Effective C++ excerpts. Recovered trees retain explicit error
+and missing nodes.
+The `cpp_bnf_dirs` list validates complete C++ documents with
+`grammars/cpp_subset.bnf`. Partial training windows use Tree-sitter.
+The `omitted_log` records skipped input files. Set `device` in the config
+to `auto`, `cpu`, or `cuda`.
 
-Each run refreshes `checkpoints/curriculum-omitted.log` with every skipped
-file and rejected sample, including line numbers for `.txt` samples. The trainer saves the grammar list in
-`checkpoints/curriculum.pt`, which the no-argument launcher opens.
-Set `device` in the config to `auto`, `cpu`, or `cuda`. The
-`skip_unparseable` setting controls whether parsing errors are logged and
-skipped or stop training.
-The `excluded_dirs` list in `configs/train-config.json` controls which
-directories are skipped. Relative paths are resolved from the repository root.
-Parsed graphs and rejected samples are cached per source file in
-`checkpoints/parse-cache/<grammar-checksum>/`. The trainer computes the
-checksum from the ordered grammar files before building the parser.
-Changes to a source file invalidate that entry.
-Each run removes all other checksum directories before parsing. Parser
-changes also invalidate entries in the current directory. Delete the cache
-directory to force a fresh parse.
-The `parse_workers` setting in `configs/train-config.json` defaults to four CPU
-processes. Set it to one for serial parsing, or override it with
-`train.py --parse-workers`.
-To supply
-grammar files explicitly, pass a list to `GrammarParser.from_file` or give
-`train.py --grammar` multiple paths.
-
-For a CPU-only setup, install PyTorch first, then the project and run its tests:
+For a CPU-only setup, install PyTorch first, then the project before running
+the tests:
 
 ```bash
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu

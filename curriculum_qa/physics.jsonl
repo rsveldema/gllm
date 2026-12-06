@@ -1,11 +1,12 @@
-{"domain":"physics","context":"The kilogram is a unit of mass.","questions":[{"question":"Which unit measures mass, kilogram or meter?","answer":"kilogram"},{"question":"Which unit measures mass, meter or kilogram?","answer":"kilogram"}]}
-{"domain":"physics","context":"The gram is a unit of mass.","questions":[{"question":"Which unit measures mass, gram or meter?","answer":"gram"}]}
-{"domain":"physics","context":"The meter is a unit of distance.","questions":[{"question":"Which unit measures distance, meter or second?","answer":"meter"}]}
-{"domain":"physics","context":"The second is a unit of time.","questions":[{"question":"Which unit measures time, second or minute?","answer":"second"}]}
-{"domain":"physics","context":"The liter is a unit of volume.","questions":[{"question":"Which unit measures volume, liter or kilogram?","answer":"liter"}]}
-{"domain":"physics","context":"The newton is a unit of weight.","questions":[{"question":"Which unit measures weight, newton or meter?","answer":"newton"}]}
-{"domain":"physics","context":"weight equals mass times gravitational acceleration.","questions":[{"question":"Which quantity is mass times acceleration, weight or speed?","answer":"weight"}]}
-{"domain":"physics","context":"average speed equals distance divided by elapsed time.","questions":[{"question":"Which quantity is distance divided by time, speed or acceleration?","answer":"speed"}]}
-{"domain":"physics","context":"average velocity equals displacement divided by elapsed time.","questions":[{"question":"Which quantity is displacement divided by time, velocity or acceleration?","answer":"velocity"}]}
-{"domain":"physics","context":"average acceleration equals change in velocity divided by elapsed time.","questions":[{"question":"Which quantity is velocity divided by time, acceleration or speed?","answer":"acceleration"}]}
-{"domain":"physics","context":"At constant acceleration, change in velocity equals acceleration times elapsed time.","questions":[{"question":"Which quantity is acceleration times time, velocity or distance?","answer":"velocity"}]}
+{"context":[{"text":"The kilogram is a unit of mass.","type":"text"}],"question":"Which unit measures mass, kilogram or meter?","answer":"kilogram"}
+{"context":[{"text":"The kilogram is a unit of mass.","type":"text"}],"question":"Which unit measures mass, meter or kilogram?","answer":"kilogram"}
+{"context":[{"text":"The gram is a unit of mass.","type":"text"}],"question":"Which unit measures mass, gram or meter?","answer":"gram"}
+{"context":[{"text":"The meter is a unit of distance.","type":"text"}],"question":"Which unit measures distance, meter or second?","answer":"meter"}
+{"context":[{"text":"The second is a unit of time.","type":"text"}],"question":"Which unit measures time, second or minute?","answer":"second"}
+{"context":[{"text":"The liter is a unit of volume.","type":"text"}],"question":"Which unit measures volume, liter or kilogram?","answer":"liter"}
+{"context":[{"text":"The newton is a unit of weight.","type":"text"}],"question":"Which unit measures weight, newton or meter?","answer":"newton"}
+{"context":[{"text":"weight equals mass times gravitational acceleration.","type":"text"}],"question":"Which quantity is mass times acceleration, weight or speed?","answer":"weight"}
+{"context":[{"text":"average speed equals distance divided by elapsed time.","type":"text"}],"question":"Which quantity is distance divided by time, speed or acceleration?","answer":"speed"}
+{"context":[{"text":"average velocity equals displacement divided by elapsed time.","type":"text"}],"question":"Which quantity is displacement divided by time, velocity or acceleration?","answer":"velocity"}
+{"context":[{"text":"average acceleration equals change in velocity divided by elapsed time.","type":"text"}],"question":"Which quantity is velocity divided by time, acceleration or speed?","answer":"acceleration"}
+{"context":[{"text":"At constant acceleration, change in velocity equals acceleration times elapsed time.","type":"text"}],"question":"Which quantity is acceleration times time, velocity or distance?","answer":"velocity"}

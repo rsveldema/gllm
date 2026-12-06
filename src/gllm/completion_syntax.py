@@ -1,0 +1,188 @@
+"""Tree-sitter syntax features for JSONL completion records."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+from importlib import import_module
+from pathlib import Path
+
+from lark import Token, Tree
+from tree_sitter import Language, Node, Parser
+
+from .english_syntax import english_syntax
+from .parser import GrammarParser, ParseError
+
+
+_CODE_LANGUAGES = ("cpp", "c", "python", "rust", "java", "bash")
+_MODULES = {name: f"tree_sitter_{name}" for name in (*_CODE_LANGUAGES, "json")}
+_MODULES.update(prose="tree_sitter_markdown", prose_inline="tree_sitter_markdown")
+CODE_LANGUAGES_BY_SUFFIX = {
+    ".c": "c", ".h": "c", ".cpp": "cpp", ".hpp": "cpp", ".rs": "rust",
+    ".py": "python", ".java": "java", ".sh": "bash",
+}
+
+
+@lru_cache(maxsize=1)
+def _json_parser() -> GrammarParser:
+    grammar = Path(__file__).resolve().parents[2] / "grammars" / "json.bnf"
+    return GrammarParser.from_file(grammar)
+
+
+@lru_cache(maxsize=1)
+def _cpp_parser() -> GrammarParser:
+    grammar = Path(__file__).resolve().parents[2] / "grammars" / "cpp_subset.bnf"
+    return GrammarParser.from_file(grammar)
+
+
+@lru_cache(maxsize=None)
+def _language(name: str) -> Language:
+    module = import_module(_MODULES[name])
+    return Language(module.inline_language() if name == "prose_inline" else module.language())
+
+
+def _cpp_braced_default(node: Node) -> Node | None:
+    # Tree-sitter represents a bare braced default as a compound literal
+    # with a missing type. C++ allows the initializer list on its own here.
+    if node.type != "compound_literal_expression" or not node.has_error:
+        return None
+    parent = node.parent
+    if parent is None or parent.type != "optional_parameter_declaration":
+        return None
+    if parent.child_by_field_name("default_value") != node:
+        return None
+    literal_type = node.child_by_field_name("type")
+    value = node.child_by_field_name("value")
+    if (
+        literal_type is not None
+        and literal_type.is_missing
+        and value is not None
+        and value.type == "initializer_list"
+        and all(child in (literal_type, value) or not child.has_error for child in node.children)
+    ):
+        return value
+    return None
+
+
+def _cpp_macro_statement(node: Node, source: str) -> bool:
+    if node.type != "expression_statement" or not node.has_error:
+        return False
+    children = [child for child in node.children if child.type != "comment"]
+    if len(children) != 2 or children[1].type != ";" or not children[1].is_missing:
+        return False
+    expression = children[0]
+    function_like = expression.type == "call_expression"
+    name = expression.child_by_field_name("function") if function_like else expression
+    if expression.has_error or name is None or name.type != "identifier":
+        return False
+    identifier = re.escape(name.text.decode("utf-8"))
+    suffix = r"\(" if function_like else r"(?=[ \t]|\r?$)"
+    return re.search(rf"(?m)^[ \t]*#[ \t]*define[ \t]+{identifier}{suffix}", source) is not None
+
+
+def parse_tree(text: str, language: str) -> Node:
+    root = Parser(_language(language)).parse(text.encode("utf-8")).root_node
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.is_error or node.is_missing:
+            row, column = node.start_point
+            raise ParseError(f"invalid {language} syntax at line {row + 1}, column {column + 1}")
+        if node.has_error:
+            if language == "cpp" and _cpp_macro_statement(node, text):
+                continue
+            initializer = _cpp_braced_default(node) if language == "cpp" else None
+            pending.extend([initializer] if initializer is not None else reversed(node.children))
+    return root
+
+
+def tool_payload(text: str) -> str:
+    text = text.strip()
+    if not text.startswith("<tool>") or not text.endswith("</tool>"):
+        raise ParseError("expected one complete <tool> request")
+    return text.removeprefix("<tool>").removesuffix("</tool>").strip()
+
+
+def code_language(text: str) -> str | None:
+    if re.search(r"(?m)^\s*(?:async\s+def |def |from \S+ import |import \w+\s*$)", text):
+        return "python"
+    if re.search(r"\b(?:fn\s+\w+\s*\(|let\s+(?:mut\s+)?\w+\s*=)", text):
+        return "rust"
+    if re.search(r"(?m)^\s*(?:public\s+class |import\s+java\.)", text):
+        return "java"
+    if re.match(r"#![^\n]*\b(?:bash|sh)\b", text):
+        return "bash"
+    if re.search(r"(?m:^\s*#include\b)|\b(?:return|int|void|const|struct)\b[^\n]*[;{}]", text):
+        return "cpp"
+    return None
+
+
+def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
+    if language == "cpp":
+        initializer = _cpp_braced_default(node)
+        if initializer is not None:
+            node = initializer
+    macro_statement = language == "cpp" and _cpp_macro_statement(node, source)
+    children = [
+        _syntax_node(child, language, source)
+        for child in node.children
+        if not (macro_statement and child.is_missing)
+    ]
+    if not children and node.type != "inline":
+        token = Token("SYNTAX_TOKEN", node.text.decode("utf-8"))
+        if not node.is_named:
+            return token
+        children.append(token)
+    if language == "prose" and node.type == "inline":
+        text = node.text.decode("utf-8")
+        children.append(_syntax_node(parse_tree(text, "prose_inline"), "prose_inline"))
+        children.extend(english_syntax(text))
+    kind = "macro_expansion" if macro_statement else node.type
+    return Tree(f"{language}_{kind}", children)
+
+
+@lru_cache(maxsize=2048)
+def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
+    if language == "json":
+        return (_json_parser().parse(text).to_annotated_tree(),)
+    if not text.strip():
+        return ()
+    if language == "cpp_excerpt":
+        return (_cpp_parser().parse_cpp_excerpt(text),)
+    if language == "cpp_bnf":
+        return (_cpp_parser().parse(text).to_annotated_tree(resolve_ambiguity=True),)
+    if text.lstrip().startswith("<tool>"):
+        root = parse_tree(tool_payload(text), "json")
+        return (_syntax_node(root, "json"),)
+
+    if language == "code":
+        preferred = code_language(text)
+        if preferred is not None:
+            return syntax_trees(text, language=preferred)
+        for candidate in _CODE_LANGUAGES:
+            try:
+                return syntax_trees(text, language=candidate)
+            except ParseError:
+                continue
+        raise ParseError(f"no code grammar matched {text.strip()[:100]!r}")
+
+    if language is None:
+        if re.fullmatch(r"[\w\s.+*/=()\-]+", text) and re.search(r"\d", text):
+            try:
+                return syntax_trees(text, language="python")
+            except ParseError:
+                pass
+        if not any(character.isalnum() for character in text):
+            raise ParseError(f"no prose grammar matched {text.strip()[:100]!r}")
+        language = "prose"
+    return (_syntax_node(parse_tree(text, language), language, text),)
+
+
+def answer_language(question: str, answer: str) -> str | None:
+    if question == "Complete the JSON.":
+        return "json"
+    if answer.lstrip().startswith("<tool>"):
+        return None
+    if question == "Complete the code.":
+        return "code"
+    return code_language(answer)

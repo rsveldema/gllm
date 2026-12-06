@@ -1,7 +1,7 @@
-{"domain":"tool","question":"git status","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"domain":"tool","question":"git status --short","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
-{"domain":"tool","question":"Does this project use PyTorch?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"PyTorch\",\"path\":\".\"}}</tool>"}
-{"domain":"tool","question":"Does this project use Tree-sitter?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"Tree-sitter\",\"path\":\".\"}}</tool>"}
-{"domain":"tool","question":"Does the project contain Java code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\".\"}}</tool>"}
-{"domain":"tool","question":"Does this project contain Python code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\".\"}}</tool>"}
-{"domain":"tool","question":"Does the project contain Rust code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rs\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"git status","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"git status --short","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
+{"context":[],"question":"Does this project use PyTorch?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"PyTorch\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"Does this project use Tree-sitter?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"Tree-sitter\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"Does the project contain Java code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"Does this project contain Python code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"Does the project contain Rust code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rs\",\"path\":\".\"}}</tool>"}

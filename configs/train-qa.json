@@ -1,4 +1,3 @@
 {
-  "qa_data": ["curriculum_qa"],
-  "question_grammar": "grammars/code_question.bnf"
+  "data": ["curriculum_qa"]
 }

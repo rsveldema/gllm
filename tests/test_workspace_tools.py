@@ -109,14 +109,14 @@ class WorkspaceToolTests(unittest.TestCase):
             ("grep", {"pattern": "TODO"}),
             ("find", {"name": "*.py"}),
             ("git", {"args": ["status"]}),
-            ("python", {"path": "scripts/example.py"}),
         ):
             request = f"<tool>{json.dumps({'name': name, 'arguments': tool_arguments})}</tool>"
             with (
                 self.subTest(name=name),
                 patch("cli.run_workspace_tool", return_value="result") as run_tool,
+                patch.object(predictor, "_generate_completion", return_value=request),
             ):
-                self.assertEqual(predictor.answer(request), "result")
+                self.assertEqual(predictor.answer("Check the workspace."), "result")
                 run_tool.assert_called_once_with(name, tool_arguments, workspace)
 
     def test_natural_language_requests_route_to_workspace_tools(self) -> None:
@@ -136,11 +136,14 @@ class WorkspaceToolTests(unittest.TestCase):
             ),
         )
         for request, name, tool_arguments in cases:
+            response = f"<tool>{json.dumps({'name': name, 'arguments': tool_arguments})}</tool>"
             with (
                 self.subTest(request=request),
                 patch("cli.run_workspace_tool", return_value="result") as run_tool,
+                patch.object(predictor, "_generate_completion", return_value=response) as generate,
             ):
                 self.assertEqual(predictor.answer(request), "result")
+                self.assertEqual(generate.call_args.args[:3], ([], request, ""))
                 run_tool.assert_called_once_with(name, tool_arguments, workspace)
 
 

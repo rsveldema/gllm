@@ -4,4 +4,17 @@ Version: 0.1.0
 Summary: A graph-based language and code modeling prototype
 Requires-Python: >=3.10
 Requires-Dist: lark>=1.2
+Requires-Dist: matplotlib
+Requires-Dist: numpy>=1.26
 Requires-Dist: torch>=2.9
+Requires-Dist: tree-sitter>=0.25
+Requires-Dist: tree-sitter-c
+Requires-Dist: tree-sitter-cpp
+Requires-Dist: tree-sitter-python
+Requires-Dist: tree-sitter-rust
+Requires-Dist: tree-sitter-bash
+Requires-Dist: tree-sitter-java
+Requires-Dist: tree-sitter-json
+Requires-Dist: tree-sitter-markdown>=0.5.4
+Provides-Extra: gui
+Requires-Dist: PyQt6; extra == "gui"

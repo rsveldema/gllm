@@ -4,7 +4,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
-from train import _parse_graph
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +15,47 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_json_grammar_parses_json_values(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "json.bnf")
+        examples = (
+            '{}',
+            '[]',
+            'null',
+            'true',
+            '-12.5e+2',
+            '"escaped \\n \\t \\u263A"',
+            '''{
+                "name": "GLLM",
+                "enabled": true,
+                "values": [null, false, 0, -3.25e-2],
+                "nested": {"empty": []}
+            }''',
+        )
+
+        for source in examples:
+            with self.subTest(source=source):
+                forest = parser.parse(source)
+                self.assertEqual(forest.start_symbol, "json_document")
+                self.assertEqual(forest.to_ambiguous_tree().data, "json_document")
+
+    def test_json_grammar_rejects_invalid_json(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "json.bnf")
+        examples = (
+            '',
+            "{'single': true}",
+            '{"trailing": true,}',
+            '[1,]',
+            '{"missing": value}',
+            '01',
+            '1.',
+            '"unescaped\nnewline"',
+            'True',
+        )
+
+        for source in examples:
+            with self.subTest(source=source), self.assertRaises(ParseError):
+                parser.parse(source)
+
     def test_python_and_rust_tree_sitter_grammars_parse_curriculum_sources(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
         config = json.loads(
@@ -31,23 +71,16 @@ class GrammarParserTests(unittest.TestCase):
             self.assertTrue(paths)
             for path in paths:
                 with self.subTest(path=path.relative_to(ROOT)):
-                    graph = _parse_graph(
-                        str(path),
-                        path.read_text(encoding="utf-8"),
-                        parser,
+                    tree = parser.parse_source_excerpt(
+                        path.read_text(encoding="utf-8"), language=language,
                     )
-                    self.assertTrue(graph.labels)
-                    self.assertFalse(any(
-                        label == f"rule:{language}_error"
-                        for label in graph.labels
-                    ))
-                    self.assertFalse(any(
-                        label == f"rule:{language}_missing"
-                        for label in graph.labels
-                    ))
+                    self.assertTrue(tree.children)
+                    self.assertFalse(list(tree.find_data(f"{language}_error")))
+                    self.assertFalse(list(tree.find_data(f"{language}_missing")))
                     self.assertTrue(any(
-                        relation == "controls"
-                        for relation, *_ in graph.edges
+                        edge.name == "controls"
+                        for node in tree.iter_subtrees()
+                        for edge in getattr(node.meta, "relations", ())
                     ))
 
     def test_multiple_grammar_files_keep_their_rules_and_annotations(self) -> None:
@@ -204,16 +237,13 @@ class GrammarParserTests(unittest.TestCase):
             ROOT / "curriculum" / "math" / "pythagoras.py",
         ):
             with self.subTest(path=path.name):
-                graph = _parse_graph(
-                    str(path),
-                    path.read_text(encoding="utf-8"),
-                    parser,
-                )
-                self.assertTrue(graph.labels)
-                self.assertFalse(any(
-                    label in ("rule:python_error", "rule:python_missing")
-                    for label in graph.labels
-                ))
+                text = path.read_text(encoding="utf-8")
+                tree = (parser.parse_source_excerpt(text, language="python")
+                        if path.suffix == ".py"
+                        else parser.parse(text).to_annotated_tree(resolve_ambiguity=True))
+                self.assertTrue(tree.children)
+                self.assertFalse(list(tree.find_data("python_error")))
+                self.assertFalse(list(tree.find_data("python_missing")))
 
     def test_c_recovery_handles_c11_anonymous_unions(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
@@ -240,11 +270,7 @@ class GrammarParserTests(unittest.TestCase):
         self.assertEqual(answer.start_pos, source.index("answer"))
 
     def test_split_llvm_sources_recover_as_bounded_cpp_graphs(self) -> None:
-        config = json.loads((ROOT / "configs" / "train-config.json").read_text(encoding="utf-8"))
-        paths = [
-            ROOT / path for path in config["cpp_excerpt_files"]
-            if path.startswith("curriculum/large/llvm/")
-        ]
+        paths = sorted((ROOT / "curriculum/large/llvm").rglob("*.cpp"))
         self.assertEqual(len(paths), 56)
         self.assertFalse((ROOT / "curriculum" / "large" / "llvm.cpp").exists())
 
@@ -261,13 +287,7 @@ class GrammarParserTests(unittest.TestCase):
                 self.assertLess(node_count, 60_000)
 
     def test_split_effectivecpp_sources_recover_as_bounded_cpp_graphs(self) -> None:
-        config = json.loads(
-            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
-        )
-        paths = [
-            ROOT / path for path in config["cpp_excerpt_files"]
-            if path.startswith("curriculum/comments/effectivecpp/")
-        ]
+        paths = sorted((ROOT / "curriculum/comments/effectivecpp").glob("*.cpp"))
         self.assertEqual(len(paths), 11)
         self.assertFalse(
             (ROOT / "curriculum" / "comments" / "effectivecpp.cpp").exists()
