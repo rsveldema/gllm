@@ -850,6 +850,12 @@ class GrammarParser:
         tree = recover_cpp_tree(source, self._comment_parser, language=language)
         return _annotate_tree(tree, source)
 
+    def parse_source_excerpt(self, source: str, *, language: str) -> Tree:
+        """Parse Python or Rust source into a Tree-sitter syntax tree."""
+        from .tree_sitter_recovery import recover_source_tree
+
+        return recover_source_tree(source, language=language)
+
     def _parse(self, source: str) -> ParseForest:
         try:
             root = self._parser.parse(source)

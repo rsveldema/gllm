@@ -10,3 +10,15 @@
 {"domain":"math","question":"What is the circumference of a circle with radius 3?","answer":"6 * pi"}
 {"domain":"math","question":"How many angles does a rectangle have?","answer":"4"}
 {"domain":"math","question":"What is the sum of the interior angles of a triangle?","answer":"180 degrees"}
+{"domain":"math","question":"Solve for x: x + 3 = 8?","answer":"x = 5"}
+{"domain":"math","question":"Solve for x: x - 4 = 6?","answer":"x = 10"}
+{"domain":"math","question":"Solve for x: 3 * x = 15?","answer":"x = 5"}
+{"domain":"math","question":"Solve for x: x / 4 = 3?","answer":"x = 12"}
+{"domain":"math","question":"Solve for x: x + 7 = 12?","answer":"x = 5"}
+{"domain":"math","question":"What is 12 - 7?","answer":"5"}
+{"domain":"math","question":"Solve for x: 2 * x = 14?","answer":"x = 7"}
+{"domain":"math","question":"What is 14 / 2?","answer":"7"}
+{"domain":"math","question":"What is 2 * 4 + 1?","answer":"9"}
+{"domain":"math","question":"What is 3 * 3?","answer":"9"}
+{"domain":"math","question":"What is the difference between 12 and 7?","answer":"5"}
+{"domain":"math","question":"What is the product of 3 and 5?","answer":"15"}

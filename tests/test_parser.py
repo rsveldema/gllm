@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
+from train import _parse_graph
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,40 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_python_and_rust_tree_sitter_grammars_parse_curriculum_sources(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        config = json.loads(
+            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
+        )
+        self.assertIn(".py", config["data_extensions"])
+        self.assertIn(".rs", config["data_extensions"])
+
+        for language in ("python", "rust"):
+            extension = ".py" if language == "python" else ".rs"
+            paths = sorted((ROOT / "curriculum" / "algos").glob(f"*{extension}"))
+            paths.extend(sorted((ROOT / "curriculum" / "grammar").glob(f"*{extension}")))
+            self.assertTrue(paths)
+            for path in paths:
+                with self.subTest(path=path.relative_to(ROOT)):
+                    graph = _parse_graph(
+                        str(path),
+                        path.read_text(encoding="utf-8"),
+                        parser,
+                    )
+                    self.assertTrue(graph.labels)
+                    self.assertFalse(any(
+                        label == f"rule:{language}_error"
+                        for label in graph.labels
+                    ))
+                    self.assertFalse(any(
+                        label == f"rule:{language}_missing"
+                        for label in graph.labels
+                    ))
+                    self.assertTrue(any(
+                        relation == "controls"
+                        for relation, *_ in graph.edges
+                    ))
+
     def test_multiple_grammar_files_keep_their_rules_and_annotations(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
 
@@ -74,10 +109,19 @@ class GrammarParserTests(unittest.TestCase):
         names = [
             "01-foundations.txt",
             "02-grammar.txt",
-            "04-technical-explanations.txt",
             "english.txt",
-            "progr2.txt",
-            *(str(path.relative_to(curriculum)) for path in sorted(curriculum.glob("03-dialogue/*.md"))),
+            *(
+                str(path.relative_to(curriculum))
+                for path in sorted(curriculum.glob("04-technical-explanations/*.md"))
+            ),
+            *(
+                str(path.relative_to(curriculum))
+                for path in sorted(curriculum.glob("progr2/*.md"))
+            ),
+            *(
+                str(path.relative_to(curriculum))
+                for path in sorted(curriculum.glob("03-dialogue/*.md"))
+            ),
             *(path.name for path in sorted(curriculum.glob("explain*.md"))),
         ]
         for name in names:
@@ -123,7 +167,12 @@ class GrammarParserTests(unittest.TestCase):
 
     def test_math_curriculum_parses_with_operator_precedence(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
-        for name in ("algebra.txt", "arithmetic.txt", "geometry.txt"):
+        for name in (
+            "algebra.txt",
+            "arithmetic.txt",
+            "geometry.txt",
+            "pythagoras.md",
+        ):
             lesson = ROOT / "curriculum" / "math" / name
             for line in lesson.read_text(encoding="utf-8").splitlines():
                 if line.strip():
@@ -147,6 +196,24 @@ class GrammarParserTests(unittest.TestCase):
             ("value", "area", "15"),
             {(edge.name, edge.source_text, edge.target_text) for edge in area},
         )
+
+    def test_pythagoras_code_examples_parse(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        for path in (
+            ROOT / "curriculum" / "math" / "pythagoras.cpp",
+            ROOT / "curriculum" / "math" / "pythagoras.py",
+        ):
+            with self.subTest(path=path.name):
+                graph = _parse_graph(
+                    str(path),
+                    path.read_text(encoding="utf-8"),
+                    parser,
+                )
+                self.assertTrue(graph.labels)
+                self.assertFalse(any(
+                    label in ("rule:python_error", "rule:python_missing")
+                    for label in graph.labels
+                ))
 
     def test_c_recovery_handles_c11_anonymous_unions(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
@@ -180,6 +247,31 @@ class GrammarParserTests(unittest.TestCase):
         ]
         self.assertEqual(len(paths), 56)
         self.assertFalse((ROOT / "curriculum" / "large" / "llvm.cpp").exists())
+
+        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
+        for path in paths:
+            with self.subTest(path=path.name):
+                tree = parser.parse_cpp_excerpt(path.read_text(encoding="utf-8"))
+                pending = [tree]
+                node_count = 0
+                while pending:
+                    node = pending.pop()
+                    node_count += 1
+                    pending.extend(getattr(node, "children", ()))
+                self.assertLess(node_count, 60_000)
+
+    def test_split_effectivecpp_sources_recover_as_bounded_cpp_graphs(self) -> None:
+        config = json.loads(
+            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
+        )
+        paths = [
+            ROOT / path for path in config["cpp_excerpt_files"]
+            if path.startswith("curriculum/comments/effectivecpp/")
+        ]
+        self.assertEqual(len(paths), 11)
+        self.assertFalse(
+            (ROOT / "curriculum" / "comments" / "effectivecpp.cpp").exists()
+        )
 
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
         for path in paths:

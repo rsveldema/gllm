@@ -258,6 +258,9 @@ def _parse_graph(
         if recover_cpp:
             language = "c" if Path(source_name).suffix.lower() == ".c" else "cpp"
             tree = parser.parse_cpp_excerpt(text, language=language)
+        elif Path(source_name).suffix.lower() in {".py", ".rs"}:
+            language = {".py": "python", ".rs": "rust"}[Path(source_name).suffix.lower()]
+            tree = parser.parse_source_excerpt(text, language=language)
         else:
             tree = parser.parse(text).to_annotated_tree(resolve_ambiguity=True)
     except ParseError as exc:
@@ -458,8 +461,13 @@ def _parse_cache_fingerprints(grammars: tuple[Path, ...]) -> tuple[str, str]:
     # the checksum directory without reparsing.
     digest = hashlib.sha256(b"gllm-parse-cache-v1")
     digest.update(version("lark").encode())
+    digest.update(version("tree-sitter").encode())
+    digest.update(version("tree-sitter-python").encode())
+    digest.update(version("tree-sitter-rust").encode())
     digest.update(b"".join(grammar_hashes))
     digest.update(hashlib.sha256(Path(inspect.getfile(GrammarParser)).read_bytes()).digest())
+    recovery = Path(inspect.getfile(GrammarParser)).with_name("tree_sitter_recovery.py")
+    digest.update(hashlib.sha256(recovery.read_bytes()).digest())
     digest.update(sibling_hash)
     for item in (ParsedGraph, _node_label, _parse_graph, _parse_prose_document, _graph_from_tree):
         digest.update(inspect.getsource(item).encode())

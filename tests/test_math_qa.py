@@ -33,8 +33,9 @@ class MathQuestionTests(unittest.TestCase):
     def test_math_jsonl_examples_supervise_answer_tokens(self) -> None:
         path = ROOT / "curriculum_qa" / "math.jsonl"
         graphs = _math_training_graphs([path], GRAMMARS)
-        self.assertEqual(len(graphs), 12)
+        self.assertEqual(len(graphs), 24)
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(records), 24)
         for record, graph in zip(records, graphs):
             target_tokens = [
                 graph.labels[index].removeprefix("token:")

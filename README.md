@@ -3,6 +3,8 @@
 This prototype currently has a BNF grammar loader/parser and a PyTorch model
 for message passing over fixed, labeled graph edges. Starter grammars for
 English, a C++ subset, and math equations with prose are in `grammars/`.
+Python and Rust source files use the corresponding Tree-sitter language
+grammars.
 
 ## BNF parser
 
@@ -43,9 +45,14 @@ Exact identifier mentions in comments contribute `mentions_symbol` and
 `mentioned_in` edges when a declaration can be resolved in the same file.
 Resolution uses the nearest scope and skips ambiguous names. The C++ subset
 does not expand macros or compile the source.
+Python `.py` and Rust `.rs` files use the `tree-sitter-python` and
+`tree-sitter-rust` grammars. Their language-prefixed syntax trees preserve
+source token positions, common control-flow and operand relations, and
+explicit error or missing nodes.
 The `cpp_excerpt_files` config setting selects sources such as the split
-LLVM/BOLT files under `curriculum/large/llvm/`, `effectivecpp.cpp`, and the
-systems files for Tree-sitter recovery. The trainer uses the C grammar for
+LLVM/BOLT files under `curriculum/large/llvm/`, the Effective C++ examples
+under `curriculum/comments/effectivecpp/`, and the systems files for
+Tree-sitter recovery. The trainer uses the C grammar for
 `.c` files and the C++ grammar for `.cpp` files. Recognized code and English
 comments stay in the graph, while unrecoverable syntax and missing tokens are
 marked as `cpp_error` and `cpp_missing` nodes.
@@ -107,7 +114,8 @@ log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
 from the repository root.
 Each `.txt` file is treated as one sentence per non-empty line; other files
 are parsed as one document each. At least two documents are required for the
-held-out validation split.
+held-out validation split. Python and Rust files are parsed with Tree-sitter
+and included by the default `.py` and `.rs` suffix settings.
 
 ```bash
 ./train_single_example.sh

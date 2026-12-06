@@ -66,7 +66,17 @@
     "curriculum/large/llvm/bolt/Passes/RegAnalysis.cpp",
     "curriculum/large/llvm/bolt/Passes/RegReAssign.cpp",
     "curriculum/large/llvm/bolt/Passes/ReorderAlgorithm.cpp",
-    "curriculum/comments/effectivecpp.cpp",
+    "curriculum/comments/effectivecpp/part-01.cpp",
+    "curriculum/comments/effectivecpp/part-02.cpp",
+    "curriculum/comments/effectivecpp/part-03.cpp",
+    "curriculum/comments/effectivecpp/part-04.cpp",
+    "curriculum/comments/effectivecpp/part-05.cpp",
+    "curriculum/comments/effectivecpp/part-06.cpp",
+    "curriculum/comments/effectivecpp/part-07.cpp",
+    "curriculum/comments/effectivecpp/part-08.cpp",
+    "curriculum/comments/effectivecpp/part-09.cpp",
+    "curriculum/comments/effectivecpp/part-10.cpp",
+    "curriculum/comments/effectivecpp/part-11.cpp",
     "curriculum/systems/esched.cpp",
     "curriculum/systems/iuring.cpp",
     "curriculum/systems/liburing-all.c"
@@ -77,7 +87,7 @@
     "tests/examples/english_relations.txt",
     "tests/examples/ambiguous_expression.txt"
   ],
-  "data_extensions": [".txt", ".md", ".cpp", ".c"],
+  "data_extensions": [".txt", ".md", ".cpp", ".c", ".py", ".rs"],
   "qa_data": ["curriculum_qa"],
   "question_grammar": "grammars/code_question.bnf",
   "grammars": [
