@@ -56,7 +56,10 @@ class PhysicsQuestionTests(unittest.TestCase):
 
     def test_default_physics_examples_load_and_validate(self) -> None:
         groups = _question_groups(
-            [ROOT / "curriculum_qa" / "physics.jsonl"],
+            [
+                ROOT / "curriculum_qa" / "physics.jsonl",
+                ROOT / "curriculum_qa" / "math.jsonl",
+            ],
             (ROOT / "grammars" / "physics.bnf",),
             self.questions,
         )

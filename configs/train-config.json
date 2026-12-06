@@ -77,7 +77,7 @@
     "tests/examples/english_relations.txt",
     "tests/examples/ambiguous_expression.txt"
   ],
-  "data_extensions": [".txt", ".cpp", ".c"],
+  "data_extensions": [".txt", ".md", ".cpp", ".c"],
   "qa_data": ["curriculum_qa"],
   "question_grammar": "grammars/code_question.bnf",
   "grammars": [

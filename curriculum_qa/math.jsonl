@@ -1,0 +1,12 @@
+{"domain":"math","question":"What is 2 + 3 * 4?","answer":"14"}
+{"domain":"math","question":"What is the quotient of 7 and 2?","answer":"7 / 2"}
+{"domain":"math","question":"What is three quarters of 20?","answer":"15"}
+{"domain":"math","question":"What is the remainder when 17 is divided by 5?","answer":"2"}
+{"domain":"math","question":"Solve for x: 2x + 5 = 17?","answer":"x = 6"}
+{"domain":"math","question":"Solve (x - 3) / 2 = 4?","answer":"x = 11"}
+{"domain":"math","question":"Solve 3x + 1 = x + 8?","answer":"x = 7 / 2"}
+{"domain":"math","question":"What is the area of a triangle with base 6 and height 4?","answer":"12"}
+{"domain":"math","question":"What is the perimeter of a square with side 5?","answer":"20"}
+{"domain":"math","question":"What is the circumference of a circle with radius 3?","answer":"6 * pi"}
+{"domain":"math","question":"How many angles does a rectangle have?","answer":"4"}
+{"domain":"math","question":"What is the sum of the interior angles of a triangle?","answer":"180 degrees"}

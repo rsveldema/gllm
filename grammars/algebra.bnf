@@ -87,3 +87,59 @@ math_evaluate ::= "Calculate" | "calculate" | "Evaluate" | "evaluate"
 algebra_sample ::= math_question
 algebra_sample ::= math_question "Answer:" math_result "."
 math_result ::= algebra_sum | algebra_equation | geometry_measurement
+
+algebra_sample ::= longdiv_statement "."
+longdiv_statement ::= "Long" "division" "finds" "the" "quotient" "and" "remainder" "for" "a" "nonnegative" "dividend" "and" "a" "positive" "divisor"
+longdiv_statement ::= "Start" "with" "the" "leftmost" "digit" "of" "the" "dividend"
+longdiv_statement ::= "Divide" longdiv_current "by" "the" "divisor"
+longdiv_statement ::= "Write" "the" "whole-number" "result" "as" "the" "next" "quotient" "digit"
+longdiv_statement ::= "Multiply" "the" "divisor" "by" "that" "quotient" "digit"
+longdiv_statement ::= "Subtract" "the" "product" "from" longdiv_current
+longdiv_statement ::= "Bring" "down" "the" "next" "digit" "to" "form" "the" "new" "current" "part"
+longdiv_statement ::= "Repeat" "until" "no" "digits" "remain"
+longdiv_statement ::= "The" "final" "difference" "is" "the" "remainder"
+longdiv_current ::= "the" "current" "part" "of" "the" "dividend"
+longdiv_statement ::= "To" "divide" dividend:algebra_number "by" divisor:algebra_number "," "start" "with" first:algebra_number { edge(longdiv_divisor, dividend.head, divisor.head); edge(longdiv_first_digit, dividend.head, first.head) }
+longdiv_statement ::= divisor:algebra_number "goes" "into" current:algebra_number times:longdiv_times "," "with" "a" "remainder" "of" remainder:algebra_number { edge(longdiv_divisor, current.head, divisor.head); edge(longdiv_quotient_digit, current.head, times.head); edge(longdiv_remainder, current.head, remainder.head) }
+longdiv_times ::= "once" | "twice" | count:algebra_number_word "times" { head=count.head }
+longdiv_statement ::= "Bring" "down" digit:algebra_number "to" "make" current:algebra_number { edge(longdiv_bring_down, digit.head, current.head) }
+longdiv_statement ::= "The" "quotient" "is" quotient:algebra_number "and" "the" "remainder" "is" remainder:algebra_number { edge(longdiv_remainder, quotient.head, remainder.head) }
+longdiv_statement ::= "Check" "the" "result" ":" algebra_equation
+
+algebra_sample ::= addition_statement "."
+addition_statement ::= "Column" "addition" "adds" "two" "whole" "numbers" "one" "place" "at" "a" "time"
+addition_statement ::= "Write" "the" "numbers" "one" "above" "the" "other" "and" "align" "their" "ones" "digits"
+addition_statement ::= "Start" "in" "the" "ones" "column" "and" "work" "from" "right" "to" "left"
+addition_statement ::= "In" "each" "column" "add" "the" "two" "digits" "and" "any" "carry" "from" "the" "previous" "column"
+addition_statement ::= "Treat" "a" "missing" "digit" "as" "zero"
+addition_statement ::= "Write" "the" "ones" "digit" "of" "the" "column" "sum" "in" "the" "answer"
+addition_statement ::= "Carry" "the" "tens" "digit" "of" "the" "column" "sum" "into" "the" "next" "column"
+addition_statement ::= "After" "the" "last" "column" "write" "any" "remaining" "carry" "at" "the" "left" "of" "the" "answer"
+addition_statement ::= "To" "add" first:algebra_number "and" second:algebra_number "," "align" "the" "ones" "digits" { edge(addition_align, first.head, second.head) }
+addition_statement ::= "In" "the" place:addition_place "column" "," calculation:algebra_equation "," "so" "write" digit:algebra_number "and" "carry" carry:algebra_number { edge(addition_place, place.head, calculation.head); edge(addition_digit, calculation.head, digit.head); edge(addition_carry, calculation.head, carry.head) }
+addition_statement ::= "Write" "the" "final" "carry" "of" algebra_number "to" "the" "left" "of" "the" "result"
+addition_place ::= "ones" | "tens" | "hundreds" | "thousands"
+
+algebra_sample ::= multiplication_statement "."
+multiplication_statement ::= "To" "multiply" "a" "whole" "number" "by" "one" "digit" "," "start" "with" "the" "ones" "digit" "of" "the" "larger" "number"
+multiplication_statement ::= "Multiply" "each" "digit" "by" "the" "single-digit" "multiplier" "and" "add" "any" "carry" "from" "the" "previous" "step"
+multiplication_statement ::= "Write" "the" "ones" "digit" "of" "the" "result" "and" "carry" "the" "tens" "digit" "to" "the" "next" "position"
+multiplication_statement ::= "Work" "from" "right" "to" "left" "until" "all" "digits" "have" "been" "multiplied"
+multiplication_statement ::= "If" "a" "carry" "remains" "," "write" "it" "to" "the" "left" "of" "the" "result"
+multiplication_statement ::= "To" "multiply" value:algebra_number "by" multiplier:algebra_number "," "start" "at" "the" "right" { edge(multiplication_multiplier, value.head, multiplier.head) }
+multiplication_statement ::= "For" "the" place:addition_place "digit" "," calculation:algebra_equation "," "so" "write" digit:algebra_number "and" "carry" carry:algebra_number { edge(multiplication_place, place.head, calculation.head); edge(multiplication_digit, calculation.head, digit.head); edge(multiplication_carry, calculation.head, carry.head) }
+multiplication_statement ::= "To" "multiply" "two" "whole" "numbers" "," "write" "one" "above" "the" "other" "and" "align" "their" "ones" "digits"
+multiplication_statement ::= "For" "each" "digit" "of" "the" "bottom" "number" "," "multiply" "the" "top" "number" "by" "that" "digit" "to" "get" "a" "partial" "product"
+multiplication_statement ::= "Shift" "each" "partial" "product" "left" "by" "the" "number" "of" "places" "that" "its" "multiplier" "digit" "is" "from" "the" "ones" "column"
+multiplication_statement ::= "A" "zero" "digit" "gives" "a" "zero" "partial" "product"
+multiplication_statement ::= "Add" "the" "shifted" "partial" "products" "to" "get" "the" "final" "product"
+multiplication_statement ::= "To" "multiply" value:algebra_number "by" multiplier:algebra_number "," "form" "one" "partial" "product" "for" "each" "digit" "of" repeated:algebra_number { edge(multiplication_multiplier, value.head, multiplier.head); edge(multiplication_same_multiplier, multiplier.head, repeated.head) }
+multiplication_statement ::= "For" "the" place:addition_place "digit" "," partial:multiplication_partial { edge(multiplication_place, place.head, partial.head) }
+multiplication_partial ::= "multiply" value:algebra_number "by" digit:algebra_number "to" "get" result:algebra_number { head=result.head; edge(multiplication_partial_product, value.head, result.head); edge(multiplication_multiplier, value.head, digit.head) }
+multiplication_partial ::= base:multiplication_partial "and" "shift" "left" count:algebra_number_word multiplication_places "to" "get" shifted:algebra_number { head=shifted.head; edge(multiplication_shift, base.head, shifted.head); edge(multiplication_shift_count, shifted.head, count.head) }
+multiplication_places ::= "place" | "places"
+
+algebra_sample ::= first:math_procedure_step "." rest:math_procedure_tail { edge(procedure_next_step, first, rest.first) }
+math_procedure_tail ::= step:math_procedure_step "." { first=step }
+math_procedure_tail ::= step:math_procedure_step "." rest:math_procedure_tail { first=step; edge(procedure_next_step, step, rest.first) }
+math_procedure_step ::= longdiv_statement | addition_statement | multiplication_statement | algebra_equation

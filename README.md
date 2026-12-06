@@ -208,17 +208,19 @@ stable bound. Build the result with OpenMP enabled, for example with
 
 Ask a math question in `./cli.sh` or pass it to `cli.py --question`.
 Math questions use the arithmetic and geometry grammar and can be answered
-without a source file. Examples include:
+without a source file. Example training targets include:
 
 - `What is 2 + 3 * 4?` → `14`
 - `Solve for x: 2x + 5 = 17` → `x = 6`
 - `What is the area of a triangle with base 6 and height 4?` → `12`
 
-The solver uses exact fractions for arithmetic and one-variable linear
-equations. Geometry covers side and angle counts, interior angle sums,
-and specified dimensions for squares, rectangles, triangles, and circles.
-Math question–answer examples are included in the default curriculum. The CLI
-computes answers directly from the parsed question using formulas.
+The math grammar covers arithmetic, one-variable linear equations, side and
+angle counts, interior angle sums, and specified dimensions for common shapes.
+Math question–answer examples live in `curriculum_qa/math.jsonl`. Training
+masks the labeled answer tokens so the model learns to predict them from each
+question. The CLI generates answer tokens from the trained checkpoint; it
+does not calculate answers with formulas. Answer quality depends on the
+training data and checkpoint.
 
 The addition and multiplication examples in `curriculum/math/commutativity.txt`
 use the logic grammar to link swapped operands.
@@ -296,9 +298,15 @@ and compatible curriculum samples, run:
 ./cli.sh
 ```
 
-The trainer uses the starter examples and curriculum `.txt`, `.cpp`, and `.c`
-files. Each run refreshes `checkpoints/curriculum-omitted.log` with every skipped
-file and rejected sample, including line numbers for text samples. The trainer saves the grammar list in
+The trainer parses each nonblank line in a `.txt` file as its own sample. It
+parses each `.md`, `.cpp`, and `.c` file as one sample. The worked long
+division, addition, and multiplication examples use `.md` files, and the
+math grammar links each step to the next within each file.
+For prose such as the `curriculum/english/explain-*.md` files, the trainer can
+parse individual lines and link adjacent sentences in a single document graph.
+
+Each run refreshes `checkpoints/curriculum-omitted.log` with every skipped
+file and rejected sample, including line numbers for `.txt` samples. The trainer saves the grammar list in
 `checkpoints/curriculum.pt`, which the no-argument launcher opens.
 Set `device` in the config to `auto`, `cpu`, or `cuda`. The
 `skip_unparseable` setting controls whether parsing errors are logged and

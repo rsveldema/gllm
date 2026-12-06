@@ -16,7 +16,7 @@ import zlib
 from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import closing, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import lru_cache, partial
 from importlib.metadata import version
@@ -32,6 +32,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from gllm import GrammarParser, ParseError, RelationalGraphPredictor
+from gllm.parser import RelationEdge
 from gllm.qa import (
     ANSWER_CANDIDATE,
     LOGIC_SUPPORTED,
@@ -93,6 +94,7 @@ class ParsedGraph:
     incident_relations: tuple[tuple[str, ...], ...]
     edges: tuple[tuple[str, int, int, float], ...]
     token_positions: tuple[int | None, ...]
+    target_nodes: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -130,13 +132,15 @@ def _question_groups(
             source = f"{path}:{line_number}"
             try:
                 record = json.loads(line)
-                context = record["context"].strip()
                 domain = record.get("domain", "code")
+                if domain == "math":
+                    continue
+                context = record["context"].strip()
                 questions = record["questions"]
                 if not context or not isinstance(questions, list) or not questions:
                     raise ValueError("expected a context and a nonempty questions list")
                 if domain not in ("code", "logic", "physics"):
-                    raise ValueError("QA domain must be code, logic, or physics")
+                    raise ValueError("QA domain must be code, logic, physics, or math")
                 key = (domain, context)
                 if domain not in parsers:
                     start = {
@@ -179,9 +183,47 @@ def _question_groups(
                     groups.setdefault(key, []).append(QuestionSample(graph, target))
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{source}: {exc}") from exc
-    if len(groups) < 2:
+    if 0 < len(groups) < 2:
         raise ValueError("QA needs at least two distinct contexts for training and validation")
     return list(groups.values())
+
+
+def _math_training_graphs(
+    paths: list[Path], grammars: tuple[Path, ...],
+) -> list[ParsedGraph]:
+    parser: GrammarParser | None = None
+    graphs: list[ParsedGraph] = []
+    for path in paths:
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            source = f"{path}:{line_number}"
+            try:
+                record = json.loads(line)
+                if record.get("domain") != "math":
+                    continue
+                if parser is None:
+                    parser = _parser_for_grammars(grammars)
+                question, answer = record["question"], record["answer"]
+                if not isinstance(question, str) or not isinstance(answer, str):
+                    raise ValueError("math question and answer must be strings")
+                question, answer = question.strip(), answer.strip()
+                if not question or not answer:
+                    raise ValueError("math question and answer must be nonempty")
+                sample = f"{question} Answer: {answer}."
+                graph = _parse_graph(source, sample, parser)
+                answer_start = len(question) + len(" Answer: ")
+                answer_end = answer_start + len(answer)
+                target_nodes = tuple(
+                    index for index, position in enumerate(graph.token_positions)
+                    if position is not None and answer_start <= position < answer_end
+                )
+                if not target_nodes:
+                    raise ValueError("answer has no trainable tokens")
+                graphs.append(replace(graph, target_nodes=target_nodes))
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{source}: {exc}") from exc
+    return graphs
 
 
 @dataclass(frozen=True)
@@ -200,6 +242,7 @@ class TensorGraph:
     edge_weight_by_relation: dict[int, Tensor]
     parent_rules: tuple[str, ...]
     incident_relations: tuple[tuple[str, ...], ...]
+    target_nodes: tuple[int, ...] = ()
 
 
 def _node_label(node: Tree | Token) -> str:
@@ -218,8 +261,35 @@ def _parse_graph(
         else:
             tree = parser.parse(text).to_annotated_tree(resolve_ambiguity=True)
     except ParseError as exc:
-        raise ValueError(f"cannot parse {source_name}: {exc}") from exc
+        if Path(source_name).suffix.lower() != ".md" or "\n" not in text:
+            raise ValueError(f"cannot parse {source_name}: {exc}") from exc
+        tree = _parse_prose_document(source_name, text, parser)
     return _graph_from_tree(source_name, tree)
+
+
+def _parse_prose_document(source_name: str, text: str, parser: GrammarParser) -> Tree:
+    sentences = []
+    offset = 0
+    for line_number, line in enumerate(text.splitlines(keepends=True), 1):
+        if line.strip():
+            try:
+                sentence = parser.parse(line).to_annotated_tree(resolve_ambiguity=True)
+            except ParseError as exc:
+                raise ValueError(f"cannot parse {source_name}:{line_number}: {exc}") from exc
+            for token in sentence.scan_values(lambda node: isinstance(node, Token)):
+                if token.start_pos is not None:
+                    token.start_pos += offset
+                if token.end_pos is not None:
+                    token.end_pos += offset
+            sentences.append(sentence)
+        offset += len(line)
+
+    document = Tree("prose_document", sentences)
+    document.meta.relations = tuple(
+        RelationEdge("next_sentence", first, second)
+        for first, second in zip(sentences, sentences[1:])
+    )
+    return document
 
 
 def _graph_from_tree(source_name: str, tree: Tree) -> ParsedGraph:
@@ -391,7 +461,7 @@ def _parse_cache_fingerprints(grammars: tuple[Path, ...]) -> tuple[str, str]:
     digest.update(b"".join(grammar_hashes))
     digest.update(hashlib.sha256(Path(inspect.getfile(GrammarParser)).read_bytes()).digest())
     digest.update(sibling_hash)
-    for item in (ParsedGraph, _node_label, _parse_graph, _graph_from_tree):
+    for item in (ParsedGraph, _node_label, _parse_graph, _parse_prose_document, _graph_from_tree):
         digest.update(inspect.getsource(item).encode())
     return grammar_checksum, digest.hexdigest()
 
@@ -493,6 +563,7 @@ def _load_parse_cache(
                     tuple(tuple(names) for names in record["incident_relations"]),
                     tuple(tuple(edge) for edge in record["edges"]),
                     tuple(record["token_positions"]),
+                    tuple(record.get("target_nodes", ())),
                 ))
         return results
     except (OSError, EOFError, ValueError, TypeError, KeyError, zlib.error):
@@ -609,6 +680,7 @@ def _tensorize_graphs(
                 edge_weight_by_relation,
                 graph.parent_rules,
                 graph.incident_relations,
+                graph.target_nodes,
             )
         )
     return result
@@ -674,7 +746,11 @@ def _evaluate(
     with torch.no_grad():
         for graph in graphs:
             node_ids, edge_index, edge_weights = _move_graph(graph, device)
-            masked = _select_masked_nodes(node_ids.numel(), mask_ratio, rng).to(device)
+            masked = (
+                torch.tensor(graph.target_nodes, dtype=torch.long)
+                if graph.target_nodes
+                else _select_masked_nodes(node_ids.numel(), mask_ratio, rng)
+            ).to(device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             logits = model(inputs, edge_index, edge_weights)
@@ -974,6 +1050,10 @@ def main() -> None:
             file=sys.stderr,
             flush=True,
         )
+    math_graphs = _math_training_graphs(args.qa_data, grammars)
+    parsed_graphs.extend(math_graphs)
+    if math_graphs:
+        print(f"Added {len(math_graphs)} math question-answer training samples.")
     if skipped_count:
         print(
             f"skipped {skipped_count} documents that did not match the grammar",
@@ -995,9 +1075,16 @@ def main() -> None:
             grammars,
             GrammarParser.from_file([args.question_grammar]),
         )
-        train_groups, validation_groups = _split_graphs(groups, args.validation_fraction, args.seed)
-        train_questions = [sample for group in train_groups for sample in group]
-        validation_questions = [sample for group in validation_groups for sample in group]
+        if groups:
+            train_groups, validation_groups = _split_graphs(
+                groups,
+                args.validation_fraction,
+                args.seed,
+            )
+            train_questions = [sample for group in train_groups for sample in group]
+            validation_questions = [sample for group in validation_groups for sample in group]
+        else:
+            train_groups, validation_groups = [], []
         print(
             f"QA: {len(train_questions)} training questions across {len(train_groups)} contexts, "
             f"{len(validation_questions)} validation questions across {len(validation_groups)} contexts"
@@ -1135,7 +1222,12 @@ def main() -> None:
         rng.shuffle(shuffled_graphs)
         for step, graph in enumerate(shuffled_graphs, 1):
             node_ids, edge_index, edge_weights = _move_graph(graph, device)
-            masked = _select_masked_nodes(node_ids.numel(), args.mask_ratio, rng).to(device)
+            masked = _select_masked_nodes(node_ids.numel(), args.mask_ratio, rng)
+            if graph.target_nodes:
+                masked = torch.unique(
+                    torch.cat((masked, torch.tensor(graph.target_nodes, dtype=torch.long)))
+                )
+            masked = masked.to(device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             logits = model(inputs, edge_index, edge_weights)

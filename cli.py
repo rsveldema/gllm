@@ -13,7 +13,6 @@ import torch
 from lark import Tree
 
 from gllm import GrammarParser, ParseError, RelationalGraphPredictor, Symbol
-from gllm.math_qa import math_answer
 from gllm.qa import (
     LOGIC_SUPPORTED,
     OPENMP_ELIGIBLE,
@@ -47,7 +46,7 @@ def _tool_parser() -> GrammarParser:
 
 
 @lru_cache(maxsize=1)
-def _math_parser() -> GrammarParser:
+def _math_question_parser() -> GrammarParser:
     grammar = Path(__file__).resolve().parent / "grammars/algebra.bnf"
     return GrammarParser.from_file([grammar], start_symbol="math_question")
 
@@ -131,6 +130,9 @@ class NextWordPredictor:
                 grammar_paths.append(path)
         self.parser = GrammarParser.from_file(grammar_paths)
         self.grammar_paths = grammar_paths
+        self.math_parser = GrammarParser.from_file(
+            [Path(__file__).resolve().parent / "grammars/algebra.bnf"]
+        )
         self.question_parser = None
         if question_grammar := checkpoint.get("question_grammar"):
             path = Path(question_grammar)
@@ -157,8 +159,8 @@ class NextWordPredictor:
     @torch.inference_mode()
     def answer(self, question: str, source: str | None = None) -> str:
         question = question.strip()
-        if result := math_answer(question, _math_parser()):
-            return result
+        if self.is_math_question(question):
+            return self.answer_math(question)
         if question.casefold().rstrip(".?") == "call clang format to format the example":
             question = '<tool>{"name":"clang_format","arguments":{}}</tool>'
         if question.startswith("<tool"):
@@ -167,9 +169,7 @@ class NextWordPredictor:
                 problem = call.arguments.get("question")
                 if call.arguments.keys() != {"question"} or not isinstance(problem, str):
                     raise ValueError("solve_math requires one math question")
-                if result := math_answer(problem.strip(), _math_parser()):
-                    return result
-                raise ValueError("unsupported math question")
+                return self.answer_math(problem.strip())
             if source is None:
                 raise ValueError("this tool requires --context")
             if call.name == "clang_format":
@@ -236,22 +236,62 @@ class NextWordPredictor:
             return insert_openmp_directive(source, offset)
         return graph.labels[selected].removeprefix("token:")
 
+    @staticmethod
+    def is_math_question(question: str) -> bool:
+        try:
+            _math_question_parser().parse(question)
+        except ParseError:
+            return False
+        return True
+
+    def answer_math(self, question: str) -> str:
+        question = question.strip()
+        if not self.is_math_question(question):
+            raise ValueError("question does not match the math question grammar")
+        prefix = f"{question} Answer:"
+        for step in range(MAX_SUFFIX_TOKENS + 1):
+            try:
+                self.math_parser.parse(prefix)
+            except ParseError as exc:
+                if not exc.expected_at_eof:
+                    raise ValueError("checkpoint grammar cannot complete this math question") from exc
+                if step == MAX_SUFFIX_TOKENS:
+                    break
+                token = self.predict(
+                    prefix,
+                    include_nonwords=True,
+                    parser=self.math_parser,
+                )
+                if token is None:
+                    raise ValueError("the model could not generate a math answer")
+                prefix += f" {token}"
+            else:
+                return prefix.partition("Answer:")[2].strip().removesuffix(".").rstrip()
+        raise ValueError("the model did not complete a math answer")
+
     @torch.inference_mode()
-    def predict(self, prefix: str) -> str | None:
+    def predict(
+        self,
+        prefix: str,
+        *,
+        include_nonwords: bool = False,
+        parser: GrammarParser | None = None,
+    ) -> str | None:
         prefix = prefix.strip()
         if not prefix:
             return None
-        words = self.words
+        parser = parser or self.parser
+        tokens = self.tokens if include_nonwords else self.words
         try:
-            self.parser.parse(prefix)
+            parser.parse(prefix)
         except ParseError as error:
             if error.expected_at_eof:
-                words = _matching_tokens(words, error.expected_at_eof)
+                tokens = _matching_tokens(tokens, error.expected_at_eof)
         offset = len(prefix) + 1
         best_word = None
         best_score = float("-inf")
-        for word in words:
-            graph = _complete_graph(f"{prefix} {word}", self.parser, self.tokens)
+        for word in tokens:
+            graph = _complete_graph(f"{prefix} {word}", parser, self.tokens)
             if graph is None:
                 continue
             label = f"token:{word}"
@@ -326,15 +366,19 @@ def main() -> None:
         if not prefix:
             continue
         try:
-            if context is not None or prefix.startswith("<tool"):
+            if (
+                context is not None
+                or prefix.startswith("<tool")
+                or predictor.is_math_question(prefix)
+            ):
                 answer = predictor.answer(prefix, context)
             else:
-                answer = math_answer(prefix, _math_parser())
-            if answer is not None:
-                print(answer, end="" if answer.endswith("\n") else "\n")
-                continue
+                answer = None
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)
+            continue
+        if answer is not None:
+            print(answer, end="" if answer.endswith("\n") else "\n")
             continue
         prediction = predictor.predict(prefix)
         print(prediction if prediction is not None else "No grammatical next word found.")

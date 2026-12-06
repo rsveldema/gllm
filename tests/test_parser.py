@@ -74,11 +74,11 @@ class GrammarParserTests(unittest.TestCase):
         names = [
             "01-foundations.txt",
             "02-grammar.txt",
-            "03-dialogue.txt",
             "04-technical-explanations.txt",
             "english.txt",
             "progr2.txt",
-            *(path.name for path in sorted(curriculum.glob("explain*.txt"))),
+            *(str(path.relative_to(curriculum)) for path in sorted(curriculum.glob("03-dialogue/*.md"))),
+            *(path.name for path in sorted(curriculum.glob("explain*.md"))),
         ]
         for name in names:
             lines = (curriculum / name).read_text(encoding="utf-8").splitlines()
