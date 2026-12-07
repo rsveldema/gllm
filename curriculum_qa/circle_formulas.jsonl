@@ -1,0 +1,30 @@
+{"context":[],"question":"What is the area of a circle with radius 3?","answer":"9 * pi"}
+{"context":[],"question":"What is the area of a circle with radius 4?","answer":"16 * pi"}
+{"context":[],"question":"What is the circumference of a circle with radius 5?","answer":"10 * pi"}
+{"context":[],"question":"What is the circumference of a circle with diameter 7?","answer":"7 * pi"}
+{"context":[],"question":"What is the formula for the area of a circle with radius r?","answer":"pi * r * r"}
+{"context":[],"question":"What is the formula for the circumference of a circle with radius r?","answer":"2 * pi * r"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the area of a circle with radius 3?","answer":"9 * pi"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the area of a circle with radius 4?","answer":"16 * pi"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the circumference of a circle with radius 5?","answer":"10 * pi"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the circumference of a circle with diameter 7?","answer":"7 * pi"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the formula for the area of a circle with radius r?","answer":"pi * r * r"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"What is the formula for the circumference of a circle with radius r?","answer":"2 * pi * r"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the area of a circle with radius 3?","answer":"9 * pi"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the area of a circle with radius 4?","answer":"16 * pi"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the circumference of a circle with radius 5?","answer":"10 * pi"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the circumference of a circle with diameter 7?","answer":"7 * pi"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the formula for the area of a circle with radius r?","answer":"pi * r * r"}
+{"context":[{"type":"exchange","question":"git status","answer":"On branch main\n\nnothing to commit, working tree clean"}],"question":"What is the formula for the circumference of a circle with radius r?","answer":"2 * pi * r"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the area of a circle with radius 3?","answer":"9 * pi"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the area of a circle with radius 4?","answer":"16 * pi"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the circumference of a circle with radius 5?","answer":"10 * pi"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the circumference of a circle with diameter 7?","answer":"7 * pi"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the formula for the area of a circle with radius r?","answer":"pi * r * r"}
+{"context":[{"type":"exchange","question":"What is the area of a circle with radius 4?","answer":"16 * pi"}],"question":"What is the formula for the circumference of a circle with radius r?","answer":"2 * pi * r"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the area of a circle with radius 3?","answer":"9 * pi"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the area of a circle with radius 4?","answer":"16 * pi"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the circumference of a circle with radius 5?","answer":"10 * pi"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the circumference of a circle with diameter 7?","answer":"7 * pi"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the formula for the area of a circle with radius r?","answer":"pi * r * r"}
+{"context":[{"type":"exchange","question":"What is the cube of 5?","answer":"125"},{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the formula for the circumference of a circle with radius r?","answer":"2 * pi * r"}

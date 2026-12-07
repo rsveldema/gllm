@@ -1,0 +1,8 @@
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"}],"question":"hello","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hi, what can I do for you?"}],"question":"hello","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello!"}],"question":"hello?","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"hello","answer":"Hello, how can I help you?"}],"question":"Hi there","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"Hello?","answer":"Hi there!"}],"question":"Hello?","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello!"},{"type":"exchange","question":"hello","answer":"Hello, how can I help you?"}],"question":"How are you?","answer":"I am well, thank you."}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hello, how can I help you?"},{"type":"exchange","question":"How are you?","answer":"I am well, thank you."}],"question":"hello","answer":"Hello, how can I help you?"}
+{"context":[{"type":"exchange","question":"Hi there","answer":"Hi!"}],"question":"What is 4 squared?","answer":"16"}

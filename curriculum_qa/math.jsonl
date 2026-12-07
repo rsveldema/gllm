@@ -28,3 +28,11 @@
 {"context":[],"question":"Count the sides of a rectangle.","answer":"4"}
 {"context":[],"question":"Multiply 2 by 3.","answer":"6"}
 {"context":[],"question":"What is the product of 2 and 3?","answer":"6"}
+{"context":[],"question":"What is the area of a rectangle with length 7 cm and width 4 cm?","answer":"28 cm²"}
+{"context":[],"question":"What is the area of a triangle with base 9 cm and height 6 cm?","answer":"27 cm²"}
+{"context":[],"question":"What is 4 squared?","answer":"16"}
+{"context":[],"question":"What is the square of 7?","answer":"49"}
+{"context":[],"question":"What is the square of negative 3?","answer":"9"}
+{"context":[],"question":"What is 4 cubed?","answer":"64"}
+{"context":[],"question":"What is the cube of 5?","answer":"125"}
+{"context":[],"question":"What is the cube of negative 2?","answer":"-8"}

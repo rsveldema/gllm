@@ -1887,17 +1887,17 @@ uint64_t Offset) const {
 DataExtractor DE(Data, AsmInfo->isLittleEndian());
 uint64_t DataOffset = 0;
 while (DataOffset + 4 <= Data.size()) {
-OS << format(" %08" PRIx64 ": \t.word\t0x", Offset + DataOffset);
+OS << format(" %08 \t.word\t0x", Offset + DataOffset);
 const auto Word = DE.getUnsigned(&DataOffset, 4);
 OS << Twine::utohexstr(Word) << '\n';
 }
 if (DataOffset + 2 <= Data.size()) {
-OS << format(" %08" PRIx64 ": \t.short\t0x", Offset + DataOffset);
+OS << format(" %08: \t.short\t0x", Offset + DataOffset);
 const auto Short = DE.getUnsigned(&DataOffset, 2);
 OS << Twine::utohexstr(Short) << '\n';
 }
 if (DataOffset + 1 == Data.size()) {
-OS << format(" %08" PRIx64 ": \t.byte\t0x%x\n", Offset + DataOffset,
+OS << format(" %08: \t.byte\t0x%x\n", Offset + DataOffset,
 Data[DataOffset]);
 }
 }
@@ -1907,7 +1907,7 @@ const BinaryFunction *Function,
 bool PrintMCInst, bool PrintMemData,
 bool PrintRelocations,
 StringRef Endl) const {
-OS << format(" %08" PRIx64 ": ", Offset);
+OS << format(" %08 ", Offset);
 if (MIB->isCFI(Instruction)) {
 uint32_t Offset = Instruction.getOperand(0).getImm();
 OS << "\t!CFI\t$" << Offset << "\t; ";
