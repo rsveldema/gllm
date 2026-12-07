@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +11,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MathQuestionTests(unittest.TestCase):
+    def test_addition_curriculum_covers_single_digit_pairs_without_answers_drifting(self) -> None:
+        path = ROOT / "curriculum_qa" / "arithmetic_addition.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        groups = _completion_training_groups([path])
+        examples: dict[tuple[int, int], set[str]] = {}
+
+        self.assertEqual(len(groups), len(records))
+        for record in records:
+            match = re.fullmatch(r"What is ([0-9]) \+ ([0-9])(\?)?", record["question"])
+            self.assertIsNotNone(match, record["question"])
+            assert match is not None
+            left, right = int(match[1]), int(match[2])
+            self.assertEqual(record["context"], [])
+            self.assertEqual(record["answer"], str(left + right))
+            examples.setdefault((left, right), set()).add(record["question"])
+
+        self.assertEqual(set(examples), {(left, right) for left in range(10) for right in range(10)})
+        self.assertTrue(all(len(questions) == 2 for questions in examples.values()))
+
     def test_math_jsonl_examples_supervise_answer_tokens(self) -> None:
         path = ROOT / "curriculum_qa" / "math.jsonl"
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

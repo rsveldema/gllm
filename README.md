@@ -219,9 +219,12 @@ Math questions can be answered without a source file. Example training targets i
 - `Solve for x: 2x + 5 = 17` → `x = 6`
 - `What is the area of a triangle with base 6 and height 4?` → `12`
 
-Math question–answer examples live in `curriculum_qa/math.jsonl`. Training
-and the CLI use the Tree-sitter JSON grammar to parse a record containing the
-context, question, and answer prefix. Standalone questions use `"context":[]`.
+Math question–answer examples live in `curriculum_qa/math.jsonl`; the
+`curriculum_qa/arithmetic_addition.jsonl` file adds every ordered pair of
+single-digit addends, with and without terminal question punctuation.
+Training and the CLI use the Tree-sitter JSON grammar to parse a record
+containing the context, question, and answer prefix. Standalone questions use
+`"context":[]`.
 At inference the answer prefix starts empty. The
 model predicts the next answer token or stops. All training steps from one
 question stay in the same split. The grammar constrains the record format,
@@ -233,24 +236,52 @@ of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
 Rajpurkar, Jian Zhang, Konstantin Lopyrev, and Percy Liang. This subset is
 licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The records were converted to the repository's JSONL schema using the first
-annotated answer. The source Wikipedia passages and original question IDs are
-listed below.
+annotated answer. This subset contains only ASCII text, and some questions
+were copyedited for spelling, clarity, or agreement with the passage. The
+source Wikipedia passages and original question IDs are listed below.
 
-- [The Legend of Zelda: Twilight Princess](https://en.wikipedia.org/wiki/The_Legend_of_Zelda%3A_Twilight_Princess) · `56cd8a5f62d2951400fa668e`, `56cd8a5f62d2951400fa668f`
 - [Human Development Index](https://en.wikipedia.org/wiki/Human_Development_Index) · `56de2c7c4396321400ee2625`, `56de2c7c4396321400ee2626`
 - [Arena Football League](https://en.wikipedia.org/wiki/Arena_Football_League) · `56e67802de9d371400067ea2`, `56e67802de9d371400067ea3`
-- [Somalis](https://en.wikipedia.org/wiki/Somalis) · `56f9f848f34c681400b0bf0b`, `56f9f848f34c681400b0bf0c`
 - [Hanover](https://en.wikipedia.org/wiki/Hanover) · `5709f59f4103511400d594c4`, `5709f59f4103511400d594c5`
 - [Buckingham Palace](https://en.wikipedia.org/wiki/Buckingham_Palace) · `5725bed7ec44d21400f3d4af`, `5725bed7ec44d21400f3d4b0`
 - [Law of the United States](https://en.wikipedia.org/wiki/Law_of_the_United_States) · `572665dff1498d1400e8de44`, `572665dff1498d1400e8de45`
 - [Bermuda](https://en.wikipedia.org/wiki/Bermuda) · `5726bd08dd62a815002e8eda`, `5726bd08dd62a815002e8edb`
-- [Dominican Order](https://en.wikipedia.org/wiki/Dominican_Order) · `572783e85951b619008f8bf9`, `572783e85951b619008f8bfa`
 - [Philadelphia](https://en.wikipedia.org/wiki/Philadelphia) · `572a8d2834ae481900deab79`, `572a8d2834ae481900deab7a`
+- [The Times](https://en.wikipedia.org/wiki/The_Times) · `5705ef7375f01819005e779f`, `5705ef7375f01819005e77a0`
+- [List of numbered streets in Manhattan](https://en.wikipedia.org/wiki/List_of_numbered_streets_in_Manhattan) · `56f9429c9b226e1400dd12da`, `56f9429c9b226e1400dd12db`
+- [BBC Television](https://en.wikipedia.org/wiki/BBC_Television) · `56de61a3cffd8e1900b4b838`, `56de61a3cffd8e1900b4b83a`
+- [New York City](https://en.wikipedia.org/wiki/New_York_City) · `56d005d9234ae51400d9c283`, `56d005d9234ae51400d9c284`
+- [Paper](https://en.wikipedia.org/wiki/Paper) · `56e763f737bdd419002c3f2d`, `56e763f737bdd419002c3f2e`
+- [Royal Institute of British Architects](https://en.wikipedia.org/wiki/Royal_Institute_of_British_Architects) · `56e77bc037bdd419002c4018`, `56e77bc037bdd419002c4019`
+- [Saint Helena](https://en.wikipedia.org/wiki/Saint_Helena) · `56e067e7231d4119001ac0af`, `56e067e7231d4119001ac0b0`
+- [2008 Summer Olympics torch relay](https://en.wikipedia.org/wiki/2008_Summer_Olympics_torch_relay) · `56d9670fdc89441400fdb3f8`, `56db2ce6e7c41114004b4ec0`
+- [Bird migration](https://en.wikipedia.org/wiki/Bird_migration) · `5705fae575f01819005e7817`, `5705fae575f01819005e7818`
+- [Szlachta](https://en.wikipedia.org/wiki/Szlachta) · `56f803c3a6d7ea1400e17382`, `56f803c3a6d7ea1400e17383`
+- [Hydrogen](https://en.wikipedia.org/wiki/Hydrogen) · `56e0b0667aa994140058e6a6`, `56e0b0667aa994140058e6a7`
+- [Marshall Islands](https://en.wikipedia.org/wiki/Marshall_Islands) · `56f977939b226e1400dd1480`, `56f977939b226e1400dd1481`
+- [Dog](https://en.wikipedia.org/wiki/Dog) · `56d47d7d2ccc5a1400d8314e`, `56d99788dc89441400fdb580`
+- [Genome](https://en.wikipedia.org/wiki/Genome) · `56dc604614d3a41400c2683b`, `56dc604614d3a41400c2683c`
+- [Guinea-Bissau](https://en.wikipedia.org/wiki/Guinea-Bissau) · `56f8eee09e9bad19000a0722`, `56f8eee09e9bad19000a0725`
+- [Estonian language](https://en.wikipedia.org/wiki/Estonian_language) · `56e3bca239bdeb14003478e2`, `56e3bca239bdeb14003478e3`
+- [Architecture](https://en.wikipedia.org/wiki/Architecture) · `56e48f5d39bdeb140034799d`, `56e48f5d39bdeb140034799e`
+- [Sony Music Entertainment](https://en.wikipedia.org/wiki/Sony_Music_Entertainment) · `56df24ce3277331400b4d9a5`, `56df24ce3277331400b4d9a6`
+- [Wood](https://en.wikipedia.org/wiki/Wood) · `56fa43e9f34c681400b0c043`, `56fa43e9f34c681400b0c044`
+- [Southampton](https://en.wikipedia.org/wiki/Southampton) · `56f8c9c59e9bad19000a04ea`, `56f8c9c59e9bad19000a04eb`
+- [Comprehensive school](https://en.wikipedia.org/wiki/Comprehensive_school) · `56dc7e9a14d3a41400c26927`, `56dc7e9a14d3a41400c26928`
+- [Communications in Somalia](https://en.wikipedia.org/wiki/Communications_in_Somalia) · `56e1c5f1cd28a01900c67b60`, `56e1c5f1cd28a01900c67b61`
+- [United Nations Population Fund](https://en.wikipedia.org/wiki/United_Nations_Population_Fund) · `56df787656340a1900b29bf9`, `56df787656340a1900b29bfa`
+- [Nanjing](https://en.wikipedia.org/wiki/Nanjing) · `56e791fe37bdd419002c4167`, `56e791fe37bdd419002c4169`
+- [Daylight saving time](https://en.wikipedia.org/wiki/Daylight_saving_time) · `56e793ad00c9c71400d772f7`, `56e793ad00c9c71400d772fa`
 
 Short code completion samples use the same schema. Save them in
 `code_completion.jsonl`, with the full source snippet in `"answer"`.
 Escape line breaks as `\n` in the file. The training encoder preserves code
 punctuation, indentation, and line breaks. See `curriculum_qa/code_completion.jsonl`.
+Questions can include Markdown. A fenced block tagged `cpp`, `c++`, or
+`cxx` contributes C++ syntax, `python` or `py` contributes Python syntax, and
+`rust` or `rs` contributes Rust syntax. The surrounding prose contributes
+English grammar features.
+See `curriculum_qa/code_translation.jsonl`.
 
 All training inputs are JSONL records. The trainer converts plain corpus text
 and source files into JSONL records in memory, putting their content in
@@ -323,8 +354,7 @@ non-UTF-8 files.
 The Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
 `ls-files` commands, with a restricted set of options. The
 `curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
-patterns as masked tool-call answers. The model can also request `clang_format`
-for a supplied C++ context file when `clang-format` is on PATH.
+patterns as masked tool-call answers.
 
 To train a checkpoint focused on tool routing and try it with the CLI, run:
 

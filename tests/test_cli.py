@@ -147,6 +147,15 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(training.target_nodes[:-1], inference.target_nodes)
         self.assertEqual(training.labels[inference.target_nodes[-1]], f"{ANSWER_TOKEN_PREFIX}{ord('6')}")
 
+    def test_markdown_question_embeds_cpp_syntax(self) -> None:
+        question = "Translate the following function to Python.\n\n```cpp\nint square(int x) { return x * x; }\n```"
+        graph = _text_answer_graph("<test>", _qa_jsonl_record([], question, "def square(x):\n    return x * x\n"))
+        start, end = graph.labels.index("<QUESTION>"), graph.labels.index("<ANSWER>")
+        labels = graph.labels[start:end]
+        self.assertIn("syntax:technical_sentence", labels)
+        self.assertIn("syntax:cpp_function_definition", labels)
+        self.assertIn("syntax:prose_fenced_code_block", labels)
+
     def test_code_answer_keeps_indentation_and_newlines(self) -> None:
         code = 'def f():\n    return "x"\n'
         record = _qa_jsonl_record([], "Complete the code.", code)
@@ -155,6 +164,20 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                   for index in graph.target_nodes[:-1]]
         self.assertEqual(BYTE_TOKENIZER.decode(tokens), code)
         self.assertIn("syntax:python_function_definition", graph.labels)
+
+    def test_markdown_translation_question_embeds_python_syntax(self) -> None:
+        question = "Translate the following Python function to Rust.\n\n```python\ndef square(x):\n    return x * x\n```"
+        graph = _text_answer_graph("<test>", _qa_jsonl_record([], question, "fn square(x: i32) -> i32 { x * x }"))
+        start, end = graph.labels.index("<QUESTION>"), graph.labels.index("<ANSWER>")
+        self.assertIn("syntax:python_function_definition", graph.labels[start:end])
+        self.assertIn("syntax:prose_fenced_code_block", graph.labels[start:end])
+
+    def test_markdown_translation_question_embeds_rust_syntax(self) -> None:
+        question = "Translate the following Rust function to Python.\n\n```rust\nfn square(x: i64) -> i64 { x * x }\n```"
+        graph = _text_answer_graph("<test>", _qa_jsonl_record([], question, "def square(x):\n    return x * x\n"))
+        start, end = graph.labels.index("<QUESTION>"), graph.labels.index("<ANSWER>")
+        self.assertIn("syntax:rust_function_item", graph.labels[start:end])
+        self.assertIn("syntax:prose_fenced_code_block", graph.labels[start:end])
 
     def test_syntax_is_encoded_without_exposing_the_answer_suffix(self) -> None:
         context = [{"type": "code", "text": "int x = 1;"}]

@@ -4,7 +4,6 @@ import argparse
 import json
 import logging
 import re
-import subprocess
 import sys
 from pathlib import Path
 from pickle import UnpicklingError
@@ -31,22 +30,6 @@ from train import (
 
 
 MAX_GENERATED_TOKENS = 128
-
-
-def _clang_format(source: str) -> str:
-    try:
-        result = subprocess.run(
-            ["clang-format", "--style=LLVM", "--assume-filename=example.cpp"],
-            input=source, encoding="utf-8", capture_output=True, check=True, timeout=30,
-        )
-    except FileNotFoundError as exc:
-        raise ValueError("clang-format was not found on PATH") from exc
-    except subprocess.CalledProcessError as exc:
-        detail = exc.stderr.strip() or f"exit status {exc.returncode}"
-        raise ValueError(f"clang-format failed: {detail}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("clang-format timed out") from exc
-    return result.stdout
 
 
 _TOOL_BLOCK = re.compile(r"<tool>.*?</tool>", re.DOTALL)
@@ -111,11 +94,6 @@ class NextWordPredictor:
         answer = self._generate_completion(context, question, "", MAX_GENERATED_TOKENS)
         if (block := _generated_tool_block(answer)) is not None:
             call = parse_tool_call(block)
-            if call.name == "solve_math":
-                problem = call.arguments.get("question")
-                if call.arguments.keys() != {"question"} or not isinstance(problem, str):
-                    raise ValueError("solve_math requires one math question")
-                return self._generate_completion(context, problem.strip(), "", MAX_GENERATED_TOKENS)
             if call.name == "sed" and not allow_edits:
                 raise ValueError("sed modifies files and requires --allow-edits")
             if call.name in {"awk", "cat", "grep", "find", "git", "sed"}:
@@ -124,19 +102,6 @@ class NextWordPredictor:
                     call.arguments,
                     Path(__file__).resolve().parent,
                 )
-            if call.name == "clang_format":
-                if source is None:
-                    raise ValueError("clang_format requires --context")
-                if call.arguments:
-                    raise ValueError("clang_format formats the context and takes no arguments")
-                _trace("tool.sent", name=call.name, source=source)
-                try:
-                    result = _clang_format(source)
-                except ValueError as exc:
-                    _trace("tool.received", name=call.name, error=str(exc))
-                    raise
-                _trace("tool.received", name=call.name, result=result)
-                return result
             raise ValueError(f"unknown tool: {call.name}")
         return answer
 

@@ -141,7 +141,11 @@ EdgeTy E = Queue.back();
 Queue.pop_back();
 const BinaryBasicBlock *SrcBB = E.Src;
 const BinaryBasicBlock *DstBB = E.Dst;
-LLVM_DEBUG(dbgs() << "Popped edge "; E.print(dbgs()); dbgs() << "\n");
+LLVM_DEBUG([&] {
+dbgs() << "Popped edge ";
+E.print(dbgs());
+dbgs() << "\n";
+}());
 // Case 1: BBSrc and BBDst are the same. Ignore this edge
 if (SrcBB == DstBB || DstBB == *BF.getLayout().block_begin()) {
 LLVM_DEBUG(dbgs() << "\tIgnored (same src, dst)\n");
@@ -297,8 +301,11 @@ const BinaryBasicBlock *DstBB = E.Dst;
 // Case 1: SrcBB and DstBB are the same or DstBB is the entry block. Ignore
 // this edge.
 if (SrcBB == DstBB || DstBB == *BF.getLayout().block_begin()) {
-LLVM_DEBUG(dbgs() << "\tAdjustment: Ignored edge "; E.print(dbgs());
-dbgs() << " (same src, dst)\n");
+LLVM_DEBUG([&] {
+dbgs() << "\tAdjustment: Ignored edge ";
+E.print(dbgs());
+dbgs() << " (same src, dst)\n";
+}());
 continue;
 }
 int I = BBToClusterMap[SrcBB];
@@ -312,9 +319,12 @@ std::vector<BinaryBasicBlock *> &ClusterB = Clusters[J];
 if (I == J || !areClustersCompatible(ClusterA, ClusterB, E)) {
 if (!ClusterEdges.empty())
 ClusterEdges[I][J] += E.Count;
-LLVM_DEBUG(dbgs() << "\tAdjustment: Ignored edge "; E.print(dbgs());
+LLVM_DEBUG([&] {
+dbgs() << "\tAdjustment: Ignored edge ";
+E.print(dbgs());
 dbgs() << " (src, dst belong to same cluster or incompatible "
-"clusters)\n");
+"clusters)\n";
+}());
 for (const BinaryBasicBlock *SuccBB : SrcBB->successors()) {
 if (SuccBB == DstBB)
 continue;
@@ -438,5 +448,4 @@ std::reverse(Order.begin(), Order.end());
 for (BinaryBasicBlock *BB : BF.getLayout().blocks())
 if (Visited[BB->getLayoutIndex()] == false)
 Order.push_back(BB);
-}
 }

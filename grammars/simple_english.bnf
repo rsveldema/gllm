@@ -454,3 +454,70 @@ technical_verb ::= /(?i:(?:inherit|inherits|learn|learns|lock|locks|model|models
 technical_verb ::= /(?i:(?:override|overrides|pause|pauses|populate|populates|press|presses|print|prints|receive|receives))\b/
 technical_verb ::= /(?i:(?:repeat|repeats|resize|resizes|restart|restarts|share|shares|skip|skips|stay|stays))\b/
 technical_verb ::= /(?i:(?:stop|stops|succeed|succeeds|tick|ticks|trigger|triggers|turn|turns|update|updates))\b/
+
+# Reading-comprehension prose, questions, and short answer fragments.
+technical_sentence ::= technical_np { head=technical_np.head }
+technical_sentence ::= technical_np end_mark { head=technical_np.head }
+technical_sentence ::= main:technical_clause end_mark citation:technical_citation { head=main.head; edge(reference, main.head, citation.head) }
+technical_sentence ::= adjunct:technical_pp main:technical_clause end_mark { head=main.head; edge(modifier, main.head, adjunct.object) }
+technical_sentence ::= adjunct:technical_pp "," main:technical_clause end_mark { head=main.head; edge(modifier, main.head, adjunct.object) }
+technical_sentence ::= adjunct:technical_participle_phrase "," main:technical_clause end_mark { head=main.head; edge(modifier, main.head, adjunct.head) }
+technical_sentence ::= main:technical_clause "," dependent:technical_participle_phrase end_mark { head=main.head; edge(modifier, main.head, dependent.head) }
+technical_sentence ::= main:technical_clause "," subordinate:technical_pp end_mark { head=main.head; edge(modifier, main.head, subordinate.object) }
+technical_sentence ::= main:technical_clause "," connector:technical_link next:technical_vp end_mark { head=main.head; edge(conjunction, main.head, next.head); edge(connective, next.head, connector.head) }
+technical_sentence ::= modifier:technical_adverb "," main:technical_clause end_mark { head=main.head; edge(discourse, main.head, modifier.head) }
+technical_question ::= subject:technical_wh_np predicate:technical_vp { head=predicate.head; edge(query, predicate.head, subject.head) }
+technical_question ::= query:technical_wh_np auxiliary:technical_modal subject:technical_np predicate:technical_vp { head=predicate.head; edge(query, predicate.head, query.head); edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head) }
+technical_question ::= query:technical_wh_np verb:technical_copula subject:technical_np { head=verb.head; edge(query, verb.head, query.head); edge(agent, verb.head, subject.head) }
+technical_question ::= query:technical_wh verb:technical_copula subject:technical_np predicate:technical_participle_phrase { head=predicate.head; edge(query, predicate.head, query.head); edge(patient, predicate.head, subject.head); edge(auxiliary, predicate.head, verb.head) }
+technical_question ::= query:technical_wh verb:technical_copula subject:technical_np { head=verb.head; edge(query, verb.head, query.head); edge(agent, verb.head, subject.head) }
+technical_question ::= query:technical_wh_np verb:technical_copula subject:technical_np complement:technical_np preposition:technical_preposition { head=verb.head; edge(query, verb.head, query.head); edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head); edge(preposition, query.head, preposition.head) }
+technical_question ::= query:technical_wh_np verb:technical_copula subject:technical_np predicate:technical_participle_phrase preposition:technical_preposition { head=predicate.head; edge(query, predicate.head, query.head); edge(patient, predicate.head, subject.head); edge(auxiliary, predicate.head, verb.head); edge(preposition, query.head, preposition.head) }
+technical_question ::= adjunct:technical_pp question:technical_question { head=question.head; edge(modifier, question.head, adjunct.object) }
+technical_wh_np ::= technical_wh { head=technical_wh.head }
+technical_wh_np ::= marker:technical_wh nominal:technical_np { head=nominal.head; edge(query, nominal.head, marker.head) }
+technical_wh ::= /(?i:who|what|which|when|where|why|how|whom|whose)\b/
+technical_np ::= label:technical_np ":" name:technical_np { head=label.head; edge(apposition, label.head, name.head) }
+technical_np ::= nominal:technical_np "(" aside:technical_parenthetical ")" { head=nominal.head; edge(apposition, nominal.head, aside.head) }
+technical_np ::= nominal:technical_np "," description:technical_np "," { head=nominal.head; edge(apposition, nominal.head, description.head) }
+technical_nominal ::= technical_number { head=technical_number.head }
+technical_nominal ::= technical_quote { head=technical_quote.head }
+technical_nominal ::= modifier:technical_nominal head_word:technical_number { head=head_word.head; edge(modifier, head_word.head, modifier.head) }
+technical_nominal ::= modifier:technical_adverb head_word:technical_nominal { head=head_word.head; edge(modifier, head_word.head, modifier.head) }
+technical_vp ::= verb:technical_verb particle:technical_particle object:technical_np { head=verb.head; edge(particle, verb.head, particle.head); edge(patient, verb.head, object.head) }
+technical_vp ::= verb:technical_verb particle:technical_particle { head=verb.head; edge(particle, verb.head, particle.head) }
+technical_vp ::= verb:technical_copula predicate:technical_adverb { head=verb.head; edge(complement, verb.head, predicate.head) }
+technical_vp ::= auxiliary:technical_copula adverb:technical_adverb predicate:technical_participle_phrase { head=predicate.head; edge(auxiliary, predicate.head, auxiliary.head); edge(manner, predicate.head, adverb.head) }
+technical_vp ::= auxiliary:technical_modal state:technical_copula predicate:technical_participle_phrase { head=predicate.head; edge(auxiliary, predicate.head, auxiliary.head); edge(auxiliary, predicate.head, state.head) }
+technical_participle_phrase ::= first:technical_participle_phrase connector:technical_link second:technical_participle_phrase { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, connector.head) }
+technical_participle_phrase ::= verb:technical_participle "as" role:technical_np { head=verb.head; edge(complement, verb.head, role.head) }
+technical_particle ::= "out" | "up" | "off" | "in"
+technical_preposition ::= "alongside" | "among" | "around" | "since" | "beyond"
+technical_adverb ::= "indoors" | "outdoors" | "worldwide" | "somewhat" | "originally" | "Originally"
+technical_participle ::= "founded" | "played" | "enlarged" | "planned" | "released" | "concentrated" | "protected" | "residing" | "originating"
+technical_verb ::= "play" | "played" | "receive" | "received" | "founded" | "speak" | "number" | "opened" | "comprises" | "sets" | "surpassed" | "grew" | "approved" | "became" | "port" | "refine" | "rank" | "drive" | "ships" | "visit"
+technical_word ::= /(?:[A-Z]\.){2,}/ | /[^\W\d_]+[’'][A-Za-z]+\b/ | /[^\W\d_]*[^\x00-\x7F\W][^\W_]*(?:-[^\W_]+)*/
+technical_nominal ::= /(?i:(?:so|well|self)-[a-z]+(?:-[a-z]+)*)\b/
+technical_number ::= /[0-9]+(?:[.,\/-][0-9]+|–[0-9]+)*(?:st|nd|rd|th)?(?![\w-])/
+technical_quote ::= /"[^"\n]+"|“[^”\n]+”/
+technical_parenthetical ::= /[^()\n]+/
+technical_citation ::= /\[[A-Za-z0-9]+\]/
+technical_pronoun ::= "one" | "most"
+technical_adverb ::= "most" | "beyond"
+technical_verb ::= "signed" | "constructed" | "disappeared" | "surrounds"
+technical_preposition ::= "per"
+technical_focus ::= "at least" | "at most"
+technical_participle_phrase ::= modifier:technical_adverb phrase:technical_participle_phrase { head=phrase.head; edge(manner, phrase.head, modifier.head) }
+technical_participle_phrase ::= verb:technical_gerund object:technical_pronoun result:technical_determined_np { head=verb.head; edge(patient, verb.head, object.head); edge(result, object.head, result.head) }
+technical_participle_phrase ::= verb:technical_participle_phrase "," adjunct:technical_pp { head=verb.head; edge(target, verb.head, adjunct.object) }
+technical_vp ::= verb:technical_copula adjunct:technical_pp { head=verb.head; edge(complement, verb.head, adjunct.object) }
+technical_vp ::= verb:technical_copula quality:technical_nominal adjunct:technical_pp { head=verb.head; edge(complement, verb.head, quality.head); edge(target, quality.head, adjunct.object) }
+technical_vp ::= predicate:technical_vp time:technical_time_phrase { head=predicate.head; edge(time, predicate.head, time.head) }
+technical_time_phrase ::= "the" "following" unit:time_noun { head=unit.head }
+technical_vp ::= predicate:technical_vp "," connector:technical_link adjunct:technical_pp { head=predicate.head; edge(conjunction, predicate.head, adjunct.object); edge(connective, adjunct.object, connector.head) }
+technical_sentence ::= main:technical_clause "," description:technical_np end_mark { head=main.head; edge(apposition, main.head, description.head) }
+technical_np ::= antecedent:technical_np "," preposition:technical_preposition marker:technical_relative clause:technical_clause { head=antecedent.head; edge(relative_clause, antecedent.head, clause.head); edge(target, clause.head, antecedent.head); edge(preposition, antecedent.head, preposition.head) }
+technical_np ::= antecedent:technical_np preposition:technical_preposition marker:technical_relative "," adjunct:technical_pp "," clause:technical_clause { head=antecedent.head; edge(relative_clause, antecedent.head, clause.head); edge(target, clause.head, antecedent.head); edge(modifier, clause.head, adjunct.object) }
+technical_np ::= determiner:technical_determiner title:technical_title { head=title.head; edge(determiner, title.head, determiner.head) }
+technical_title ::= "The" title:technical_np { head=title.head }
+technical_clause ::= subject:technical_np "," predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head) }

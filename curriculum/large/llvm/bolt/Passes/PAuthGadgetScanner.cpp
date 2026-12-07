@@ -1546,7 +1546,8 @@ if (FAR.Diagnostics.empty())
 return;
 // `runOnFunction` is typically getting called from multiple threads in
 // parallel. Therefore, use a lock to avoid data races when storing the
-// result of the analysis in the `AnalysisResults` map.{
+// result of the analysis in the `AnalysisResults` map.
+{
 std::lock_guard<std::mutex> Lock(AnalysisResultsMutex);
 AnalysisResults[&BF] = FAR;
 }

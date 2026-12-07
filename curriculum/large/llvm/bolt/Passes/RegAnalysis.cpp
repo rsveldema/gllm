@@ -72,23 +72,23 @@ if (Count != BinaryFunction::COUNT_NO_PROFILE)
 CountFunctionsAllClobber += Count;
 ++NumFunctionsAllClobber;
 }
-DEBUG_WITH_TYPE("ra",
+DEBUG_WITH_TYPE("ra", [&] {
 dbgs() << "Killed regs set for func: " << Func->getPrintName() << "\n";
 const BitVector &RegsKilled = Iter->second;
 int RegIdx = RegsKilled.find_first();
 while (RegIdx != -1) {
 dbgs() << "\tREG" << RegIdx;
 RegIdx = RegsKilled.find_next(RegIdx);
-};
+}
 dbgs() << "\nUsed regs set for func: " << Func->getPrintName() << "\n";
 const BitVector &RegsUsed = RegsGenMap.find(Func)->second;
 RegIdx = RegsUsed.find_first();
 while (RegIdx != -1) {
 dbgs() << "\tREG" << RegIdx;
 RegIdx = RegsUsed.find_next(RegIdx);
-};
+}
 dbgs() << "\n";
-);
+}());
 }
 }
 void RegAnalysis::beConservative(BitVector &Result) const {

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
+from gllm.english_syntax import english_spans, english_syntax
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,22 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_squad_passages_questions_and_answers_use_english_grammar(self) -> None:
+        path = ROOT / "curriculum_qa" / "squad_reading.jsonl"
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            record = json.loads(line)
+            for field, text in (
+                ("passage", record["context"][0]["text"]),
+                ("question", record["question"]),
+                ("answer", record["answer"]),
+            ):
+                with self.subTest(line=line_number, field=field):
+                    self.assertTrue(text.isascii())
+                    spans = english_spans(text)
+                    self.assertTrue(spans)
+                    for span in spans:
+                        self.assertTrue(english_syntax(span), span)
+
     def test_json_grammar_parses_json_values(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "json.bnf")
         examples = (

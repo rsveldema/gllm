@@ -2,7 +2,7 @@
   "layers": 8,
   "hidden_dim": 512,
   "epochs": 40,
-  "patience": null,
+  "patience": 3,
   "batch_size": 4,
   "checkpoint_interval_seconds": 60,
   "device": "auto",

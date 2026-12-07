@@ -261,10 +261,12 @@ else
 *(++Result) = *First;
 }
 ++Result;
-LLVM_DEBUG(if (Targets.end() - Result > 0) {
+LLVM_DEBUG([&] {
+if (Targets.end() - Result > 0) {
 dbgs() << "BOLT-INFO: ICP: " << (Targets.end() - Result)
 << " duplicate targets removed\n";
-});
+}
+}());
 Targets.erase(Result, Targets.end());
 } else {
 // Don't try to optimize PC relative indirect calls.
@@ -295,7 +297,8 @@ return A.To.Addr < B.To.Addr;
 });
 // Remove non-symbol targets
 llvm::erase_if(Targets, [](const Callsite &CS) { return !CS.To.Sym; });
-LLVM_DEBUG(if (BF.getJumpTable(Inst)) {
+LLVM_DEBUG([&] {
+if (BF.getJumpTable(Inst)) {
 uint64_t TotalCount = 0;
 uint64_t TotalMispreds = 0;
 for (const Callsite &S : Targets) {
@@ -317,7 +320,8 @@ dbgs() << "Count[" << I << "] = " << S.Branches << ", "
 << format("%.1f", (100.0 * S.Mispreds) / TotalMispreds) << "\n";
 ++I;
 }
-});
+}
+}());
 return Targets;
 }
 IndirectCallPromotion::JumpTableInfoType

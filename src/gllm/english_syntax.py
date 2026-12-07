@@ -15,12 +15,16 @@ def _english_parser() -> GrammarParser:
     return GrammarParser.from_file(grammar)
 
 
+def english_spans(text: str) -> tuple[str, ...]:
+    return tuple(filter(None, re.split(
+        r"(?<!\b[A-Z]\.[A-Z]\.)(?<=[.!?])[ \t]+|\n+", text.strip(),
+    )))
+
+
 @lru_cache(maxsize=2048)
 def english_syntax(text: str) -> tuple[Tree, ...]:
     trees = []
-    for span in re.split(r"(?<=[.!?])\s+|\n+", text.strip()):
-        if not span:
-            continue
+    for span in english_spans(text):
         try:
             forest = _english_parser().parse(span)
         except ParseError:

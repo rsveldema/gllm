@@ -17,6 +17,11 @@ from .parser import GrammarParser, ParseError
 _CODE_LANGUAGES = ("cpp", "c", "python", "rust", "java", "bash")
 _MODULES = {name: f"tree_sitter_{name}" for name in (*_CODE_LANGUAGES, "json")}
 _MODULES.update(prose="tree_sitter_markdown", prose_inline="tree_sitter_markdown")
+_FENCE_LANGUAGES = {
+    b"cpp": "cpp", b"c++": "cpp", b"cxx": "cpp",
+    b"python": "python", b"py": "python",
+    b"rust": "rust", b"rs": "rust",
+}
 CODE_LANGUAGES_BY_SUFFIX = {
     ".c": "c", ".h": "c", ".cpp": "cpp", ".hpp": "cpp", ".rs": "rust",
     ".py": "python", ".java": "java", ".sh": "bash",
@@ -167,6 +172,18 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
         text = node.text.decode("utf-8")
         children.append(_syntax_node(parse_tree(text, "prose_inline"), "prose_inline"))
         children.extend(english_syntax(text))
+    if language == "prose" and node.type == "fenced_code_block":
+        info = node.child_by_field_name("info_string")
+        tag = next((child for child in info.named_children if child.type == "language"), None) if info else None
+        embedded_language = _FENCE_LANGUAGES.get(tag.text.lower()) if tag is not None else None
+        if embedded_language is not None:
+            content = next((child for child in node.named_children if child.type == "code_fence_content"), None)
+            if content is not None:
+                try:
+                    children.extend(syntax_trees(content.text.decode("utf-8"), language=embedded_language))
+                except ParseError:
+                    # Incomplete snippets still have Markdown structure.
+                    pass
     kind = "macro_expansion" if macro_statement else node.type
     return Tree(f"{language}_{kind}", children)
 
