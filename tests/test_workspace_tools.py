@@ -17,6 +17,48 @@ class WorkspaceToolTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
 
+    def test_awk_prints_selected_field(self) -> None:
+        (self.workspace / "foo.txt").write_text("a\tfirst\nb second\nc", encoding="utf-8")
+        args = {"path": "foo.txt", "field": 2}
+        self.assertEqual(run_workspace_tool("awk", args, self.workspace), "first\nsecond\n\n")
+        with self.assertRaisesRegex(ValueError, "positive field number"):
+            run_workspace_tool("awk", {**args, "field": 0}, self.workspace)
+
+    def test_cat_reads_workspace_text_and_rejects_directory(self) -> None:
+        (self.workspace / "foo.txt").write_bytes(b"first\r\nsecond\n")
+        self.assertEqual(
+            run_workspace_tool("cat", {"path": "foo.txt"}, self.workspace),
+            "first\r\nsecond\n",
+        )
+        with self.assertRaisesRegex(ValueError, "regular workspace file"):
+            run_workspace_tool("cat", {"path": "."}, self.workspace)
+
+    def test_sed_replaces_literal_matches_and_preserves_line_endings(self) -> None:
+        path = self.workspace / "foo.txt"
+        path.write_bytes(b"f.o foo\r\nf.o\n")
+        arguments = {"path": "foo.txt", "old": "f.o", "new": ""}
+        self.assertEqual(
+            run_workspace_tool("sed", arguments, self.workspace),
+            "Replaced 2 occurrence(s) in foo.txt.",
+        )
+        self.assertEqual(path.read_bytes(), b" foo\r\n\n")
+        with self.assertRaisesRegex(ValueError, "must stay inside"):
+            run_workspace_tool("sed", {**arguments, "path": "../foo.txt"}, self.workspace)
+
+    def test_model_generated_sed_requires_edit_permission(self) -> None:
+        predictor = object.__new__(NextWordPredictor)
+        question = "replace foo with bar in foo.txt"
+        answer = '<tool>{"name":"sed","arguments":{"path":"foo.txt","old":"foo","new":"bar"}}</tool>'
+        with (
+            patch.object(predictor, "_generate_completion", return_value=answer),
+            patch("cli.run_workspace_tool", return_value="updated") as run,
+        ):
+            with self.assertRaisesRegex(ValueError, "--allow-edits"):
+                predictor.answer(question)
+            run.assert_not_called()
+            self.assertEqual(predictor.answer(question, allow_edits=True), "updated")
+            run.assert_called_once()
+
     def test_grep_searches_repository_files_and_skips_environment_dirs(self) -> None:
         source = self.workspace / "src" / "sample.py"
         source.parent.mkdir()
@@ -97,6 +139,13 @@ class WorkspaceToolTests(unittest.TestCase):
         )
 
         self.assertIn("?? notes.txt", result)
+        (self.workspace / "foo.txt").touch()
+        self.assertEqual(
+            run_workspace_tool("git", {"args": ["status", "--short", "--", "foo.txt"]}, self.workspace),
+            "?? foo.txt",
+        )
+        with self.assertRaisesRegex(ValueError, "repository-relative"):
+            run_workspace_tool("git", {"args": ["status", "--", "../foo.txt"]}, self.workspace)
         with self.assertRaisesRegex(ValueError, "read-only commands"):
             run_workspace_tool("git", {"args": ["reset", "--hard"]}, self.workspace)
         with self.assertRaisesRegex(ValueError, "unsupported or unsafe"):
@@ -106,6 +155,8 @@ class WorkspaceToolTests(unittest.TestCase):
         predictor = object.__new__(NextWordPredictor)
         workspace = Path(__file__).resolve().parents[1]
         for name, tool_arguments in (
+            ("awk", {"path": "foo.txt", "field": 2}),
+            ("cat", {"path": "foo.txt"}),
             ("grep", {"pattern": "TODO"}),
             ("find", {"name": "*.py"}),
             ("git", {"args": ["status"]}),

@@ -9,6 +9,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 IGNORED_DIRECTORIES = frozenset(
@@ -17,6 +18,7 @@ IGNORED_DIRECTORIES = frozenset(
 MAX_SEARCH_FILES = 10_000
 MAX_RESULTS = 100
 MAX_OUTPUT_CHARS = 20_000
+MAX_FILE_CHARS = 1_000_000
 PYTHON_TIMEOUT_SECONDS = 30
 GIT_TIMEOUT_SECONDS = 30
 GIT_READ_ONLY_COMMANDS = {
@@ -38,11 +40,57 @@ def run_workspace_tool(
     name: str, arguments: dict[str, object], workspace: Path
 ) -> str:
     workspace = workspace.resolve()
+    if name == "awk":
+        _validate_arguments(arguments, {"path", "field"})
+        path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
+        field = arguments["field"]
+        if type(field) is not int or field < 1:
+            raise ValueError("awk requires a positive field number")
+        if not path.is_file() or IGNORED_DIRECTORIES.intersection(path.relative_to(workspace).parts):
+            raise ValueError("awk requires a regular workspace file outside ignored directories")
+        try:
+            with path.open(encoding="utf-8") as stream:
+                text = stream.read(MAX_FILE_CHARS + 1)
+        except (OSError, UnicodeError) as exc:
+            raise ValueError(f"could not read workspace file: {exc}") from exc
+        if len(text) > MAX_FILE_CHARS:
+            raise ValueError("awk input exceeds the file size limit")
+        lines = text.split("\n")
+        if not lines[-1]:
+            lines.pop()
+        output = "".join(
+            (fields[field - 1] if field <= len(fields) else "") + "\n"
+            for fields in map(str.split, lines)
+        )
+        if len(output) > MAX_OUTPUT_CHARS:
+            return output[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
+        return output
+    if name == "cat":
+        _validate_arguments(arguments, {"path"})
+        path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
+        if not path.is_file() or IGNORED_DIRECTORIES.intersection(path.relative_to(workspace).parts):
+            raise ValueError("cat requires a regular workspace file outside ignored directories")
+        try:
+            with path.open(encoding="utf-8", newline="") as stream:
+                text = stream.read(MAX_OUTPUT_CHARS + 1)
+        except (OSError, UnicodeError) as exc:
+            raise ValueError(f"could not read workspace file: {exc}") from exc
+        if len(text) > MAX_OUTPUT_CHARS:
+            return text[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
+        return text
     if name == "grep":
         _validate_arguments(arguments, {"pattern"}, {"path"})
         pattern = _string_argument(arguments, "pattern")
         path = _string_argument(arguments, "path", default=".")
         return _grep(workspace, pattern, path)
+    if name == "sed":
+        _validate_arguments(arguments, {"path", "old", "new"})
+        path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
+        old = _string_argument(arguments, "old")
+        new = arguments["new"]
+        if not isinstance(new, str):
+            raise ValueError("sed requires a string replacement")
+        return _replace_file_text(workspace, path, old, new)
     if name == "find":
         _validate_arguments(arguments, {"name"}, {"path"})
         name_pattern = _string_argument(arguments, "name")
@@ -136,6 +184,33 @@ def _iter_files(workspace: Path, base: Path) -> Iterator[Path]:
             yield candidate
 
 
+def _replace_file_text(workspace: Path, path: Path, old: str, new: str) -> str:
+    relative = path.relative_to(workspace)
+    if not path.is_file() or IGNORED_DIRECTORIES.intersection(relative.parts):
+        raise ValueError("sed requires a regular workspace file outside ignored directories")
+    temporary = None
+    try:
+        with path.open(encoding="utf-8", newline="") as stream:
+            original = stream.read(MAX_FILE_CHARS + 1)
+            mode = os.fstat(stream.fileno()).st_mode & 0o777
+        count = original.count(old)
+        if max(len(original), len(original) + count * (len(new) - len(old))) > MAX_FILE_CHARS:
+            raise ValueError("sed input or output exceeds the edit size limit")
+        if not count or old == new:
+            return f"No changes to {relative}."
+        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(original.replace(old, new))
+            os.fchmod(stream.fileno(), mode)
+        temporary.replace(path)
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"could not edit {relative}: {exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return f"Replaced {count} occurrence(s) in {relative}."
+
+
 def _format_results(results: list[str], empty_message: str) -> str:
     if not results:
         return empty_message
@@ -197,6 +272,11 @@ def _validate_git_arguments(arguments: list[str]) -> list[str]:
     index = 0
     while index < len(options):
         option = options[index]
+        if command == "status" and option == "--":
+            paths = [Path(value) for value in options[index + 1:]]
+            if not paths or any(path.is_absolute() or ".." in path.parts for path in paths):
+                raise ValueError("git status requires repository-relative paths after --")
+            return arguments
         if option in allowed_options:
             index += 1
             continue
@@ -243,6 +323,7 @@ def _run_git(workspace: Path, arguments: list[str]) -> str:
     environment.update({
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_LITERAL_PATHSPECS": "1",
         "GIT_PAGER": "cat",
         "GIT_TERMINAL_PROMPT": "0",
         "LC_ALL": "C",

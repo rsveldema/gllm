@@ -36,6 +36,16 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             self.assertEqual(predictor.answer("What is 2 plus 3?"), "5")
         self.assertEqual(complete.call_args.args[:3], ([], "What is 2 plus 3?", ""))
 
+    def test_incomplete_model_tool_call_is_rejected(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        with (
+            patch.object(predictor, "_generate_completion", return_value="<tool>{}"),
+            patch("cli.run_workspace_tool") as run,
+            self.assertRaisesRegex(ValueError, "one complete tool call"),
+        ):
+            predictor.answer("git status")
+        run.assert_not_called()
+
     def test_preprocessor_document_accepts_standalone_macro_expansions(self) -> None:
         path = Path(__file__).resolve().parents[1] / "curriculum/syntax/preprocessor.cpp"
         source = path.read_text(encoding="utf-8")

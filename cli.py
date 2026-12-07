@@ -102,6 +102,7 @@ class NextWordPredictor:
     def answer(
         self, question: str, source: str | None = None, *,
         source_type: str = "text", history: list[ContextEntry] | None = None,
+        allow_edits: bool = False,
     ) -> str:
         question = question.strip()
         context = [{"type": source_type, "text": source}] if source is not None else []
@@ -114,7 +115,9 @@ class NextWordPredictor:
                 if call.arguments.keys() != {"question"} or not isinstance(problem, str):
                     raise ValueError("solve_math requires one math question")
                 return self._generate_completion(context, problem.strip(), "", MAX_GENERATED_WORDS)
-            if call.name in {"grep", "find", "git"}:
+            if call.name == "sed" and not allow_edits:
+                raise ValueError("sed modifies files and requires --allow-edits")
+            if call.name in {"awk", "cat", "grep", "find", "git", "sed"}:
                 return _workspace_request(
                     call.name,
                     call.arguments,
@@ -187,6 +190,7 @@ def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
     arguments.add_argument("checkpoint", type=Path)
     arguments.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
+    arguments.add_argument("--allow-edits", action="store_true", help="Allow model-generated sed calls to edit workspace files.")
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
@@ -213,7 +217,7 @@ def main() -> None:
             arguments.exit(1, f"Could not load context {args.context}: {exc}\n")
     if args.question is not None:
         try:
-            answer = predictor.answer(args.question, context, source_type=source_type)
+            answer = predictor.answer(args.question, context, source_type=source_type, allow_edits=args.allow_edits)
             print(answer, end="" if answer.endswith("\n") else "\n")
         except ValueError as exc:
             arguments.exit(1, f"Could not answer question: {exc}\n")
@@ -254,9 +258,11 @@ def main() -> None:
                 or prefix.startswith("<tool")
                 or re.match(r"git\s", prefix, re.IGNORECASE)
                 or prefix.endswith("?")
-                or prefix.casefold().startswith(("solve ", "calculate ", "evaluate "))
+                or prefix.casefold().startswith(("solve ", "calculate ", "evaluate ", "show ", "is there ", "replace "))
             ):
-                answer = predictor.answer(prefix, context, source_type=source_type, history=exchanges)
+                answer = predictor.answer(
+                    prefix, context, source_type=source_type, history=exchanges, allow_edits=args.allow_edits,
+                )
             else:
                 answer = None
         except ValueError as exc:

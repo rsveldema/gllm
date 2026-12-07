@@ -268,13 +268,19 @@ The model can emit a tool call such as
 The CLI validates the generated call, runs the tool, and prints its result.
 
 ```bash
-uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
+uv run --no-sync python cli.py checkpoints/curriculum.pt \
   --question 'git status'
 ```
 
-`grep` and `find` operate on repository-relative paths and do not
+`cat`, `grep`, and `find` operate on repository-relative paths and do not
 require `--context`. `grep` takes a Python regular-expression `pattern` and an
 optional `path`; `find` takes a filename glob in `name` and an optional `path`.
+`cat` takes a file `path` and returns bounded UTF-8 text.
+`awk` takes a file `path` and a one-based `field` number and prints that
+whitespace-delimited field from each line.
+With `--allow-edits`, a model-generated `sed` call takes a workspace file
+`path`, an `old` string, and a `new` string. It replaces all literal matches
+in the UTF-8 file. For example, ask “replace foo with bar in foo.txt.”
 Both search tools skip `.git`, `.venv`, `__pycache__`, `.pytest_cache`, and
 `checkpoints`, and return at most 100 results. `grep` reports when it skips
 non-UTF-8 files.
@@ -284,6 +290,16 @@ The Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
 `curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
 patterns as masked tool-call answers. The model can also request `clang_format`
 for a supplied C++ context file when `clang-format` is on PATH.
+
+To train a checkpoint focused on tool routing and try it with the CLI, run:
+
+```bash
+uv run --no-sync python train.py --config configs/train-tool-routing.json --patience 20 --dropout 0
+uv run --no-sync python cli.py checkpoints/tool-routing.pt --question 'git status'
+```
+
+This profile trains on the tool-routing examples and saves a separate
+checkpoint from the general curriculum model.
 
 To train one model from the curriculum listed in `configs/train-config.json`,
 run:
@@ -295,6 +311,9 @@ run:
 
 The trainer uses each nonblank `.txt` line as its own sample and validates
 each Markdown or source file before splitting it into completion windows.
+It splits document-completion and JSONL question-answer groups separately,
+then balances both workloads during training and validation so a large source
+corpus does not drown out conversational answers and tool routing.
 The `excluded_dirs` list controls which corpus directories are skipped.
 The `cpp_excerpt_dirs` list enables C++ syntax recovery for incomplete source
 files such as the Effective C++ excerpts. Recovered trees retain explicit error

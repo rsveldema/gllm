@@ -422,6 +422,30 @@ def _split_graphs(
     return train, validation
 
 
+def _balanced_epoch_graphs(
+    document_graphs: list[Sample], qa_graphs: list[Sample], rng: random.Random,
+) -> list[Sample]:
+    """Shuffle an epoch while giving completion and QA workloads equal weight."""
+    if not document_graphs or not qa_graphs:
+        graphs = [*document_graphs, *qa_graphs]
+        rng.shuffle(graphs)
+        return graphs
+
+    size = max(len(document_graphs), len(qa_graphs))
+
+    def sample(graphs: list[Sample]) -> list[Sample]:
+        result = []
+        while len(result) < size:
+            shuffled = graphs.copy()
+            rng.shuffle(shuffled)
+            result.extend(shuffled[:size - len(result)])
+        return result
+
+    epoch = [*sample(document_graphs), *sample(qa_graphs)]
+    rng.shuffle(epoch)
+    return epoch
+
+
 def _tensorize_graphs(
     graphs: list[ParsedGraph],
     label_to_id: dict[str, int],
@@ -695,20 +719,37 @@ def main() -> None:
                     if omitted_log is not None:
                         print(message, file=omitted_log)
     jsonl_paths = [source.path for source in sources if source.path.suffix.lower() == ".jsonl"]
-    document_groups.extend(_completion_training_groups(jsonl_paths))
-    print(f"Loaded {len(document_groups)} JSONL completion groups.", file=sys.stderr)
+    qa_groups = _completion_training_groups(jsonl_paths)
+    print(
+        f"Loaded {len(document_groups)} document completion groups and "
+        f"{len(qa_groups)} QA completion groups.",
+        file=sys.stderr,
+    )
     if args.check_data:
-        print(len(document_groups))
+        print(len(document_groups) + len(qa_groups))
         return
-    if len(document_groups) < 2:
-        raise ValueError("at least two JSONL completion groups are required")
+    if len(document_groups) + len(qa_groups) < 2:
+        raise ValueError("at least two completion groups are required")
     train_document_groups, validation_document_groups = _split_graphs(
         document_groups,
         args.validation_fraction,
         args.seed,
-    )
-    train_graphs = [graph for group in train_document_groups for graph in group]
-    validation_graphs = [graph for group in validation_document_groups for graph in group]
+    ) if len(document_groups) >= 2 else (document_groups, [])
+    train_qa_groups, validation_qa_groups = _split_graphs(
+        qa_groups,
+        args.validation_fraction,
+        args.seed,
+    ) if len(qa_groups) >= 2 else (qa_groups, [])
+    train_document_graphs = [graph for group in train_document_groups for graph in group]
+    train_qa_graphs = [graph for group in train_qa_groups for graph in group]
+    validation_document_graphs = [
+        graph for group in validation_document_groups for graph in group
+    ]
+    validation_qa_graphs = [graph for group in validation_qa_groups for graph in group]
+    validation_graphs = [*validation_document_graphs, *validation_qa_graphs]
+    if not validation_graphs:
+        raise ValueError("the training split requires at least one validation group")
+    train_graphs = [*train_document_graphs, *train_qa_graphs]
 
     labels = sorted({label for graph in train_graphs for label in graph.labels})
     label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
@@ -722,7 +763,14 @@ def main() -> None:
         for index, name in enumerate([UNKNOWN_RELATION, *sorted(relation_names)])
     }
     train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
+    train_document_tensors = train_tensors[:len(train_document_graphs)]
+    train_qa_tensors = train_tensors[len(train_document_graphs):]
     validation_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
+    validation_tensors = _balanced_epoch_graphs(
+        validation_tensors[:len(validation_document_graphs)],
+        validation_tensors[len(validation_document_graphs):],
+        random.Random(args.seed),
+    )
 
     model = RelationalGraphPredictor(
         vocab_size=len(label_to_id),
@@ -776,7 +824,8 @@ def main() -> None:
                 temporary.unlink(missing_ok=True)
 
     print(
-        f"training {len(train_tensors)} documents, validating {len(validation_tensors)} "
+        f"training {len(train_document_tensors)} document and {len(train_qa_tensors)} QA graphs, "
+        f"validating {len(validation_tensors)} balanced graphs "
         f"on {device}; vocab={len(label_to_id)}, relations={len(relation_to_id)}"
     )
     metrics_path = args.output.with_suffix(".metrics.csv")
@@ -832,8 +881,9 @@ def main() -> None:
         model.train()
         train_loss_sum = 0.0
         train_target_count = 0
-        shuffled_graphs = train_tensors.copy()
-        rng.shuffle(shuffled_graphs)
+        shuffled_graphs = _balanced_epoch_graphs(
+            train_document_tensors, train_qa_tensors, rng,
+        )
         for step, graph in enumerate(shuffled_graphs, 1):
             node_ids, edge_index, edge_weights = _move_graph(graph, device)
             masked = torch.tensor(graph.target_nodes, dtype=torch.long, device=device)

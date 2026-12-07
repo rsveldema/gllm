@@ -7,13 +7,29 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from train import ANSWER_END, ANSWER_TOKEN_PREFIX, _completion_training_groups
+from train import (
+    ANSWER_END,
+    ANSWER_TOKEN_PREFIX,
+    _balanced_epoch_graphs,
+    _completion_training_groups,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_epoch_balances_document_and_qa_graphs(self) -> None:
+        import random
+
+        epoch = _balanced_epoch_graphs(
+            ["document-1", "document-2", "document-3"], ["qa"], random.Random(7),
+        )
+
+        self.assertEqual(len(epoch), 6)
+        self.assertEqual(sum(item.startswith("document") for item in epoch), 3)
+        self.assertEqual(epoch.count("qa"), 3)
+
     def test_all_datasets_use_one_answer_completion_objective(self) -> None:
         paths = sorted((ROOT / "curriculum_qa").glob("*.jsonl"))
         for path in paths:
@@ -100,7 +116,10 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
             self.assertIn("best checkpoint", completed.stdout)
-            self.assertIn("Loaded 3 JSONL completion groups", completed.stderr)
+            self.assertIn(
+                "Loaded 3 document completion groups and 0 QA completion groups",
+                completed.stderr,
+            )
             self.assertEqual(omitted_log.read_text(encoding="utf-8"), "")
             checked = subprocess.run(
                 [*command, "--check-data"], cwd=ROOT, check=True, capture_output=True, text=True,

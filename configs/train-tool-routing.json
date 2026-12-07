@@ -1,0 +1,9 @@
+{
+  "data": ["curriculum_qa/tool_routing.jsonl"],
+  "output": "checkpoints/tool-routing.pt",
+  "omitted_log": null,
+  "skip_unparseable": false,
+  "layers": 8,
+  "hidden_dim": 96,
+  "epochs": 100
+}

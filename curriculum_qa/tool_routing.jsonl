@@ -1,7 +1,19 @@
 {"context":[],"question":"git status","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
 {"context":[],"question":"git status --short","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
+{"context":[],"question":"Show git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"What is the git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Show the working tree status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Show git status in short format.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
+{"context":[],"question":"What is the short git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
 {"context":[],"question":"Does this project use PyTorch?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"PyTorch\",\"path\":\".\"}}</tool>"}
 {"context":[],"question":"Does this project use Tree-sitter?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"Tree-sitter\",\"path\":\".\"}}</tool>"}
 {"context":[],"question":"Does the project contain Java code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\".\"}}</tool>"}
 {"context":[],"question":"Does this project contain Python code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\".\"}}</tool>"}
 {"context":[],"question":"Does the project contain Rust code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rs\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"Is this a Git repository?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"show me foo.txt","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"foo.txt\"}}</tool>"}
+{"context":[],"question":"is there a file that contains foo","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"foo\",\"path\":\".\"}}</tool>"}
+{"context":[],"question":"replace foo with bar in foo.txt","answer":"<tool>{\"name\":\"sed\",\"arguments\":{\"path\":\"foo.txt\",\"old\":\"foo\",\"new\":\"bar\"}}</tool>"}
+{"context":[],"question":"show me the second column of foo.txt","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"foo.txt\",\"field\":2}}</tool>"}
+{"context":[],"question":"git status foo.txt","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"foo.txt\"]}}</tool>"}
+{"context":[],"question":"git log","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>"}
