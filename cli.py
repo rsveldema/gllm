@@ -12,6 +12,7 @@ from pickle import UnpicklingError
 import torch
 
 from gllm import RelationalGraphPredictor
+from gllm.bpe import ByteBPE
 from gllm.tool_call import parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
@@ -22,7 +23,6 @@ from train import (
     MASK_LABEL,
     TEXT_COMPLETION_WINDOW,
     TRAINING_FORMAT,
-    _completion_tokens,
     _qa_jsonl_record,
     _tensorize_graphs,
     _text_answer_graph,
@@ -30,7 +30,7 @@ from train import (
 )
 
 
-MAX_GENERATED_WORDS = 64
+MAX_GENERATED_TOKENS = 128
 
 
 def _clang_format(source: str) -> str:
@@ -84,7 +84,8 @@ class NextWordPredictor:
     def __init__(self, checkpoint_path: Path) -> None:
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         if checkpoint.get("training_format") != TRAINING_FORMAT:
-            raise ValueError("the checkpoint must be retrained with the JSONL trainer")
+            raise ValueError("retrain the checkpoint with the byte-level BPE trainer")
+        self.tokenizer = ByteBPE(checkpoint["bpe_merges"])
         self.vocabulary = checkpoint["vocabulary"]
         self.relations = checkpoint["relations"]
         config = checkpoint["config"]
@@ -107,14 +108,14 @@ class NextWordPredictor:
         question = question.strip()
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
-        answer = self._generate_completion(context, question, "", MAX_GENERATED_WORDS)
+        answer = self._generate_completion(context, question, "", MAX_GENERATED_TOKENS)
         if (block := _generated_tool_block(answer)) is not None:
             call = parse_tool_call(block)
             if call.name == "solve_math":
                 problem = call.arguments.get("question")
                 if call.arguments.keys() != {"question"} or not isinstance(problem, str):
                     raise ValueError("solve_math requires one math question")
-                return self._generate_completion(context, problem.strip(), "", MAX_GENERATED_WORDS)
+                return self._generate_completion(context, problem.strip(), "", MAX_GENERATED_TOKENS)
             if call.name == "sed" and not allow_edits:
                 raise ValueError("sed modifies files and requires --allow-edits")
             if call.name in {"awk", "cat", "grep", "find", "git", "sed"}:
@@ -148,28 +149,48 @@ class NextWordPredictor:
         if len(labels) < 2:
             raise ValueError("checkpoint has no answer tokens")
         label_ids = torch.tensor([self.vocabulary[label] for label in labels])
-        history = _completion_tokens(prefix)[-TEXT_COMPLETION_WINDOW:]
-        generated: list[str] = []
+        token_ids = [
+            None if label == ANSWER_END else int(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            for label in labels
+        ]
+        history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
+        generated: list[int] = []
+        utf8_tail = b""
         for step in range(1, limit + 1):
-            answer = "".join(history[-TEXT_COMPLETION_WINDOW:])
-            record = _qa_jsonl_record(context, question, answer)
+            tokens = history[-TEXT_COMPLETION_WINDOW:]
+            record = _qa_jsonl_record(context, question, "")
             if _TRACE.isEnabledFor(logging.INFO):
-                _trace("model.sent", step=step, record=json.loads(record))
-            graph = _text_answer_graph("<completion>", record, complete_answer=False)
+                visible = self.tokenizer.decode(tokens, errors="replace")
+                _trace("model.sent", step=step, record=json.loads(_qa_jsonl_record(context, question, visible)))
+            graph = _text_answer_graph(
+                "<completion>", record, complete_answer=False, tokenizer=self.tokenizer, answer_tokens=tokens,
+            )
             (inputs,) = _tensorize_graphs([graph], self.vocabulary, self.relations)
             inputs.node_ids[list(graph.target_nodes)] = self.vocabulary[MASK_LABEL]
             features = self.model.encode(
                 inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
             )
             scores = self.model.output_projection(features[-1])[label_ids]
-            predicted = labels[scores.argmax().item()]
+            tails = [
+                (b"" if not utf8_tail else None) if token is None
+                else self.tokenizer.utf8_tail(utf8_tail, token)
+                for token in token_ids
+            ]
+            allowed = [tail is not None and (step < limit or not tail) for tail in tails]
+            if not any(allowed):
+                raise ValueError("model has no valid UTF-8 continuation")
+            scores = scores.masked_fill(~torch.tensor(allowed, device=scores.device), -torch.inf)
+            choice = scores.argmax().item()
+            predicted = labels[choice]
             _trace("model.received", step=step, prediction=predicted)
             if predicted == ANSWER_END:
                 break
-            token = predicted.removeprefix(ANSWER_TOKEN_PREFIX)
+            token = token_ids[choice]
+            utf8_tail = tails[choice]
+            assert token is not None and utf8_tail is not None
             generated.append(token)
             history.append(token)
-        completion = "".join(generated)
+        completion = self.tokenizer.decode(generated)
         _trace("model.completed", completion=completion)
         answer = prefix + completion
         if not prefix and (block := _generated_tool_block(answer)) is not None:
@@ -178,12 +199,12 @@ class NextWordPredictor:
         return completion
 
     def generate(
-        self, prefix: str, max_words: int = MAX_GENERATED_WORDS, *,
+        self, prefix: str, max_tokens: int = MAX_GENERATED_TOKENS, *,
         context: list[ContextEntry] | None = None,
     ) -> str | None:
-        if not prefix or max_words < 1:
+        if not prefix or max_tokens < 1:
             return None
-        return self._generate_completion(context or [], "Complete the text.", prefix, max_words) or None
+        return self._generate_completion(context or [], "Complete the text.", prefix, max_tokens) or None
 
 
 def main() -> None:
@@ -226,7 +247,7 @@ def main() -> None:
         try:
             entries = [{"type": source_type, "text": context}] if context is not None else []
             print(predictor._generate_completion(
-                entries, "Complete the code.", args.complete_code, MAX_GENERATED_WORDS,
+                entries, "Complete the code.", args.complete_code, MAX_GENERATED_TOKENS,
             ), end="")
         except ValueError as exc:
             arguments.exit(1, f"Could not complete code: {exc}\n")

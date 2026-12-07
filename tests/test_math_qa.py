@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from train import ANSWER_END, ANSWER_TOKEN_PREFIX, _completion_training_groups, _document_completion_graphs
+from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, _completion_training_groups, _document_completion_graphs
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,10 +17,10 @@ class MathQuestionTests(unittest.TestCase):
         self.assertEqual(len(groups), len(records))
         for record, (graph,) in zip(records, groups, strict=True):
             target_tokens = [
-                graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX)
+                int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                 for index in graph.target_nodes[:-1]
             ]
-            self.assertEqual("".join(target_tokens), record["answer"])
+            self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), record["answer"])
 
     def test_training_keeps_labeled_answers_without_calculating_them(self) -> None:
         with TemporaryDirectory() as directory:
@@ -29,7 +29,7 @@ class MathQuestionTests(unittest.TestCase):
             [[graph]] = _completion_training_groups([path])
             self.assertEqual(
                 [graph.labels[index] for index in graph.target_nodes],
-                ["answer_token:6", ANSWER_END],
+                [f"{ANSWER_TOKEN_PREFIX}{ord('6')}", ANSWER_END],
             )
 
     def test_math_curriculum_text_is_preserved_in_answer_windows(self) -> None:
@@ -37,8 +37,8 @@ class MathQuestionTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 source = path.read_text(encoding="utf-8")
                 graphs = _document_completion_graphs(str(path), source)
-                reconstructed = "".join(
-                    graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX)
+                reconstructed = BYTE_TOKENIZER.decode(
+                    int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                     for graph in graphs for index in graph.target_nodes[:-1]
                 )
                 self.assertEqual(reconstructed, source)

@@ -9,4 +9,4 @@ else
 fi
 
 echo "Training one curriculum model with the configured grammars" >&2
-exec "${python_command[@]}" -u train.py
+exec "${python_command[@]}" -u train.py "$@"

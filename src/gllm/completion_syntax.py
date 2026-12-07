@@ -179,6 +179,9 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
         return ()
     if language == "cpp_excerpt":
         return (_cpp_parser().parse_cpp_excerpt(text),)
+    if language == "c_excerpt":
+        root = Parser(_language("c")).parse(text.encode("utf-8")).root_node
+        return (_syntax_node(root, "c", text),)
     if language == "cpp_bnf":
         return (_cpp_parser().parse(text).to_annotated_tree(resolve_ambiguity=True),)
     if text.lstrip().startswith("<tool>"):

@@ -23,15 +23,21 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from gllm import ParseError, RelationalGraphPredictor, Symbol
+from gllm.bpe import ByteBPE
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 
 
 MASK_LABEL = "<MASK>"
 UNKNOWN_LABEL = "<UNK>"
 UNKNOWN_RELATION = "<UNK_RELATION>"
+WORKLOADS = ("completion", "qa")
 METRIC_COLUMNS = (
     "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
     "train_perplexity", "validation_perplexity", "validation_accuracy", "learning_rate",
+    *(f"{split}_{workload}_{metric}"
+      for workload in WORKLOADS
+      for split, metrics in (("train", ("loss", "targets")), ("validation", ("loss", "targets", "accuracy")))
+      for metric in metrics),
 )
 Sample = TypeVar("Sample")
 PERIODIC_CHECKPOINT_NAME = re.compile(r"checkpoint-[0-9]{8}T[0-9]{12}Z\.pt")
@@ -79,9 +85,10 @@ class ParsedGraph:
 ANSWER_TOKEN_PREFIX = "answer_token:"
 ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
-TRAINING_FORMAT = "jsonl-completion-v6"
+TRAINING_FORMAT = "jsonl-byte-bpe-v1"
 ContextEntry = dict[str, str]
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
+BYTE_TOKENIZER = ByteBPE()
 
 
 def _qa_jsonl_record(context: list[ContextEntry], question: str, answer: str) -> str:
@@ -111,10 +118,6 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
     return fields
 
 
-def _completion_tokens(text: str) -> list[str]:
-    return re.findall(r"\s+|\w+|[^\w\s]", text)
-
-
 def _production_symbol(symbol: Symbol) -> str:
     if symbol.regex:
         value = f"/{symbol.name}/"
@@ -127,6 +130,7 @@ def _production_symbol(symbol: Symbol) -> str:
 
 def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
+    tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
 ) -> ParsedGraph:
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
@@ -180,7 +184,7 @@ def _text_answer_graph(
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
             raise ParseError(f"{field}: {exc}") from exc
-        labels.extend(f"token:{token}" for token in _completion_tokens(text))
+        labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
         for tree in trees:
             append_syntax(tree)
 
@@ -203,10 +207,11 @@ def _text_answer_graph(
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
-    pending: list[str] = []
+    pending: list[int] = []
     syntax_roots: list[int] = []
     language = code_hint or answer_language(fields["question"], "")
-    for position, token in enumerate(_completion_tokens(fields["answer"])):
+    tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
+    for position, token in enumerate(tokens):
         label = f"{ANSWER_TOKEN_PREFIX}{token}"
         target = len(labels)
         targets.append(target)
@@ -215,9 +220,15 @@ def _text_answer_graph(
         pending.append(token)
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
-        unit_ended = "\n" in token or token in {".", "!", "?", ";", "}"} or len(pending) >= 16
-        if unit_ended or (position < 8 and not token.isspace()):
-            fragment = "".join(pending)
+        piece = tokenizer.pieces[token]
+        unit_ended = b"\n" in piece or piece in {b".", b"!", b"?", b";", b"}"} or len(pending) >= 16
+        if unit_ended or (position < 8 and not piece.isspace()):
+            try:
+                fragment = tokenizer.decode(pending)
+            except UnicodeDecodeError:
+                if unit_ended and len(pending) > 19:
+                    pending.clear()
+                continue
             language = code_hint or code_language(fragment) or language
             try:
                 trees = syntax_trees(fragment, language=language)
@@ -252,22 +263,32 @@ def _validate_answer(question: str, answer: str, *, code_hint: str | None = None
         raise ParseError(f"answer: {exc}") from exc
 
 
-def _completion_graphs(
-    source: str, context: list[ContextEntry], question: str, answer: str, *, code_hint: str | None = None,
-) -> list[ParsedGraph]:
-    _validate_answer(question, answer, code_hint=code_hint)
-    window_language = "cpp" if code_hint == "cpp_bnf" else code_hint
-    tokens = _completion_tokens(answer)
-    return [
-        _text_answer_graph(source, _qa_jsonl_record(
-            context, question, "".join(tokens[start:start + TEXT_COMPLETION_WINDOW]),
-        ), complete_answer=False, code_hint=window_language)
-        for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW)
-    ]
+@dataclass(frozen=True)
+class CompletionExample:
+    source: str
+    context: list[ContextEntry]
+    question: str
+    answer: str
+    code_hint: str | None = None
+
+    def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
+        window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
+        tokens = tokenizer.encode(self.answer)
+        record = _qa_jsonl_record(self.context, self.question, "")
+        try:
+            return [
+                _text_answer_graph(
+                    self.source, record, complete_answer=False, code_hint=window_language,
+                    tokenizer=tokenizer, answer_tokens=tokens[start:start + TEXT_COMPLETION_WINDOW],
+                )
+                for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW)
+            ]
+        except ParseError as exc:
+            raise ParseError(f"{self.source}: {exc}") from exc
 
 
-def _completion_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
-    groups: dict[tuple[str, str], list[ParsedGraph]] = {}
+def _qa_example_groups(paths: list[Path]) -> list[list[CompletionExample]]:
+    groups: dict[tuple[str, str], list[CompletionExample]] = {}
     for path in paths:
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
@@ -280,17 +301,28 @@ def _completion_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
                 if not answer.strip():
                     raise ValueError("training answer must be nonempty")
                 key = ("context", json.dumps(context, sort_keys=True)) if context else ("question", question)
-                groups.setdefault(key, []).extend(_completion_graphs(source, context, question, answer))
+                _validate_answer(question, answer)
+                groups.setdefault(key, []).append(CompletionExample(source, context, question, answer))
             except ValueError as exc:
                 raise ValueError(f"{source}: {exc}") from exc
     return list(groups.values())
 
 
-def _document_completion_graphs(
+def _completion_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
+    return [
+        [graph for example in group for graph in example.graphs(BYTE_TOKENIZER)]
+        for group in _qa_example_groups(paths)
+    ]
+
+
+def _document_example(
     name: str, text: str, *, cpp_excerpt: bool = False, cpp_bnf: bool = False,
-) -> list[ParsedGraph]:
+    c_excerpt: bool = False,
+) -> CompletionExample:
     suffix = Path(name).suffix.lower()
     language = "json" if suffix == ".json" else CODE_LANGUAGES_BY_SUFFIX.get(suffix)
+    if language == "c" and c_excerpt:
+        language = "c_excerpt"
     if language == "cpp":
         if cpp_bnf:
             language = "cpp_bnf"
@@ -302,9 +334,20 @@ def _document_completion_graphs(
     elif language:
         question = "Complete the code."
     try:
-        return _completion_graphs(name, [], question, text, code_hint=language)
+        _validate_answer(question, text, code_hint=language)
+        return CompletionExample(name, [], question, text, language)
     except ParseError as exc:
         raise ParseError(f"{name}: {exc}") from exc
+
+
+def _document_completion_graphs(
+    name: str, text: str, *, cpp_excerpt: bool = False, cpp_bnf: bool = False,
+    c_excerpt: bool = False,
+) -> list[ParsedGraph]:
+    example = _document_example(
+        name, text, cpp_excerpt=cpp_excerpt, cpp_bnf=cpp_bnf, c_excerpt=c_excerpt,
+    )
+    return example.graphs(BYTE_TOKENIZER)
 
 
 @dataclass(frozen=True)
@@ -531,7 +574,7 @@ def _move_batch(
 
 def _evaluate(
     model: RelationalGraphPredictor,
-    graphs: list[TensorGraph],
+    graphs: list[tuple[str, TensorGraph]],
     mask_id: int,
     device: torch.device,
     unknown_id: int,
@@ -540,13 +583,14 @@ def _evaluate(
     loss_sum = 0.0
     correct = 0
     target_count = 0
+    workload_totals = {name: [0.0, 0, 0] for name in WORKLOADS}
     vocabulary_totals: dict[str, list[float | int]] = defaultdict(lambda: [0.0, 0])
     parent_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     relation_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     high_loss_nodes: list[dict[str, Any]] = []
 
     with torch.no_grad():
-        for graph in graphs:
+        for workload, graph in graphs:
             node_ids, edge_index, edge_weights = _move_graph(graph, device)
             masked = torch.tensor(graph.target_nodes, dtype=torch.long, device=device)
             inputs = node_ids.clone()
@@ -555,9 +599,16 @@ def _evaluate(
             targets = node_ids[masked]
             losses = F.cross_entropy(logits, targets, reduction="none")
             predictions = logits.argmax(dim=-1)
-            loss_sum += losses.sum().item()
-            correct += (predictions == targets).sum().item()
-            target_count += targets.numel()
+            graph_loss = losses.sum().item()
+            graph_correct = (predictions == targets).sum().item()
+            count = targets.numel()
+            loss_sum += graph_loss
+            correct += graph_correct
+            target_count += count
+            totals = workload_totals[workload]
+            totals[0] += graph_loss
+            totals[1] += count
+            totals[2] += graph_correct
 
             for node_index, target_id, loss in zip(
                 graph.target_nodes, graph.node_ids[list(graph.target_nodes)].tolist(), losses.cpu().tolist(),
@@ -593,6 +644,14 @@ def _evaluate(
         }
 
     diagnostics = {
+        "by_workload": {
+            name: {
+                "loss": total / count if count else None,
+                "targets": count,
+                "accuracy": correct / count if count else None,
+            }
+            for name, (total, count, correct) in workload_totals.items()
+        },
         "by_target_vocabulary": {
             name: {"count": count, "mean_loss": total / count}
             for name, (total, count) in vocabulary_totals.items()
@@ -631,10 +690,6 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
-    parser.add_argument(
-        "--patience", type=_positive_int, default=8,
-        help="validation checks without sufficient improvement before stopping (default: 8)",
-    )
     parser.add_argument("--min-improvement", type=float, default=0.005)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -665,6 +720,10 @@ def _arguments() -> argparse.Namespace:
     if not isinstance(skip_unparseable, bool):
         parser.error(f"{config_path}: skip_unparseable must be a boolean")
     args.skip_unparseable = skip_unparseable
+    patience = config["patience"]
+    if patience is not None and (type(patience) is not int or patience <= 0):
+        parser.error(f"{config_path}: patience must be null or a positive integer")
+    args.patience = patience
     for key in ("layers", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
         value = config.get(key)
         if type(value) is not int or value <= 0:
@@ -684,6 +743,12 @@ def _arguments() -> argparse.Namespace:
         ):
             parser.error(f"{config_path}: {key} must be a list of directory paths")
         setattr(args, key, tuple((project_dir / path).resolve() for path in directories))
+    c_excerpt_files = config.get("c_excerpt_files", [])
+    if not isinstance(c_excerpt_files, list) or any(
+        not isinstance(path, str) or not path.strip() for path in c_excerpt_files
+    ):
+        parser.error(f"{config_path}: c_excerpt_files must be a list of file paths")
+    args.c_excerpt_files = {(project_dir / path).resolve() for path in c_excerpt_files}
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
         not isinstance(path, str) or not path.strip() for path in data
@@ -748,9 +813,10 @@ def main() -> None:
             cpp_bnf = any(source.path.is_relative_to(path) for path in args.cpp_bnf_dirs)
             for name, text in source.documents:
                 try:
-                    document_groups.append(_document_completion_graphs(
+                    document_groups.append([_document_example(
                         name, text, cpp_excerpt=cpp_excerpt, cpp_bnf=cpp_bnf,
-                    ))
+                        c_excerpt=source.path in args.c_excerpt_files,
+                    )])
                 except ParseError as exc:
                     if not args.skip_unparseable:
                         raise
@@ -759,13 +825,22 @@ def main() -> None:
                     if omitted_log is not None:
                         print(message, file=omitted_log)
     jsonl_paths = [source.path for source in sources if source.path.suffix.lower() == ".jsonl"]
-    qa_groups = _completion_training_groups(jsonl_paths)
+    qa_groups = _qa_example_groups(jsonl_paths)
     print(
         f"Loaded {len(document_groups)} document completion groups and "
         f"{len(qa_groups)} QA completion groups.",
         file=sys.stderr,
     )
     if args.check_data:
+        for group in qa_groups:
+            for example in group:
+                try:
+                    _text_answer_graph(
+                        example.source, _qa_jsonl_record(example.context, example.question, ""),
+                        complete_answer=False,
+                    )
+                except ParseError as exc:
+                    raise ParseError(f"{example.source}: {exc}") from exc
         print(len(document_groups) + len(qa_groups))
         return
     if len(document_groups) + len(qa_groups) < 2:
@@ -780,18 +855,29 @@ def main() -> None:
         args.validation_fraction,
         args.seed,
     ) if len(qa_groups) >= 2 else (qa_groups, [])
-    train_document_graphs = [graph for group in train_document_groups for graph in group]
-    train_qa_graphs = [graph for group in train_qa_groups for graph in group]
-    validation_document_graphs = [
-        graph for group in validation_document_groups for graph in group
-    ]
-    validation_qa_graphs = [graph for group in validation_qa_groups for graph in group]
+    print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
+    tokenizer = ByteBPE.fit(
+        example.answer for group in [*train_document_groups, *train_qa_groups] for example in group
+    )
+    print(f"Learned {len(tokenizer.merges)} merges ({len(tokenizer.pieces)} tokens).", flush=True)
+    print("Phase 2/2: building grammar graphs with the fitted tokenizer and training the model.", flush=True)
+
+    def build_graphs(groups: list[list[CompletionExample]]) -> list[ParsedGraph]:
+        return [graph for group in groups for example in group for graph in example.graphs(tokenizer)]
+
+    train_document_graphs = build_graphs(train_document_groups)
+    train_qa_graphs = build_graphs(train_qa_groups)
+    validation_document_graphs = build_graphs(validation_document_groups)
+    validation_qa_graphs = build_graphs(validation_qa_groups)
     validation_graphs = [*validation_document_graphs, *validation_qa_graphs]
     if not validation_graphs:
         raise ValueError("the training split requires at least one validation group")
     train_graphs = [*train_document_graphs, *train_qa_graphs]
 
-    labels = sorted({label for graph in train_graphs for label in graph.labels})
+    labels = sorted(
+        {label for graph in train_graphs for label in graph.labels}
+        | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
+    )
     label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
     relation_names = {
         name
@@ -803,12 +889,12 @@ def main() -> None:
         for index, name in enumerate([UNKNOWN_RELATION, *sorted(relation_names)])
     }
     train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
-    train_document_tensors = train_tensors[:len(train_document_graphs)]
-    train_qa_tensors = train_tensors[len(train_document_graphs):]
-    validation_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
+    train_document_tensors = [("completion", graph) for graph in train_tensors[:len(train_document_graphs)]]
+    train_qa_tensors = [("qa", graph) for graph in train_tensors[len(train_document_graphs):]]
+    validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
     validation_tensors = _balanced_epoch_graphs(
-        validation_tensors[:len(validation_document_graphs)],
-        validation_tensors[len(validation_document_graphs):],
+        [("completion", graph) for graph in validation_graph_tensors[:len(validation_document_graphs)]],
+        [("qa", graph) for graph in validation_graph_tensors[len(validation_document_graphs):]],
         random.Random(args.seed),
     )
 
@@ -879,6 +965,7 @@ def main() -> None:
 
     checkpoint_metadata = {
         "training_format": TRAINING_FORMAT,
+        "bpe_merges": [list(pair) for pair in tokenizer.merges],
         "vocabulary": label_to_id,
         "relations": relation_to_id,
         "config": {
@@ -923,28 +1010,38 @@ def main() -> None:
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
-        train_loss_sum = torch.zeros((), device=device)
-        train_target_count = 0
+        train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
+        train_target_counts = dict.fromkeys(WORKLOADS, 0)
         shuffled_graphs = _balanced_epoch_graphs(
             train_document_tensors, train_qa_tensors, rng,
         )
         for step, start in enumerate(range(0, len(shuffled_graphs), args.batch_size), 1):
             batch = shuffled_graphs[start:start + args.batch_size]
-            node_ids, edge_index, edge_weights, masked = _move_batch(batch, device)
+            node_ids, edge_index, edge_weights, masked = _move_batch([graph for _, graph in batch], device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
-            loss = F.cross_entropy(logits, node_ids[masked])
+            losses = F.cross_entropy(logits, node_ids[masked], reduction="none")
+            loss = losses.mean()
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
-            count = masked.numel()
-            train_loss_sum += loss.detach() * count
-            train_target_count += count
+            offset = 0
+            token_losses = losses.detach()
+            for workload, graph in batch:
+                count = len(graph.target_nodes)
+                train_loss_sums[workload] += token_losses[offset:offset + count].sum()
+                train_target_counts[workload] += count
+                offset += count
             save_if_due(epoch, step)
 
-        train_loss = train_loss_sum.item() / train_target_count
+        train_totals = dict(zip(WORKLOADS, torch.stack(list(train_loss_sums.values())).tolist()))
+        train_loss = sum(train_totals.values()) / sum(train_target_counts.values())
+        train_by_workload = {
+            name: {"loss": train_totals[name] / count if count else None, "targets": count}
+            for name, count in train_target_counts.items()
+        }
         graphs_per_second = len(shuffled_graphs) / (monotonic() - epoch_started)
         validation_loss, validation_accuracy, diagnostics = _evaluate(
             model,
@@ -957,6 +1054,7 @@ def main() -> None:
             "epoch": epoch,
             "loss": validation_loss,
             "by_target_vocabulary": diagnostics["by_target_vocabulary"],
+            "by_workload": diagnostics["by_workload"],
         }
         finished = monotonic()
         save_if_due(epoch, step, validation_loss)
@@ -967,6 +1065,12 @@ def main() -> None:
                 epoch, finished - training_started, finished - epoch_started,
                 train_loss, validation_loss, train_perplexity, validation_perplexity,
                 validation_accuracy, learning_rate,
+                *(value for name in WORKLOADS for value in (
+                    train_by_workload[name]["loss"], train_by_workload[name]["targets"],
+                    diagnostics["by_workload"][name]["loss"],
+                    diagnostics["by_workload"][name]["targets"],
+                    diagnostics["by_workload"][name]["accuracy"],
+                )),
             ))
         scheduler.step(validation_loss)
         improved = (
@@ -993,7 +1097,7 @@ def main() -> None:
             f"learning_rate={learning_rate:.2e}",
             flush=True,
         )
-        if stale_epochs >= args.patience:
+        if args.patience is not None and stale_epochs >= args.patience:
             plateau_path = args.output.with_suffix(".plateau.json")
             ranked_rules = sorted(
                 (item for item in diagnostics["by_parent_rule"].items() if item[0] != "<ROOT>"),

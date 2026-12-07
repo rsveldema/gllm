@@ -1,0 +1,50 @@
+import unittest
+
+from gllm.bpe import ByteBPE
+from train import ANSWER_TOKEN_PREFIX, _qa_jsonl_record, _text_answer_graph
+
+
+class ByteBPETests(unittest.TestCase):
+    def test_utf8_tail_accepts_split_characters_and_rejects_bad_continuations(self) -> None:
+        tokenizer = ByteBPE()
+        lead, continuation = tokenizer.encode("é")
+        tail = tokenizer.utf8_tail(b"", lead)
+        self.assertEqual(tail, bytes([lead]))
+        self.assertIsNone(tokenizer.utf8_tail(b"", continuation))
+        self.assertIsNone(tokenizer.utf8_tail(tail, ord("a")))
+        self.assertEqual(tokenizer.utf8_tail(tail, continuation), b"")
+
+    def test_round_trip_with_unseen_identifiers_and_unicode(self) -> None:
+        tokenizer = ByteBPE.fit(["hello hello hello", "def lookup():\n    return 7\n"])
+        self.assertLess(len(tokenizer.encode("hello")), len(b"hello"))
+        restored = ByteBPE(tokenizer.merges)
+        for text in (
+            "def hashBlockCalls():\n    return 'café 🐱'\r\n",
+            '<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(restored.encode(text), tokenizer.encode(text))
+                self.assertEqual(restored.decode(restored.encode(text)), text)
+
+    def test_visible_token_ids_are_not_reencoded(self) -> None:
+        tokenizer = ByteBPE.fit(["hello hello hello"])
+        self.assertNotEqual(tokenizer.encode("hello"), list(b"hello"))
+        record = _qa_jsonl_record([], "What should I say?", "")
+        graph = _text_answer_graph(
+            "<prefix>", record, complete_answer=False,
+            tokenizer=tokenizer, answer_tokens=list(b"hello"),
+        )
+        self.assertEqual(
+            [graph.labels[index] for index in graph.target_nodes[:-1]],
+            [f"{ANSWER_TOKEN_PREFIX}{token}" for token in b"hello"],
+        )
+
+    def test_code_context_retains_grammar_and_subword_labels(self) -> None:
+        tokenizer = ByteBPE.fit(["hello hello hello"])
+        record = _qa_jsonl_record(
+            [{"type": "code", "text": "int hello = 7;"}], "What is the variable name?", "hello",
+        )
+        graph = _text_answer_graph("<context>", record, tokenizer=tokenizer)
+        context = graph.labels[:graph.labels.index("<QUESTION>")]
+        self.assertIn("syntax:cpp_declaration", context)
+        self.assertIn(f"{ANSWER_TOKEN_PREFIX}{tokenizer.encode('hello')[0]}", context)

@@ -13,12 +13,19 @@ if TYPE_CHECKING:
 CHARTS = (
     {"title": "Cross-entropy loss", "series": {"train_loss": "Training", "validation_loss": "Validation"}},
     {"title": "Masked-node perplexity", "series": {"train_perplexity": "Training", "validation_perplexity": "Validation"}},
+    {"title": "Document completion loss", "series": {
+        "train_completion_loss": "Training", "validation_completion_loss": "Validation",
+    }, "allow_empty": True},
+    {"title": "QA loss", "series": {
+        "train_qa_loss": "Training", "validation_qa_loss": "Validation",
+    }, "allow_empty": True},
     {"title": "Validation accuracy", "series": {"validation_accuracy": "Validation"}, "percent": True},
     {"title": "Learning rate", "series": {"learning_rate": "Training"}},
 )
 
 def read_metrics(path: Path) -> list[dict[str, float | None]]:
     keys = ("epoch", "elapsed_seconds", *(key for chart in CHARTS for key in chart["series"]))
+    nullable = {key for chart in CHARTS if chart.get("allow_empty") for key in chart["series"]}
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
         missing = set(keys).difference(reader.fieldnames or ())
@@ -26,9 +33,9 @@ def read_metrics(path: Path) -> list[dict[str, float | None]]:
             raise ValueError(f"missing CSV columns: {', '.join(sorted(missing))}")
         rows = []
         for record in reader:
-            if any(record[key] in ("", None) for key in keys):
+            if any(record[key] is None or (record[key] == "" and key not in nullable) for key in keys):
                 raise ValueError(f"incomplete metrics on CSV line {reader.line_num}")
-            values = {key: float(record[key]) for key in keys}
+            values = {key: float(record[key]) if record[key] != "" else math.nan for key in keys}
             if not all(math.isfinite(values[key]) for key in ("epoch", "elapsed_seconds")):
                 raise ValueError(f"invalid axis values on CSV line {reader.line_num}")
             rows.append({key: value if math.isfinite(value) else None for key, value in values.items()})
@@ -49,7 +56,7 @@ def plot_metrics(
     if output is None:
         from matplotlib import pyplot
 
-        figure = pyplot.figure(figsize=(11, 7), layout="constrained")
+        figure = pyplot.figure(figsize=(11, 9), layout="constrained")
         if figure.canvas.required_interactive_framework is None:
             pyplot.close(figure)
             raise RuntimeError("no desktop display or interactive backend is available; use --output to export")
@@ -58,10 +65,10 @@ def plot_metrics(
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
 
-        figure = Figure(figsize=(11, 7), layout="constrained")
+        figure = Figure(figsize=(11, 9), layout="constrained")
         FigureCanvasAgg(figure)
     figure.suptitle(title)
-    axes = figure.subplots(2, 2, sharex=True)
+    axes = figure.subplots(3, 2, sharex=True)
     colors = {"Training": "#116a75", "Validation": "#8542ba"}
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
@@ -77,7 +84,7 @@ def plot_metrics(
         if len(chart["series"]) > 1:
             subplot.legend()
     if axis == "epoch":
-        axes[1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
+        axes[-1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
     figure.supxlabel(x_label)
     if output is None:
         if reload_path is not None:
@@ -113,7 +120,7 @@ def plot_metrics(
                     if chart.get("percent"):
                         subplot.set_ylim(0, 1)
                 if axis == "epoch":
-                    axes[1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
+                    axes[-1, 0].xaxis.set_major_locator(MaxNLocator(integer=True))
                 event.canvas.draw_idle()
 
             reload_button.on_clicked(reload_metrics)

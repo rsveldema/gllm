@@ -7,7 +7,7 @@ import torch
 
 from cli import NextWordPredictor, main
 from gllm.completion_syntax import syntax_trees
-from train import ANSWER_END, ANSWER_TOKEN_PREFIX, MASK_LABEL, UNKNOWN_LABEL, UNKNOWN_RELATION
+from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL, UNKNOWN_LABEL, UNKNOWN_RELATION
 from train import _document_completion_graphs, _qa_jsonl_record, _text_answer_graph
 
 
@@ -78,6 +78,13 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
             syntax_trees("enum class [[nodiscard]] E { X = };", language="cpp")
 
+    def test_c_excerpt_recovers_syntax_for_training(self) -> None:
+        source = "int value = ;"
+        with self.assertRaisesRegex(ValueError, "invalid c syntax"):
+            _document_completion_graphs("excerpt.c", source)
+        graphs = _document_completion_graphs("excerpt.c", source, c_excerpt=True)
+        self.assertTrue(any("syntax:c_ERROR" in graph.labels for graph in graphs))
+
     def test_incomplete_cpp_excerpt_produces_training_graph(self) -> None:
         source = "int f() // missing opening brace{\nreturn 1;\n}\n"
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
@@ -134,19 +141,19 @@ class AutoregressiveGenerationTests(unittest.TestCase):
 
         question_start = inference.labels.index("<QUESTION>")
         self.assertIn("<CONTEXT_TEXT>", inference.labels[:question_start])
-        self.assertIn("token:7", inference.labels[:question_start])
+        self.assertIn(f"{ANSWER_TOKEN_PREFIX}{ord('7')}", inference.labels[:question_start])
         self.assertIn("syntax:prose_paragraph", inference.labels[question_start:])
         self.assertEqual(training.labels[:len(inference.labels) - 1], inference.labels[:-1])
         self.assertEqual(training.target_nodes[:-1], inference.target_nodes)
-        self.assertEqual(training.labels[inference.target_nodes[-1]], "answer_token:6")
+        self.assertEqual(training.labels[inference.target_nodes[-1]], f"{ANSWER_TOKEN_PREFIX}{ord('6')}")
 
     def test_code_answer_keeps_indentation_and_newlines(self) -> None:
         code = 'def f():\n    return "x"\n'
         record = _qa_jsonl_record([], "Complete the code.", code)
         graph = _text_answer_graph("<code>", record)
-        tokens = [graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX)
+        tokens = [int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                   for index in graph.target_nodes[:-1]]
-        self.assertEqual("".join(tokens), code)
+        self.assertEqual(BYTE_TOKENIZER.decode(tokens), code)
         self.assertIn("syntax:python_function_definition", graph.labels)
 
     def test_syntax_is_encoded_without_exposing_the_answer_suffix(self) -> None:
@@ -174,15 +181,15 @@ class AutoregressiveGenerationTests(unittest.TestCase):
     def test_document_completion_preserves_markdown_and_hides_future_tokens(self) -> None:
         markdown = "# Heading\n\nthe curious child reads a book."
         (graph,) = _document_completion_graphs("sample.md", markdown)
-        tokens = [graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX)
+        tokens = [int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                   for index in graph.target_nodes[:-1]]
-        self.assertEqual("".join(tokens), markdown)
+        self.assertEqual(BYTE_TOKENIZER.decode(tokens), markdown)
         self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
 
     def test_sentence_generation_dispatches_to_jsonl_completion(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with patch.object(predictor, "_generate_completion", return_value=" child") as complete:
-            self.assertEqual(predictor.generate("the", max_words=2), " child")
+            self.assertEqual(predictor.generate("the", max_tokens=2), " child")
         complete.assert_called_once_with([], "Complete the text.", "the", 2)
 
     def test_grounded_question_passes_context_separately(self) -> None:
@@ -215,8 +222,9 @@ class AutoregressiveGenerationTests(unittest.TestCase):
     def test_unparseable_generated_answer_is_rejected(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         predictor.vocabulary = {label: index for index, label in enumerate(
-            (UNKNOWN_LABEL, MASK_LABEL, ANSWER_END, f"{ANSWER_TOKEN_PREFIX}@")
+            (UNKNOWN_LABEL, MASK_LABEL, ANSWER_END, f"{ANSWER_TOKEN_PREFIX}{ord('@')}")
         )}
+        predictor.tokenizer = BYTE_TOKENIZER
         predictor.relations = {UNKNOWN_RELATION: 0}
         predictor.model = Mock()
         predictor.model.encode.return_value = torch.zeros(1, 1)

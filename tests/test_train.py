@@ -85,6 +85,12 @@ class TrainingScriptTests(unittest.TestCase):
             omitted_log = Path(directory) / "omitted.log"
             extra_example = Path(directory) / "extra.txt"
             extra_example.write_text("the child reads a book.", encoding="utf-8")
+            qa_examples = Path(directory) / "qa.jsonl"
+            qa_examples.write_text(
+                '{"context":[],"question":"What is 2 + 3?","answer":"5"}\n'
+                '{"context":[],"question":"What is 3 + 3?","answer":"6"}\n',
+                encoding="utf-8",
+            )
             config = Path(directory) / "train.json"
             settings = {
                 "device": "cpu",
@@ -97,6 +103,7 @@ class TrainingScriptTests(unittest.TestCase):
                     "tests/examples/english_basic.txt",
                     "tests/examples/english_relations.txt",
                     str(extra_example),
+                    str(qa_examples),
                 ],
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
@@ -120,19 +127,32 @@ class TrainingScriptTests(unittest.TestCase):
             diagnostics = checkpoint.with_name("model.diagnostics.json")
             self.assertTrue(checkpoint.is_file())
             self.assertTrue(diagnostics.is_file())
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            self.assertTrue(payload["bpe_merges"])
+            self.assertTrue(all(f"{ANSWER_TOKEN_PREFIX}{byte}" in payload["vocabulary"] for byte in range(256)))
             inference = subprocess.run(
                 [sys.executable, str(ROOT / "cli.py"), str(checkpoint),
                  "--question", "What is 2 + 3?"],
                 cwd=ROOT, capture_output=True, text=True, timeout=20,
             )
             if inference.returncode:
-                self.assertIn("Could not answer question: answer:", inference.stderr)
+                self.assertRegex(
+                    inference.stderr, r"Could not answer question: (answer:|model generated invalid UTF-8)",
+                )
             plateau = checkpoint.with_suffix(".plateau.json")
             self.assertFalse(plateau.exists())
             metrics = checkpoint.with_suffix(".metrics.csv")
             with metrics.open(encoding="utf-8", newline="") as stream:
                 [epoch] = csv.DictReader(stream)
             self.assertEqual(epoch["epoch"], "1")
+            for split in ("train", "validation"):
+                counts = [int(epoch[f"{split}_{name}_targets"]) for name in ("completion", "qa")]
+                losses = [float(epoch[f"{split}_{name}_loss"]) for name in ("completion", "qa")]
+                self.assertTrue(all(count > 0 for count in counts))
+                self.assertAlmostEqual(
+                    float(epoch[f"{split}_loss"]),
+                    sum(count * loss for count, loss in zip(counts, losses, strict=True)) / sum(counts),
+                )
             self.assertAlmostEqual(
                 float(epoch["train_perplexity"]), math.exp(float(epoch["train_loss"])),
             )
@@ -150,20 +170,27 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
             self.assertEqual(report["latest_validation"]["epoch"], 1)
-            self.assertIn("out_of_vocabulary", report["latest_validation"]["by_target_vocabulary"])
+            for name in ("completion", "qa"):
+                workload = report["latest_validation"]["by_workload"][name]
+                self.assertEqual(workload["targets"], int(epoch[f"validation_{name}_targets"]))
+                self.assertEqual(workload["accuracy"], float(epoch[f"validation_{name}_accuracy"]))
+            self.assertEqual(
+                set(report["latest_validation"]["by_target_vocabulary"]), {"in_vocabulary"},
+            )
             self.assertIn("best checkpoint", completed.stdout)
             self.assertIn(
-                "Loaded 3 document completion groups and 0 QA completion groups",
+                "Loaded 3 document completion groups and 2 QA completion groups",
                 completed.stderr,
             )
             self.assertEqual(omitted_log.read_text(encoding="utf-8"), "")
             checked = subprocess.run(
                 [*command, "--check-data"], cwd=ROOT, check=True, capture_output=True, text=True,
             )
-            self.assertEqual(checked.stdout.strip(), "3")
+            self.assertEqual(checked.stdout.strip(), "5")
 
+            config.write_text(json.dumps({**settings, "patience": 1}), encoding="utf-8")
             plateau_run = subprocess.run(
-                [*command, "--epochs", "2", "--patience", "1", "--min-improvement", "0.99"],
+                [*command, "--epochs", "2", "--min-improvement", "0.99"],
                 cwd=ROOT, check=True, capture_output=True, text=True,
             )
             plateau_report = json.loads(plateau.read_text(encoding="utf-8"))

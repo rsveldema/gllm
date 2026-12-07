@@ -139,6 +139,10 @@ Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
 answer-token perplexity, validation accuracy, and the learning rate used for
 that epoch. Perplexity is the exponential of mean answer-token cross-entropy.
+The CSV also records training and validation loss and target counts for
+document completion and QA separately, plus validation accuracy for each.
+Loss is averaged per target token, including repeats from workload balancing.
+A workload with zero targets has empty loss and accuracy fields.
 
 The trainer also saves `checkpoint-<UTC timestamp>.pt` snapshots beside the
 best-model checkpoint. The `checkpoint_interval_seconds` setting in
@@ -150,7 +154,9 @@ the three most recent timestamped snapshots are retained in the output directory
 python visualize.py checkpoints/curriculum.metrics.csv
 ```
 
-This opens the Matplotlib report in a desktop window. If your Python has no
+This opens the Matplotlib report in a desktop window, with separate
+training and validation loss panels for document completion and QA.
+If your Python has no
 GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
 headless machine, or `--x-axis elapsed_seconds` to plot against elapsed time.
@@ -162,7 +168,13 @@ To try next-word prediction with a saved checkpoint, run:
 uv run --no-sync python cli.py checkpoints/curriculum.pt
 ```
 
-The CLI parses a JSONL record and extends its answer token by token.
+The CLI parses a JSONL record and extends its answer one byte-level BPE token
+at a time. The trainer learns merges from training answers after the split and
+stores them in the checkpoint. All 256 bytes are available, so held-out
+identifiers, whitespace, and Unicode remain representable. Context and
+questions use the same subword vocabulary alongside their grammar nodes.
+Grammar parsing uses the original text or the decoded answer prefix.
+Retrain older checkpoints to use the BPE format.
 It adds syntax trees for context entries and the question, and parses visible
 answer prefixes and completed fragments during generation. Tree-sitter parses
 JSON, prose, mathematical expressions, and code. For English spans that match
@@ -215,6 +227,25 @@ model predicts the next answer token or stops. All training steps from one
 question stay in the same split. The grammar constrains the record format,
 so question text can use arbitrary wording. Answer quality depends on the
 examples and checkpoint.
+
+The records in `curriculum_qa/squad_reading.jsonl` come from the training split
+of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
+Rajpurkar, Jian Zhang, Konstantin Lopyrev, and Percy Liang. This subset is
+licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The records were converted to the repository's JSONL schema using the first
+annotated answer. The source Wikipedia passages and original question IDs are
+listed below.
+
+- [The Legend of Zelda: Twilight Princess](https://en.wikipedia.org/wiki/The_Legend_of_Zelda%3A_Twilight_Princess) · `56cd8a5f62d2951400fa668e`, `56cd8a5f62d2951400fa668f`
+- [Human Development Index](https://en.wikipedia.org/wiki/Human_Development_Index) · `56de2c7c4396321400ee2625`, `56de2c7c4396321400ee2626`
+- [Arena Football League](https://en.wikipedia.org/wiki/Arena_Football_League) · `56e67802de9d371400067ea2`, `56e67802de9d371400067ea3`
+- [Somalis](https://en.wikipedia.org/wiki/Somalis) · `56f9f848f34c681400b0bf0b`, `56f9f848f34c681400b0bf0c`
+- [Hanover](https://en.wikipedia.org/wiki/Hanover) · `5709f59f4103511400d594c4`, `5709f59f4103511400d594c5`
+- [Buckingham Palace](https://en.wikipedia.org/wiki/Buckingham_Palace) · `5725bed7ec44d21400f3d4af`, `5725bed7ec44d21400f3d4b0`
+- [Law of the United States](https://en.wikipedia.org/wiki/Law_of_the_United_States) · `572665dff1498d1400e8de44`, `572665dff1498d1400e8de45`
+- [Bermuda](https://en.wikipedia.org/wiki/Bermuda) · `5726bd08dd62a815002e8eda`, `5726bd08dd62a815002e8edb`
+- [Dominican Order](https://en.wikipedia.org/wiki/Dominican_Order) · `572783e85951b619008f8bf9`, `572783e85951b619008f8bfa`
+- [Philadelphia](https://en.wikipedia.org/wiki/Philadelphia) · `572a8d2834ae481900deab79`, `572a8d2834ae481900deab7a`
 
 Short code completion samples use the same schema. Save them in
 `code_completion.jsonl`, with the full source snippet in `"answer"`.
@@ -298,7 +329,7 @@ for a supplied C++ context file when `clang-format` is on PATH.
 To train a checkpoint focused on tool routing and try it with the CLI, run:
 
 ```bash
-uv run --no-sync python train.py --config configs/train-tool-routing.json --patience 20 --dropout 0
+uv run --no-sync python train.py --config configs/train-tool-routing.json --dropout 0
 uv run --no-sync python cli.py checkpoints/tool-routing.pt --question 'git status'
 ```
 
@@ -318,9 +349,10 @@ each Markdown or source file before splitting it into completion windows.
 Set `batch_size` in the training config or pass `--batch-size` to `train.py`
 to control how many graphs share an optimizer step. Each epoch reports
 training graphs per second before validation.
-Early stopping allows eight validation checks without sufficient improvement
-by default, giving the learning-rate scheduler time to reduce the rate and
-train at the lower rate. Use `--patience` to change the stopping window.
+Training runs for the configured number of epochs by default and saves the
+best validation checkpoint. Set `"patience": null` in the training config to
+disable early stopping, or set it to a positive integer to stop after that
+many validation checks without sufficient improvement.
 It splits document-completion and JSONL question-answer groups separately,
 then balances both workloads during training and validation so a large source
 corpus does not drown out conversational answers and tool routing.
@@ -328,6 +360,9 @@ The `excluded_dirs` list controls which corpus directories are skipped.
 The `cpp_excerpt_dirs` list enables C++ syntax recovery for incomplete source
 files such as the Effective C++ excerpts. Recovered trees retain explicit error
 and missing nodes.
+The `c_excerpt_files` list enables Tree-sitter recovery for selected C
+documents such as the liburing amalgamation, which contains conditional C++
+and macros that require preprocessing. Other C documents use strict parsing.
 The `cpp_bnf_dirs` list validates complete C++ documents with
 `grammars/cpp_subset.bnf`. Partial training windows use Tree-sitter.
 The `omitted_log` records skipped input files. Set `device` in the config

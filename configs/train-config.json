@@ -2,6 +2,7 @@
   "layers": 8,
   "hidden_dim": 512,
   "epochs": 40,
+  "patience": null,
   "batch_size": 4,
   "checkpoint_interval_seconds": 60,
   "device": "auto",
@@ -10,6 +11,7 @@
   "omitted_log": "checkpoints/curriculum-omitted.log",
   "excluded_dirs": ["curriculum/english-large"],
   "cpp_excerpt_dirs": ["curriculum/comments/effectivecpp"],
+  "c_excerpt_files": ["curriculum/systems/liburing-all.c"],
   "cpp_bnf_dirs": ["curriculum/grammar"],
   "data": [
     "curriculum",
