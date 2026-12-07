@@ -23,3 +23,5 @@ cli.log
 
 # Local model checkpoints and training output
 /checkpoints/
+
+uv.lock

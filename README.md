@@ -221,7 +221,11 @@ Math questions can be answered without a source file. Example training targets i
 
 Math question–answer examples live in `curriculum_qa/math.jsonl`; the
 `curriculum_qa/arithmetic_addition.jsonl` file adds every ordered pair of
-single-digit addends, with and without terminal question punctuation.
+single-digit addends, with both punctuation forms and no context, irrelevant
+prose context, or unrelated numeric context. The same sums are used in each.
+`curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
+unique irrelevant statements, and follow-up lookups. Numeric assignments use
+addition; string assignments use concatenation.
 Training and the CLI use the Tree-sitter JSON grammar to parse a record
 containing the context, question, and answer prefix. Standalone questions use
 `"context":[]`.
@@ -230,6 +234,19 @@ model predicts the next answer token or stops. All training steps from one
 question stay in the same split. The grammar constrains the record format,
 so question text can use arbitrary wording. Answer quality depends on the
 examples and checkpoint.
+
+Score a checkpoint on the separate arithmetic questions with:
+
+```bash
+./score.sh --count 5
+```
+
+By default, `score.py` uses `checkpoints/curriculum.pt` and scores the first ten
+questions in `tests/score_questions.jsonl`. Pass a checkpoint path, `--count`,
+or `--questions` to change those defaults. It runs each question through the
+CLI and reports exact-match accuracy; CLI errors count as incorrect answers.
+You can also run the Python program directly with
+`uv run --no-sync python score.py`.
 
 The records in `curriculum_qa/squad_reading.jsonl` come from the training split
 of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav

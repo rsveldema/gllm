@@ -300,7 +300,12 @@ def _qa_example_groups(paths: list[Path]) -> list[list[CompletionExample]]:
                 question, answer = record["question"], record["answer"]
                 if not answer.strip():
                     raise ValueError("training answer must be nonempty")
-                key = ("context", json.dumps(context, sort_keys=True)) if context else ("question", question)
+                if not context:
+                    key = ("question", question)
+                elif all(entry["type"] == "exchange" for entry in context):
+                    key = ("question", context[0]["question"])
+                else:
+                    key = ("context", json.dumps(context, sort_keys=True))
                 _validate_answer(question, answer)
                 groups.setdefault(key, []).append(CompletionExample(source, context, question, answer))
             except ValueError as exc:
