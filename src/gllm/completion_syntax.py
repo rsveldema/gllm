@@ -80,11 +80,40 @@ def _cpp_macro_statement(node: Node, source: str) -> bool:
     return re.search(rf"(?m)^[ \t]*#[ \t]*define[ \t]+{identifier}{suffix}", source) is not None
 
 
+def _cpp_attributed_enum_name(node: Node) -> bool:
+    if node.type != "type_identifier" or not node.is_missing:
+        return False
+    enum = node.parent
+    if enum is None or enum.type != "enum_specifier" or enum.child_by_field_name("name") != node:
+        return False
+    declaration = enum.parent
+    if declaration is None or declaration.type != "declaration":
+        return False
+    # Tree-sitter splits a scoped enum's leading attribute and body into
+    # declaration children. Verify the enum shape with the attribute removed.
+    prefix = re.match(rb"enum\s+(?:class|struct)\s+", declaration.text)
+    if prefix is None:
+        return False
+    attributes = [child for child in declaration.named_children if child.type == "attribute_declaration"]
+    if len(attributes) != 1 or attributes[0].start_byte != declaration.start_byte + prefix.end():
+        return False
+    end = attributes[0].end_byte - declaration.start_byte
+    source = declaration.text[:prefix.end()] + declaration.text[end:]
+    root = Parser(_language("cpp")).parse(source).root_node
+    return (
+        not root.has_error and len(root.named_children) == 1
+        and root.named_children[0].type == "enum_specifier"
+        and root.named_children[0].child_by_field_name("body") is not None
+    )
+
+
 def parse_tree(text: str, language: str) -> Node:
     root = Parser(_language(language)).parse(text.encode("utf-8")).root_node
     pending = [root]
     while pending:
         node = pending.pop()
+        if language == "cpp" and _cpp_attributed_enum_name(node):
+            continue
         if node.is_error or node.is_missing:
             row, column = node.start_point
             raise ParseError(f"invalid {language} syntax at line {row + 1}, column {column + 1}")
@@ -127,6 +156,7 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
         _syntax_node(child, language, source)
         for child in node.children
         if not (macro_statement and child.is_missing)
+        and not (language == "cpp" and _cpp_attributed_enum_name(child))
     ]
     if not children and node.type != "inline":
         token = Token("SYNTAX_TOKEN", node.text.decode("utf-8"))

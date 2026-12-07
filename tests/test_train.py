@@ -7,11 +7,20 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import torch
+
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
     _balanced_epoch_graphs,
     _completion_training_groups,
+    _move_batch,
+    _tensorize_graphs,
+    _text_answer_graph,
+    _qa_jsonl_record,
+    RelationalGraphPredictor,
+    UNKNOWN_LABEL,
+    UNKNOWN_RELATION,
 )
 
 
@@ -19,6 +28,31 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_batch_predictions_match_independent_graphs(self) -> None:
+        parsed = [
+            _text_answer_graph("<test>", _qa_jsonl_record([], question, answer))
+            for question, answer in [("First?", "Yes."), ("Second?", "No, thank you.")]
+        ]
+        labels = sorted({UNKNOWN_LABEL, *(label for graph in parsed for label in graph.labels)})
+        relations = sorted({UNKNOWN_RELATION, *(edge[0] for graph in parsed for edge in graph.edges)})
+        graphs = _tensorize_graphs(
+            parsed,
+            {label: index for index, label in enumerate(labels)},
+            {relation: index for index, relation in enumerate(relations)},
+        )
+        model = RelationalGraphPredictor(
+            vocab_size=len(labels), hidden_dim=8, num_relations=len(relations), num_layers=2,
+        ).eval()
+
+        def predictions(batch):
+            ids, edges, weights, targets = _move_batch(batch, torch.device("cpu"))
+            return model(ids, edges, weights)[targets]
+
+        with torch.inference_mode():
+            torch.testing.assert_close(
+                predictions(graphs), torch.cat([predictions([graph]) for graph in graphs]),
+            )
+
     def test_epoch_balances_document_and_qa_graphs(self) -> None:
         import random
 
@@ -115,6 +149,8 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertEqual(report["best_epoch"], 1)
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
+            self.assertEqual(report["latest_validation"]["epoch"], 1)
+            self.assertIn("out_of_vocabulary", report["latest_validation"]["by_target_vocabulary"])
             self.assertIn("best checkpoint", completed.stdout)
             self.assertIn(
                 "Loaded 3 document completion groups and 0 QA completion groups",

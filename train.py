@@ -504,16 +504,43 @@ def _move_graph(
 
 
 
+def _move_batch(
+    graphs: list[TensorGraph], device: torch.device,
+) -> tuple[Tensor, dict[int, Tensor], dict[int, Tensor], Tensor]:
+    if len(graphs) == 1:
+        graph = graphs[0]
+        return (*_move_graph(graph, device), torch.tensor(graph.target_nodes, dtype=torch.long, device=device))
+
+    indices: dict[int, list[Tensor]] = defaultdict(list)
+    weights: dict[int, list[Tensor]] = defaultdict(list)
+    targets = []
+    offset = 0
+    for graph in graphs:
+        targets.extend(offset + node for node in graph.target_nodes)
+        for relation, edge_index in graph.edge_index_by_relation.items():
+            indices[relation].append(edge_index + offset)
+            weights[relation].append(graph.edge_weight_by_relation[relation])
+        offset += graph.node_ids.numel()
+    return (
+        torch.cat([graph.node_ids for graph in graphs]).to(device),
+        {relation: torch.cat(parts, dim=1).to(device) for relation, parts in indices.items()},
+        {relation: torch.cat(parts).to(device) for relation, parts in weights.items()},
+        torch.tensor(targets, dtype=torch.long, device=device),
+    )
+
+
 def _evaluate(
     model: RelationalGraphPredictor,
     graphs: list[TensorGraph],
     mask_id: int,
     device: torch.device,
+    unknown_id: int,
 ) -> tuple[float, float, dict[str, Any]]:
     model.eval()
     loss_sum = 0.0
     correct = 0
     target_count = 0
+    vocabulary_totals: dict[str, list[float | int]] = defaultdict(lambda: [0.0, 0])
     parent_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     relation_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     high_loss_nodes: list[dict[str, Any]] = []
@@ -532,7 +559,12 @@ def _evaluate(
             correct += (predictions == targets).sum().item()
             target_count += targets.numel()
 
-            for node_index, loss in zip(masked.cpu().tolist(), losses.cpu().tolist()):
+            for node_index, target_id, loss in zip(
+                graph.target_nodes, graph.node_ids[list(graph.target_nodes)].tolist(), losses.cpu().tolist(),
+            ):
+                coverage = "out_of_vocabulary" if target_id == unknown_id else "in_vocabulary"
+                vocabulary_totals[coverage][0] += loss
+                vocabulary_totals[coverage][1] += 1
                 parent = graph.parent_rules[node_index]
                 parent_totals[parent][0] += loss
                 parent_totals[parent][1] += 1
@@ -561,6 +593,10 @@ def _evaluate(
         }
 
     diagnostics = {
+        "by_target_vocabulary": {
+            name: {"count": count, "mean_loss": total / count}
+            for name, (total, count) in vocabulary_totals.items()
+        },
         "by_parent_rule": summarize(parent_totals),
         "by_relation": summarize(relation_totals),
         "highest_loss_nodes": high_loss_nodes[:20],
@@ -590,11 +626,15 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--epochs", type=_positive_int)
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
+    parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
-    parser.add_argument("--patience", type=_positive_int, default=3)
+    parser.add_argument(
+        "--patience", type=_positive_int, default=8,
+        help="validation checks without sufficient improvement before stopping (default: 8)",
+    )
     parser.add_argument("--min-improvement", type=float, default=0.005)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -625,7 +665,7 @@ def _arguments() -> argparse.Namespace:
     if not isinstance(skip_unparseable, bool):
         parser.error(f"{config_path}: skip_unparseable must be a boolean")
     args.skip_unparseable = skip_unparseable
-    for key in ("layers", "hidden_dim", "epochs", "checkpoint_interval_seconds"):
+    for key in ("layers", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
         value = config.get(key)
         if type(value) is not int or value <= 0:
             parser.error(f"{config_path}: {key} must be a positive integer")
@@ -792,6 +832,7 @@ def main() -> None:
     best_epoch = 0
     stale_epochs = 0
     best_diagnostics: dict[str, Any] | None = None
+    latest_validation: dict[str, Any] | None = None
     diagnostics_path = args.output.with_name(f"{args.output.stem}.diagnostics.json")
     gpu_memory_samples: list[dict[str, Any]] = []
 
@@ -807,6 +848,8 @@ def main() -> None:
                 "peak_reserved_bytes": torch.cuda.max_memory_reserved(device),
             })
         report: dict[str, Any] = {"gpu_memory_samples": gpu_memory_samples}
+        if latest_validation is not None:
+            report["latest_validation"] = latest_validation
         if best_diagnostics is not None:
             report.update(
                 best_epoch=best_epoch, validation_loss=best_validation_loss, **best_diagnostics
@@ -843,6 +886,7 @@ def main() -> None:
             "layers": args.layers,
             "epochs": args.epochs,
             "checkpoint_interval_seconds": args.checkpoint_interval_seconds,
+            "batch_size": args.batch_size,
             "dropout": args.dropout,
             "learning_rate": args.learning_rate,
             "validation_fraction": args.validation_fraction,
@@ -879,14 +923,14 @@ def main() -> None:
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
-        train_loss_sum = 0.0
+        train_loss_sum = torch.zeros((), device=device)
         train_target_count = 0
         shuffled_graphs = _balanced_epoch_graphs(
             train_document_tensors, train_qa_tensors, rng,
         )
-        for step, graph in enumerate(shuffled_graphs, 1):
-            node_ids, edge_index, edge_weights = _move_graph(graph, device)
-            masked = torch.tensor(graph.target_nodes, dtype=torch.long, device=device)
+        for step, start in enumerate(range(0, len(shuffled_graphs), args.batch_size), 1):
+            batch = shuffled_graphs[start:start + args.batch_size]
+            node_ids, edge_index, edge_weights, masked = _move_batch(batch, device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
@@ -896,17 +940,24 @@ def main() -> None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
             count = masked.numel()
-            train_loss_sum += loss.item() * count
+            train_loss_sum += loss.detach() * count
             train_target_count += count
             save_if_due(epoch, step)
 
-        train_loss = train_loss_sum / train_target_count
+        train_loss = train_loss_sum.item() / train_target_count
+        graphs_per_second = len(shuffled_graphs) / (monotonic() - epoch_started)
         validation_loss, validation_accuracy, diagnostics = _evaluate(
             model,
             validation_tensors,
             mask_id,
             device,
+            label_to_id[UNKNOWN_LABEL],
         )
+        latest_validation = {
+            "epoch": epoch,
+            "loss": validation_loss,
+            "by_target_vocabulary": diagnostics["by_target_vocabulary"],
+        }
         finished = monotonic()
         save_if_due(epoch, step, validation_loss)
         train_perplexity = _perplexity(train_loss)
@@ -933,7 +984,8 @@ def main() -> None:
         write_diagnostics(epoch, step, "epoch_end")
 
         print(
-            f"epoch={epoch} train_loss={train_loss:.4f} "
+            f"epoch={epoch} batch_size={args.batch_size} graphs_per_second={graphs_per_second:.1f} "
+            f"train_loss={train_loss:.4f} "
             f"validation_loss={validation_loss:.4f} "
             f"train_perplexity={train_perplexity:.3f} "
             f"validation_perplexity={validation_perplexity:.3f} "

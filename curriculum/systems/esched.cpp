@@ -328,12 +328,13 @@ void HAL::WaitForInterupt() const
                    0,
                    // lowest message to examine
                    0))
-        // highest message to examine{
+    {
+        // highest message to examine
         TranslateMessage(&msg);
-    // translates virtual-key codes
-    DispatchMessage(&msg);
-    // dispatches message to window
-}
+        // translates virtual-key codes
+        DispatchMessage(&msg);
+        // dispatches message to window
+    }
 }
 #else
 static void (*globalTimerInterruptFunc)();
@@ -367,7 +368,8 @@ void HAL::SetTimerInterrupt(std::chrono::milliseconds ms, void (*func)()) const
 void HAL::WaitForInterupt() const
 {
 }
-#endif #include < memory>
+#endif
+#include <memory>
 #include <iostream>
 #include <vector>
 #include <queue>
@@ -1089,6 +1091,7 @@ void staticTest(const HAL &hal)
 {
     testtime = Timeout(30s);
 }
+/* Scheduling pseudocode
 // vtime 0
 PAD_TIME_TAKEN(conn = create_connection_request, 1000)
 // vtime 1000
@@ -1116,6 +1119,7 @@ PAD_TIME_TAKEN(every 1000000 usec sample_sensor, 50000)
 SKIP(946000)
 // vtime 5001000
 PAD_TIME_TAKEN(every 5000000 usec upload, 100000)
+*/
 #include "ThreadTest.hpp"
 #include <thread>
 #include <queue>

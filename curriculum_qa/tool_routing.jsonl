@@ -17,3 +17,19 @@
 {"context":[],"question":"show me the second column of foo.txt","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"foo.txt\",\"field\":2}}</tool>"}
 {"context":[],"question":"git status foo.txt","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"foo.txt\"]}}</tool>"}
 {"context":[],"question":"git log","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>"}
+{"context":[],"question":"Show the full git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Show git status without abbreviations.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"What is the current working tree status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Show the ordinary git status for this repository.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"git status -s","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"-s\"]}}</tool>"}
+{"context":[],"question":"git status --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"git status --short --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"Show git status in short format with branch information.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"git status --porcelain","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain\"]}}</tool>"}
+{"context":[],"question":"git status -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\"]}}</tool>"}
+{"context":[],"question":"git status --short -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--\",\"README.md\"]}}</tool>"}
+{"context":[],"question":"git status -- README.md cli.py","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\",\"cli.py\"]}}</tool>"}
+{"context":[],"question":"git diff","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>"}
+{"context":[],"question":"git diff --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--stat\"]}}</tool>"}
+{"context":[],"question":"git diff --cached --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--cached\",\"--stat\"]}}</tool>"}
+{"context":[],"question":"git branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\"]}}</tool>"}

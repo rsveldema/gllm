@@ -1,4 +1,8 @@
 {"context":[],"question":"Hello","answer":"Hello, how can I help you?"}
+{"context":[],"question":"hello","answer":"Hello, how can I help you?"}
+{"context":[],"question":"hello?","answer":"Hello, how can I help you?"}
+{"context":[],"question":"Hello?","answer":"Hello, how can I help you?"}
+{"context":[],"question":"Hi there","answer":"Hello, how can I help you?"}
 {"context":[],"question":"How are you?","answer":"I am well, thank you."}
 {"context":[],"question":"How are you today?","answer":"I am well, thank you."}
 {"context":[],"question":"Are you ready to begin?","answer":"Yes, I am ready."}

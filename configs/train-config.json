@@ -2,6 +2,7 @@
   "layers": 8,
   "hidden_dim": 512,
   "epochs": 40,
+  "batch_size": 4,
   "checkpoint_interval_seconds": 60,
   "device": "auto",
   "skip_unparseable": true,

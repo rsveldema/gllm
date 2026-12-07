@@ -239,7 +239,7 @@ def main() -> None:
         except ImportError:
             pass
 
-    prompt = "Question> " if context is not None else "Sentence prefix or question> "
+    prompt = "Question or /complete PREFIX> " if context is None else "Question> "
     exchanges: list[ContextEntry] = []
     while True:
         try:
@@ -250,35 +250,32 @@ def main() -> None:
             return
         if prefix == "/quit":
             return
+        if prefix in {"/help", "/?"}:
+            print("/help, /?          Show built-in commands")
+            if context is None:
+                print("/complete PREFIX   Continue a text prefix")
+            print("/quit              End the session")
+            continue
         if not prefix:
             continue
+        if context is None and (prefix == "/complete" or prefix.startswith("/complete ")):
+            try:
+                prediction = predictor.generate(prefix.removeprefix("/complete").lstrip(), context=exchanges)
+            except ValueError as exc:
+                print(f"Could not complete text: {exc}", file=sys.stderr)
+                continue
+            print(prediction if prediction is not None else "No continuation generated.")
+            continue
         try:
-            if (
-                context is not None
-                or prefix.startswith("<tool")
-                or re.match(r"git\s", prefix, re.IGNORECASE)
-                or prefix.endswith("?")
-                or prefix.casefold().startswith(("solve ", "calculate ", "evaluate ", "show ", "is there ", "replace "))
-            ):
-                answer = predictor.answer(
-                    prefix, context, source_type=source_type, history=exchanges, allow_edits=args.allow_edits,
-                )
-            else:
-                answer = None
+            answer = predictor.answer(
+                prefix, context, source_type=source_type, history=exchanges, allow_edits=args.allow_edits,
+            )
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)
             continue
-        if answer is not None:
-            print(answer, end="" if answer.endswith("\n") else "\n")
-            if answer:
-                exchanges.append({"type": "exchange", "question": prefix, "answer": answer})
-            continue
-        try:
-            prediction = predictor.generate(prefix, context=exchanges)
-        except ValueError as exc:
-            print(f"Could not complete text: {exc}", file=sys.stderr)
-            continue
-        print(prediction if prediction is not None else "No continuation generated.")
+        print(answer, end="" if answer.endswith("\n") else "\n")
+        if answer:
+            exchanges.append({"type": "exchange", "question": prefix, "answer": answer})
 
 
 if __name__ == "__main__":

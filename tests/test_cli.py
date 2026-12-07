@@ -12,6 +12,20 @@ from train import _document_completion_graphs, _qa_jsonl_record, _text_answer_gr
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
+    def test_interactive_help_lists_commands_without_calling_model(self) -> None:
+        with (
+            patch("sys.argv", ["cli.py", "checkpoint.pt"]),
+            patch("builtins.input", side_effect=["/help", "/?", "/quit"]),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("cli.NextWordPredictor") as predictor_class,
+        ):
+            main()
+
+        for command in ("/help, /?", "/complete PREFIX", "/quit"):
+            self.assertEqual(stdout.getvalue().count(command), 2)
+        predictor_class.return_value.answer.assert_not_called()
+        predictor_class.return_value.generate.assert_not_called()
+
     def test_interactive_git_status_uses_workspace_tool(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with (
@@ -55,6 +69,15 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
             syntax_trees("void f() { g() }", language="cpp")
 
+    def test_systems_documents_parse_without_excerpt_recovery(self) -> None:
+        systems = Path(__file__).resolve().parents[1] / "curriculum" / "systems"
+        for name in ("esched.cpp", "iuring.cpp"):
+            with self.subTest(name=name):
+                path = systems / name
+                self.assertTrue(_document_completion_graphs(str(path), path.read_text().strip()))
+        with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
+            syntax_trees("enum class [[nodiscard]] E { X = };", language="cpp")
+
     def test_incomplete_cpp_excerpt_produces_training_graph(self) -> None:
         source = "int f() // missing opening brace{\nreturn 1;\n}\n"
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
@@ -70,6 +93,22 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 graphs = _document_completion_graphs(str(path), path.read_text(encoding="utf-8"))
                 self.assertTrue(graphs)
+
+    def test_interactive_greeting_and_explicit_completion_use_distinct_paths(self) -> None:
+        with (
+            patch("sys.argv", ["cli.py", "checkpoint.pt"]),
+            patch("builtins.input", side_effect=["hello", "/complete the child", "/quit"]),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("cli.NextWordPredictor") as predictor_class,
+        ):
+            predictor = predictor_class.return_value
+            predictor.answer.return_value = "Hello!"
+            predictor.generate.return_value = " reads."
+            main()
+
+        self.assertEqual(stdout.getvalue(), "Hello!\n reads.\n")
+        self.assertEqual(predictor.answer.call_args.args, ("hello", None))
+        self.assertEqual(predictor.generate.call_args.args, ("the child",))
 
     def test_interactive_triangle_question_uses_answer_path(self) -> None:
         question = "How many sides to a triangle?"

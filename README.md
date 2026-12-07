@@ -226,6 +226,10 @@ and source files into JSONL records in memory, putting their content in
 `"answer"`. Long documents are split into 128-token windows that stay in the
 same train or validation split. Retrain before using the CLI with this format.
 Use `cli.py CHECKPOINT --complete-code PREFIX` to complete code.
+Enter `/help` or `/?` to list the interactive commands.
+In an interactive session without a context file, enter `/complete PREFIX`
+for text continuation. Ordinary input, including greetings and requests
+without a question mark, goes to the model as a question.
 
 The addition and multiplication examples in `curriculum/math/commutativity.txt`
 use the logic grammar to link swapped operands.
@@ -311,6 +315,12 @@ run:
 
 The trainer uses each nonblank `.txt` line as its own sample and validates
 each Markdown or source file before splitting it into completion windows.
+Set `batch_size` in the training config or pass `--batch-size` to `train.py`
+to control how many graphs share an optimizer step. Each epoch reports
+training graphs per second before validation.
+Early stopping allows eight validation checks without sufficient improvement
+by default, giving the learning-rate scheduler time to reduce the rate and
+train at the lower rate. Use `--patience` to change the stopping window.
 It splits document-completion and JSONL question-answer groups separately,
 then balances both workloads during training and validation so a large source
 corpus does not drown out conversational answers and tool routing.
