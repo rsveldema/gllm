@@ -25,7 +25,8 @@ class VisualizeTests(unittest.TestCase):
             "validation_qa_loss",
             "train_perplexity",
             "validation_perplexity",
-            "validation_accuracy",
+            "validation_completion_accuracy",
+            "validation_qa_accuracy",
             "learning_rate",
         )
         with TemporaryDirectory() as directory:
@@ -78,7 +79,8 @@ class VisualizeTests(unittest.TestCase):
                     "validation_qa_loss": 2.5,
                     "train_perplexity": 4,
                     "validation_perplexity": 5,
-                    "validation_accuracy": 0.5,
+                    "validation_completion_accuracy": 0.5,
+                    "validation_qa_accuracy": 0.25,
                     "learning_rate": 0.1,
                 })
                 writer.writerow({
@@ -91,7 +93,7 @@ class VisualizeTests(unittest.TestCase):
                     "train_qa_loss": 0.5,
                     "train_perplexity": 3,
                     "validation_perplexity": 4,
-                    "validation_accuracy": 0.75,
+                    "validation_completion_accuracy": 0.75,
                     "learning_rate": 0.05,
                 })
 
@@ -112,6 +114,8 @@ class VisualizeTests(unittest.TestCase):
             self.assertEqual(list(figure.axes[0].lines[0].get_xdata()), [1, 2])
             self.assertEqual(list(figure.axes[2].lines[0].get_ydata()), [2.5, 1.5])
             self.assertEqual(list(figure.axes[3].lines[1].get_ydata()), [2.5, None])
+            self.assertEqual(list(figure.axes[4].lines[0].get_ydata()), [0.5, 0.75])
+            self.assertEqual(list(figure.axes[4].lines[1].get_ydata()), [0.25, None])
 
 
 if __name__ == "__main__":

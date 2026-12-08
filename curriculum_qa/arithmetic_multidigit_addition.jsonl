@@ -1,0 +1,480 @@
+{"context":[],"question":"What is 91 + 2?","answer":"93"}
+{"context":[],"question":"Show the steps for 91 + 2.","answer":"Ones: 1 + 2 + 0 = 3. Write 3 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 93."}
+{"context":[],"question":"What is 13 + 5?","answer":"18"}
+{"context":[],"question":"Show the steps for 13 + 5.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 18."}
+{"context":[],"question":"What is 41 + 4?","answer":"45"}
+{"context":[],"question":"Show the steps for 41 + 4.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 45."}
+{"context":[],"question":"What is 27 + 2?","answer":"29"}
+{"context":[],"question":"Show the steps for 27 + 2.","answer":"Ones: 7 + 2 + 0 = 9. Write 9 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 29."}
+{"context":[],"question":"What is 96 + 9?","answer":"105"}
+{"context":[],"question":"Show the steps for 96 + 9.","answer":"Ones: 6 + 9 + 0 = 15. Write 5 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 105."}
+{"context":[],"question":"What is 21 + 7?","answer":"28"}
+{"context":[],"question":"Show the steps for 21 + 7.","answer":"Ones: 1 + 7 + 0 = 8. Write 8 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 28."}
+{"context":[],"question":"What is 14 + 1?","answer":"15"}
+{"context":[],"question":"Show the steps for 14 + 1.","answer":"Ones: 4 + 1 + 0 = 5. Write 5 and carry 0. Tens: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 15."}
+{"context":[],"question":"What is 21 + 4?","answer":"25"}
+{"context":[],"question":"Show the steps for 21 + 4.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 25."}
+{"context":[],"question":"What is 39 + 9?","answer":"48"}
+{"context":[],"question":"Show the steps for 39 + 9.","answer":"Ones: 9 + 9 + 0 = 18. Write 8 and carry 1. Tens: 3 + 0 + 1 = 4. Write 4 and carry 0. The answer is 48."}
+{"context":[],"question":"What is 87 + 1?","answer":"88"}
+{"context":[],"question":"Show the steps for 87 + 1.","answer":"Ones: 7 + 1 + 0 = 8. Write 8 and carry 0. Tens: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 88."}
+{"context":[],"question":"What is 81 + 4?","answer":"85"}
+{"context":[],"question":"Show the steps for 81 + 4.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 85."}
+{"context":[],"question":"What is 93 + 9?","answer":"102"}
+{"context":[],"question":"Show the steps for 93 + 9.","answer":"Ones: 3 + 9 + 0 = 12. Write 2 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 102."}
+{"context":[],"question":"What is 63 + 4?","answer":"67"}
+{"context":[],"question":"Show the steps for 63 + 4.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 67."}
+{"context":[],"question":"What is 67 + 5?","answer":"72"}
+{"context":[],"question":"Show the steps for 67 + 5.","answer":"Ones: 7 + 5 + 0 = 12. Write 2 and carry 1. Tens: 6 + 0 + 1 = 7. Write 7 and carry 0. The answer is 72."}
+{"context":[],"question":"What is 10 + 3?","answer":"13"}
+{"context":[],"question":"Show the steps for 10 + 3.","answer":"Ones: 0 + 3 + 0 = 3. Write 3 and carry 0. Tens: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 13."}
+{"context":[],"question":"What is 99 + 7?","answer":"106"}
+{"context":[],"question":"Show the steps for 99 + 7.","answer":"Ones: 9 + 7 + 0 = 16. Write 6 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 106."}
+{"context":[],"question":"What is 53 + 5?","answer":"58"}
+{"context":[],"question":"Show the steps for 53 + 5.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 58."}
+{"context":[],"question":"What is 29 + 4?","answer":"33"}
+{"context":[],"question":"Show the steps for 29 + 4.","answer":"Ones: 9 + 4 + 0 = 13. Write 3 and carry 1. Tens: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 33."}
+{"context":[],"question":"What is 53 + 2?","answer":"55"}
+{"context":[],"question":"Show the steps for 53 + 2.","answer":"Ones: 3 + 2 + 0 = 5. Write 5 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 55."}
+{"context":[],"question":"What is 22 + 6?","answer":"28"}
+{"context":[],"question":"Show the steps for 22 + 6.","answer":"Ones: 2 + 6 + 0 = 8. Write 8 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 28."}
+{"context":[],"question":"What is 54 + 5?","answer":"59"}
+{"context":[],"question":"Show the steps for 54 + 5.","answer":"Ones: 4 + 5 + 0 = 9. Write 9 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 59."}
+{"context":[],"question":"What is 15 + 8?","answer":"23"}
+{"context":[],"question":"Show the steps for 15 + 8.","answer":"Ones: 5 + 8 + 0 = 13. Write 3 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. The answer is 23."}
+{"context":[],"question":"What is 78 + 2?","answer":"80"}
+{"context":[],"question":"Show the steps for 78 + 2.","answer":"Ones: 8 + 2 + 0 = 10. Write 0 and carry 1. Tens: 7 + 0 + 1 = 8. Write 8 and carry 0. The answer is 80."}
+{"context":[],"question":"What is 58 + 2?","answer":"60"}
+{"context":[],"question":"Show the steps for 58 + 2.","answer":"Ones: 8 + 2 + 0 = 10. Write 0 and carry 1. Tens: 5 + 0 + 1 = 6. Write 6 and carry 0. The answer is 60."}
+{"context":[],"question":"What is 80 + 5?","answer":"85"}
+{"context":[],"question":"Show the steps for 80 + 5.","answer":"Ones: 0 + 5 + 0 = 5. Write 5 and carry 0. Tens: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 85."}
+{"context":[],"question":"What is 90 + 6?","answer":"96"}
+{"context":[],"question":"Show the steps for 90 + 6.","answer":"Ones: 0 + 6 + 0 = 6. Write 6 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 96."}
+{"context":[],"question":"What is 83 + 4?","answer":"87"}
+{"context":[],"question":"Show the steps for 83 + 4.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 87."}
+{"context":[],"question":"What is 18 + 1?","answer":"19"}
+{"context":[],"question":"Show the steps for 18 + 1.","answer":"Ones: 8 + 1 + 0 = 9. Write 9 and carry 0. Tens: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 19."}
+{"context":[],"question":"What is 94 + 4?","answer":"98"}
+{"context":[],"question":"Show the steps for 94 + 4.","answer":"Ones: 4 + 4 + 0 = 8. Write 8 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 98."}
+{"context":[],"question":"What is 47 + 2?","answer":"49"}
+{"context":[],"question":"Show the steps for 47 + 2.","answer":"Ones: 7 + 2 + 0 = 9. Write 9 and carry 0. Tens: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 49."}
+{"context":[],"question":"What is 39 + 2?","answer":"41"}
+{"context":[],"question":"Show the steps for 39 + 2.","answer":"Ones: 9 + 2 + 0 = 11. Write 1 and carry 1. Tens: 3 + 0 + 1 = 4. Write 4 and carry 0. The answer is 41."}
+{"context":[],"question":"What is 58 + 5?","answer":"63"}
+{"context":[],"question":"Show the steps for 58 + 5.","answer":"Ones: 8 + 5 + 0 = 13. Write 3 and carry 1. Tens: 5 + 0 + 1 = 6. Write 6 and carry 0. The answer is 63."}
+{"context":[],"question":"What is 68 + 6?","answer":"74"}
+{"context":[],"question":"Show the steps for 68 + 6.","answer":"Ones: 8 + 6 + 0 = 14. Write 4 and carry 1. Tens: 6 + 0 + 1 = 7. Write 7 and carry 0. The answer is 74."}
+{"context":[],"question":"What is 30 + 6?","answer":"36"}
+{"context":[],"question":"Show the steps for 30 + 6.","answer":"Ones: 0 + 6 + 0 = 6. Write 6 and carry 0. Tens: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 36."}
+{"context":[],"question":"What is 55 + 4?","answer":"59"}
+{"context":[],"question":"Show the steps for 55 + 4.","answer":"Ones: 5 + 4 + 0 = 9. Write 9 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 59."}
+{"context":[],"question":"What is 95 + 5?","answer":"100"}
+{"context":[],"question":"Show the steps for 95 + 5.","answer":"Ones: 5 + 5 + 0 = 10. Write 0 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 100."}
+{"context":[],"question":"What is 99 + 2?","answer":"101"}
+{"context":[],"question":"Show the steps for 99 + 2.","answer":"Ones: 9 + 2 + 0 = 11. Write 1 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 101."}
+{"context":[],"question":"What is 87 + 3?","answer":"90"}
+{"context":[],"question":"Show the steps for 87 + 3.","answer":"Ones: 7 + 3 + 0 = 10. Write 0 and carry 1. Tens: 8 + 0 + 1 = 9. Write 9 and carry 0. The answer is 90."}
+{"context":[],"question":"What is 78 + 4?","answer":"82"}
+{"context":[],"question":"Show the steps for 78 + 4.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 7 + 0 + 1 = 8. Write 8 and carry 0. The answer is 82."}
+{"context":[],"question":"What is 30 + 8?","answer":"38"}
+{"context":[],"question":"Show the steps for 30 + 8.","answer":"Ones: 0 + 8 + 0 = 8. Write 8 and carry 0. Tens: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 38."}
+{"context":[],"question":"What is 91 + 9?","answer":"100"}
+{"context":[],"question":"Show the steps for 91 + 9.","answer":"Ones: 1 + 9 + 0 = 10. Write 0 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 100."}
+{"context":[],"question":"What is 38 + 6?","answer":"44"}
+{"context":[],"question":"Show the steps for 38 + 6.","answer":"Ones: 8 + 6 + 0 = 14. Write 4 and carry 1. Tens: 3 + 0 + 1 = 4. Write 4 and carry 0. The answer is 44."}
+{"context":[],"question":"What is 17 + 4?","answer":"21"}
+{"context":[],"question":"Show the steps for 17 + 4.","answer":"Ones: 7 + 4 + 0 = 11. Write 1 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. The answer is 21."}
+{"context":[],"question":"What is 14 + 6?","answer":"20"}
+{"context":[],"question":"Show the steps for 14 + 6.","answer":"Ones: 4 + 6 + 0 = 10. Write 0 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. The answer is 20."}
+{"context":[],"question":"What is 18 + 4?","answer":"22"}
+{"context":[],"question":"Show the steps for 18 + 4.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. The answer is 22."}
+{"context":[],"question":"What is 37 + 8?","answer":"45"}
+{"context":[],"question":"Show the steps for 37 + 8.","answer":"Ones: 7 + 8 + 0 = 15. Write 5 and carry 1. Tens: 3 + 0 + 1 = 4. Write 4 and carry 0. The answer is 45."}
+{"context":[],"question":"What is 28 + 5?","answer":"33"}
+{"context":[],"question":"Show the steps for 28 + 5.","answer":"Ones: 8 + 5 + 0 = 13. Write 3 and carry 1. Tens: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 33."}
+{"context":[],"question":"What is 27 + 4?","answer":"31"}
+{"context":[],"question":"Show the steps for 27 + 4.","answer":"Ones: 7 + 4 + 0 = 11. Write 1 and carry 1. Tens: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 31."}
+{"context":[],"question":"What is 81 + 78?","answer":"159"}
+{"context":[],"question":"Show the steps for 81 + 78.","answer":"Ones: 1 + 8 + 0 = 9. Write 9 and carry 0. Tens: 8 + 7 + 0 = 15. Write 5 and carry 1. The answer is 159."}
+{"context":[],"question":"What is 43 + 84?","answer":"127"}
+{"context":[],"question":"Show the steps for 43 + 84.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 4 + 8 + 0 = 12. Write 2 and carry 1. The answer is 127."}
+{"context":[],"question":"What is 64 + 84?","answer":"148"}
+{"context":[],"question":"Show the steps for 64 + 84.","answer":"Ones: 4 + 4 + 0 = 8. Write 8 and carry 0. Tens: 6 + 8 + 0 = 14. Write 4 and carry 1. The answer is 148."}
+{"context":[],"question":"What is 61 + 56?","answer":"117"}
+{"context":[],"question":"Show the steps for 61 + 56.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 6 + 5 + 0 = 11. Write 1 and carry 1. The answer is 117."}
+{"context":[],"question":"What is 38 + 27?","answer":"65"}
+{"context":[],"question":"Show the steps for 38 + 27.","answer":"Ones: 8 + 7 + 0 = 15. Write 5 and carry 1. Tens: 3 + 2 + 1 = 6. Write 6 and carry 0. The answer is 65."}
+{"context":[],"question":"What is 75 + 73?","answer":"148"}
+{"context":[],"question":"Show the steps for 75 + 73.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 7 + 7 + 0 = 14. Write 4 and carry 1. The answer is 148."}
+{"context":[],"question":"What is 21 + 16?","answer":"37"}
+{"context":[],"question":"Show the steps for 21 + 16.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 2 + 1 + 0 = 3. Write 3 and carry 0. The answer is 37."}
+{"context":[],"question":"What is 24 + 29?","answer":"53"}
+{"context":[],"question":"Show the steps for 24 + 29.","answer":"Ones: 4 + 9 + 0 = 13. Write 3 and carry 1. Tens: 2 + 2 + 1 = 5. Write 5 and carry 0. The answer is 53."}
+{"context":[],"question":"What is 90 + 30?","answer":"120"}
+{"context":[],"question":"Show the steps for 90 + 30.","answer":"Ones: 0 + 0 + 0 = 0. Write 0 and carry 0. Tens: 9 + 3 + 0 = 12. Write 2 and carry 1. The answer is 120."}
+{"context":[],"question":"What is 97 + 64?","answer":"161"}
+{"context":[],"question":"Show the steps for 97 + 64.","answer":"Ones: 7 + 4 + 0 = 11. Write 1 and carry 1. Tens: 9 + 6 + 1 = 16. Write 6 and carry 1. The answer is 161."}
+{"context":[],"question":"What is 86 + 18?","answer":"104"}
+{"context":[],"question":"Show the steps for 86 + 18.","answer":"Ones: 6 + 8 + 0 = 14. Write 4 and carry 1. Tens: 8 + 1 + 1 = 10. Write 0 and carry 1. The answer is 104."}
+{"context":[],"question":"What is 59 + 58?","answer":"117"}
+{"context":[],"question":"Show the steps for 59 + 58.","answer":"Ones: 9 + 8 + 0 = 17. Write 7 and carry 1. Tens: 5 + 5 + 1 = 11. Write 1 and carry 1. The answer is 117."}
+{"context":[],"question":"What is 86 + 69?","answer":"155"}
+{"context":[],"question":"Show the steps for 86 + 69.","answer":"Ones: 6 + 9 + 0 = 15. Write 5 and carry 1. Tens: 8 + 6 + 1 = 15. Write 5 and carry 1. The answer is 155."}
+{"context":[],"question":"What is 77 + 42?","answer":"119"}
+{"context":[],"question":"Show the steps for 77 + 42.","answer":"Ones: 7 + 2 + 0 = 9. Write 9 and carry 0. Tens: 7 + 4 + 0 = 11. Write 1 and carry 1. The answer is 119."}
+{"context":[],"question":"What is 80 + 11?","answer":"91"}
+{"context":[],"question":"Show the steps for 80 + 11.","answer":"Ones: 0 + 1 + 0 = 1. Write 1 and carry 0. Tens: 8 + 1 + 0 = 9. Write 9 and carry 0. The answer is 91."}
+{"context":[],"question":"What is 97 + 24?","answer":"121"}
+{"context":[],"question":"Show the steps for 97 + 24.","answer":"Ones: 7 + 4 + 0 = 11. Write 1 and carry 1. Tens: 9 + 2 + 1 = 12. Write 2 and carry 1. The answer is 121."}
+{"context":[],"question":"What is 97 + 78?","answer":"175"}
+{"context":[],"question":"Show the steps for 97 + 78.","answer":"Ones: 7 + 8 + 0 = 15. Write 5 and carry 1. Tens: 9 + 7 + 1 = 17. Write 7 and carry 1. The answer is 175."}
+{"context":[],"question":"What is 44 + 92?","answer":"136"}
+{"context":[],"question":"Show the steps for 44 + 92.","answer":"Ones: 4 + 2 + 0 = 6. Write 6 and carry 0. Tens: 4 + 9 + 0 = 13. Write 3 and carry 1. The answer is 136."}
+{"context":[],"question":"What is 53 + 24?","answer":"77"}
+{"context":[],"question":"Show the steps for 53 + 24.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 5 + 2 + 0 = 7. Write 7 and carry 0. The answer is 77."}
+{"context":[],"question":"What is 47 + 65?","answer":"112"}
+{"context":[],"question":"Show the steps for 47 + 65.","answer":"Ones: 7 + 5 + 0 = 12. Write 2 and carry 1. Tens: 4 + 6 + 1 = 11. Write 1 and carry 1. The answer is 112."}
+{"context":[],"question":"What is 30 + 68?","answer":"98"}
+{"context":[],"question":"Show the steps for 30 + 68.","answer":"Ones: 0 + 8 + 0 = 8. Write 8 and carry 0. Tens: 3 + 6 + 0 = 9. Write 9 and carry 0. The answer is 98."}
+{"context":[],"question":"What is 10 + 43?","answer":"53"}
+{"context":[],"question":"Show the steps for 10 + 43.","answer":"Ones: 0 + 3 + 0 = 3. Write 3 and carry 0. Tens: 1 + 4 + 0 = 5. Write 5 and carry 0. The answer is 53."}
+{"context":[],"question":"What is 74 + 32?","answer":"106"}
+{"context":[],"question":"Show the steps for 74 + 32.","answer":"Ones: 4 + 2 + 0 = 6. Write 6 and carry 0. Tens: 7 + 3 + 0 = 10. Write 0 and carry 1. The answer is 106."}
+{"context":[],"question":"What is 74 + 23?","answer":"97"}
+{"context":[],"question":"Show the steps for 74 + 23.","answer":"Ones: 4 + 3 + 0 = 7. Write 7 and carry 0. Tens: 7 + 2 + 0 = 9. Write 9 and carry 0. The answer is 97."}
+{"context":[],"question":"What is 90 + 48?","answer":"138"}
+{"context":[],"question":"Show the steps for 90 + 48.","answer":"Ones: 0 + 8 + 0 = 8. Write 8 and carry 0. Tens: 9 + 4 + 0 = 13. Write 3 and carry 1. The answer is 138."}
+{"context":[],"question":"What is 91 + 74?","answer":"165"}
+{"context":[],"question":"Show the steps for 91 + 74.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 9 + 7 + 0 = 16. Write 6 and carry 1. The answer is 165."}
+{"context":[],"question":"What is 87 + 35?","answer":"122"}
+{"context":[],"question":"Show the steps for 87 + 35.","answer":"Ones: 7 + 5 + 0 = 12. Write 2 and carry 1. Tens: 8 + 3 + 1 = 12. Write 2 and carry 1. The answer is 122."}
+{"context":[],"question":"What is 29 + 57?","answer":"86"}
+{"context":[],"question":"Show the steps for 29 + 57.","answer":"Ones: 9 + 7 + 0 = 16. Write 6 and carry 1. Tens: 2 + 5 + 1 = 8. Write 8 and carry 0. The answer is 86."}
+{"context":[],"question":"What is 30 + 79?","answer":"109"}
+{"context":[],"question":"Show the steps for 30 + 79.","answer":"Ones: 0 + 9 + 0 = 9. Write 9 and carry 0. Tens: 3 + 7 + 0 = 10. Write 0 and carry 1. The answer is 109."}
+{"context":[],"question":"What is 77 + 10?","answer":"87"}
+{"context":[],"question":"Show the steps for 77 + 10.","answer":"Ones: 7 + 0 + 0 = 7. Write 7 and carry 0. Tens: 7 + 1 + 0 = 8. Write 8 and carry 0. The answer is 87."}
+{"context":[],"question":"What is 86 + 51?","answer":"137"}
+{"context":[],"question":"Show the steps for 86 + 51.","answer":"Ones: 6 + 1 + 0 = 7. Write 7 and carry 0. Tens: 8 + 5 + 0 = 13. Write 3 and carry 1. The answer is 137."}
+{"context":[],"question":"What is 72 + 12?","answer":"84"}
+{"context":[],"question":"Show the steps for 72 + 12.","answer":"Ones: 2 + 2 + 0 = 4. Write 4 and carry 0. Tens: 7 + 1 + 0 = 8. Write 8 and carry 0. The answer is 84."}
+{"context":[],"question":"What is 49 + 40?","answer":"89"}
+{"context":[],"question":"Show the steps for 49 + 40.","answer":"Ones: 9 + 0 + 0 = 9. Write 9 and carry 0. Tens: 4 + 4 + 0 = 8. Write 8 and carry 0. The answer is 89."}
+{"context":[],"question":"What is 17 + 40?","answer":"57"}
+{"context":[],"question":"Show the steps for 17 + 40.","answer":"Ones: 7 + 0 + 0 = 7. Write 7 and carry 0. Tens: 1 + 4 + 0 = 5. Write 5 and carry 0. The answer is 57."}
+{"context":[],"question":"What is 20 + 72?","answer":"92"}
+{"context":[],"question":"Show the steps for 20 + 72.","answer":"Ones: 0 + 2 + 0 = 2. Write 2 and carry 0. Tens: 2 + 7 + 0 = 9. Write 9 and carry 0. The answer is 92."}
+{"context":[],"question":"What is 25 + 41?","answer":"66"}
+{"context":[],"question":"Show the steps for 25 + 41.","answer":"Ones: 5 + 1 + 0 = 6. Write 6 and carry 0. Tens: 2 + 4 + 0 = 6. Write 6 and carry 0. The answer is 66."}
+{"context":[],"question":"What is 53 + 12?","answer":"65"}
+{"context":[],"question":"Show the steps for 53 + 12.","answer":"Ones: 3 + 2 + 0 = 5. Write 5 and carry 0. Tens: 5 + 1 + 0 = 6. Write 6 and carry 0. The answer is 65."}
+{"context":[],"question":"What is 38 + 10?","answer":"48"}
+{"context":[],"question":"Show the steps for 38 + 10.","answer":"Ones: 8 + 0 + 0 = 8. Write 8 and carry 0. Tens: 3 + 1 + 0 = 4. Write 4 and carry 0. The answer is 48."}
+{"context":[],"question":"What is 34 + 22?","answer":"56"}
+{"context":[],"question":"Show the steps for 34 + 22.","answer":"Ones: 4 + 2 + 0 = 6. Write 6 and carry 0. Tens: 3 + 2 + 0 = 5. Write 5 and carry 0. The answer is 56."}
+{"context":[],"question":"What is 17 + 61?","answer":"78"}
+{"context":[],"question":"Show the steps for 17 + 61.","answer":"Ones: 7 + 1 + 0 = 8. Write 8 and carry 0. Tens: 1 + 6 + 0 = 7. Write 7 and carry 0. The answer is 78."}
+{"context":[],"question":"What is 53 + 23?","answer":"76"}
+{"context":[],"question":"Show the steps for 53 + 23.","answer":"Ones: 3 + 3 + 0 = 6. Write 6 and carry 0. Tens: 5 + 2 + 0 = 7. Write 7 and carry 0. The answer is 76."}
+{"context":[],"question":"What is 41 + 34?","answer":"75"}
+{"context":[],"question":"Show the steps for 41 + 34.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 4 + 3 + 0 = 7. Write 7 and carry 0. The answer is 75."}
+{"context":[],"question":"What is 64 + 33?","answer":"97"}
+{"context":[],"question":"Show the steps for 64 + 33.","answer":"Ones: 4 + 3 + 0 = 7. Write 7 and carry 0. Tens: 6 + 3 + 0 = 9. Write 9 and carry 0. The answer is 97."}
+{"context":[],"question":"What is 22 + 16?","answer":"38"}
+{"context":[],"question":"Show the steps for 22 + 16.","answer":"Ones: 2 + 6 + 0 = 8. Write 8 and carry 0. Tens: 2 + 1 + 0 = 3. Write 3 and carry 0. The answer is 38."}
+{"context":[],"question":"What is 11 + 21?","answer":"32"}
+{"context":[],"question":"Show the steps for 11 + 21.","answer":"Ones: 1 + 1 + 0 = 2. Write 2 and carry 0. Tens: 1 + 2 + 0 = 3. Write 3 and carry 0. The answer is 32."}
+{"context":[],"question":"What is 40 + 31?","answer":"71"}
+{"context":[],"question":"Show the steps for 40 + 31.","answer":"Ones: 0 + 1 + 0 = 1. Write 1 and carry 0. Tens: 4 + 3 + 0 = 7. Write 7 and carry 0. The answer is 71."}
+{"context":[],"question":"What is 31 + 58?","answer":"89"}
+{"context":[],"question":"Show the steps for 31 + 58.","answer":"Ones: 1 + 8 + 0 = 9. Write 9 and carry 0. Tens: 3 + 5 + 0 = 8. Write 8 and carry 0. The answer is 89."}
+{"context":[],"question":"What is 10 + 59?","answer":"69"}
+{"context":[],"question":"Show the steps for 10 + 59.","answer":"Ones: 0 + 9 + 0 = 9. Write 9 and carry 0. Tens: 1 + 5 + 0 = 6. Write 6 and carry 0. The answer is 69."}
+{"context":[],"question":"What is 371 + 8?","answer":"379"}
+{"context":[],"question":"Show the steps for 371 + 8.","answer":"Ones: 1 + 8 + 0 = 9. Write 9 and carry 0. Tens: 7 + 0 + 0 = 7. Write 7 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 379."}
+{"context":[],"question":"What is 392 + 7?","answer":"399"}
+{"context":[],"question":"Show the steps for 392 + 7.","answer":"Ones: 2 + 7 + 0 = 9. Write 9 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 399."}
+{"context":[],"question":"What is 813 + 9?","answer":"822"}
+{"context":[],"question":"Show the steps for 813 + 9.","answer":"Ones: 3 + 9 + 0 = 12. Write 2 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 822."}
+{"context":[],"question":"What is 777 + 8?","answer":"785"}
+{"context":[],"question":"Show the steps for 777 + 8.","answer":"Ones: 7 + 8 + 0 = 15. Write 5 and carry 1. Tens: 7 + 0 + 1 = 8. Write 8 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 785."}
+{"context":[],"question":"What is 258 + 4?","answer":"262"}
+{"context":[],"question":"Show the steps for 258 + 4.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 5 + 0 + 1 = 6. Write 6 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 262."}
+{"context":[],"question":"What is 403 + 4?","answer":"407"}
+{"context":[],"question":"Show the steps for 403 + 4.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 0 + 0 + 0 = 0. Write 0 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 407."}
+{"context":[],"question":"What is 159 + 9?","answer":"168"}
+{"context":[],"question":"Show the steps for 159 + 9.","answer":"Ones: 9 + 9 + 0 = 18. Write 8 and carry 1. Tens: 5 + 0 + 1 = 6. Write 6 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 168."}
+{"context":[],"question":"What is 162 + 6?","answer":"168"}
+{"context":[],"question":"Show the steps for 162 + 6.","answer":"Ones: 2 + 6 + 0 = 8. Write 8 and carry 0. Tens: 6 + 0 + 0 = 6. Write 6 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 168."}
+{"context":[],"question":"What is 158 + 1?","answer":"159"}
+{"context":[],"question":"Show the steps for 158 + 1.","answer":"Ones: 8 + 1 + 0 = 9. Write 9 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 159."}
+{"context":[],"question":"What is 698 + 8?","answer":"706"}
+{"context":[],"question":"Show the steps for 698 + 8.","answer":"Ones: 8 + 8 + 0 = 16. Write 6 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. Hundreds: 6 + 0 + 1 = 7. Write 7 and carry 0. The answer is 706."}
+{"context":[],"question":"What is 614 + 9?","answer":"623"}
+{"context":[],"question":"Show the steps for 614 + 9.","answer":"Ones: 4 + 9 + 0 = 13. Write 3 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 623."}
+{"context":[],"question":"What is 261 + 1?","answer":"262"}
+{"context":[],"question":"Show the steps for 261 + 1.","answer":"Ones: 1 + 1 + 0 = 2. Write 2 and carry 0. Tens: 6 + 0 + 0 = 6. Write 6 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 262."}
+{"context":[],"question":"What is 620 + 2?","answer":"622"}
+{"context":[],"question":"Show the steps for 620 + 2.","answer":"Ones: 0 + 2 + 0 = 2. Write 2 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 622."}
+{"context":[],"question":"What is 971 + 3?","answer":"974"}
+{"context":[],"question":"Show the steps for 971 + 3.","answer":"Ones: 1 + 3 + 0 = 4. Write 4 and carry 0. Tens: 7 + 0 + 0 = 7. Write 7 and carry 0. Hundreds: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 974."}
+{"context":[],"question":"What is 170 + 2?","answer":"172"}
+{"context":[],"question":"Show the steps for 170 + 2.","answer":"Ones: 0 + 2 + 0 = 2. Write 2 and carry 0. Tens: 7 + 0 + 0 = 7. Write 7 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 172."}
+{"context":[],"question":"What is 791 + 4?","answer":"795"}
+{"context":[],"question":"Show the steps for 791 + 4.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 795."}
+{"context":[],"question":"What is 513 + 2?","answer":"515"}
+{"context":[],"question":"Show the steps for 513 + 2.","answer":"Ones: 3 + 2 + 0 = 5. Write 5 and carry 0. Tens: 1 + 0 + 0 = 1. Write 1 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 515."}
+{"context":[],"question":"What is 683 + 4?","answer":"687"}
+{"context":[],"question":"Show the steps for 683 + 4.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 8 + 0 + 0 = 8. Write 8 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 687."}
+{"context":[],"question":"What is 692 + 1?","answer":"693"}
+{"context":[],"question":"Show the steps for 692 + 1.","answer":"Ones: 2 + 1 + 0 = 3. Write 3 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 693."}
+{"context":[],"question":"What is 734 + 2?","answer":"736"}
+{"context":[],"question":"Show the steps for 734 + 2.","answer":"Ones: 4 + 2 + 0 = 6. Write 6 and carry 0. Tens: 3 + 0 + 0 = 3. Write 3 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 736."}
+{"context":[],"question":"What is 529 + 9?","answer":"538"}
+{"context":[],"question":"Show the steps for 529 + 9.","answer":"Ones: 9 + 9 + 0 = 18. Write 8 and carry 1. Tens: 2 + 0 + 1 = 3. Write 3 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 538."}
+{"context":[],"question":"What is 423 + 5?","answer":"428"}
+{"context":[],"question":"Show the steps for 423 + 5.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 428."}
+{"context":[],"question":"What is 309 + 6?","answer":"315"}
+{"context":[],"question":"Show the steps for 309 + 6.","answer":"Ones: 9 + 6 + 0 = 15. Write 5 and carry 1. Tens: 0 + 0 + 1 = 1. Write 1 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 315."}
+{"context":[],"question":"What is 344 + 5?","answer":"349"}
+{"context":[],"question":"Show the steps for 344 + 5.","answer":"Ones: 4 + 5 + 0 = 9. Write 9 and carry 0. Tens: 4 + 0 + 0 = 4. Write 4 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 349."}
+{"context":[],"question":"What is 505 + 3?","answer":"508"}
+{"context":[],"question":"Show the steps for 505 + 3.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 0 + 0 + 0 = 0. Write 0 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 508."}
+{"context":[],"question":"What is 787 + 5?","answer":"792"}
+{"context":[],"question":"Show the steps for 787 + 5.","answer":"Ones: 7 + 5 + 0 = 12. Write 2 and carry 1. Tens: 8 + 0 + 1 = 9. Write 9 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 792."}
+{"context":[],"question":"What is 568 + 6?","answer":"574"}
+{"context":[],"question":"Show the steps for 568 + 6.","answer":"Ones: 8 + 6 + 0 = 14. Write 4 and carry 1. Tens: 6 + 0 + 1 = 7. Write 7 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 574."}
+{"context":[],"question":"What is 869 + 2?","answer":"871"}
+{"context":[],"question":"Show the steps for 869 + 2.","answer":"Ones: 9 + 2 + 0 = 11. Write 1 and carry 1. Tens: 6 + 0 + 1 = 7. Write 7 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 871."}
+{"context":[],"question":"What is 109 + 8?","answer":"117"}
+{"context":[],"question":"Show the steps for 109 + 8.","answer":"Ones: 9 + 8 + 0 = 17. Write 7 and carry 1. Tens: 0 + 0 + 1 = 1. Write 1 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 117."}
+{"context":[],"question":"What is 736 + 2?","answer":"738"}
+{"context":[],"question":"Show the steps for 736 + 2.","answer":"Ones: 6 + 2 + 0 = 8. Write 8 and carry 0. Tens: 3 + 0 + 0 = 3. Write 3 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 738."}
+{"context":[],"question":"What is 175 + 9?","answer":"184"}
+{"context":[],"question":"Show the steps for 175 + 9.","answer":"Ones: 5 + 9 + 0 = 14. Write 4 and carry 1. Tens: 7 + 0 + 1 = 8. Write 8 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 184."}
+{"context":[],"question":"What is 318 + 9?","answer":"327"}
+{"context":[],"question":"Show the steps for 318 + 9.","answer":"Ones: 8 + 9 + 0 = 17. Write 7 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 327."}
+{"context":[],"question":"What is 371 + 3?","answer":"374"}
+{"context":[],"question":"Show the steps for 371 + 3.","answer":"Ones: 1 + 3 + 0 = 4. Write 4 and carry 0. Tens: 7 + 0 + 0 = 7. Write 7 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 374."}
+{"context":[],"question":"What is 457 + 2?","answer":"459"}
+{"context":[],"question":"Show the steps for 457 + 2.","answer":"Ones: 7 + 2 + 0 = 9. Write 9 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 459."}
+{"context":[],"question":"What is 350 + 6?","answer":"356"}
+{"context":[],"question":"Show the steps for 350 + 6.","answer":"Ones: 0 + 6 + 0 = 6. Write 6 and carry 0. Tens: 5 + 0 + 0 = 5. Write 5 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 356."}
+{"context":[],"question":"What is 391 + 3?","answer":"394"}
+{"context":[],"question":"Show the steps for 391 + 3.","answer":"Ones: 1 + 3 + 0 = 4. Write 4 and carry 0. Tens: 9 + 0 + 0 = 9. Write 9 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 394."}
+{"context":[],"question":"What is 548 + 9?","answer":"557"}
+{"context":[],"question":"Show the steps for 548 + 9.","answer":"Ones: 8 + 9 + 0 = 17. Write 7 and carry 1. Tens: 4 + 0 + 1 = 5. Write 5 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 557."}
+{"context":[],"question":"What is 820 + 5?","answer":"825"}
+{"context":[],"question":"Show the steps for 820 + 5.","answer":"Ones: 0 + 5 + 0 = 5. Write 5 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 825."}
+{"context":[],"question":"What is 726 + 9?","answer":"735"}
+{"context":[],"question":"Show the steps for 726 + 9.","answer":"Ones: 6 + 9 + 0 = 15. Write 5 and carry 1. Tens: 2 + 0 + 1 = 3. Write 3 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 735."}
+{"context":[],"question":"What is 108 + 9?","answer":"117"}
+{"context":[],"question":"Show the steps for 108 + 9.","answer":"Ones: 8 + 9 + 0 = 17. Write 7 and carry 1. Tens: 0 + 0 + 1 = 1. Write 1 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 117."}
+{"context":[],"question":"What is 406 + 2?","answer":"408"}
+{"context":[],"question":"Show the steps for 406 + 2.","answer":"Ones: 6 + 2 + 0 = 8. Write 8 and carry 0. Tens: 0 + 0 + 0 = 0. Write 0 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 408."}
+{"context":[],"question":"What is 999 + 3?","answer":"1002"}
+{"context":[],"question":"Show the steps for 999 + 3.","answer":"Ones: 9 + 3 + 0 = 12. Write 2 and carry 1. Tens: 9 + 0 + 1 = 10. Write 0 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1002."}
+{"context":[],"question":"What is 209 + 9?","answer":"218"}
+{"context":[],"question":"Show the steps for 209 + 9.","answer":"Ones: 9 + 9 + 0 = 18. Write 8 and carry 1. Tens: 0 + 0 + 1 = 1. Write 1 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 218."}
+{"context":[],"question":"What is 259 + 5?","answer":"264"}
+{"context":[],"question":"Show the steps for 259 + 5.","answer":"Ones: 9 + 5 + 0 = 14. Write 4 and carry 1. Tens: 5 + 0 + 1 = 6. Write 6 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 264."}
+{"context":[],"question":"What is 388 + 4?","answer":"392"}
+{"context":[],"question":"Show the steps for 388 + 4.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 8 + 0 + 1 = 9. Write 9 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 392."}
+{"context":[],"question":"What is 834 + 6?","answer":"840"}
+{"context":[],"question":"Show the steps for 834 + 6.","answer":"Ones: 4 + 6 + 0 = 10. Write 0 and carry 1. Tens: 3 + 0 + 1 = 4. Write 4 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 840."}
+{"context":[],"question":"What is 308 + 5?","answer":"313"}
+{"context":[],"question":"Show the steps for 308 + 5.","answer":"Ones: 8 + 5 + 0 = 13. Write 3 and carry 1. Tens: 0 + 0 + 1 = 1. Write 1 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 313."}
+{"context":[],"question":"What is 617 + 8?","answer":"625"}
+{"context":[],"question":"Show the steps for 617 + 8.","answer":"Ones: 7 + 8 + 0 = 15. Write 5 and carry 1. Tens: 1 + 0 + 1 = 2. Write 2 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 625."}
+{"context":[],"question":"What is 357 + 16?","answer":"373"}
+{"context":[],"question":"Show the steps for 357 + 16.","answer":"Ones: 7 + 6 + 0 = 13. Write 3 and carry 1. Tens: 5 + 1 + 1 = 7. Write 7 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 373."}
+{"context":[],"question":"What is 194 + 91?","answer":"285"}
+{"context":[],"question":"Show the steps for 194 + 91.","answer":"Ones: 4 + 1 + 0 = 5. Write 5 and carry 0. Tens: 9 + 9 + 0 = 18. Write 8 and carry 1. Hundreds: 1 + 0 + 1 = 2. Write 2 and carry 0. The answer is 285."}
+{"context":[],"question":"What is 533 + 45?","answer":"578"}
+{"context":[],"question":"Show the steps for 533 + 45.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 3 + 4 + 0 = 7. Write 7 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 578."}
+{"context":[],"question":"What is 145 + 10?","answer":"155"}
+{"context":[],"question":"Show the steps for 145 + 10.","answer":"Ones: 5 + 0 + 0 = 5. Write 5 and carry 0. Tens: 4 + 1 + 0 = 5. Write 5 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 155."}
+{"context":[],"question":"What is 441 + 26?","answer":"467"}
+{"context":[],"question":"Show the steps for 441 + 26.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 4 + 2 + 0 = 6. Write 6 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 467."}
+{"context":[],"question":"What is 752 + 43?","answer":"795"}
+{"context":[],"question":"Show the steps for 752 + 43.","answer":"Ones: 2 + 3 + 0 = 5. Write 5 and carry 0. Tens: 5 + 4 + 0 = 9. Write 9 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 795."}
+{"context":[],"question":"What is 265 + 66?","answer":"331"}
+{"context":[],"question":"Show the steps for 265 + 66.","answer":"Ones: 5 + 6 + 0 = 11. Write 1 and carry 1. Tens: 6 + 6 + 1 = 13. Write 3 and carry 1. Hundreds: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 331."}
+{"context":[],"question":"What is 664 + 64?","answer":"728"}
+{"context":[],"question":"Show the steps for 664 + 64.","answer":"Ones: 4 + 4 + 0 = 8. Write 8 and carry 0. Tens: 6 + 6 + 0 = 12. Write 2 and carry 1. Hundreds: 6 + 0 + 1 = 7. Write 7 and carry 0. The answer is 728."}
+{"context":[],"question":"What is 674 + 11?","answer":"685"}
+{"context":[],"question":"Show the steps for 674 + 11.","answer":"Ones: 4 + 1 + 0 = 5. Write 5 and carry 0. Tens: 7 + 1 + 0 = 8. Write 8 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 685."}
+{"context":[],"question":"What is 214 + 19?","answer":"233"}
+{"context":[],"question":"Show the steps for 214 + 19.","answer":"Ones: 4 + 9 + 0 = 13. Write 3 and carry 1. Tens: 1 + 1 + 1 = 3. Write 3 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 233."}
+{"context":[],"question":"What is 807 + 29?","answer":"836"}
+{"context":[],"question":"Show the steps for 807 + 29.","answer":"Ones: 7 + 9 + 0 = 16. Write 6 and carry 1. Tens: 0 + 2 + 1 = 3. Write 3 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 836."}
+{"context":[],"question":"What is 658 + 14?","answer":"672"}
+{"context":[],"question":"Show the steps for 658 + 14.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 5 + 1 + 1 = 7. Write 7 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 672."}
+{"context":[],"question":"What is 954 + 57?","answer":"1011"}
+{"context":[],"question":"Show the steps for 954 + 57.","answer":"Ones: 4 + 7 + 0 = 11. Write 1 and carry 1. Tens: 5 + 5 + 1 = 11. Write 1 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1011."}
+{"context":[],"question":"What is 696 + 80?","answer":"776"}
+{"context":[],"question":"Show the steps for 696 + 80.","answer":"Ones: 6 + 0 + 0 = 6. Write 6 and carry 0. Tens: 9 + 8 + 0 = 17. Write 7 and carry 1. Hundreds: 6 + 0 + 1 = 7. Write 7 and carry 0. The answer is 776."}
+{"context":[],"question":"What is 251 + 65?","answer":"316"}
+{"context":[],"question":"Show the steps for 251 + 65.","answer":"Ones: 1 + 5 + 0 = 6. Write 6 and carry 0. Tens: 5 + 6 + 0 = 11. Write 1 and carry 1. Hundreds: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 316."}
+{"context":[],"question":"What is 230 + 15?","answer":"245"}
+{"context":[],"question":"Show the steps for 230 + 15.","answer":"Ones: 0 + 5 + 0 = 5. Write 5 and carry 0. Tens: 3 + 1 + 0 = 4. Write 4 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 245."}
+{"context":[],"question":"What is 415 + 56?","answer":"471"}
+{"context":[],"question":"Show the steps for 415 + 56.","answer":"Ones: 5 + 6 + 0 = 11. Write 1 and carry 1. Tens: 1 + 5 + 1 = 7. Write 7 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 471."}
+{"context":[],"question":"What is 915 + 15?","answer":"930"}
+{"context":[],"question":"Show the steps for 915 + 15.","answer":"Ones: 5 + 5 + 0 = 10. Write 0 and carry 1. Tens: 1 + 1 + 1 = 3. Write 3 and carry 0. Hundreds: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 930."}
+{"context":[],"question":"What is 466 + 36?","answer":"502"}
+{"context":[],"question":"Show the steps for 466 + 36.","answer":"Ones: 6 + 6 + 0 = 12. Write 2 and carry 1. Tens: 6 + 3 + 1 = 10. Write 0 and carry 1. Hundreds: 4 + 0 + 1 = 5. Write 5 and carry 0. The answer is 502."}
+{"context":[],"question":"What is 798 + 41?","answer":"839"}
+{"context":[],"question":"Show the steps for 798 + 41.","answer":"Ones: 8 + 1 + 0 = 9. Write 9 and carry 0. Tens: 9 + 4 + 0 = 13. Write 3 and carry 1. Hundreds: 7 + 0 + 1 = 8. Write 8 and carry 0. The answer is 839."}
+{"context":[],"question":"What is 782 + 23?","answer":"805"}
+{"context":[],"question":"Show the steps for 782 + 23.","answer":"Ones: 2 + 3 + 0 = 5. Write 5 and carry 0. Tens: 8 + 2 + 0 = 10. Write 0 and carry 1. Hundreds: 7 + 0 + 1 = 8. Write 8 and carry 0. The answer is 805."}
+{"context":[],"question":"What is 462 + 81?","answer":"543"}
+{"context":[],"question":"Show the steps for 462 + 81.","answer":"Ones: 2 + 1 + 0 = 3. Write 3 and carry 0. Tens: 6 + 8 + 0 = 14. Write 4 and carry 1. Hundreds: 4 + 0 + 1 = 5. Write 5 and carry 0. The answer is 543."}
+{"context":[],"question":"What is 995 + 62?","answer":"1057"}
+{"context":[],"question":"Show the steps for 995 + 62.","answer":"Ones: 5 + 2 + 0 = 7. Write 7 and carry 0. Tens: 9 + 6 + 0 = 15. Write 5 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1057."}
+{"context":[],"question":"What is 735 + 29?","answer":"764"}
+{"context":[],"question":"Show the steps for 735 + 29.","answer":"Ones: 5 + 9 + 0 = 14. Write 4 and carry 1. Tens: 3 + 2 + 1 = 6. Write 6 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 764."}
+{"context":[],"question":"What is 342 + 30?","answer":"372"}
+{"context":[],"question":"Show the steps for 342 + 30.","answer":"Ones: 2 + 0 + 0 = 2. Write 2 and carry 0. Tens: 4 + 3 + 0 = 7. Write 7 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 372."}
+{"context":[],"question":"What is 919 + 32?","answer":"951"}
+{"context":[],"question":"Show the steps for 919 + 32.","answer":"Ones: 9 + 2 + 0 = 11. Write 1 and carry 1. Tens: 1 + 3 + 1 = 5. Write 5 and carry 0. Hundreds: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 951."}
+{"context":[],"question":"What is 522 + 13?","answer":"535"}
+{"context":[],"question":"Show the steps for 522 + 13.","answer":"Ones: 2 + 3 + 0 = 5. Write 5 and carry 0. Tens: 2 + 1 + 0 = 3. Write 3 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 535."}
+{"context":[],"question":"What is 283 + 52?","answer":"335"}
+{"context":[],"question":"Show the steps for 283 + 52.","answer":"Ones: 3 + 2 + 0 = 5. Write 5 and carry 0. Tens: 8 + 5 + 0 = 13. Write 3 and carry 1. Hundreds: 2 + 0 + 1 = 3. Write 3 and carry 0. The answer is 335."}
+{"context":[],"question":"What is 901 + 62?","answer":"963"}
+{"context":[],"question":"Show the steps for 901 + 62.","answer":"Ones: 1 + 2 + 0 = 3. Write 3 and carry 0. Tens: 0 + 6 + 0 = 6. Write 6 and carry 0. Hundreds: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 963."}
+{"context":[],"question":"What is 921 + 95?","answer":"1016"}
+{"context":[],"question":"Show the steps for 921 + 95.","answer":"Ones: 1 + 5 + 0 = 6. Write 6 and carry 0. Tens: 2 + 9 + 0 = 11. Write 1 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1016."}
+{"context":[],"question":"What is 984 + 41?","answer":"1025"}
+{"context":[],"question":"Show the steps for 984 + 41.","answer":"Ones: 4 + 1 + 0 = 5. Write 5 and carry 0. Tens: 8 + 4 + 0 = 12. Write 2 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1025."}
+{"context":[],"question":"What is 373 + 30?","answer":"403"}
+{"context":[],"question":"Show the steps for 373 + 30.","answer":"Ones: 3 + 0 + 0 = 3. Write 3 and carry 0. Tens: 7 + 3 + 0 = 10. Write 0 and carry 1. Hundreds: 3 + 0 + 1 = 4. Write 4 and carry 0. The answer is 403."}
+{"context":[],"question":"What is 906 + 99?","answer":"1005"}
+{"context":[],"question":"Show the steps for 906 + 99.","answer":"Ones: 6 + 9 + 0 = 15. Write 5 and carry 1. Tens: 0 + 9 + 1 = 10. Write 0 and carry 1. Hundreds: 9 + 0 + 1 = 10. Write 0 and carry 1. The answer is 1005."}
+{"context":[],"question":"What is 210 + 58?","answer":"268"}
+{"context":[],"question":"Show the steps for 210 + 58.","answer":"Ones: 0 + 8 + 0 = 8. Write 8 and carry 0. Tens: 1 + 5 + 0 = 6. Write 6 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 268."}
+{"context":[],"question":"What is 940 + 39?","answer":"979"}
+{"context":[],"question":"Show the steps for 940 + 39.","answer":"Ones: 0 + 9 + 0 = 9. Write 9 and carry 0. Tens: 4 + 3 + 0 = 7. Write 7 and carry 0. Hundreds: 9 + 0 + 0 = 9. Write 9 and carry 0. The answer is 979."}
+{"context":[],"question":"What is 621 + 61?","answer":"682"}
+{"context":[],"question":"Show the steps for 621 + 61.","answer":"Ones: 1 + 1 + 0 = 2. Write 2 and carry 0. Tens: 2 + 6 + 0 = 8. Write 8 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 682."}
+{"context":[],"question":"What is 371 + 14?","answer":"385"}
+{"context":[],"question":"Show the steps for 371 + 14.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 7 + 1 + 0 = 8. Write 8 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 385."}
+{"context":[],"question":"What is 211 + 86?","answer":"297"}
+{"context":[],"question":"Show the steps for 211 + 86.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 1 + 8 + 0 = 9. Write 9 and carry 0. Hundreds: 2 + 0 + 0 = 2. Write 2 and carry 0. The answer is 297."}
+{"context":[],"question":"What is 544 + 54?","answer":"598"}
+{"context":[],"question":"Show the steps for 544 + 54.","answer":"Ones: 4 + 4 + 0 = 8. Write 8 and carry 0. Tens: 4 + 5 + 0 = 9. Write 9 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 598."}
+{"context":[],"question":"What is 846 + 50?","answer":"896"}
+{"context":[],"question":"Show the steps for 846 + 50.","answer":"Ones: 6 + 0 + 0 = 6. Write 6 and carry 0. Tens: 4 + 5 + 0 = 9. Write 9 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 896."}
+{"context":[],"question":"What is 623 + 24?","answer":"647"}
+{"context":[],"question":"Show the steps for 623 + 24.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 2 + 2 + 0 = 4. Write 4 and carry 0. Hundreds: 6 + 0 + 0 = 6. Write 6 and carry 0. The answer is 647."}
+{"context":[],"question":"What is 101 + 76?","answer":"177"}
+{"context":[],"question":"Show the steps for 101 + 76.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 0 + 7 + 0 = 7. Write 7 and carry 0. Hundreds: 1 + 0 + 0 = 1. Write 1 and carry 0. The answer is 177."}
+{"context":[],"question":"What is 803 + 95?","answer":"898"}
+{"context":[],"question":"Show the steps for 803 + 95.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 0 + 9 + 0 = 9. Write 9 and carry 0. Hundreds: 8 + 0 + 0 = 8. Write 8 and carry 0. The answer is 898."}
+{"context":[],"question":"What is 301 + 56?","answer":"357"}
+{"context":[],"question":"Show the steps for 301 + 56.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 0 + 5 + 0 = 5. Write 5 and carry 0. Hundreds: 3 + 0 + 0 = 3. Write 3 and carry 0. The answer is 357."}
+{"context":[],"question":"What is 541 + 18?","answer":"559"}
+{"context":[],"question":"Show the steps for 541 + 18.","answer":"Ones: 1 + 8 + 0 = 9. Write 9 and carry 0. Tens: 4 + 1 + 0 = 5. Write 5 and carry 0. Hundreds: 5 + 0 + 0 = 5. Write 5 and carry 0. The answer is 559."}
+{"context":[],"question":"What is 738 + 50?","answer":"788"}
+{"context":[],"question":"Show the steps for 738 + 50.","answer":"Ones: 8 + 0 + 0 = 8. Write 8 and carry 0. Tens: 3 + 5 + 0 = 8. Write 8 and carry 0. Hundreds: 7 + 0 + 0 = 7. Write 7 and carry 0. The answer is 788."}
+{"context":[],"question":"What is 434 + 61?","answer":"495"}
+{"context":[],"question":"Show the steps for 434 + 61.","answer":"Ones: 4 + 1 + 0 = 5. Write 5 and carry 0. Tens: 3 + 6 + 0 = 9. Write 9 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 495."}
+{"context":[],"question":"What is 408 + 61?","answer":"469"}
+{"context":[],"question":"Show the steps for 408 + 61.","answer":"Ones: 8 + 1 + 0 = 9. Write 9 and carry 0. Tens: 0 + 6 + 0 = 6. Write 6 and carry 0. Hundreds: 4 + 0 + 0 = 4. Write 4 and carry 0. The answer is 469."}
+{"context":[],"question":"What is 661 + 953?","answer":"1614"}
+{"context":[],"question":"Show the steps for 661 + 953.","answer":"Ones: 1 + 3 + 0 = 4. Write 4 and carry 0. Tens: 6 + 5 + 0 = 11. Write 1 and carry 1. Hundreds: 6 + 9 + 1 = 16. Write 6 and carry 1. The answer is 1614."}
+{"context":[],"question":"What is 100 + 411?","answer":"511"}
+{"context":[],"question":"Show the steps for 100 + 411.","answer":"Ones: 0 + 1 + 0 = 1. Write 1 and carry 0. Tens: 0 + 1 + 0 = 1. Write 1 and carry 0. Hundreds: 1 + 4 + 0 = 5. Write 5 and carry 0. The answer is 511."}
+{"context":[],"question":"What is 393 + 315?","answer":"708"}
+{"context":[],"question":"Show the steps for 393 + 315.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 9 + 1 + 0 = 10. Write 0 and carry 1. Hundreds: 3 + 3 + 1 = 7. Write 7 and carry 0. The answer is 708."}
+{"context":[],"question":"What is 540 + 904?","answer":"1444"}
+{"context":[],"question":"Show the steps for 540 + 904.","answer":"Ones: 0 + 4 + 0 = 4. Write 4 and carry 0. Tens: 4 + 0 + 0 = 4. Write 4 and carry 0. Hundreds: 5 + 9 + 0 = 14. Write 4 and carry 1. The answer is 1444."}
+{"context":[],"question":"What is 693 + 721?","answer":"1414"}
+{"context":[],"question":"Show the steps for 693 + 721.","answer":"Ones: 3 + 1 + 0 = 4. Write 4 and carry 0. Tens: 9 + 2 + 0 = 11. Write 1 and carry 1. Hundreds: 6 + 7 + 1 = 14. Write 4 and carry 1. The answer is 1414."}
+{"context":[],"question":"What is 770 + 429?","answer":"1199"}
+{"context":[],"question":"Show the steps for 770 + 429.","answer":"Ones: 0 + 9 + 0 = 9. Write 9 and carry 0. Tens: 7 + 2 + 0 = 9. Write 9 and carry 0. Hundreds: 7 + 4 + 0 = 11. Write 1 and carry 1. The answer is 1199."}
+{"context":[],"question":"What is 576 + 552?","answer":"1128"}
+{"context":[],"question":"Show the steps for 576 + 552.","answer":"Ones: 6 + 2 + 0 = 8. Write 8 and carry 0. Tens: 7 + 5 + 0 = 12. Write 2 and carry 1. Hundreds: 5 + 5 + 1 = 11. Write 1 and carry 1. The answer is 1128."}
+{"context":[],"question":"What is 552 + 791?","answer":"1343"}
+{"context":[],"question":"Show the steps for 552 + 791.","answer":"Ones: 2 + 1 + 0 = 3. Write 3 and carry 0. Tens: 5 + 9 + 0 = 14. Write 4 and carry 1. Hundreds: 5 + 7 + 1 = 13. Write 3 and carry 1. The answer is 1343."}
+{"context":[],"question":"What is 318 + 623?","answer":"941"}
+{"context":[],"question":"Show the steps for 318 + 623.","answer":"Ones: 8 + 3 + 0 = 11. Write 1 and carry 1. Tens: 1 + 2 + 1 = 4. Write 4 and carry 0. Hundreds: 3 + 6 + 0 = 9. Write 9 and carry 0. The answer is 941."}
+{"context":[],"question":"What is 584 + 912?","answer":"1496"}
+{"context":[],"question":"Show the steps for 584 + 912.","answer":"Ones: 4 + 2 + 0 = 6. Write 6 and carry 0. Tens: 8 + 1 + 0 = 9. Write 9 and carry 0. Hundreds: 5 + 9 + 0 = 14. Write 4 and carry 1. The answer is 1496."}
+{"context":[],"question":"What is 915 + 853?","answer":"1768"}
+{"context":[],"question":"Show the steps for 915 + 853.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 1 + 5 + 0 = 6. Write 6 and carry 0. Hundreds: 9 + 8 + 0 = 17. Write 7 and carry 1. The answer is 1768."}
+{"context":[],"question":"What is 273 + 774?","answer":"1047"}
+{"context":[],"question":"Show the steps for 273 + 774.","answer":"Ones: 3 + 4 + 0 = 7. Write 7 and carry 0. Tens: 7 + 7 + 0 = 14. Write 4 and carry 1. Hundreds: 2 + 7 + 1 = 10. Write 0 and carry 1. The answer is 1047."}
+{"context":[],"question":"What is 186 + 390?","answer":"576"}
+{"context":[],"question":"Show the steps for 186 + 390.","answer":"Ones: 6 + 0 + 0 = 6. Write 6 and carry 0. Tens: 8 + 9 + 0 = 17. Write 7 and carry 1. Hundreds: 1 + 3 + 1 = 5. Write 5 and carry 0. The answer is 576."}
+{"context":[],"question":"What is 627 + 779?","answer":"1406"}
+{"context":[],"question":"Show the steps for 627 + 779.","answer":"Ones: 7 + 9 + 0 = 16. Write 6 and carry 1. Tens: 2 + 7 + 1 = 10. Write 0 and carry 1. Hundreds: 6 + 7 + 1 = 14. Write 4 and carry 1. The answer is 1406."}
+{"context":[],"question":"What is 748 + 734?","answer":"1482"}
+{"context":[],"question":"Show the steps for 748 + 734.","answer":"Ones: 8 + 4 + 0 = 12. Write 2 and carry 1. Tens: 4 + 3 + 1 = 8. Write 8 and carry 0. Hundreds: 7 + 7 + 0 = 14. Write 4 and carry 1. The answer is 1482."}
+{"context":[],"question":"What is 443 + 195?","answer":"638"}
+{"context":[],"question":"Show the steps for 443 + 195.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 4 + 9 + 0 = 13. Write 3 and carry 1. Hundreds: 4 + 1 + 1 = 6. Write 6 and carry 0. The answer is 638."}
+{"context":[],"question":"What is 938 + 869?","answer":"1807"}
+{"context":[],"question":"Show the steps for 938 + 869.","answer":"Ones: 8 + 9 + 0 = 17. Write 7 and carry 1. Tens: 3 + 6 + 1 = 10. Write 0 and carry 1. Hundreds: 9 + 8 + 1 = 18. Write 8 and carry 1. The answer is 1807."}
+{"context":[],"question":"What is 340 + 788?","answer":"1128"}
+{"context":[],"question":"Show the steps for 340 + 788.","answer":"Ones: 0 + 8 + 0 = 8. Write 8 and carry 0. Tens: 4 + 8 + 0 = 12. Write 2 and carry 1. Hundreds: 3 + 7 + 1 = 11. Write 1 and carry 1. The answer is 1128."}
+{"context":[],"question":"What is 417 + 330?","answer":"747"}
+{"context":[],"question":"Show the steps for 417 + 330.","answer":"Ones: 7 + 0 + 0 = 7. Write 7 and carry 0. Tens: 1 + 3 + 0 = 4. Write 4 and carry 0. Hundreds: 4 + 3 + 0 = 7. Write 7 and carry 0. The answer is 747."}
+{"context":[],"question":"What is 925 + 303?","answer":"1228"}
+{"context":[],"question":"Show the steps for 925 + 303.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 2 + 0 + 0 = 2. Write 2 and carry 0. Hundreds: 9 + 3 + 0 = 12. Write 2 and carry 1. The answer is 1228."}
+{"context":[],"question":"What is 250 + 125?","answer":"375"}
+{"context":[],"question":"Show the steps for 250 + 125.","answer":"Ones: 0 + 5 + 0 = 5. Write 5 and carry 0. Tens: 5 + 2 + 0 = 7. Write 7 and carry 0. Hundreds: 2 + 1 + 0 = 3. Write 3 and carry 0. The answer is 375."}
+{"context":[],"question":"What is 147 + 350?","answer":"497"}
+{"context":[],"question":"Show the steps for 147 + 350.","answer":"Ones: 7 + 0 + 0 = 7. Write 7 and carry 0. Tens: 4 + 5 + 0 = 9. Write 9 and carry 0. Hundreds: 1 + 3 + 0 = 4. Write 4 and carry 0. The answer is 497."}
+{"context":[],"question":"What is 586 + 725?","answer":"1311"}
+{"context":[],"question":"Show the steps for 586 + 725.","answer":"Ones: 6 + 5 + 0 = 11. Write 1 and carry 1. Tens: 8 + 2 + 1 = 11. Write 1 and carry 1. Hundreds: 5 + 7 + 1 = 13. Write 3 and carry 1. The answer is 1311."}
+{"context":[],"question":"What is 970 + 886?","answer":"1856"}
+{"context":[],"question":"Show the steps for 970 + 886.","answer":"Ones: 0 + 6 + 0 = 6. Write 6 and carry 0. Tens: 7 + 8 + 0 = 15. Write 5 and carry 1. Hundreds: 9 + 8 + 1 = 18. Write 8 and carry 1. The answer is 1856."}
+{"context":[],"question":"What is 174 + 566?","answer":"740"}
+{"context":[],"question":"Show the steps for 174 + 566.","answer":"Ones: 4 + 6 + 0 = 10. Write 0 and carry 1. Tens: 7 + 6 + 1 = 14. Write 4 and carry 1. Hundreds: 1 + 5 + 1 = 7. Write 7 and carry 0. The answer is 740."}
+{"context":[],"question":"What is 524 + 744?","answer":"1268"}
+{"context":[],"question":"Show the steps for 524 + 744.","answer":"Ones: 4 + 4 + 0 = 8. Write 8 and carry 0. Tens: 2 + 4 + 0 = 6. Write 6 and carry 0. Hundreds: 5 + 7 + 0 = 12. Write 2 and carry 1. The answer is 1268."}
+{"context":[],"question":"What is 689 + 299?","answer":"988"}
+{"context":[],"question":"Show the steps for 689 + 299.","answer":"Ones: 9 + 9 + 0 = 18. Write 8 and carry 1. Tens: 8 + 9 + 1 = 18. Write 8 and carry 1. Hundreds: 6 + 2 + 1 = 9. Write 9 and carry 0. The answer is 988."}
+{"context":[],"question":"What is 835 + 813?","answer":"1648"}
+{"context":[],"question":"Show the steps for 835 + 813.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 3 + 1 + 0 = 4. Write 4 and carry 0. Hundreds: 8 + 8 + 0 = 16. Write 6 and carry 1. The answer is 1648."}
+{"context":[],"question":"What is 804 + 105?","answer":"909"}
+{"context":[],"question":"Show the steps for 804 + 105.","answer":"Ones: 4 + 5 + 0 = 9. Write 9 and carry 0. Tens: 0 + 0 + 0 = 0. Write 0 and carry 0. Hundreds: 8 + 1 + 0 = 9. Write 9 and carry 0. The answer is 909."}
+{"context":[],"question":"What is 241 + 254?","answer":"495"}
+{"context":[],"question":"Show the steps for 241 + 254.","answer":"Ones: 1 + 4 + 0 = 5. Write 5 and carry 0. Tens: 4 + 5 + 0 = 9. Write 9 and carry 0. Hundreds: 2 + 2 + 0 = 4. Write 4 and carry 0. The answer is 495."}
+{"context":[],"question":"What is 165 + 524?","answer":"689"}
+{"context":[],"question":"Show the steps for 165 + 524.","answer":"Ones: 5 + 4 + 0 = 9. Write 9 and carry 0. Tens: 6 + 2 + 0 = 8. Write 8 and carry 0. Hundreds: 1 + 5 + 0 = 6. Write 6 and carry 0. The answer is 689."}
+{"context":[],"question":"What is 525 + 163?","answer":"688"}
+{"context":[],"question":"Show the steps for 525 + 163.","answer":"Ones: 5 + 3 + 0 = 8. Write 8 and carry 0. Tens: 2 + 6 + 0 = 8. Write 8 and carry 0. Hundreds: 5 + 1 + 0 = 6. Write 6 and carry 0. The answer is 688."}
+{"context":[],"question":"What is 812 + 120?","answer":"932"}
+{"context":[],"question":"Show the steps for 812 + 120.","answer":"Ones: 2 + 0 + 0 = 2. Write 2 and carry 0. Tens: 1 + 2 + 0 = 3. Write 3 and carry 0. Hundreds: 8 + 1 + 0 = 9. Write 9 and carry 0. The answer is 932."}
+{"context":[],"question":"What is 460 + 405?","answer":"865"}
+{"context":[],"question":"Show the steps for 460 + 405.","answer":"Ones: 0 + 5 + 0 = 5. Write 5 and carry 0. Tens: 6 + 0 + 0 = 6. Write 6 and carry 0. Hundreds: 4 + 4 + 0 = 8. Write 8 and carry 0. The answer is 865."}
+{"context":[],"question":"What is 230 + 737?","answer":"967"}
+{"context":[],"question":"Show the steps for 230 + 737.","answer":"Ones: 0 + 7 + 0 = 7. Write 7 and carry 0. Tens: 3 + 3 + 0 = 6. Write 6 and carry 0. Hundreds: 2 + 7 + 0 = 9. Write 9 and carry 0. The answer is 967."}
+{"context":[],"question":"What is 434 + 445?","answer":"879"}
+{"context":[],"question":"Show the steps for 434 + 445.","answer":"Ones: 4 + 5 + 0 = 9. Write 9 and carry 0. Tens: 3 + 4 + 0 = 7. Write 7 and carry 0. Hundreds: 4 + 4 + 0 = 8. Write 8 and carry 0. The answer is 879."}
+{"context":[],"question":"What is 131 + 353?","answer":"484"}
+{"context":[],"question":"Show the steps for 131 + 353.","answer":"Ones: 1 + 3 + 0 = 4. Write 4 and carry 0. Tens: 3 + 5 + 0 = 8. Write 8 and carry 0. Hundreds: 1 + 3 + 0 = 4. Write 4 and carry 0. The answer is 484."}
+{"context":[],"question":"What is 120 + 736?","answer":"856"}
+{"context":[],"question":"Show the steps for 120 + 736.","answer":"Ones: 0 + 6 + 0 = 6. Write 6 and carry 0. Tens: 2 + 3 + 0 = 5. Write 5 and carry 0. Hundreds: 1 + 7 + 0 = 8. Write 8 and carry 0. The answer is 856."}
+{"context":[],"question":"What is 418 + 210?","answer":"628"}
+{"context":[],"question":"Show the steps for 418 + 210.","answer":"Ones: 8 + 0 + 0 = 8. Write 8 and carry 0. Tens: 1 + 1 + 0 = 2. Write 2 and carry 0. Hundreds: 4 + 2 + 0 = 6. Write 6 and carry 0. The answer is 628."}
+{"context":[],"question":"What is 110 + 629?","answer":"739"}
+{"context":[],"question":"Show the steps for 110 + 629.","answer":"Ones: 0 + 9 + 0 = 9. Write 9 and carry 0. Tens: 1 + 2 + 0 = 3. Write 3 and carry 0. Hundreds: 1 + 6 + 0 = 7. Write 7 and carry 0. The answer is 739."}
+{"context":[],"question":"What is 401 + 326?","answer":"727"}
+{"context":[],"question":"Show the steps for 401 + 326.","answer":"Ones: 1 + 6 + 0 = 7. Write 7 and carry 0. Tens: 0 + 2 + 0 = 2. Write 2 and carry 0. Hundreds: 4 + 3 + 0 = 7. Write 7 and carry 0. The answer is 727."}
+{"context":[],"question":"What is 452 + 535?","answer":"987"}
+{"context":[],"question":"Show the steps for 452 + 535.","answer":"Ones: 2 + 5 + 0 = 7. Write 7 and carry 0. Tens: 5 + 3 + 0 = 8. Write 8 and carry 0. Hundreds: 4 + 5 + 0 = 9. Write 9 and carry 0. The answer is 987."}
+{"context":[],"question":"What is 438 + 460?","answer":"898"}
+{"context":[],"question":"Show the steps for 438 + 460.","answer":"Ones: 8 + 0 + 0 = 8. Write 8 and carry 0. Tens: 3 + 6 + 0 = 9. Write 9 and carry 0. Hundreds: 4 + 4 + 0 = 8. Write 8 and carry 0. The answer is 898."}
+{"context":[],"question":"What is 403 + 332?","answer":"735"}
+{"context":[],"question":"Show the steps for 403 + 332.","answer":"Ones: 3 + 2 + 0 = 5. Write 5 and carry 0. Tens: 0 + 3 + 0 = 3. Write 3 and carry 0. Hundreds: 4 + 3 + 0 = 7. Write 7 and carry 0. The answer is 735."}
+{"context":[],"question":"What is 112 + 687?","answer":"799"}
+{"context":[],"question":"Show the steps for 112 + 687.","answer":"Ones: 2 + 7 + 0 = 9. Write 9 and carry 0. Tens: 1 + 8 + 0 = 9. Write 9 and carry 0. Hundreds: 1 + 6 + 0 = 7. Write 7 and carry 0. The answer is 799."}
+{"context":[],"question":"What is 166 + 510?","answer":"676"}
+{"context":[],"question":"Show the steps for 166 + 510.","answer":"Ones: 6 + 0 + 0 = 6. Write 6 and carry 0. Tens: 6 + 1 + 0 = 7. Write 7 and carry 0. Hundreds: 1 + 5 + 0 = 6. Write 6 and carry 0. The answer is 676."}
+{"context":[],"question":"What is 603 + 175?","answer":"778"}
+{"context":[],"question":"Show the steps for 603 + 175.","answer":"Ones: 3 + 5 + 0 = 8. Write 8 and carry 0. Tens: 0 + 7 + 0 = 7. Write 7 and carry 0. Hundreds: 6 + 1 + 0 = 7. Write 7 and carry 0. The answer is 778."}
+{"context":[],"question":"What is 802 + 154?","answer":"956"}
+{"context":[],"question":"Show the steps for 802 + 154.","answer":"Ones: 2 + 4 + 0 = 6. Write 6 and carry 0. Tens: 0 + 5 + 0 = 5. Write 5 and carry 0. Hundreds: 8 + 1 + 0 = 9. Write 9 and carry 0. The answer is 956."}

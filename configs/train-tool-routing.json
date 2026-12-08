@@ -1,5 +1,9 @@
 {
-  "data": ["curriculum_qa/tool_routing.jsonl"],
+  "data": [
+    "curriculum_qa/tool_routing.jsonl",
+    "curriculum_qa/tool_routing_nl2bash.jsonl",
+    "curriculum_qa/tool_routing_linux_readonly.jsonl"
+  ],
   "output": "checkpoints/tool-routing.pt",
   "omitted_log": null,
   "skip_unparseable": false,

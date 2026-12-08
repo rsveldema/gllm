@@ -19,7 +19,10 @@ CHARTS = (
     {"title": "QA loss", "series": {
         "train_qa_loss": "Training", "validation_qa_loss": "Validation",
     }, "allow_empty": True},
-    {"title": "Validation accuracy", "series": {"validation_accuracy": "Validation"}, "percent": True},
+    {"title": "Validation accuracy by workload", "series": {
+        "validation_completion_accuracy": "Document completion",
+        "validation_qa_accuracy": "QA",
+    }, "percent": True, "allow_empty": True},
     {"title": "Learning rate", "series": {"learning_rate": "Training"}},
 )
 
@@ -69,7 +72,10 @@ def plot_metrics(
         FigureCanvasAgg(figure)
     figure.suptitle(title)
     axes = figure.subplots(3, 2, sharex=True)
-    colors = {"Training": "#116a75", "Validation": "#8542ba"}
+    colors = {
+        "Training": "#116a75", "Validation": "#8542ba",
+        "Document completion": "#116a75", "QA": "#8542ba",
+    }
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
     for subplot, chart in zip(axes.flat, CHARTS):

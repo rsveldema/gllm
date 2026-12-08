@@ -156,6 +156,8 @@ python visualize.py checkpoints/curriculum.metrics.csv
 
 This opens the Matplotlib report in a desktop window, with separate
 training and validation loss panels for document completion and QA.
+The validation accuracy panel shows a separate answer-token accuracy curve
+for each workload. A workload with no validation targets has a gap.
 If your Python has no
 GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
@@ -223,6 +225,12 @@ Math question–answer examples live in `curriculum_qa/math.jsonl`; the
 `curriculum_qa/arithmetic_addition.jsonl` file adds every ordered pair of
 single-digit addends, with both punctuation forms and no context, irrelevant
 prose context, or unrelated numeric context. The same sums are used in each.
+`curriculum_qa/arithmetic_multidigit_addition.jsonl` and
+`curriculum_qa/arithmetic_multidigit_multiplication.jsonl` each contain 240
+distinct operand pairs, with a direct answer and a worked solution per pair.
+Addition covers carry and no-carry cases across operand widths. Multiplication
+shows partial products by place value. The arithmetic scoring pairs and their
+reversed forms are excluded from both files.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use
 addition; string assignments use concatenation.
@@ -241,12 +249,12 @@ Score a checkpoint on the separate arithmetic questions with:
 ./score.sh --count 5
 ```
 
-By default, `score.py` uses `checkpoints/curriculum.pt` and scores the first ten
-questions in `tests/score_questions.jsonl`. Pass a checkpoint path, `--count`,
-or `--questions` to change those defaults. It runs each question through the
-CLI and reports exact-match accuracy; CLI errors count as incorrect answers.
-You can also run the Python program directly with
-`uv run --no-sync python score.py`.
+By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
+first ten questions in `tests/score_questions.jsonl`. Use `--checkpoint`,
+`--count`, or `--questions` to change those defaults. Each question becomes
+one JUnit testcase. Wrong answers and CLI errors fail the test and make the
+command exit nonzero. The report goes to `checkpoints/score.junit.xml` by
+default. Pass `--junitxml=PATH` to choose another location.
 
 The records in `curriculum_qa/squad_reading.jsonl` come from the training split
 of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
@@ -372,6 +380,19 @@ The Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
 `ls-files` commands, with a restricted set of options. The
 `curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
 patterns as masked tool-call answers.
+
+The general and tool-routing training profiles also include
+`curriculum_qa/tool_routing_nl2bash.jsonl`, adapted from the
+[NL2Bash training split on Hugging Face](https://huggingface.co/datasets/dilkushsingh/NL2Bash/blob/92e658b3784e9841571949cb5490ab55c4cd79c3/NL2bash_train.csv).
+The dataset card lists an MIT license and credits NL2SH-ALFA, InterCode-Bash,
+and tldr-pages among its sources. The subset paraphrases requests, replaces
+placeholder refs with concrete examples, and converts supported read-only Git
+commands into the CLI's JSON tool-call format.
+
+Both profiles also include `curriculum_qa/tool_routing_linux_readonly.jsonl`.
+Its 1,000 examples were generated using existing repository paths and cover
+bounded file reads, whitespace field extraction, regex searches, and filename
+glob searches through the CLI's read-only workspace tools.
 
 To train a checkpoint focused on tool routing and try it with the CLI, run:
 

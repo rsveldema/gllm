@@ -1,0 +1,18 @@
+{"context":[],"question":"What changed in the latest commit? Include its hash and message.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"show\"]}}</tool>"}
+{"context":[],"question":"Show the patch and commit message for a1b2c3d.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"show\",\"a1b2c3d\"]}}</tool>"}
+{"context":[],"question":"What changes shipped in the commit tagged v1.2.0?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"show\",\"v1.2.0\"]}}</tool>"}
+{"context":[],"question":"Show the insertion and deletion summary for commit a1b2c3d.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"show\",\"--stat\",\"a1b2c3d\"]}}</tool>"}
+{"context":[],"question":"Which tracked files have unstaged modifications?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--modified\"]}}</tool>"}
+{"context":[],"question":"Which files in this repository are untracked?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--others\"]}}</tool>"}
+{"context":[],"question":"Which untracked files are not covered by ignore rules?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--others\",\"--exclude-standard\"]}}</tool>"}
+{"context":[],"question":"Give me the working-tree and index status, including untracked files.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Give me the compact working-tree status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
+{"context":[],"question":"Show the working-tree status with the branch and its tracking information.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"Give me a short status report with the current branch at the top.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"Show my unstaged patch.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>"}
+{"context":[],"question":"What is staged for the next commit? Show the diff.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--staged\"]}}</tool>"}
+{"context":[],"question":"List the current branch's commit history starting with the newest commit.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>"}
+{"context":[],"question":"Draw the current branch's commit graph with one line per commit.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--graph\"]}}</tool>"}
+{"context":[],"question":"Draw a compact commit graph across all refs and label it with branch and tag names.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--decorate\",\"--all\",\"--graph\"]}}</tool>"}
+{"context":[],"question":"Show local branches and remote-tracking branches.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--all\"]}}</tool>"}
+{"context":[],"question":"Which Git branch am I on?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--show-current\"]}}</tool>"}
