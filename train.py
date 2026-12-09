@@ -10,8 +10,9 @@ import re
 import sys
 from collections import defaultdict
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
@@ -40,13 +41,22 @@ METRIC_COLUMNS = (
       for metric in metrics),
 )
 Sample = TypeVar("Sample")
-PERIODIC_CHECKPOINT_NAME = re.compile(r"checkpoint-[0-9]{8}T[0-9]{12}Z\.pt")
+RESUME_CHECKPOINT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{12}Z\.pt")
 
 
-def _save_periodic_checkpoint(directory: Path, payload: dict[str, Any]) -> Path:
+def _resume_checkpoints(output: Path) -> list[Path]:
+    prefix = f"{output.name}.resume-"
+    return sorted(
+        path for path in output.parent.iterdir()
+        if path.is_file() and path.name.startswith(prefix)
+        and RESUME_CHECKPOINT_SUFFIX.fullmatch(path.name[len(prefix):])
+    ) if output.parent.is_dir() else []
+
+
+def _save_periodic_checkpoint(output: Path, payload: dict[str, Any]) -> Path:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    destination = directory / f"checkpoint-{timestamp}.pt"
-    with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as stream:
+    destination = output.with_name(f"{output.name}.resume-{timestamp}.pt")
+    with NamedTemporaryFile(dir=output.parent, suffix=".tmp", delete=False) as stream:
         temporary = Path(stream.name)
     try:
         torch.save(payload, temporary)
@@ -54,11 +64,7 @@ def _save_periodic_checkpoint(directory: Path, payload: dict[str, Any]) -> Path:
     finally:
         temporary.unlink(missing_ok=True)
 
-    snapshots = sorted(
-        path for path in directory.iterdir()
-        if path.is_file() and PERIODIC_CHECKPOINT_NAME.fullmatch(path.name)
-    )
-    for path in snapshots[:-3]:
+    for path in _resume_checkpoints(output)[:-3]:
         path.unlink(missing_ok=True)
     return destination
 
@@ -85,7 +91,11 @@ class ParsedGraph:
 ANSWER_TOKEN_PREFIX = "answer_token:"
 ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
-TRAINING_FORMAT = "jsonl-byte-bpe-v1"
+TRAINING_FORMAT = "jsonl-byte-bpe-v2"
+ARITHMETIC_QUESTION = re.compile(
+    r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
+    re.IGNORECASE,
+)
 ContextEntry = dict[str, str]
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
@@ -204,8 +214,30 @@ def _text_answer_graph(
     question_start = len(labels)
     labels.append("<QUESTION>")
     append_text("question", fields["question"])
+    question_end = len(labels)
+    arithmetic_columns = []
+    if expression := ARITHMETIC_QUESTION.fullmatch(fields["question"].strip()):
+        left, operator, right = expression.groups()
+        operation = len(labels)
+        addition = operator == "+"
+        labels.append("arithmetic:add" if addition else "arithmetic:multiply")
+        # Reserve all possible output columns using only operand lengths.
+        width = max(len(left), len(right)) + 1 if addition else len(left) + len(right)
+        for place in range(width):
+            column = len(labels)
+            labels.append(f"arithmetic:place:{place}")
+            edges.append(("arithmetic_operation", operation, column, 1.0))
+            if arithmetic_columns:
+                edges.append(("arithmetic_next_place", arithmetic_columns[-1], column, 1.0))
+            arithmetic_columns.append(column)
+            for relation, operand in (("arithmetic_left", left), ("arithmetic_right", right)):
+                if place < len(operand):
+                    digit = len(labels)
+                    labels.append(f"arithmetic:digit:{operand[-1 - place]}")
+                    edges.append((relation, digit, column, 1.0))
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
+    edges.extend(("arithmetic_input", column, boundary, 1.0) for column in arithmetic_columns)
     targets = []
     pending: list[int] = []
     syntax_roots: list[int] = []
@@ -248,7 +280,7 @@ def _text_answer_graph(
     # edges let that token inform later predictions without leaking its label.
     edges.extend(("next_sibling", index, index + 1, 1.0) for index in range(len(labels) - 1))
     edges.extend(("context_input", index, boundary, 1.0) for index in range(question_start))
-    edges.extend(("question_input", index, boundary, 1.0) for index in range(question_start, boundary))
+    edges.extend(("question_input", index, boundary, 1.0) for index in range(question_start, question_end))
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
     return ParsedGraph(
         source, tuple(labels), ("jsonl_answer",) * len(labels),
@@ -583,6 +615,7 @@ def _evaluate(
     mask_id: int,
     device: torch.device,
     unknown_id: int,
+    mixed_precision: bool = False,
 ) -> tuple[float, float, dict[str, Any]]:
     model.eval()
     loss_sum = 0.0
@@ -600,7 +633,9 @@ def _evaluate(
             masked = torch.tensor(graph.target_nodes, dtype=torch.long, device=device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
-            logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
+            with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
+                logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
+            logits = logits.float()
             targets = node_ids[masked]
             losses = F.cross_entropy(logits, targets, reduction="none")
             predictions = logits.argmax(dim=-1)
@@ -687,6 +722,7 @@ def _arguments() -> argparse.Namespace:
         description="Train a relational graph model to complete JSONL answers."
     )
     parser.add_argument("--config", type=Path, help="JSON file overriding the default training configuration")
+    parser.add_argument("--resume", action="store_true", help="continue from the latest training snapshot")
     parser.add_argument("--epochs", type=_positive_int)
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
@@ -703,6 +739,8 @@ def _arguments() -> argparse.Namespace:
         help="parse and count usable documents without training",
     )
     args = parser.parse_args()
+    if args.resume and args.check_data:
+        parser.error("--resume and --check-data are mutually exclusive")
     project_dir = Path(__file__).resolve().parent
     default_config = project_dir / "configs" / "train-config.json"
     config = {}
@@ -721,6 +759,10 @@ def _arguments() -> argparse.Namespace:
     if device not in ("auto", "cpu", "cuda"):
         parser.error(f"{config_path}: device must be auto, cpu, or cuda")
     args.device = device
+    precision = config["precision"]
+    if precision not in ("float32", "float16"):
+        parser.error(f"{config_path}: precision must be float32 or float16")
+    args.precision = precision
     skip_unparseable = config.get("skip_unparseable")
     if not isinstance(skip_unparseable, bool):
         parser.error(f"{config_path}: skip_unparseable must be a boolean")
@@ -796,8 +838,21 @@ def main() -> None:
         device = torch.device("cuda")
     else:
         device = torch.device("cpu")
+    mixed_precision = args.precision == "float16"
+    if mixed_precision and device.type != "cuda" and not args.check_data:
+        raise ValueError("float16 training requires a CUDA or ROCm GPU")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
+
+    resume_path = None
+    if args.resume:
+        snapshots = _resume_checkpoints(args.output)
+        if not snapshots:
+            raise SystemExit(
+                f"No resumable checkpoint for {args.output}. "
+                "Start a run with the updated trainer to save optimizer and progress state."
+            )
+        resume_path = snapshots[-1]
 
     if args.omitted_log is not None:
         args.omitted_log.parent.mkdir(parents=True, exist_ok=True)
@@ -831,6 +886,12 @@ def main() -> None:
                         print(message, file=omitted_log)
     jsonl_paths = [source.path for source in sources if source.path.suffix.lower() == ".jsonl"]
     qa_groups = _qa_example_groups(jsonl_paths)
+    corpus = sha256()
+    for workload, groups in zip(WORKLOADS, (document_groups, qa_groups)):
+        corpus.update(workload.encode())
+        for group in groups:
+            corpus.update(json.dumps([asdict(example) for example in group]).encode())
+    corpus_digest = corpus.hexdigest()
     print(
         f"Loaded {len(document_groups)} document completion groups and "
         f"{len(qa_groups)} QA completion groups.",
@@ -911,6 +972,7 @@ def main() -> None:
         dropout=args.dropout,
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    scaler = torch.amp.GradScaler("cuda", enabled=mixed_precision)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
         mode="min",
@@ -960,14 +1022,10 @@ def main() -> None:
     print(
         f"training {len(train_document_tensors)} document and {len(train_qa_tensors)} QA graphs, "
         f"validating {len(validation_tensors)} balanced graphs "
-        f"on {device}; vocab={len(label_to_id)}, relations={len(relation_to_id)}"
+        f"on {device} with {args.precision} precision; "
+        f"vocab={len(label_to_id)}, relations={len(relation_to_id)}"
     )
     metrics_path = args.output.with_suffix(".metrics.csv")
-    metrics_path.parent.mkdir(parents=True, exist_ok=True)
-    with metrics_path.open("w", encoding="utf-8", newline="") as metrics_file:
-        csv.writer(metrics_file).writerow(METRIC_COLUMNS)
-    print(f"training metrics: {metrics_path}", flush=True)
-
     checkpoint_metadata = {
         "training_format": TRAINING_FORMAT,
         "bpe_merges": [list(pair) for pair in tokenizer.merges],
@@ -980,6 +1038,7 @@ def main() -> None:
             "checkpoint_interval_seconds": args.checkpoint_interval_seconds,
             "batch_size": args.batch_size,
             "dropout": args.dropout,
+            "precision": args.precision,
             "learning_rate": args.learning_rate,
             "validation_fraction": args.validation_fraction,
             "patience": args.patience,
@@ -987,6 +1046,55 @@ def main() -> None:
             "seed": args.seed,
         },
     }
+
+    start_epoch = 1
+    resume_progress = None
+    elapsed_before_resume = 0.0
+    metric_rows = []
+    if resume_path is not None:
+        snapshot = torch.load(resume_path, map_location="cpu", weights_only=True)
+        if snapshot.get("resume_format") != 1:
+            raise SystemExit(f"Unsupported resume checkpoint: {resume_path}")
+        allowed_changes = {"epochs", "patience", "checkpoint_interval_seconds"}
+        if (
+            snapshot["corpus_digest"] != corpus_digest
+            or snapshot["device_type"] != device.type
+            or any(snapshot[key] != checkpoint_metadata[key]
+                   for key in ("training_format", "bpe_merges", "vocabulary", "relations"))
+            or any(snapshot["config"][key] != value
+                   for key, value in checkpoint_metadata["config"].items()
+                   if key not in allowed_changes)
+        ):
+            raise SystemExit("Cannot resume with a changed corpus, device type, or training configuration.")
+        resume_progress = snapshot["epoch_progress"]
+        start_epoch = snapshot["epoch"] + (resume_progress is None)
+        if start_epoch > args.epochs:
+            raise SystemExit(f"Checkpoint already completed epoch {snapshot['epoch']}. Increase the epoch limit.")
+        model.load_state_dict(snapshot["model_state_dict"])
+        optimizer.load_state_dict(snapshot["optimizer"])
+        scheduler.load_state_dict(snapshot["scheduler"])
+        scaler.load_state_dict(snapshot["scaler"])
+        rng.setstate(snapshot["shuffle_rng"])
+        torch.set_rng_state(snapshot["torch_rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(snapshot["gpu_rng"], device)
+        best_epoch = snapshot["best_epoch"]
+        best_validation_loss = snapshot["best_validation_loss"]
+        best_diagnostics = snapshot["best_diagnostics"]
+        latest_validation = snapshot["latest_validation"]
+        stale_epochs = snapshot["stale_epochs"]
+        gpu_memory_samples = snapshot["gpu_memory_samples"]
+        metric_rows = snapshot["metric_rows"]
+        elapsed_before_resume = snapshot["elapsed_seconds"]
+        print(f"resuming {resume_path} at epoch {start_epoch}", flush=True)
+
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    with metrics_path.open("w", encoding="utf-8", newline="") as metrics_file:
+        writer = csv.writer(metrics_file)
+        writer.writerow(METRIC_COLUMNS)
+        writer.writerows(metric_rows)
+    print(f"training metrics: {metrics_path}", flush=True)
+
     def checkpoint_payload(epoch: int, step: int, validation_loss: float | None) -> dict[str, Any]:
         return {
             **checkpoint_metadata,
@@ -998,40 +1106,72 @@ def main() -> None:
             "validation_loss": validation_loss,
         }
 
-    training_started = monotonic()
-    next_checkpoint_at = training_started + args.checkpoint_interval_seconds
+    training_started = monotonic() - elapsed_before_resume
+    next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 
-    def save_if_due(epoch: int, step: int, validation_loss: float | None = None) -> None:
+    def save_snapshot(epoch: int, step: int, progress: dict | None) -> None:
         nonlocal next_checkpoint_at
-        if monotonic() >= next_checkpoint_at:
-            path = _save_periodic_checkpoint(
-                args.output.parent, checkpoint_payload(epoch, step, validation_loss)
-            )
-            print(f"periodic checkpoint: {path} (epoch {epoch}, step {step})", flush=True)
-            write_diagnostics(epoch, step, "periodic_checkpoint")
-            next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
+        path = _save_periodic_checkpoint(args.output, {
+            **checkpoint_payload(epoch, step, None if progress is not None else latest_validation["loss"]),
+            "resume_format": 1,
+            "corpus_digest": corpus_digest,
+            "device_type": device.type,
+            "epoch_progress": progress,
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict(),
+            "shuffle_rng": rng.getstate(),
+            "torch_rng": torch.get_rng_state(),
+            "gpu_rng": torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
+            "best_epoch": best_epoch,
+            "best_validation_loss": best_validation_loss,
+            "best_diagnostics": best_diagnostics,
+            "latest_validation": latest_validation,
+            "stale_epochs": stale_epochs,
+            "gpu_memory_samples": gpu_memory_samples,
+            "metric_rows": metric_rows,
+            "elapsed_seconds": monotonic() - training_started,
+        })
+        print(f"training snapshot: {path} (epoch {epoch}, step {step})", flush=True)
+        next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 
-    for epoch in range(1, args.epochs + 1):
+    for epoch in range(start_epoch, args.epochs + 1):
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
         train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
         train_target_counts = dict.fromkeys(WORKLOADS, 0)
+        step = 0
+        if resume_progress is not None:
+            rng.setstate(resume_progress["epoch_shuffle_rng"])
+            step = resume_progress["step"]
+            train_target_counts = resume_progress["target_counts"]
+            train_loss_sums = {
+                name: torch.tensor(total, device=device)
+                for name, total in resume_progress["loss_sums"].items()
+            }
+            epoch_started -= resume_progress["elapsed_seconds"]
+            resume_progress = None
+        epoch_shuffle_rng = rng.getstate()
         shuffled_graphs = _balanced_epoch_graphs(
             train_document_tensors, train_qa_tensors, rng,
         )
-        for step, start in enumerate(range(0, len(shuffled_graphs), args.batch_size), 1):
+        batches = range(step * args.batch_size, len(shuffled_graphs), args.batch_size)
+        for step, start in enumerate(batches, step + 1):
             batch = shuffled_graphs[start:start + args.batch_size]
             node_ids, edge_index, edge_weights, masked = _move_batch([graph for _, graph in batch], device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
-            logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
-            losses = F.cross_entropy(logits, node_ids[masked], reduction="none")
-            loss = losses.mean()
             optimizer.zero_grad(set_to_none=True)
-            loss.backward()
+            with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
+                logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
+            losses = F.cross_entropy(logits.float(), node_ids[masked], reduction="none")
+            loss = losses.mean()
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-            optimizer.step()
+            scaler.step(optimizer)
+            scaler.update()
             offset = 0
             token_losses = losses.detach()
             for workload, graph in batch:
@@ -1039,7 +1179,15 @@ def main() -> None:
                 train_loss_sums[workload] += token_losses[offset:offset + count].sum()
                 train_target_counts[workload] += count
                 offset += count
-            save_if_due(epoch, step)
+            if monotonic() >= next_checkpoint_at:
+                write_diagnostics(epoch, step, "periodic_checkpoint")
+                save_snapshot(epoch, step, {
+                    "epoch_shuffle_rng": epoch_shuffle_rng,
+                    "step": step,
+                    "loss_sums": {name: value.item() for name, value in train_loss_sums.items()},
+                    "target_counts": train_target_counts,
+                    "elapsed_seconds": monotonic() - epoch_started,
+                })
 
         train_totals = dict(zip(WORKLOADS, torch.stack(list(train_loss_sums.values())).tolist()))
         train_loss = sum(train_totals.values()) / sum(train_target_counts.values())
@@ -1054,6 +1202,7 @@ def main() -> None:
             mask_id,
             device,
             label_to_id[UNKNOWN_LABEL],
+            mixed_precision,
         )
         latest_validation = {
             "epoch": epoch,
@@ -1062,11 +1211,9 @@ def main() -> None:
             "by_workload": diagnostics["by_workload"],
         }
         finished = monotonic()
-        save_if_due(epoch, step, validation_loss)
         train_perplexity = _perplexity(train_loss)
         validation_perplexity = _perplexity(validation_loss)
-        with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
-            csv.writer(metrics_file).writerow((
+        metric_row = (
                 epoch, finished - training_started, finished - epoch_started,
                 train_loss, validation_loss, train_perplexity, validation_perplexity,
                 validation_accuracy, learning_rate,
@@ -1076,7 +1223,10 @@ def main() -> None:
                     diagnostics["by_workload"][name]["targets"],
                     diagnostics["by_workload"][name]["accuracy"],
                 )),
-            ))
+        )
+        metric_rows.append(metric_row)
+        with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
+            csv.writer(metrics_file).writerow(metric_row)
         scheduler.step(validation_loss)
         improved = (
             best_epoch == 0
@@ -1091,6 +1241,7 @@ def main() -> None:
         else:
             stale_epochs += 1
         write_diagnostics(epoch, step, "epoch_end")
+        save_snapshot(epoch, step, None)
 
         print(
             f"epoch={epoch} batch_size={args.batch_size} graphs_per_second={graphs_per_second:.1f} "

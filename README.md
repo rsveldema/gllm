@@ -144,11 +144,18 @@ document completion and QA separately, plus validation accuracy for each.
 Loss is averaged per target token, including repeats from workload balancing.
 A workload with zero targets has empty loss and accuracy fields.
 
-The trainer also saves `checkpoint-<UTC timestamp>.pt` snapshots beside the
-best-model checkpoint. The `checkpoint_interval_seconds` setting in
-`configs/train-config.json` defaults to 60. Snapshots are written at the next
-completed training step or validation pass after the interval expires. Only
-the three most recent timestamped snapshots are retained in the output directory.
+The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
+after each validation pass and after a completed batch when the checkpoint
+interval expires. The default interval is 60 seconds. The trainer keeps the
+three newest snapshots for each configured output filename.
+
+Run `./continue_curriculum.sh` (with the same `--config`, if used) to
+resume from the latest snapshot. It restores the optimizer, scheduler,
+precision scaler, random state, and completed batch and metric history.
+`--epochs` sets the total epoch limit, including completed epochs. The
+corpus, device type, and model and training settings must match. You can
+change the epoch limit, patience, and checkpoint interval. Older weights-only
+checkpoints can still be scored, but lack the state required to resume.
 
 ```bash
 python visualize.py checkpoints/curriculum.metrics.csv
@@ -231,6 +238,12 @@ distinct operand pairs, with a direct answer and a worked solution per pair.
 Addition covers carry and no-carry cases across operand widths. Multiplication
 shows partial products by place value. The arithmetic scoring pairs and their
 reversed forms are excluded from both files.
+For simple two-operand addition and multiplication prompts, the training and
+inference graphs also connect each digit to a decimal place with distinct
+left- and right-operand edges. Adjacent columns are linked from low to high
+place value and feed the answer boundary. These nodes use only the prompt's
+digits, operator, and operand lengths. Checkpoints from before these graph
+relations require retraining.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use
 addition; string assignments use concatenation.
@@ -243,7 +256,7 @@ question stay in the same split. The grammar constrains the record format,
 so question text can use arbitrary wording. Answer quality depends on the
 examples and checkpoint.
 
-Score a checkpoint on the separate arithmetic questions with:
+Score a checkpoint on arithmetic and read-only tool calling with:
 
 ```bash
 ./score.sh --count 5
@@ -253,8 +266,15 @@ By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
 first ten questions in `tests/score_questions.jsonl`. Use `--checkpoint`,
 `--count`, or `--questions` to change those defaults. Each question becomes
 one JUnit testcase. Wrong answers and CLI errors fail the test and make the
-command exit nonzero. The report goes to `checkpoints/score.junit.xml` by
+suite exit nonzero. The report also includes ten separately named tool-calling
+cases that check the exact tool and arguments and require successful execution.
+`--count` limits arithmetic questions only.
+The report goes to `checkpoints/score.junit.xml` by
 default. Pass `--junitxml=PATH` to choose another location.
+Each scoring run also writes `checkpoints/score.trace.jsonl`. It includes
+case IDs, model input records and answer-prefix token IDs, each predicted
+token, raw completions, and CLI or tool results. The trace is replaced on
+each run. Use `--score-log PATH` to keep it at a different location.
 
 The records in `curriculum_qa/squad_reading.jsonl` come from the training split
 of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
@@ -435,6 +455,13 @@ The `cpp_bnf_dirs` list validates complete C++ documents with
 `grammars/cpp_subset.bnf`. Partial training windows use Tree-sitter.
 The `omitted_log` records skipped input files. Set `device` in the config
 to `auto`, `cpu`, or `cuda`.
+Set `"precision": "float16"` in `configs/train-config.json` or in a JSON
+override passed via `--config` to enable mixed precision on CUDA or ROCm.
+Matrix products use FP16 while graph reductions,
+cross-entropy, model parameters, and AdamW state use FP32. The trainer scales
+gradients and unscales them before clipping. Compare peak allocated GPU memory
+in the diagnostics JSON at the same width, depth, and batch size before
+increasing model size. FP32 is the default.
 
 For a CPU-only setup, install PyTorch first, then the project before running
 the tests:

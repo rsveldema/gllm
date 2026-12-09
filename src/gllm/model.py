@@ -49,7 +49,7 @@ class RelationalGraphLayer(nn.Module):
                 raise ValueError("edge indices and node features must be on the same device")
 
             source, destination = edge_index
-            messages = node_features[source] @ self.relation_weights[relation_id]
+            messages = (node_features[source] @ self.relation_weights[relation_id]).to(node_features.dtype)
             edge_weights = (
                 None
                 if edge_weight_by_relation is None

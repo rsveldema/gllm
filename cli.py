@@ -126,7 +126,11 @@ class NextWordPredictor:
             record = _qa_jsonl_record(context, question, "")
             if _TRACE.isEnabledFor(logging.INFO):
                 visible = self.tokenizer.decode(tokens, errors="replace")
-                _trace("model.sent", step=step, record=json.loads(_qa_jsonl_record(context, question, visible)))
+                _trace(
+                    "model.sent", step=step,
+                    record=json.loads(_qa_jsonl_record(context, question, visible)),
+                    answer_tokens=tokens,
+                )
             graph = _text_answer_graph(
                 "<completion>", record, complete_answer=False, tokenizer=self.tokenizer, answer_tokens=tokens,
             )

@@ -28,6 +28,32 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_arithmetic_graph_links_digits_without_using_the_answer(self) -> None:
+        question = "What is 34 + 56?"
+        prompt = _text_answer_graph("<test>", _qa_jsonl_record([], question, ""))
+        answered = _text_answer_graph("<test>", _qa_jsonl_record([], question, "90"))
+
+        def links(graph):
+            return {
+                (relation, graph.labels[source], graph.labels[target])
+                for relation, source, target, _ in graph.edges
+                if relation.startswith("arithmetic_")
+            }
+
+        self.assertEqual(links(prompt), links(answered))
+        for relation, digit, column in (
+            ("arithmetic_left", 4, 0), ("arithmetic_right", 6, 0),
+            ("arithmetic_left", 3, 1), ("arithmetic_right", 5, 1),
+        ):
+            self.assertIn((relation, f"arithmetic:digit:{digit}", f"arithmetic:place:{column}"), links(prompt))
+        self.assertIn(("arithmetic_next_place", "arithmetic:place:1", "arithmetic:place:2"), links(prompt))
+        self.assertIn(("arithmetic_input", "arithmetic:place:2", "<ANSWER>"), links(prompt))
+
+        multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "What is 12 times 34?", ""))
+        self.assertIn(("arithmetic_operation", "arithmetic:multiply", "arithmetic:place:3"), links(multiplication))
+        ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Show git status.", ""))
+        self.assertFalse(links(ordinary))
+
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [
             _text_answer_graph("<test>", _qa_jsonl_record([], question, answer))
@@ -94,6 +120,7 @@ class TrainingScriptTests(unittest.TestCase):
             config = Path(directory) / "train.json"
             settings = {
                 "device": "cpu",
+                "precision": "float32",
                 "skip_unparseable": True,
                 "output": str(checkpoint),
                 "omitted_log": str(omitted_log),

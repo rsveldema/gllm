@@ -26,6 +26,7 @@
 {"context":[],"question":"git status --short --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
 {"context":[],"question":"Show git status in short format with branch information.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
 {"context":[],"question":"git status --porcelain","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain\"]}}</tool>"}
+{"context":[],"question":"Show the working tree status in Git porcelain format version 1.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain=v1\"]}}</tool>"}
 {"context":[],"question":"git status -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\"]}}</tool>"}
 {"context":[],"question":"git status --short -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--\",\"README.md\"]}}</tool>"}
 {"context":[],"question":"git status -- README.md cli.py","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\",\"cli.py\"]}}</tool>"}
