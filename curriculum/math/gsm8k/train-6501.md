@@ -1,0 +1,11 @@
+# Math story
+
+Amara had 100 pieces of clothing but started donating her clothes to others. She donated 5 to one orphanage home and triple that to another orphanage home. If she decides to throw away 15 of her old clothes, how many pieces of clothing does she have remaining?
+
+## Worked solution
+
+Amara donates 5+5*3=5+15=20 pieces of clothing
+After donating she is left with 100-20=80 pieces
+After throwing away some clothes, she is left with 80-15=65 pieces
+
+Final answer: 65.

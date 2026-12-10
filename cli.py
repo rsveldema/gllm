@@ -16,6 +16,7 @@ from gllm.tool_call import parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
+    ANSWER_HISTORY_RELATION,
     ANSWER_TOKEN_PREFIX,
     CODE_SUFFIXES,
     ContextEntry,
@@ -67,7 +68,7 @@ class NextWordPredictor:
     def __init__(self, checkpoint_path: Path) -> None:
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         if checkpoint.get("training_format") != TRAINING_FORMAT:
-            raise ValueError("retrain the checkpoint with the byte-level BPE trainer")
+            raise ValueError("checkpoint uses an older graph format; retrain with the current trainer")
         self.tokenizer = ByteBPE(checkpoint["bpe_merges"])
         self.vocabulary = checkpoint["vocabulary"]
         self.relations = checkpoint["relations"]
@@ -78,6 +79,7 @@ class NextWordPredictor:
             num_relations=len(self.relations),
             num_layers=config["layers"],
             dropout=config["dropout"],
+            rotary_relation_id=self.relations[ANSWER_HISTORY_RELATION],
         )
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.eval()

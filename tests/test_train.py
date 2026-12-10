@@ -29,30 +29,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TrainingScriptTests(unittest.TestCase):
     def test_arithmetic_graph_links_digits_without_using_the_answer(self) -> None:
-        question = "What is 34 + 56?"
+        question = "What is 234 + 56?"
         prompt = _text_answer_graph("<test>", _qa_jsonl_record([], question, ""))
-        answered = _text_answer_graph("<test>", _qa_jsonl_record([], question, "90"))
+        answered = _text_answer_graph("<test>", _qa_jsonl_record([], question, "290"))
 
-        def links(graph):
+        def links(graph, target):
             return {
-                (relation, graph.labels[source], graph.labels[target])
-                for relation, source, target, _ in graph.edges
-                if relation.startswith("arithmetic_")
+                (relation, graph.labels[source])
+                for relation, source, destination, _ in graph.edges
+                if destination == target and relation.startswith("arithmetic_")
             }
 
-        self.assertEqual(links(prompt), links(answered))
-        for relation, digit, column in (
-            ("arithmetic_left", 4, 0), ("arithmetic_right", 6, 0),
-            ("arithmetic_left", 3, 1), ("arithmetic_right", 5, 1),
-        ):
-            self.assertIn((relation, f"arithmetic:digit:{digit}", f"arithmetic:place:{column}"), links(prompt))
-        self.assertIn(("arithmetic_next_place", "arithmetic:place:1", "arithmetic:place:2"), links(prompt))
-        self.assertIn(("arithmetic_input", "arithmetic:place:2", "<ANSWER>"), links(prompt))
+        expected = {
+            ("arithmetic_operation", "arithmetic:add"),
+            ("arithmetic_left", "arithmetic:placed_digit:0:4"),
+            ("arithmetic_right", "arithmetic:placed_digit:0:6"),
+            ("arithmetic_left", "arithmetic:placed_digit:1:3"),
+            ("arithmetic_right", "arithmetic:placed_digit:1:5"),
+            ("arithmetic_left", "arithmetic:placed_digit:2:2"),
+        }
+        for graph in (prompt, answered):
+            self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
+            self.assertFalse(any(label.startswith("arithmetic:place:") for label in graph.labels))
+            for target in graph.target_nodes:
+                self.assertEqual(links(graph, target), expected)
 
         multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "What is 12 times 34?", ""))
-        self.assertIn(("arithmetic_operation", "arithmetic:multiply", "arithmetic:place:3"), links(multiplication))
+        self.assertIn(("arithmetic_operation", "arithmetic:multiply"), links(multiplication, multiplication.target_nodes[0]))
         ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Show git status.", ""))
-        self.assertFalse(links(ordinary))
+        self.assertFalse(links(ordinary, ordinary.target_nodes[0]))
 
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [

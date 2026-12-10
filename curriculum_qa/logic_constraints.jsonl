@@ -1,0 +1,6 @@
+{"context":[{"type":"text","text":"At least one of the two lamps is on. The left lamp is off."}],"question":"Is the right lamp on?","answer":"Yes. At least one lamp must be on."}
+{"context":[{"type":"text","text":"At least one of the two fans is on. The left fan is on."}],"question":"Must the right fan be off?","answer":"No. Both fans could be on."}
+{"context":[{"type":"text","text":"Exactly one of the two doors is locked. The back door is locked."}],"question":"Is the front door locked?","answer":"No. The back door is the only locked door."}
+{"context":[{"type":"text","text":"The box opens only when both latches are released. The upper latch is still engaged."}],"question":"Can the box open now?","answer":"No. The upper latch must also be released."}
+{"context":[{"type":"text","text":"Anna arrived before Ben. Ben arrived before Cara."}],"question":"Who arrived first?","answer":"Anna"}
+{"context":[{"type":"text","text":"Dan arrived before Eva. Finn arrived before Eva."}],"question":"Must Dan have arrived before Finn?","answer":"No. Either Dan or Finn could have arrived first."}

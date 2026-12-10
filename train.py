@@ -91,7 +91,9 @@ class ParsedGraph:
 ANSWER_TOKEN_PREFIX = "answer_token:"
 ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
-TRAINING_FORMAT = "jsonl-byte-bpe-v2"
+ANSWER_HISTORY_WIDTH = 8
+ANSWER_HISTORY_RELATION = "answer_history"
+TRAINING_FORMAT = "jsonl-byte-bpe-v7"
 ARITHMETIC_QUESTION = re.compile(
     r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
     re.IGNORECASE,
@@ -215,40 +217,38 @@ def _text_answer_graph(
     labels.append("<QUESTION>")
     append_text("question", fields["question"])
     question_end = len(labels)
-    arithmetic_columns = []
+    arithmetic_inputs: list[tuple[str, int]] = []
     if expression := ARITHMETIC_QUESTION.fullmatch(fields["question"].strip()):
         left, operator, right = expression.groups()
-        operation = len(labels)
-        addition = operator == "+"
-        labels.append("arithmetic:add" if addition else "arithmetic:multiply")
-        # Reserve all possible output columns using only operand lengths.
-        width = max(len(left), len(right)) + 1 if addition else len(left) + len(right)
-        for place in range(width):
-            column = len(labels)
-            labels.append(f"arithmetic:place:{place}")
-            edges.append(("arithmetic_operation", operation, column, 1.0))
-            if arithmetic_columns:
-                edges.append(("arithmetic_next_place", arithmetic_columns[-1], column, 1.0))
-            arithmetic_columns.append(column)
-            for relation, operand in (("arithmetic_left", left), ("arithmetic_right", right)):
-                if place < len(operand):
-                    digit = len(labels)
-                    labels.append(f"arithmetic:digit:{operand[-1 - place]}")
-                    edges.append((relation, digit, column, 1.0))
+        arithmetic_inputs.append(("arithmetic_operation", len(labels)))
+        labels.append("arithmetic:add" if operator == "+" else "arithmetic:multiply")
+        for relation, operand in (("arithmetic_left", left), ("arithmetic_right", right)):
+            for place, digit in enumerate(reversed(operand)):
+                arithmetic_inputs.append((relation, len(labels)))
+                labels.append(f"arithmetic:placed_digit:{place}:{digit}")
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
-    edges.extend(("arithmetic_input", column, boundary, 1.0) for column in arithmetic_columns)
     targets = []
+    visible_tokens: list[int] = []
+
+    def prediction_slot() -> int:
+        target = len(labels)
+        targets.append(target)
+        edges.extend((relation, source, target, 1.0) for relation, source in arithmetic_inputs)
+        for offset, source_node in enumerate(reversed(visible_tokens[-ANSWER_HISTORY_WIDTH:]), 1):
+            edges.append((ANSWER_HISTORY_RELATION, source_node, target, float(offset)))
+        return target
+
     pending: list[int] = []
     syntax_roots: list[int] = []
     language = code_hint or answer_language(fields["question"], "")
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
     for position, token in enumerate(tokens):
         label = f"{ANSWER_TOKEN_PREFIX}{token}"
-        target = len(labels)
-        targets.append(target)
+        target = prediction_slot()
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
         labels.extend((label, label))
+        visible_tokens.append(target + 1)
         pending.append(token)
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
@@ -272,8 +272,8 @@ def _text_answer_graph(
                 syntax_roots = [append_syntax(tree) for tree in trees]
             if unit_ended:
                 pending.clear()
-    targets.append(len(labels))
-    edges.extend(("answer_syntax", root, targets[-1], 1.0) for root in syntax_roots)
+    end_target = prediction_slot()
+    edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
     labels.append(ANSWER_END)
 
     # Every prediction slot comes before its visible token. Forward-only
@@ -813,6 +813,12 @@ def _arguments() -> argparse.Namespace:
     if not isinstance(output, str) or not output.strip():
         parser.error(f"{config_path}: output must be a checkpoint path")
     args.output = project_dir / output
+    base_checkpoint = config.get("base_checkpoint")
+    if base_checkpoint is not None and (
+        not isinstance(base_checkpoint, str) or not base_checkpoint.strip()
+    ):
+        parser.error(f"{config_path}: base_checkpoint must be a checkpoint path or null")
+    args.base_checkpoint = project_dir / base_checkpoint if base_checkpoint is not None else None
     omitted_log = config.get("omitted_log")
     if omitted_log is not None and (not isinstance(omitted_log, str) or not omitted_log.strip()):
         parser.error(f"{config_path}: omitted_log must be a file path or null")
@@ -921,11 +927,22 @@ def main() -> None:
         args.validation_fraction,
         args.seed,
     ) if len(qa_groups) >= 2 else (qa_groups, [])
-    print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
-    tokenizer = ByteBPE.fit(
-        example.answer for group in [*train_document_groups, *train_qa_groups] for example in group
-    )
-    print(f"Learned {len(tokenizer.merges)} merges ({len(tokenizer.pieces)} tokens).", flush=True)
+    base_checkpoint = None
+    if args.base_checkpoint is None:
+        print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
+        tokenizer = ByteBPE.fit(
+            example.answer for group in [*train_document_groups, *train_qa_groups] for example in group
+        )
+        print(f"Learned {len(tokenizer.merges)} merges ({len(tokenizer.pieces)} tokens).", flush=True)
+    else:
+        base_checkpoint = torch.load(args.base_checkpoint, map_location="cpu", weights_only=True)
+        if base_checkpoint.get("training_format") != TRAINING_FORMAT:
+            raise ValueError(f"{args.base_checkpoint}: incompatible training format")
+        tokenizer = ByteBPE(base_checkpoint["bpe_merges"])
+        print(
+            f"Phase 1/2: reusing {len(tokenizer.merges)} BPE merges from {args.base_checkpoint}.",
+            flush=True,
+        )
     print("Phase 2/2: building grammar graphs with the fitted tokenizer and training the model.", flush=True)
 
     def build_graphs(groups: list[list[CompletionExample]]) -> list[ParsedGraph]:
@@ -940,20 +957,33 @@ def main() -> None:
         raise ValueError("the training split requires at least one validation group")
     train_graphs = [*train_document_graphs, *train_qa_graphs]
 
-    labels = sorted(
-        {label for graph in train_graphs for label in graph.labels}
-        | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
-    )
-    label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
-    relation_names = {
-        name
-        for graph in train_graphs + validation_graphs
-        for name, _, _, _ in graph.edges
-    }
-    relation_to_id = {
-        name: index
-        for index, name in enumerate([UNKNOWN_RELATION, *sorted(relation_names)])
-    }
+    if base_checkpoint is None:
+        graph_labels = {label for graph in train_graphs for label in graph.labels}
+        arithmetic_places = {
+            label.split(":")[2]
+            for label in graph_labels if label.startswith("arithmetic:placed_digit:")
+        }
+        labels = sorted(
+            graph_labels
+            | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
+            | {f"arithmetic:placed_digit:{place}:{digit}" for place in arithmetic_places for digit in range(10)}
+        )
+        label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
+        relation_names = {
+            name
+            for graph in train_graphs + validation_graphs
+            for name, _, _, _ in graph.edges
+        }
+        relation_to_id = {
+            name: index
+            for index, name in enumerate([UNKNOWN_RELATION, *sorted(relation_names | {ANSWER_HISTORY_RELATION})])
+        }
+    else:
+        label_to_id = base_checkpoint["vocabulary"]
+        relation_to_id = base_checkpoint["relations"]
+        base_config = base_checkpoint["config"]
+        args.hidden_dim = base_config["hidden_dim"]
+        args.layers = base_config["layers"]
     train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
     train_document_tensors = [("completion", graph) for graph in train_tensors[:len(train_document_graphs)]]
     train_qa_tensors = [("qa", graph) for graph in train_tensors[len(train_document_graphs):]]
@@ -970,7 +1000,11 @@ def main() -> None:
         num_relations=len(relation_to_id),
         num_layers=args.layers,
         dropout=args.dropout,
+        rotary_relation_id=relation_to_id[ANSWER_HISTORY_RELATION],
     ).to(device)
+    if base_checkpoint is not None:
+        model.load_state_dict(base_checkpoint["model_state_dict"])
+        print(f"initialized model weights from {args.base_checkpoint}", flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     scaler = torch.amp.GradScaler("cuda", enabled=mixed_precision)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(

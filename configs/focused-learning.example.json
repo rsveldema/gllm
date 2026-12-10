@@ -1,0 +1,103 @@
+{
+  "base_checkpoint": "../checkpoints/focused-base.pt",
+  "merged_output": "../checkpoints/focused_merged.pt",
+  "training": {
+    "epochs": 20,
+    "patience": null,
+    "device": "cpu",
+    "precision": "float32",
+    "hidden_dim": 64,
+    "layers": 2
+  },
+  "base_training": {
+    "data": [
+      "../curriculum_qa/tool_routing.jsonl",
+      "../curriculum_qa/math.jsonl",
+      "../curriculum_qa/arithmetic_addition.jsonl",
+      "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
+      "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
+      "../curriculum_qa/logic.jsonl",
+      "../curriculum_qa/code.jsonl",
+      "../curriculum_qa/physics.jsonl"
+    ],
+    "training": {"epochs": 6}
+  },
+  "topics": [
+    {
+      "name": "tool use",
+      "data": [
+        "../curriculum_qa/tool_routing.jsonl",
+        "../curriculum_qa/tool_routing_nl2bash.jsonl",
+        "../curriculum_qa/tool_routing_linux_readonly.jsonl",
+        "../curriculum_qa/tool_history.jsonl",
+        "../curriculum_qa/tool_python.jsonl",
+        "../curriculum_qa/tool_curl.jsonl",
+        "../curriculum_qa/tool_wget.jsonl",
+        "../curriculum_qa/tool_hf_nl2bash_1.jsonl",
+        "../curriculum_qa/tool_hf_nl2bash_2.jsonl",
+        "../curriculum/tools"
+      ],
+      "output": "../checkpoints/focused-tools.pt"
+    },
+    {
+      "name": "math",
+      "data": [
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_addition.jsonl",
+        "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
+        "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
+        "../curriculum_qa/circle_formulas.jsonl",
+        "../curriculum/math"
+      ],
+      "output": "../checkpoints/focused-math.pt"
+    },
+    {
+      "name": "logic",
+      "data": [
+        "../curriculum_qa/logic.jsonl",
+        "../curriculum_qa/logic_conditionals.jsonl",
+        "../curriculum_qa/logic_quantifiers.jsonl",
+        "../curriculum_qa/logic_constraints.jsonl",
+        "../curriculum_qa/logic_ruletaker_depth1.jsonl",
+        "../curriculum_qa/logic_ruletaker_depth2.jsonl",
+        "../curriculum_qa/logic_ruletaker_depth3.jsonl",
+        "../curriculum/logic.txt"
+      ],
+      "output": "../checkpoints/focused-logic.pt"
+    },
+    {
+      "name": "coding",
+      "data": [
+        "../curriculum_qa/code.jsonl",
+        "../curriculum_qa/code_completion.jsonl",
+        "../curriculum_qa/code_generation.jsonl",
+        "../curriculum_qa/code_revisions.jsonl",
+        "../curriculum_qa/code_translation.jsonl",
+        "../curriculum_qa/openmp.jsonl",
+        "../curriculum/algos"
+      ],
+      "output": "../checkpoints/focused-coding.pt"
+    },
+    {
+      "name": "physics",
+      "data": [
+        "../curriculum_qa/physics.jsonl",
+        "../curriculum/physics.txt",
+        "../curriculum_qa/context_recall.jsonl",
+        "../curriculum_qa/greeting_history.jsonl",
+        "../curriculum_qa/greetings.jsonl",
+        "../curriculum_qa/history.jsonl",
+        "../curriculum_qa/squad_reading.jsonl"
+      ],
+      "output": "../checkpoints/focused-physics.pt"
+    }
+  ],
+  "merge": {
+    "method": "ties",
+    "parameters": {
+      "weight": [1.0, 1.0, 1.0, 1.0, 1.0],
+      "density": 0.5,
+      "normalize": true
+    }
+  }
+}

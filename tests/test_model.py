@@ -4,9 +4,15 @@ import torch
 import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
+from gllm.model import _rotate_messages
 
 
 class RelationalGraphPredictorTests(unittest.TestCase):
+    def test_rotary_messages_use_offset_and_preserve_unpaired_channel(self) -> None:
+        messages = torch.tensor([[1.0, 0.0, 7.0], [1.0, 0.0, 7.0]])
+        rotated = _rotate_messages(messages, torch.tensor([0.0, torch.pi / 2]))
+        torch.testing.assert_close(rotated, torch.tensor([[1.0, 0.0, 7.0], [0.0, 1.0, 7.0]]))
+
     def test_masked_node_prediction_backpropagates_through_edges(self) -> None:
         model = RelationalGraphPredictor(
             vocab_size=8,

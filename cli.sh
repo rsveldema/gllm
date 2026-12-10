@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (($# > 0)); then
-  echo "Usage: $0" >&2
+if (($# > 1)); then
+  echo "Usage: $0 [checkpoint]" >&2
   exit 2
 fi
 
 cd "$(dirname "$0")"
-checkpoint=checkpoints/curriculum.pt
+checkpoint="${1:-checkpoints/curriculum.pt}"
 if [[ ! -f "$checkpoint" ]]; then
-  echo "Run ./train_curriculum.sh to create $checkpoint." >&2
+  echo "Checkpoint not found: $checkpoint" >&2
   exit 1
 fi
 

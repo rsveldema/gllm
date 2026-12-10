@@ -1,0 +1,50 @@
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.java?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.jpg?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.jpg\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.jpg?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.jpg\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.log?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.log\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.mp3?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.mp3\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.mp4?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.mp4\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.pdf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pdf\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.pl?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pl\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.py?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.py?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.rb?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rb\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.swp?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.swp\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.tex?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.tex\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.texi?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.texi\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum/math match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"curriculum/math\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.gif?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.gif\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.less?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.less\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.php?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.php\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.css?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.css\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.db?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.db\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.err?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.err\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.o?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.o\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.aac?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.aac\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.c?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.c\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.h?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.h\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under tests match the filename pattern *.html?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.html\",\"path\":\"tests\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.JPG?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.JPG\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.log?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.log\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.mp3?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.mp3\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.pl?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pl\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.php?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.php\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.png?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.png\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.css?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.css\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.sqlite?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.sqlite\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.xml?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.xml\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.zip?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.zip\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.ext?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.ext\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.tcl?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.tcl\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.pdf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pdf\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.java?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.java?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum/algos match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"curriculum/algos\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.csv?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.csv\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.csv?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.csv\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Read the workspace file docs/design.md.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"docs/design.md\"}}</tool>"}
+{"context":[],"question":"Read the workspace file configs/train-config.json.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"configs/train-config.json\"}}</tool>"}
+{"context":[],"question":"Read the workspace file configs/train-qa.json.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"configs/train-qa.json\"}}</tool>"}
+{"context":[],"question":"Read the workspace file configs/train-single-example.json.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"configs/train-single-example.json\"}}</tool>"}
+{"context":[],"question":"Read the workspace file configs/train-tool-routing.json.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"configs/train-tool-routing.json\"}}</tool>"}
+{"context":[],"question":"Read the workspace file configs/focused-learning.example.json.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"configs/focused-learning.example.json\"}}</tool>"}

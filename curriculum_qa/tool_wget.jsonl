@@ -1,0 +1,3 @@
+{"context":[],"question":"What wget option chooses the exact filename for a downloaded page?","answer":"Use `-O` followed by the filename."}
+{"context":[],"question":"Give a wget command that saves the public example.com page as sample.html and limits retries to two total attempts.","answer":"```bash\nwget --tries=2 -O sample.html https://example.com/\n```"}
+{"context":[],"question":"Give a wget command that checks whether the public example.com page exists without downloading its body.","answer":"```bash\nwget --spider https://example.com/\n```"}

@@ -1,0 +1,11 @@
+# Math story
+
+Voltaire and Leila are vloggers, Voltaire has an average of 50 viewers per day while Leila has twice the number of viewers Voltaire has. If they earn $0.50 per view, how much does Leila earn per week?
+
+## Worked solution
+
+Leila has 50 x 2 = 100 viewers per day.
+So, she earns 100 x $0.50 = $50 per day.
+Therefore, Leila earns $50 x 7 = $350 every week.
+
+Final answer: 350.

@@ -1,7 +1,7 @@
 import unittest
 
 from gllm.bpe import ByteBPE
-from train import ANSWER_TOKEN_PREFIX, _qa_jsonl_record, _text_answer_graph
+from train import ANSWER_HISTORY_RELATION, ANSWER_TOKEN_PREFIX, _qa_jsonl_record, _text_answer_graph
 
 
 class ByteBPETests(unittest.TestCase):
@@ -48,3 +48,22 @@ class ByteBPETests(unittest.TestCase):
         context = graph.labels[:graph.labels.index("<QUESTION>")]
         self.assertIn("syntax:cpp_declaration", context)
         self.assertIn(f"{ANSWER_TOKEN_PREFIX}{tokenizer.encode('hello')[0]}", context)
+
+    def test_answer_history_uses_causal_token_offsets(self) -> None:
+        record = _qa_jsonl_record([], "What should I say?", "")
+        tokens = list(b"one two three")
+        for prefix in (tokens, tokens[4:]):
+            graph = _text_answer_graph("<prefix>", record, complete_answer=False, answer_tokens=prefix)
+            self.assertFalse(any(label.startswith("answer_position:") for label in graph.labels))
+            edges = [(source, offset) for relation, source, target, offset in graph.edges
+                     if relation == ANSWER_HISTORY_RELATION and target == graph.target_nodes[-1]]
+            self.assertEqual(
+                edges,
+                [(target + 1, float(offset))
+                 for offset, target in enumerate(reversed(graph.target_nodes[:-1][-8:]), 1)],
+            )
+            self.assertEqual(
+                [(graph.labels[source], offset) for source, offset in edges],
+                [(f"{ANSWER_TOKEN_PREFIX}{token}", float(offset))
+                 for offset, token in enumerate(reversed(tokens[-8:]), 1)],
+            )

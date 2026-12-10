@@ -1,0 +1,6 @@
+{"context":[{"type":"text","text":"Every lantern is a lamp. Every lamp needs power. This object is a lantern."}],"question":"Does this object need power?","answer":"Yes. It is a lamp, and every lamp needs power."}
+{"context":[{"type":"text","text":"Every oak is a tree. This plant is a tree."}],"question":"Must this plant be an oak?","answer":"No. A tree can belong to another species."}
+{"context":[{"type":"text","text":"Some tablets are blue. Some tablets are heavy."}],"question":"Must a blue tablet be heavy?","answer":"No. The two statements can refer to different tablets."}
+{"context":[{"type":"text","text":"Some beads are red. No red bead is transparent."}],"question":"Are some beads not transparent?","answer":"Yes. Any red bead is an example."}
+{"context":[{"type":"text","text":"Every glider has wings. No gliders exist."}],"question":"Do these premises imply that something has wings?","answer":"No. The universal rule does not establish that any gliders exist."}
+{"context":[{"type":"text","text":"Every tile in the box is square. A tile in the box is not square."}],"question":"Can both statements be true?","answer":"No. The second statement contradicts the first."}

@@ -1,0 +1,5 @@
+{"context":"If A holds then C holds. If C holds then F holds. If B holds then E holds.","question":"Which follows from A, E or F? Reply with just the letter.","answer":"F"}
+{"context":"If M holds then N holds. If N holds then P holds. If R holds then S holds.","question":"Which follows from R, P or S? Reply with just the letter.","answer":"S"}
+{"context":"Every copper token is round. This token is copper.","question":"Must this token be round? Reply with yes or no.","answer":"yes"}
+{"context":"Every striped box is marked. This box is marked.","question":"Must this box be striped? Reply with yes or no.","answer":"no"}
+{"context":"Nora arrived before Imran. Imran arrived before Mei.","question":"Who arrived first? Reply with just the name.","answer":"Nora"}

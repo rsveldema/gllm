@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "cli.py"
 
 
-def load_questions(path: Path) -> list[tuple[str, str]]:
+def load_questions(path: Path) -> list[tuple[str, str, str | None]]:
     questions = []
     with path.open(encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -26,14 +26,17 @@ def load_questions(path: Path) -> list[tuple[str, str]]:
                 record = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
-            if not isinstance(record, dict) or set(record) != {"question", "answer"}:
-                raise ValueError(f"{path}:{line_number}: expected question and answer fields")
-            question, answer = record["question"], record["answer"]
+            if not isinstance(record, dict) or set(record) - {"question", "answer", "context"}:
+                raise ValueError(f"{path}:{line_number}: expected question, answer, and optional text context")
+            question, answer = record.get("question"), record.get("answer")
+            context = record.get("context")
             if not isinstance(question, str) or not question.strip():
                 raise ValueError(f"{path}:{line_number}: question must be a nonempty string")
             if not isinstance(answer, str) or not answer:
                 raise ValueError(f"{path}:{line_number}: answer must be a nonempty string")
-            questions.append((question, answer))
+            if "context" in record and (not isinstance(context, str) or not context.strip()):
+                raise ValueError(f"{path}:{line_number}: context must be nonempty text")
+            questions.append((question, answer, context))
     if not questions:
         raise ValueError(f"{path}: no scoring questions")
     return questions
@@ -57,19 +60,24 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         raise pytest.UsageError(f"requested {count} questions, but only {len(questions)} are available")
 
     metafunc.parametrize(
-        ("checkpoint", "question", "expected"),
+        ("checkpoint", "question", "expected", "context"),
         [
-            pytest.param(checkpoint, question, expected, id=f"{index}: {question}")
-            for index, (question, expected) in enumerate(questions[:count], 1)
+            pytest.param(checkpoint, question, expected, context, id=f"{index}: {question}")
+            for index, (question, expected, context) in enumerate(questions[:count], 1)
         ],
     )
 
 
 def test_checkpoint_answer(
-    checkpoint: Path, question: str, expected: str, tmp_path: Path, trace_case,
+    checkpoint: Path, question: str, expected: str, context: str | None, tmp_path: Path, trace_case,
 ) -> None:
+    command = [sys.executable, str(CLI), str(checkpoint), "--question", question]
+    if context is not None:
+        context_path = tmp_path / "context.txt"
+        context_path.write_text(context, encoding="utf-8")
+        command.extend(("--context", str(context_path)))
     result = subprocess.run(
-        [sys.executable, str(CLI), str(checkpoint), "--question", question],
+        command,
         cwd=tmp_path,
         capture_output=True,
         text=True,

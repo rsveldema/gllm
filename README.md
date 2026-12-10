@@ -121,7 +121,10 @@ are needed for the train and validation split.
 `checkpoints/english-demo.pt`. To run another corpus, use
 `train.py --config path/to/overrides.json` to override the default config.
 
-Training starts from scratch. `configs/train-config.json` sets the default layer
+Training starts from scratch unless `base_checkpoint` names an existing model. When a base is
+used, its weights, BPE tokenizer, vocabulary, relations, width, and depth are reused exactly;
+new topic labels and relations map to the checkpoint's unknown entries. This keeps independently
+fine-tuned checkpoints tensor-compatible for merging. `configs/train-config.json` sets the default layer
 count, hidden features per node, and maximum epochs. The flags `--layers`,
 `--hidden-dim`, and `--epochs` override those values for a direct `train.py`
 invocation. Training uses 0.1 dropout by default, masks answer prediction slots,
@@ -183,7 +186,10 @@ stores them in the checkpoint. All 256 bytes are available, so held-out
 identifiers, whitespace, and Unicode remain representable. Context and
 questions use the same subword vocabulary alongside their grammar nodes.
 Grammar parsing uses the original text or the decoded answer prefix.
-Retrain older checkpoints to use the BPE format.
+The answer graph connects each prediction to the previous eight visible tokens.
+Their shared relation rotates messages by relative token distance. Grammar and
+other graph edges retain their usual weighted aggregation. Checkpoints
+from before this graph change require retraining, including the shared base.
 It adds syntax trees for context entries and the question, and parses visible
 answer prefixes and completed fragments during generation. Tree-sitter parses
 JSON, prose, mathematical expressions, and code. For English spans that match
@@ -239,10 +245,12 @@ Addition covers carry and no-carry cases across operand widths. Multiplication
 shows partial products by place value. The arithmetic scoring pairs and their
 reversed forms are excluded from both files.
 For simple two-operand addition and multiplication prompts, the training and
-inference graphs also connect each digit to a decimal place with distinct
-left- and right-operand edges. Adjacent columns are linked from low to high
-place value and feed the answer boundary. These nodes use only the prompt's
-digits, operator, and operand lengths. Checkpoints from before these graph
+inference graphs connect the operator and operand digits directly to each
+answer prediction, with distinct left- and right-operand edges. Digit nodes encode both the digit and
+its decimal place, so the 2 in 234 is labeled as a hundreds digit. The base
+vocabulary reserves all ten digits at every place it encounters in training.
+These nodes use only the prompt's digits and operator.
+Checkpoints from before these graph
 relations require retraining.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use
@@ -259,7 +267,7 @@ examples and checkpoint.
 Score a checkpoint on arithmetic and read-only tool calling with:
 
 ```bash
-./score.sh --count 5
+./score.sh checkpoints/focused_merged.pt --count 5
 ```
 
 By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
@@ -275,6 +283,12 @@ Each scoring run also writes `checkpoints/score.trace.jsonl`. It includes
 case IDs, model input records and answer-prefix token IDs, each predicted
 token, raw completions, and CLI or tool results. The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
+
+Run `./score_experts.sh` to score the focused checkpoints per topic. Math and
+tool use each have ten cases. Logic, coding, and physics each have five exact-answer
+QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
+`checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
+and exits nonzero if any case fails or a checkpoint is missing.
 
 The records in `curriculum_qa/squad_reading.jsonl` come from the training split
 of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
@@ -341,6 +355,11 @@ without a question mark, goes to the model as a question.
 The addition and multiplication examples in `curriculum/math/commutativity.txt`
 use the logic grammar to link swapped operands.
 
+The math completion corpus includes 100 short worked stories in
+`curriculum/math/gsm8k/` from the [GSM8K main training split on Hugging Face](https://huggingface.co/datasets/openai/gsm8k/blob/740312add88f781978c0658806c59bc2815b9866/main/train-00000-of-00001.parquet).
+Filenames record the zero-based source row. The Markdown preserves the worked solutions
+with calculator annotations removed. The directory includes the upstream MIT license.
+
 ### Physics curriculum
 
 `curriculum/physics.txt` covers mass, weight, velocity, acceleration, and
@@ -360,6 +379,13 @@ Existential examples include `exists N: is_prime(N)` and “Some rectangles
 have four equal sides.”
 Category and group examples cover inclusion, overlap, disjointness,
 membership, and properties that hold for all or some group members.
+The focused logic run also uses `logic_conditionals.jsonl`, `logic_quantifiers.jsonl`, and
+`logic_constraints.jsonl` for implication, quantified inference, and reasoning about constraints.
+The three `logic_ruletaker_depth*.jsonl` files add 100 distinct theories from the
+[RuleTaker training split on Hugging Face](https://huggingface.co/datasets/tasksource/ruletaker/blob/a3e0880baeb6ec3d478f4c4d85afe04b21b6cf7f/data/train-00000-of-00001-52adaa842dd7ed92.parquet).
+The import wraps the original claims as entailment questions and maps the source labels to
+yes and no. A no answer means the claim does not follow from the supplied premises.
+The upstream Apache 2.0 license is in `curriculum_qa/licenses/RuleTaker-LICENSE`.
 Categorical syllogisms combine universal classifications with existential
 premises, such as “Every X is a Y. Some Z’s are X’s. Therefore Some Z’s are Y’s.”
 Implication chains connect successive premises and derive either an
@@ -409,6 +435,12 @@ and tldr-pages among its sources. The subset paraphrases requests, replaces
 placeholder refs with concrete examples, and converts supported read-only Git
 commands into the CLI's JSON tool-call format.
 
+The focused tool-use corpus also adapts the same pinned training split into 100 QA records
+in `curriculum_qa/tool_hf_nl2bash_*.jsonl` and 50 completion documents in
+`curriculum/tools/huggingface/`. The examples rewrite the requests for this workspace and
+use structured calls for read-only file and Git operations. Some search templates are adapted
+to multiple workspace queries.
+
 Both profiles also include `curriculum_qa/tool_routing_linux_readonly.jsonl`.
 Its 1,000 examples were generated using existing repository paths and cover
 bounded file reads, whitespace field extraction, regex searches, and filename
@@ -431,6 +463,37 @@ run:
 ./train_curriculum.sh
 ./cli.sh
 ```
+
+### Focused topic learning and merging
+
+`focused_learning.py` starts every topic from the same base checkpoint, trains one checkpoint per
+topic, and merges the resulting task vectors with MergeKit. It never trains topic B on top of topic
+A. The default launcher runs six base epochs on mixed QA, including single-digit addition and
+multi-digit addition and multiplication. This gives the shared vocabulary arithmetic graph labels
+before fine-tuning. The base run is followed by twenty epochs
+per specialist in the order tool use, math, logic, coding, and physics. The specialists use topic corpora covering
+tool routing, tool history, and completion documents in `curriculum/tools/`; math QA and documents
+(including arithmetic and circle formulas);
+logic QA and documents, coding QA and algorithm source files, and physics QA and documents.
+The physics run also includes conversation, context recall, and reading comprehension, so the five
+specialists cover every JSONL dataset in `curriculum_qa/`. To run it:
+
+```bash
+uv sync
+./train_MoE.sh
+./cli.sh checkpoints/focused_merged.pt
+```
+
+The optional `base_training` section supplies the mixed corpus and base-specific training settings.
+Omit it to use an existing base checkpoint. The default merge is TIES with the original checkpoint as its base. The manifest's `training`
+object applies to every topic; a topic-specific `training` object overrides it. Paths in the
+manifest are relative to the manifest. Generated, fully resolved training configs are retained in
+`<merged output directory>/.focused-configs/` for reproducibility. To repeat only the merge after
+changing its method or parameters, use `--skip-training`.
+
+The merged `.pt` is a normal GLLM inference checkpoint. It records the MergeKit method, base,
+inputs, and parameters under its `merge` metadata key. MergeKit combines model weights only; the
+merged checkpoint is not a resumable optimizer snapshot.
 
 The trainer uses each nonblank `.txt` line as its own sample and validates
 each Markdown or source file before splitting it into completion windows.

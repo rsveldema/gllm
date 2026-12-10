@@ -1,0 +1,3 @@
+{"context":[],"question":"What curl option saves the response body to an explicitly named file?","answer":"Use `--output` followed by the filename."}
+{"context":[],"question":"Give a curl command that saves the public example.com page as example.html and stops on HTTP errors.","answer":"```bash\ncurl --fail --output example.html https://example.com/\n```"}
+{"context":[],"question":"Give a curl command that requests only the HTTP headers from the public example.com page.","answer":"```bash\ncurl --head https://example.com/\n```"}

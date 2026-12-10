@@ -1,0 +1,5 @@
+{"question":"In Python, what does len([8, 3, 5, 9]) return? Reply with just the value.","answer":"4"}
+{"question":"In Python, what is the value of [12, 19, 27][1]? Reply with just the value.","answer":"19"}
+{"question":"In C++, what value does this function return? int sample() { int value = 7; value += 6; return value; } Reply with just the value.","answer":"13"}
+{"question":"In Python, how many times does the loop body run in for step in range(2, 8, 2)? Reply with just the number.","answer":"3"}
+{"question":"Which Python keyword immediately exits the innermost loop? Reply with just the keyword.","answer":"break"}

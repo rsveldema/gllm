@@ -5,10 +5,27 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 
+def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
+    width = messages.shape[-1]
+    paired_width = width - width % 2
+    frequencies = 10000.0 ** (
+        -torch.arange(0, paired_width, 2, device=messages.device, dtype=torch.float32) / width
+    )
+    angles = offsets.float().unsqueeze(-1) * frequencies
+    cosine, sine = angles.cos().to(messages.dtype), angles.sin().to(messages.dtype)
+    even = messages[:, :paired_width:2]
+    odd = messages[:, 1:paired_width:2]
+    rotated = torch.stack((even * cosine - odd * sine, even * sine + odd * cosine), dim=-1).flatten(1)
+    return torch.cat((rotated, messages[:, paired_width:]), dim=-1)
+
+
 class RelationalGraphLayer(nn.Module):
     """Aggregates node features over fixed, labeled, directed edges."""
 
-    def __init__(self, hidden_dim: int, num_relations: int, dropout: float = 0.1) -> None:
+    def __init__(
+        self, hidden_dim: int, num_relations: int, dropout: float = 0.1, *,
+        rotary_relation_id: int | None = None,
+    ) -> None:
         super().__init__()
         if hidden_dim <= 0:
             raise ValueError("hidden_dim must be positive")
@@ -16,6 +33,7 @@ class RelationalGraphLayer(nn.Module):
             raise ValueError("num_relations must be positive")
 
         self.num_relations = num_relations
+        self.rotary_relation_id = rotary_relation_id
         self.self_projection = nn.Linear(hidden_dim, hidden_dim)
         self.relation_weights = nn.Parameter(
             torch.empty(num_relations, hidden_dim, hidden_dim)
@@ -55,6 +73,8 @@ class RelationalGraphLayer(nn.Module):
                 if edge_weight_by_relation is None
                 else edge_weight_by_relation.get(relation_id)
             )
+            if relation_id == self.rotary_relation_id and edge_weights is None:
+                raise ValueError("rotary edges require token offsets")
             if edge_weights is not None:
                 if edge_weights.ndim != 1 or edge_weights.shape[0] != source.shape[0]:
                     raise ValueError("edge weights must have shape [num_edges]")
@@ -66,7 +86,11 @@ class RelationalGraphLayer(nn.Module):
                     raise ValueError("edge weights and node features must be on the same device")
                 if not torch.isfinite(edge_weights).all() or (edge_weights < 0).any():
                     raise ValueError("edge weights must be finite and non-negative")
-                messages = messages * edge_weights.unsqueeze(-1)
+                if relation_id == self.rotary_relation_id:
+                    # The history relation carries token distance in its edge payload.
+                    messages = _rotate_messages(messages, edge_weights)
+                else:
+                    messages = messages * edge_weights.unsqueeze(-1)
             relation_sum = torch.zeros_like(node_features).index_add(0, destination, messages)
             degree = node_features.new_zeros(num_nodes).index_add(
                 0, destination, node_features.new_ones(destination.shape[0])
@@ -88,6 +112,8 @@ class RelationalGraphPredictor(nn.Module):
         num_layers: int = 2,
         dropout: float = 0.1,
         qa_enabled: bool = False,
+        *,
+        rotary_relation_id: int | None = None,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -97,7 +123,7 @@ class RelationalGraphPredictor(nn.Module):
 
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
         self.layers = nn.ModuleList(
-            RelationalGraphLayer(hidden_dim, num_relations, dropout)
+            RelationalGraphLayer(hidden_dim, num_relations, dropout, rotary_relation_id=rotary_relation_id)
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)

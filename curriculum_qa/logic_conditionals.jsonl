@@ -1,0 +1,6 @@
+{"context":[{"type":"text","text":"If the gate is open, the light is green. The gate is open."}],"question":"Must the light be green?","answer":"Yes. The gate is open."}
+{"context":[{"type":"text","text":"If the gate is open, the light is green. The light is green."}],"question":"Must the gate be open?","answer":"No. The light could be green for another reason."}
+{"context":[{"type":"text","text":"If the pump runs, the gauge rises. The gauge does not rise."}],"question":"Can the pump be running?","answer":"No. If the pump ran, the gauge would rise."}
+{"context":[{"type":"text","text":"If the pump runs, the gauge rises. The pump does not run."}],"question":"Must the gauge stay down?","answer":"No. Something else could make the gauge rise."}
+{"context":[{"type":"text","text":"If the bell rings, the class starts. If the class starts, the door closes. The door does not close."}],"question":"Can the bell have rung?","answer":"No. The bell ringing would imply that the door closes."}
+{"context":[{"type":"text","text":"The display lights up if and only if the switch is on. The display is lit."}],"question":"Is the switch on?","answer":"Yes. The display lights up only if the switch is on."}

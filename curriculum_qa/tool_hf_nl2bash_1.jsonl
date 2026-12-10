@@ -1,0 +1,50 @@
+{"context":[],"question":"Read the workspace file README.md.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"README.md\"}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git show.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"show\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git ls-files --modified.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--modified\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git ls-files --others.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--others\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git ls-files --others --exclude-standard.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"ls-files\",\"--others\",\"--exclude-standard\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git status --short.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git status --branch.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git status --short --branch.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
+{"context":[],"question":"Read the workspace file train.py.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"train.py\"}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git diff.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git diff --staged.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--staged\"]}}</tool>"}
+{"context":[],"question":"Read the workspace file cli.py.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"cli.py\"}}</tool>"}
+{"context":[],"question":"Search the design document for lines matching the expression search_pattern.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"docs/design.md\",\"pattern\":\"search_pattern\"}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git log.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git log --oneline --graph.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--graph\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git log --oneline --decorate --all --graph.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--decorate\",\"--all\",\"--graph\"]}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.ext?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.ext\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git branch --all.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--all\"]}}</tool>"}
+{"context":[],"question":"Show the result of the Git command git branch --show-current.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--show-current\"]}}</tool>"}
+{"context":[],"question":"Extract whitespace-separated field 5 from each line of the algebra curriculum.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"curriculum/math/algebra.txt\",\"field\":5}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.mov?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.mov\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.c?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.c\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.conf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.conf\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.ini?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.ini\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.bash?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.bash\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.xbm?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.xbm\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.html?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.html\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.js?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.js\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.js?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.js\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.pdf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pdf\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.php?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.php\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.tex?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.tex\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under tests match the filename pattern *.txt?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.txt\",\"path\":\"tests\"}}</tool>"}
+{"context":[],"question":"Read the workspace file visualize.py.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"visualize.py\"}}</tool>"}
+{"context":[],"question":"Read the workspace file pyproject.toml.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"pyproject.toml\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.html?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.html\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.pl?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.pl\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.scm?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.scm\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.rmv?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rmv\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.axvw?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.axvw\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.c?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.c\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.conf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.conf\",\"path\":\"grammars\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.data?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.data\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under curriculum_qa match the filename pattern *.dbf?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.dbf\",\"path\":\"curriculum_qa\"}}</tool>"}
+{"context":[],"question":"Which files under configs match the filename pattern *.html?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.html\",\"path\":\"configs\"}}</tool>"}
+{"context":[],"question":"Which files under grammars match the filename pattern *.ini?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.ini\",\"path\":\"grammars\"}}</tool>"}
