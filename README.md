@@ -25,7 +25,7 @@ forest = parser.parse("n + n * n")
 tree = forest.to_ambiguous_tree()
 ```
 
-The parser uses Earley parsing and retains ambiguity in a packed parse forest.
+The parser uses a Bison-generated GLR binary and retains ambiguity in a packed parse forest.
 `forest.root` is the packed forest; `to_ambiguous_tree()` expands it into a
 tree containing `_ambig` nodes, which can be much larger for highly ambiguous
 inputs. Grammars support quoted literal terminals and regex terminals written
@@ -91,7 +91,20 @@ json_parser = GrammarParser.from_file("grammars/json.bnf")
 json_parser.parse('{"name": "GLLM", "values": [1, true, null]}')
 ```
 
+GNU Make, Bison, and a C++17 compiler (`g++`) are required to build the parser
+binaries. On first use the trainer writes the resolved BNF input as `grammar.json`
+and generates a Makefile under `build/bison/<hash>/`. Make creates a local
+`build/` directory and builds `grammar.y`, `grammar.cpp`, and `parser` in
+dependency order. The repository's entire `build/` tree is ignored by Git.
+To prebuild the parsers, run `python -m gllm.generate_bison`. Python consumes a
+JSON forest from each process and attaches the grammar attributes and relations.
+
 ## Graph model
+
+Run `python benchmarks/english_bison.py --samples 48` to compare the production
+Bison backend with a benchmark-only Lark reference on addition and multiplication
+prose. The benchmark includes lexical matching, JSON transfer for Bison, and
+grammar annotation. It also reports recognition and production-tree agreement.
 
 Edges are directed from source to destination. Pass them as a mapping from
 integer relation IDs to `torch.long` tensors shaped `[2, num_edges]`. Messages
@@ -244,6 +257,8 @@ distinct operand pairs, with a direct answer and a worked solution per pair.
 Addition covers carry and no-carry cases across operand widths. Multiplication
 shows partial products by place value. The arithmetic scoring pairs and their
 reversed forms are excluded from both files.
+The trainer keeps direct and worked requests for the same operand pair in one
+train or validation group, including reordered operands and equivalent operator spellings.
 For simple two-operand addition and multiplication prompts, the training and
 inference graphs connect the operator and operand digits directly to each
 answer prediction, with distinct left- and right-operand edges. Digit nodes encode both the digit and
@@ -360,6 +375,11 @@ The math completion corpus includes 100 short worked stories in
 Filenames record the zero-based source row. The Markdown preserves the worked solutions
 with calculator annotations removed. The directory includes the upstream MIT license.
 
+The focused math run also uses `curriculum_qa/math_gsm8k.jsonl`, with 100 distinct
+short problems from the same training split and numeric final-answer targets.
+The selection covers fractions and percentages, money, time and rates, measurement,
+and counting. It excludes the rows used for the completion stories.
+
 ### Physics curriculum
 
 `curriculum/physics.txt` covers mass, weight, velocity, acceleration, and
@@ -386,6 +406,13 @@ The three `logic_ruletaker_depth*.jsonl` files add 100 distinct theories from th
 The import wraps the original claims as entailment questions and maps the source labels to
 yes and no. A no answer means the claim does not follow from the supplied premises.
 The upstream Apache 2.0 license is in `curriculum_qa/licenses/RuleTaker-LICENSE`.
+
+The two `logic_folio_*.jsonl` files add 100 short examples from the
+[FOLIO training split on Hugging Face](https://huggingface.co/datasets/tasksource/folio/blob/295b95fb4fe9be4ff3f933b73142d142cf6b2c97/folio_v2_train.jsonl)
+by Han et al. The import selects one claim per distinct story, formats the premises
+as context, and maps the original labels to entailed, contradicted, and undetermined.
+These adapted examples are distributed under CC BY-SA 4.0, with the upstream license
+in `curriculum_qa/licenses/FOLIO-LICENSE`.
 Categorical syllogisms combine universal classifications with existential
 premises, such as “Every X is a Y. Some Z’s are X’s. Therefore Some Z’s are Y’s.”
 Implication chains connect successive premises and derive either an
@@ -440,6 +467,9 @@ in `curriculum_qa/tool_hf_nl2bash_*.jsonl` and 50 completion documents in
 `curriculum/tools/huggingface/`. The examples rewrite the requests for this workspace and
 use structured calls for read-only file and Git operations. Some search templates are adapted
 to multiple workspace queries.
+The focused tool-use corpus also includes 50 regex searches in
+`curriculum_qa/tool_hf_nl2bash_regex.jsonl`, adapted from the same training split.
+These examples use Python-compatible expressions and read-only searches of repository files.
 
 Both profiles also include `curriculum_qa/tool_routing_linux_readonly.jsonl`.
 Its 1,000 examples were generated using existing repository paths and cover

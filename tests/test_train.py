@@ -15,6 +15,7 @@ from train import (
     _balanced_epoch_graphs,
     _completion_training_groups,
     _move_batch,
+    _qa_example_groups,
     _tensorize_graphs,
     _text_answer_graph,
     _qa_jsonl_record,
@@ -28,6 +29,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_arithmetic_variants_stay_in_one_group(self) -> None:
+        questions = [
+            "What is 23 + 4?",
+            "Show the steps for 4 + 023.",
+            "What is 4 + 23?",
+            "What is 23 times 4?",
+            "Show the steps for 4 × 23.",
+        ]
+        with TemporaryDirectory() as directory:
+            data = Path(directory) / "arithmetic.jsonl"
+            data.write_text("\n".join(
+                _qa_jsonl_record([], question, "27" if index < 3 else "92")
+                for index, question in enumerate(questions)
+            ), encoding="utf-8")
+            groups = _qa_example_groups([data])
+        self.assertEqual([[example.question for example in group] for group in groups],
+                         [questions[:3], questions[3:]])
+
     def test_arithmetic_graph_links_digits_without_using_the_answer(self) -> None:
         question = "What is 234 + 56?"
         prompt = _text_answer_graph("<test>", _qa_jsonl_record([], question, ""))

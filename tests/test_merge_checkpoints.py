@@ -13,7 +13,7 @@ from merge_checkpoints import merge_checkpoints
 
 def _checkpoint(weight: float) -> dict:
     return {
-        "training_format": "jsonl-byte-bpe-v7",
+        "training_format": "jsonl-byte-bpe-v8",
         "bpe_merges": [],
         "vocabulary": {"<UNK>": 0, "<MASK>": 1},
         "relations": {"<UNK_RELATION>": 0},

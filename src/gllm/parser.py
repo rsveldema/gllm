@@ -1,19 +1,15 @@
 from __future__ import annotations
 
 import ast
-import json
 import re
 from bisect import bisect_left
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
-from typing import Any
+from lark import Token, Tree
 
-from lark import Lark, Token, Tree
-from lark.exceptions import UnexpectedEOF, UnexpectedInput
-from lark.parsers.earley_forest import ForestToParseTree
+from .bison_backend import BisonBackend, BisonForest
 
 
 class GrammarError(ValueError):
@@ -94,53 +90,28 @@ def _node_text(node: Tree | Token) -> str:
 
 @dataclass(frozen=True)
 class ParseForest:
-    """A packed Earley parse forest; alternatives remain shared until expanded."""
+    """A packed GLR parse forest; alternatives remain shared until expanded."""
 
-    root: Any
+    root: BisonForest
     start_symbol: str
     source: str
-    _rule_names: Mapping[str, str] = field(repr=False)
-    _production_names: Mapping[str, Production] = field(repr=False)
-    _callbacks: Mapping[Any, Any] = field(repr=False)
     _comment_parser: GrammarParser | None = field(default=None, repr=False)
 
     def to_ambiguous_tree(self, resolve_ambiguity: bool = False) -> Tree:
         """Expand the forest, optionally selecting one parse instead of `_ambig` nodes."""
-        tree = ForestToParseTree(
-            callbacks=self._callbacks,
-            resolve_ambiguity=resolve_ambiguity,
-        ).transform(self.root)
+        tree = self.root.tree(resolve_ambiguity)
+        if self._comment_parser is None:
+            return tree
 
-        def restore_rule_names(node: Tree | Token) -> Tree | Token:
+        def annotate_comments(node: Tree | Token) -> Tree | Token:
             if not isinstance(node, Tree):
                 return node
 
-            name = str(node.data)
-            children = [restore_rule_names(child) for child in node.children]
-            production = self._production_names.get(name)
-            if production is not None:
-                if (
-                    self._comment_parser is not None
-                    and production.lhs == "block_comment"
-                    and len(children) == 1
-                    and isinstance(children[0], Token)
-                ):
-                    return _parse_block_comment(children[0], self._comment_parser, resolve_ambiguity)
-                restored = Tree(production.lhs, children, meta=node.meta)
-                restored.meta.production = production
-                return restored
+            if node.data == "block_comment" and len(node.children) == 1 and isinstance(node.children[0], Token):
+                return _parse_block_comment(node.children[0], self._comment_parser, resolve_ambiguity)
+            return Tree(node.data, [annotate_comments(child) for child in node.children], meta=node.meta)
 
-            if name in self._rule_names:
-                if len(children) == 1:
-                    return children[0]
-                return Tree(self._rule_names[name], children, meta=node.meta)
-
-            data = self._rule_names.get(name, name)
-            return Tree(data, children, meta=node.meta)
-
-        if not isinstance(tree, Tree):
-            raise ParseError("the parse forest did not produce a tree")
-        return restore_rule_names(tree)
+        return annotate_comments(tree)
 
     def to_relations(self, resolve_ambiguity: bool = False) -> tuple[RelationEdge, ...]:
         """Return relation edges, optionally selecting one ambiguous parse."""
@@ -695,63 +666,7 @@ class GrammarParser:
         self.grammar = grammar
         self._comment_parser = comment_parser
         self._prose_parser = prose_parser
-        nonterminals = list(dict.fromkeys(p.lhs for p in grammar.productions))
-        generated_names = {name: f"rule_{index}" for index, name in enumerate(nonterminals)}
-        terminal_names: dict[tuple[str, bool], str] = {}
-        terminal_patterns: dict[str, tuple[str, bool]] = {}
-        rules: dict[str, list[str]] = defaultdict(list)
-        production_names: dict[str, Production] = {}
-
-        for index, production in enumerate(grammar.productions):
-            rhs: list[str] = []
-            for symbol in production.rhs:
-                if symbol.terminal:
-                    terminal_key = (symbol.name, symbol.regex)
-                    terminal_name = terminal_names.get(terminal_key)
-                    if terminal_name is None:
-                        terminal_name = f"TERM_{len(terminal_names)}"
-                        terminal_names[terminal_key] = terminal_name
-                        terminal_patterns[terminal_name] = terminal_key
-                    rhs.append(terminal_name)
-                else:
-                    rhs.append(generated_names[symbol.name])
-            production_name = f"production_{index}"
-            production_names[production_name] = production
-            alternative = " ".join(rhs)
-            rules[generated_names[production.lhs]].append(
-                f"{alternative} -> {production_name}"
-            )
-
-        grammar_lines: list[str] = []
-        for rule_name, alternatives in rules.items():
-            grammar_lines.append(f"{rule_name}: {' | '.join(alternatives)}")
-        grammar_lines.extend(
-            (
-                f"{terminal_name}: /{pattern}/"
-                if is_regex
-                else f"{terminal_name}: {json.dumps(pattern, ensure_ascii=False)}"
-            )
-            for terminal_name, (pattern, is_regex) in terminal_patterns.items()
-        )
-        grammar_lines.extend(["%import common.WS", "%ignore WS"])
-        self._terminals = {
-            name: Symbol(pattern, terminal=True, regex=is_regex)
-            for name, (pattern, is_regex) in terminal_patterns.items()
-        }
-        self._parser = Lark(
-            "\n".join(grammar_lines),
-            parser="earley",
-            ambiguity="forest",
-            start=generated_names[grammar.start_symbol],
-        )
-        self._callbacks = {
-            rule: partial(Tree, str(rule.alias or rule.origin.name))
-            for rule in self._parser.parser.parser_conf.rules
-        }
-        self._rule_names = {
-            generated: original for original, generated in generated_names.items()
-        }
-        self._production_names = production_names
+        self._parser = BisonBackend(grammar)
 
     @classmethod
     def _technical_prose_parser(cls, grammar: Grammar | None) -> GrammarParser | None:
@@ -842,6 +757,14 @@ class GrammarParser:
                 raise primary_error from None
             return replace(forest, start_symbol=self.grammar.start_symbol)
 
+    def prepare(self) -> Path:
+        """Compile this grammar and any associated prose or comment grammars."""
+        binary = self._parser.build()
+        for parser in (self._comment_parser, self._prose_parser):
+            if parser is not None:
+                parser.prepare()
+        return binary
+
     def parse_cpp_excerpt(self, source: str, *, language: str = "cpp") -> Tree:
         """Parse C or C++ source with explicit recovery nodes."""
         from .cpp_recovery import recover_cpp_tree
@@ -856,20 +779,9 @@ class GrammarParser:
         return recover_source_tree(source, language=language)
 
     def _parse(self, source: str) -> ParseForest:
-        try:
-            root = self._parser.parse(source)
-        except UnexpectedEOF as exc:
-            expected = tuple(dict.fromkeys(self._terminals[name] for name in exc.expected))
-            raise ParseError("input ended before the grammar matched", expected) from exc
-        except UnexpectedInput as exc:
-            location = f"line {exc.line}, column {exc.column}"
-            raise ParseError(f"input does not match the grammar at {location}") from exc
         return ParseForest(
-            root,
+            self._parser.parse(source),
             self.grammar.start_symbol,
             source,
-            self._rule_names,
-            self._production_names,
-            self._callbacks,
             self._comment_parser,
         )

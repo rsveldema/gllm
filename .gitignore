@@ -14,7 +14,7 @@ env/
 htmlcov/
 
 # Build artifacts
-build/
+/build/
 dist/
 
 # Training output

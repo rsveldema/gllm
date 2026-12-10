@@ -35,6 +35,7 @@
         "../curriculum_qa/tool_wget.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_1.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_2.jsonl",
+        "../curriculum_qa/tool_hf_nl2bash_regex.jsonl",
         "../curriculum/tools"
       ],
       "output": "../checkpoints/focused-tools.pt"
@@ -47,6 +48,7 @@
         "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
         "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
         "../curriculum_qa/circle_formulas.jsonl",
+        "../curriculum_qa/math_gsm8k.jsonl",
         "../curriculum/math"
       ],
       "output": "../checkpoints/focused-math.pt"
@@ -61,6 +63,8 @@
         "../curriculum_qa/logic_ruletaker_depth1.jsonl",
         "../curriculum_qa/logic_ruletaker_depth2.jsonl",
         "../curriculum_qa/logic_ruletaker_depth3.jsonl",
+        "../curriculum_qa/logic_folio_1.jsonl",
+        "../curriculum_qa/logic_folio_2.jsonl",
         "../curriculum/logic.txt"
       ],
       "output": "../checkpoints/focused-logic.pt"

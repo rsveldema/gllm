@@ -9,6 +9,7 @@ import random
 import re
 import sys
 from collections import defaultdict
+from collections.abc import Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -42,6 +43,31 @@ METRIC_COLUMNS = (
 )
 Sample = TypeVar("Sample")
 RESUME_CHECKPOINT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{12}Z\.pt")
+
+
+def _preprocessing_progress(items: Sequence[Sample], label: str) -> Iterator[Sample]:
+    total = len(items)
+    if not total:
+        return
+    interactive = sys.stderr.isatty()
+    interval = 0.25 if interactive else 10.0
+    started = last_update = monotonic()
+
+    def show(done: int, elapsed: float) -> None:
+        filled = 20 * done // total
+        bar = "#" * filled + "-" * (20 - filled)
+        prefix = "\r" if interactive else ""
+        end = "" if interactive and done < total else "\n"
+        print(f"{prefix}{label} [{bar}] {done}/{total} ({elapsed:.1f}s)",
+              file=sys.stderr, end=end, flush=True)
+
+    show(0, 0)
+    for done, item in enumerate(items, 1):
+        yield item
+        now = monotonic()
+        if done == total or now - last_update >= interval:
+            show(done, now - started)
+            last_update = now
 
 
 def _resume_checkpoints(output: Path) -> list[Path]:
@@ -93,7 +119,7 @@ ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-byte-bpe-v7"
+TRAINING_FORMAT = "jsonl-byte-bpe-v8"
 ARITHMETIC_QUESTION = re.compile(
     r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
     re.IGNORECASE,
@@ -319,10 +345,12 @@ class CompletionExample:
             raise ParseError(f"{self.source}: {exc}") from exc
 
 
-def _qa_example_groups(paths: list[Path]) -> list[list[CompletionExample]]:
+def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> list[list[CompletionExample]]:
     groups: dict[tuple[str, str], list[CompletionExample]] = {}
     for path in paths:
-        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        records = _preprocessing_progress(lines, f"Validating {path.name}") if show_progress else iter(lines)
+        for line_number, line in enumerate(records, 1):
             if not line.strip():
                 continue
             source = f"{path}:{line_number}"
@@ -332,7 +360,12 @@ def _qa_example_groups(paths: list[Path]) -> list[list[CompletionExample]]:
                 question, answer = record["question"], record["answer"]
                 if not answer.strip():
                     raise ValueError("training answer must be nonempty")
-                if not context:
+                if arithmetic := ARITHMETIC_QUESTION.fullmatch(question.strip()):
+                    left, operator, right = arithmetic.groups()
+                    operands = sorted(value.lstrip("0") or "0" for value in (left, right))
+                    # Keep direct, worked, and reversed instances of a problem in one split.
+                    key = ("arithmetic", json.dumps(["+" if operator == "+" else "*", *operands]))
+                elif not context:
                     key = ("question", question)
                 elif all(entry["type"] == "exchange" for entry in context):
                     key = ("question", context[0]["question"])
@@ -872,9 +905,8 @@ def main() -> None:
             excluded_dirs=args.excluded_dirs, extensions=args.data_extensions,
         )
         document_groups = []
-        for source in sources:
-            if source.path.suffix.lower() == ".jsonl":
-                continue
+        document_sources = [source for source in sources if source.path.suffix.lower() != ".jsonl"]
+        for source in _preprocessing_progress(document_sources, "Validating document files"):
             cpp_excerpt = any(source.path.is_relative_to(path) for path in args.cpp_excerpt_dirs)
             cpp_bnf = any(source.path.is_relative_to(path) for path in args.cpp_bnf_dirs)
             for name, text in source.documents:
@@ -891,7 +923,7 @@ def main() -> None:
                     if omitted_log is not None:
                         print(message, file=omitted_log)
     jsonl_paths = [source.path for source in sources if source.path.suffix.lower() == ".jsonl"]
-    qa_groups = _qa_example_groups(jsonl_paths)
+    qa_groups = _qa_example_groups(jsonl_paths, show_progress=True)
     corpus = sha256()
     for workload, groups in zip(WORKLOADS, (document_groups, qa_groups)):
         corpus.update(workload.encode())
@@ -945,13 +977,14 @@ def main() -> None:
         )
     print("Phase 2/2: building grammar graphs with the fitted tokenizer and training the model.", flush=True)
 
-    def build_graphs(groups: list[list[CompletionExample]]) -> list[ParsedGraph]:
-        return [graph for group in groups for example in group for graph in example.graphs(tokenizer)]
+    def build_graphs(groups: list[list[CompletionExample]], label: str) -> list[ParsedGraph]:
+        examples = [example for group in groups for example in group]
+        return [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
 
-    train_document_graphs = build_graphs(train_document_groups)
-    train_qa_graphs = build_graphs(train_qa_groups)
-    validation_document_graphs = build_graphs(validation_document_groups)
-    validation_qa_graphs = build_graphs(validation_qa_groups)
+    train_document_graphs = build_graphs(train_document_groups, "Building training document graphs")
+    train_qa_graphs = build_graphs(train_qa_groups, "Building training QA graphs")
+    validation_document_graphs = build_graphs(validation_document_groups, "Building validation document graphs")
+    validation_qa_graphs = build_graphs(validation_qa_groups, "Building validation QA graphs")
     validation_graphs = [*validation_document_graphs, *validation_qa_graphs]
     if not validation_graphs:
         raise ValueError("the training split requires at least one validation group")
