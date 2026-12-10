@@ -1,10 +1,16 @@
 import unittest
 
-from gllm.bpe import ByteBPE
+from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE
 from train import ANSWER_HISTORY_RELATION, ANSWER_TOKEN_PREFIX, _qa_jsonl_record, _text_answer_graph
 
 
 class ByteBPETests(unittest.TestCase):
+    def test_private_use_digits_are_atomic_only_on_rewritten_input(self) -> None:
+        tokenizer = ByteBPE.fit(["123 + 45"] * 4)
+        digits = chr(PLACE_DIGIT_BASE + 14) + chr(PLACE_DIGIT_BASE + 2)
+        self.assertEqual(tokenizer.encode_place_input(digits), [PLACE_DIGIT_BASE + 14, PLACE_DIGIT_BASE + 2])
+        self.assertEqual(tokenizer.decode(tokenizer.encode(digits)), digits)
+
     def test_utf8_tail_accepts_split_characters_and_rejects_bad_continuations(self) -> None:
         tokenizer = ByteBPE()
         lead, continuation = tokenizer.encode("é")

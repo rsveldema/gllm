@@ -5,7 +5,7 @@ from functools import lru_cache
 from lark import Token, Tree
 from tree_sitter import Language, Node, Parser
 
-from .parser import RelationEdge
+from .tree_sitter_relations import annotate_tree_sitter
 
 
 @lru_cache(maxsize=2)
@@ -19,44 +19,6 @@ def _language(name: str) -> Language:
 
         return Language(tree_sitter_rust.language())
     raise ValueError(f"unsupported Tree-sitter language: {name}")
-
-
-_FIELD_RELATIONS = {
-    "assignment": (("assigns", "left", "right"),),
-    "augmented_assignment": (("assigns", "left", "right"),),
-    "binary_operator": (("operand", "operator", "left"), ("operand", "operator", "right")),
-    "call": (("calls", "function", "arguments"),),
-    "call_expression": (("calls", "function", "arguments"),),
-    "class_definition": (("has_body", "name", "body"),),
-    "function_definition": (
-        ("has_body", "name", "body"),
-        ("takes_parameters", "name", "parameters"),
-        ("returns_type", "name", "return_type"),
-    ),
-    "function_item": (
-        ("has_body", "name", "body"),
-        ("takes_parameters", "name", "parameters"),
-        ("returns_type", "name", "return_type"),
-    ),
-    "for_statement": (
-        ("iterates_over", "left", "right"),
-        ("controls", "right", "body"),
-    ),
-    "for_expression": (
-        ("iterates_over", "pattern", "value"),
-        ("controls", "value", "body"),
-    ),
-    "if_statement": (
-        ("controls", "condition", "consequence"),
-        ("controls", "condition", "alternative"),
-    ),
-    "if_expression": (
-        ("controls", "condition", "consequence"),
-        ("controls", "condition", "alternative"),
-    ),
-    "while_statement": (("controls", "condition", "body"),),
-    "while_expression": (("controls", "condition", "body"),),
-}
 
 
 def recover_source_tree(source: str, *, language: str) -> Tree:
@@ -90,18 +52,8 @@ def recover_source_tree(source: str, *, language: str) -> Tree:
             return Tree(name, [token]) if node.is_named or node.is_error else token
 
         children = [convert(child) for child in node.children]
-        fields = {}
-        for index, child in enumerate(children):
-            field = node.field_name_for_child(index)
-            if field is not None:
-                fields.setdefault(field, child)
-
         result = Tree(name, children)
-        result.meta.relations = tuple(
-            RelationEdge(relation, fields[left], fields[right])
-            for relation, left, right in _FIELD_RELATIONS.get(node.type, ())
-            if left in fields and right in fields
-        )
+        annotate_tree_sitter(node, result, language, enumerate(children))
         return result
 
     root = convert(Parser(_language(language)).parse(encoded).root_node)

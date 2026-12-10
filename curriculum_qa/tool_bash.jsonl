@@ -1,0 +1,18 @@
+{"context":[],"question":"Check train_MoE.sh for Bash syntax errors without executing it.","answer":"```bash\nbash -n train_MoE.sh\n```"}
+{"context":[],"question":"Write a Bash loop that prints the line count for every JSONL file in curriculum_qa.","answer":"```bash\nfor file in curriculum_qa/*.jsonl; do\n    wc -l -- \"$file\"\ndone\n```"}
+{"context":[],"question":"Show a Bash read loop that prints every line of README.md without trimming whitespace.","answer":"```bash\nwhile IFS= read -r line || [[ -n \"$line\" ]]; do\n    printf '%s\\n' \"$line\"\ndone < README.md\n```"}
+{"context":[],"question":"Give me a strict-mode prelude for Bash that stops on errors and unset variables and propagates pipeline failures.","answer":"```bash\nset -euo pipefail\n```"}
+{"context":[],"question":"Count the lines in cli.log.","answer":"```bash\nwc -l cli.log\n```"}
+{"context":[],"question":"How many whitespace-separated words are in curriculum/physics.txt? Give the shell command.","answer":"```bash\nwc -w curriculum/physics.txt\n```"}
+{"context":[],"question":"Report the byte count of pyproject.toml using wc.","answer":"```bash\nwc -c pyproject.toml\n```"}
+{"context":[],"question":"Print line, word, and byte totals for both README.md and pyproject.toml.","answer":"```bash\nwc -l -w -c README.md pyproject.toml\n```"}
+{"context":[],"question":"Display only the first six lines of configs/train-config.json.","answer":"```bash\nhead -n 6 configs/train-config.json\n```"}
+{"context":[],"question":"Show the first four lines of both README.md and pyproject.toml.","answer":"```bash\nhead -n 4 README.md pyproject.toml\n```"}
+{"context":[],"question":"Print the first 80 bytes of cli.log.","answer":"```bash\nhead -c 80 cli.log\n```"}
+{"context":[],"question":"Show the final ten lines of train.py.","answer":"```bash\ntail -n 10 train.py\n```"}
+{"context":[],"question":"Display the last four lines of cli.log.","answer":"```bash\ntail -n 4 cli.log\n```"}
+{"context":[],"question":"Print just the last 120 bytes of README.md.","answer":"```bash\ntail -c 120 README.md\n```"}
+{"context":[],"question":"Count README.md lines and save the count to line-count.txt while also displaying it.","answer":"```bash\nwc -l README.md | tee line-count.txt\n```"}
+{"context":[],"question":"Find Python test files under tests, showing the list and writing the same list to test-files.txt.","answer":"```bash\nfind tests -type f -name 'test_*.py' | tee test-files.txt\n```"}
+{"context":[],"question":"Append the word reviewed to review.log and print the line that was appended.","answer":"```bash\nprintf '%s\\n' 'reviewed' | tee -a review.log\n```"}
+{"context":[],"question":"Write the output of a syntax-only Bash check of train_MoE.sh to bash-check.txt while showing it in the terminal.","answer":"```bash\nbash -n train_MoE.sh 2>&1 | tee bash-check.txt\n```"}

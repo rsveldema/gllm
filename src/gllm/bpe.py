@@ -7,6 +7,10 @@ from functools import lru_cache
 
 
 _CHUNKS = re.compile(r"\s+|\w+|[^\w\s]")
+PLACE_DIGIT_BASE = 0xE000
+PLACE_DIGIT_PLACES = 10
+PLACE_DIGIT_END = PLACE_DIGIT_BASE + 10 * PLACE_DIGIT_PLACES
+_PLACE_DIGIT = re.compile(f"[{chr(PLACE_DIGIT_BASE)}-{chr(PLACE_DIGIT_END - 1)}]")
 
 
 def _merge(sequence: tuple[int, ...], pair: tuple[int, int], token: int) -> tuple[int, ...]:
@@ -76,6 +80,17 @@ class ByteBPE:
 
     def encode(self, text: str) -> list[int]:
         return [token for chunk in _CHUNKS.finditer(text) for token in self._encode_chunk(chunk[0])]
+
+    def encode_place_input(self, text: str) -> list[int]:
+        """Tokenize rewritten input, keeping every reserved digit symbol atomic."""
+        tokens = []
+        cursor = 0
+        for match in _PLACE_DIGIT.finditer(text):
+            tokens.extend(self.encode(text[cursor:match.start()]))
+            tokens.append(ord(match[0]))
+            cursor = match.end()
+        tokens.extend(self.encode(text[cursor:]))
+        return tokens
 
     def decode(self, tokens: Iterable[int], *, errors: str = "strict") -> str:
         return b"".join(self.pieces[token] for token in tokens).decode("utf-8", errors=errors)

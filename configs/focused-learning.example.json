@@ -2,12 +2,13 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
-    "epochs": 20,
+    "epochs": 6,
+    "batch_size": 4,
     "patience": null,
     "device": "cpu",
     "precision": "float32",
-    "hidden_dim": 64,
-    "layers": 2
+    "hidden_dim": 512,
+    "layers": 4
   },
   "base_training": {
     "data": [
@@ -31,11 +32,15 @@
         "../curriculum_qa/tool_routing_linux_readonly.jsonl",
         "../curriculum_qa/tool_history.jsonl",
         "../curriculum_qa/tool_python.jsonl",
+        "../curriculum_qa/tool_ruby.jsonl",
+        "../curriculum_qa/tool_bash.jsonl",
+        "../curriculum_qa/tool_compilation.jsonl",
         "../curriculum_qa/tool_curl.jsonl",
         "../curriculum_qa/tool_wget.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_1.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_2.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_regex.jsonl",
+        "../curriculum_qa/tools_practice.jsonl",
         "../curriculum/tools"
       ],
       "output": "../checkpoints/focused-tools.pt"
@@ -49,6 +54,7 @@
         "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
         "../curriculum_qa/circle_formulas.jsonl",
         "../curriculum_qa/math_gsm8k.jsonl",
+        "../curriculum_qa/math_practice.jsonl",
         "../curriculum/math"
       ],
       "output": "../checkpoints/focused-math.pt"
@@ -65,6 +71,7 @@
         "../curriculum_qa/logic_ruletaker_depth3.jsonl",
         "../curriculum_qa/logic_folio_1.jsonl",
         "../curriculum_qa/logic_folio_2.jsonl",
+        "../curriculum_qa/logic_practice.jsonl",
         "../curriculum/logic.txt"
       ],
       "output": "../checkpoints/focused-logic.pt"
@@ -78,6 +85,8 @@
         "../curriculum_qa/code_revisions.jsonl",
         "../curriculum_qa/code_translation.jsonl",
         "../curriculum_qa/openmp.jsonl",
+        "../curriculum_qa/coding_practice.jsonl",
+        "../curriculum_qa/coding_python_arithmetic.jsonl",
         "../curriculum/algos"
       ],
       "output": "../checkpoints/focused-coding.pt"
@@ -91,7 +100,10 @@
         "../curriculum_qa/greeting_history.jsonl",
         "../curriculum_qa/greetings.jsonl",
         "../curriculum_qa/history.jsonl",
-        "../curriculum_qa/squad_reading.jsonl"
+        "../curriculum_qa/squad_reading.jsonl",
+        "../curriculum_qa/physics_practice.jsonl",
+        "../curriculum_qa/physics_mechanics.jsonl",
+        "../curriculum_qa/physics_predictions.jsonl"
       ],
       "output": "../checkpoints/focused-physics.pt"
     }

@@ -1,0 +1,50 @@
+{"context":[{"type":"code","text":"int offset_0() { int value = 26; value += 3; return value; }"}],"question":"What value does offset_0 return?","answer":"29"}
+{"context":[{"type":"code","text":"int filter_0() { int value = 19; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_0?","answer":"28"}
+{"context":[{"type":"code","text":"def series_0():\n    result = 0\n    for index in range(3):\n        result += index * 3\n    return result"}],"question":"What number does series_0 return?","answer":"9"}
+{"context":[{"type":"code","text":"def select_0():\n    values = [19, 26, 30, 34, 38]\n    return values[0]"}],"question":"What number does select_0 return?","answer":"19"}
+{"context":[{"type":"code","text":"bool check_amber() { return true; }\nint measure_amber() { return 19; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_amber"}
+{"context":[{"type":"code","text":"int offset_1() { int value = 27; value += 4; return value; }"}],"question":"What value does offset_1 return?","answer":"31"}
+{"context":[{"type":"code","text":"int filter_1() { int value = 20; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_1?","answer":"18"}
+{"context":[{"type":"code","text":"def series_1():\n    result = 0\n    for index in range(4):\n        result += index * 4\n    return result"}],"question":"What number does series_1 return?","answer":"24"}
+{"context":[{"type":"code","text":"def select_1():\n    values = [20, 27, 31, 35, 39]\n    return values[1]"}],"question":"What number does select_1 return?","answer":"27"}
+{"context":[{"type":"code","text":"bool check_violet() { return true; }\nint measure_violet() { return 20; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_violet"}
+{"context":[{"type":"code","text":"int offset_2() { int value = 28; value += 5; return value; }"}],"question":"What value does offset_2 return?","answer":"33"}
+{"context":[{"type":"code","text":"int filter_2() { int value = 21; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_2?","answer":"30"}
+{"context":[{"type":"code","text":"def series_2():\n    result = 0\n    for index in range(5):\n        result += index * 5\n    return result"}],"question":"What number does series_2 return?","answer":"50"}
+{"context":[{"type":"code","text":"def select_2():\n    values = [21, 28, 32, 36, 40]\n    return values[2]"}],"question":"What number does select_2 return?","answer":"32"}
+{"context":[{"type":"code","text":"bool check_silver() { return true; }\nint measure_silver() { return 21; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_silver"}
+{"context":[{"type":"code","text":"int offset_3() { int value = 29; value += 6; return value; }"}],"question":"What value does offset_3 return?","answer":"35"}
+{"context":[{"type":"code","text":"int filter_3() { int value = 22; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_3?","answer":"20"}
+{"context":[{"type":"code","text":"def series_3():\n    result = 0\n    for index in range(6):\n        result += index * 6\n    return result"}],"question":"What number does series_3 return?","answer":"90"}
+{"context":[{"type":"code","text":"def select_3():\n    values = [22, 29, 33, 37, 41]\n    return values[3]"}],"question":"What number does select_3 return?","answer":"37"}
+{"context":[{"type":"code","text":"bool check_green() { return true; }\nint measure_green() { return 22; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_green"}
+{"context":[{"type":"code","text":"int offset_4() { int value = 30; value += 7; return value; }"}],"question":"What value does offset_4 return?","answer":"37"}
+{"context":[{"type":"code","text":"int filter_4() { int value = 23; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_4?","answer":"32"}
+{"context":[{"type":"code","text":"def series_4():\n    result = 0\n    for index in range(7):\n        result += index * 7\n    return result"}],"question":"What number does series_4 return?","answer":"147"}
+{"context":[{"type":"code","text":"def select_4():\n    values = [23, 30, 34, 38, 42]\n    return values[4]"}],"question":"What number does select_4 return?","answer":"42"}
+{"context":[{"type":"code","text":"bool check_blue() { return true; }\nint measure_blue() { return 23; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_blue"}
+{"context":[{"type":"code","text":"int offset_5() { int value = 31; value += 3; return value; }"}],"question":"What value does offset_5 return?","answer":"34"}
+{"context":[{"type":"code","text":"int filter_5() { int value = 24; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_5?","answer":"22"}
+{"context":[{"type":"code","text":"def series_5():\n    result = 0\n    for index in range(8):\n        result += index * 3\n    return result"}],"question":"What number does series_5 return?","answer":"84"}
+{"context":[{"type":"code","text":"def select_5():\n    values = [24, 31, 35, 39, 43]\n    return values[0]"}],"question":"What number does select_5 return?","answer":"24"}
+{"context":[{"type":"code","text":"bool check_red() { return true; }\nint measure_red() { return 24; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_red"}
+{"context":[{"type":"code","text":"int offset_6() { int value = 32; value += 4; return value; }"}],"question":"What value does offset_6 return?","answer":"36"}
+{"context":[{"type":"code","text":"int filter_6() { int value = 25; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_6?","answer":"34"}
+{"context":[{"type":"code","text":"def series_6():\n    result = 0\n    for index in range(9):\n        result += index * 4\n    return result"}],"question":"What number does series_6 return?","answer":"144"}
+{"context":[{"type":"code","text":"def select_6():\n    values = [25, 32, 36, 40, 44]\n    return values[1]"}],"question":"What number does select_6 return?","answer":"32"}
+{"context":[{"type":"code","text":"bool check_white() { return true; }\nint measure_white() { return 25; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_white"}
+{"context":[{"type":"code","text":"int offset_7() { int value = 33; value += 5; return value; }"}],"question":"What value does offset_7 return?","answer":"38"}
+{"context":[{"type":"code","text":"int filter_7() { int value = 26; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_7?","answer":"24"}
+{"context":[{"type":"code","text":"def series_7():\n    result = 0\n    for index in range(10):\n        result += index * 5\n    return result"}],"question":"What number does series_7 return?","answer":"225"}
+{"context":[{"type":"code","text":"def select_7():\n    values = [26, 33, 37, 41, 45]\n    return values[2]"}],"question":"What number does select_7 return?","answer":"37"}
+{"context":[{"type":"code","text":"bool check_gold() { return true; }\nint measure_gold() { return 26; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_gold"}
+{"context":[{"type":"code","text":"int offset_8() { int value = 34; value += 6; return value; }"}],"question":"What value does offset_8 return?","answer":"40"}
+{"context":[{"type":"code","text":"int filter_8() { int value = 27; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_8?","answer":"36"}
+{"context":[{"type":"code","text":"def series_8():\n    result = 0\n    for index in range(11):\n        result += index * 6\n    return result"}],"question":"What number does series_8 return?","answer":"330"}
+{"context":[{"type":"code","text":"def select_8():\n    values = [27, 34, 38, 42, 46]\n    return values[3]"}],"question":"What number does select_8 return?","answer":"42"}
+{"context":[{"type":"code","text":"bool check_orange() { return true; }\nint measure_orange() { return 27; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_orange"}
+{"context":[{"type":"code","text":"int offset_9() { int value = 35; value += 7; return value; }"}],"question":"What value does offset_9 return?","answer":"42"}
+{"context":[{"type":"code","text":"int filter_9() { int value = 28; if (value % 2 == 1) { return value + 9; } return value - 2; }"}],"question":"What value is returned by filter_9?","answer":"26"}
+{"context":[{"type":"code","text":"def series_9():\n    result = 0\n    for index in range(12):\n        result += index * 7\n    return result"}],"question":"What number does series_9 return?","answer":"462"}
+{"context":[{"type":"code","text":"def select_9():\n    values = [28, 35, 39, 43, 47]\n    return values[4]"}],"question":"What number does select_9 return?","answer":"47"}
+{"context":[{"type":"code","text":"bool check_black() { return true; }\nint measure_black() { return 28; }"}],"question":"Which function in the snippet returns an integer? Give its identifier.","answer":"measure_black"}

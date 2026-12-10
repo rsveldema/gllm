@@ -9,9 +9,11 @@ from tempfile import TemporaryDirectory
 
 import torch
 
+from gllm.bpe import PLACE_DIGIT_BASE
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
+    PLACE_TOKEN_PREFIX,
     _balanced_epoch_graphs,
     _completion_training_groups,
     _move_batch,
@@ -47,36 +49,29 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertEqual([[example.question for example in group] for group in groups],
                          [questions[:3], questions[3:]])
 
-    def test_arithmetic_graph_links_digits_without_using_the_answer(self) -> None:
+    def test_arithmetic_prompt_uses_atomic_unicode_place_tokens(self) -> None:
         question = "What is 234 + 56?"
         prompt = _text_answer_graph("<test>", _qa_jsonl_record([], question, ""))
         answered = _text_answer_graph("<test>", _qa_jsonl_record([], question, "290"))
 
-        def links(graph, target):
-            return {
-                (relation, graph.labels[source])
-                for relation, source, destination, _ in graph.edges
-                if destination == target and relation.startswith("arithmetic_")
-            }
+        def place_ids(graph):
+            return [int(label.removeprefix(PLACE_TOKEN_PREFIX)) - PLACE_DIGIT_BASE
+                    for label in graph.labels if label.startswith(PLACE_TOKEN_PREFIX)]
 
-        expected = {
-            ("arithmetic_operation", "arithmetic:add"),
-            ("arithmetic_left", "arithmetic:placed_digit:0:4"),
-            ("arithmetic_right", "arithmetic:placed_digit:0:6"),
-            ("arithmetic_left", "arithmetic:placed_digit:1:3"),
-            ("arithmetic_right", "arithmetic:placed_digit:1:5"),
-            ("arithmetic_left", "arithmetic:placed_digit:2:2"),
-        }
         for graph in (prompt, answered):
             self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
-            self.assertFalse(any(label.startswith("arithmetic:place:") for label in graph.labels))
-            for target in graph.target_nodes:
-                self.assertEqual(links(graph, target), expected)
+            self.assertFalse(any(label.startswith("arithmetic:") for label in graph.labels))
+            self.assertFalse(any(relation.startswith("arithmetic_") for relation, *_ in graph.edges))
+            self.assertEqual(place_ids(graph), [22, 13, 4, 15, 6])
+        self.assertEqual(
+            [answered.labels[i] for i in answered.target_nodes],
+            [f"{ANSWER_TOKEN_PREFIX}{ord(digit)}" for digit in "290"] + [ANSWER_END],
+        )
 
-        multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "What is 12 times 34?", ""))
-        self.assertIn(("arithmetic_operation", "arithmetic:multiply"), links(multiplication, multiplication.target_nodes[0]))
-        ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Show git status.", ""))
-        self.assertFalse(links(ordinary, ordinary.target_nodes[0]))
+        multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "1234567890 times 2", ""))
+        self.assertEqual(place_ids(multiplication), [91, 82, 73, 64, 55, 46, 37, 28, 19, 0, 2])
+        ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Read chapter 42.", ""))
+        self.assertEqual(place_ids(ordinary), [])
 
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [

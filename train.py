@@ -25,7 +25,8 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from gllm import ParseError, RelationalGraphPredictor, Symbol
-from gllm.bpe import ByteBPE
+from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE, PLACE_DIGIT_END, PLACE_DIGIT_PLACES
+from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 
 
@@ -115,11 +116,12 @@ class ParsedGraph:
 
 
 ANSWER_TOKEN_PREFIX = "answer_token:"
+PLACE_TOKEN_PREFIX = "place_token:"
 ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-byte-bpe-v8"
+TRAINING_FORMAT = "jsonl-byte-bpe-v10"
 ARITHMETIC_QUESTION = re.compile(
     r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
     re.IGNORECASE,
@@ -127,6 +129,25 @@ ARITHMETIC_QUESTION = re.compile(
 ContextEntry = dict[str, str]
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
+
+
+def _rewrite_arithmetic_question(question: str) -> str | None:
+    stripped = question.strip()
+    expression = ARITHMETIC_QUESTION.fullmatch(stripped)
+    if expression is None:
+        return None
+    offset = len(question) - len(question.lstrip())
+    for operand in (3, 1):
+        digits = expression[operand]
+        if len(digits) > PLACE_DIGIT_PLACES:
+            continue
+        start, end = expression.span(operand)
+        encoded = "".join(
+            chr(PLACE_DIGIT_BASE + 10 * place + int(digit))
+            for place, digit in zip(range(len(digits) - 1, -1, -1), digits, strict=True)
+        )
+        question = question[:offset + start] + encoded + question[offset + end:]
+    return question
 
 
 def _qa_jsonl_record(context: list[ContextEntry], question: str, answer: str) -> str:
@@ -217,12 +238,19 @@ def _text_answer_graph(
 
         return visit(node)
 
-    def append_text(field: str, text: str, *, language: str | None = None) -> None:
+    def append_text(
+        field: str, text: str, *, language: str | None = None, place_text: str | None = None,
+    ) -> None:
         try:
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
             raise ParseError(f"{field}: {exc}") from exc
-        labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
+        if place_text is None:
+            labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
+        else:
+            for token in tokenizer.encode_place_input(place_text):
+                prefix = PLACE_TOKEN_PREFIX if PLACE_DIGIT_BASE <= token < PLACE_DIGIT_END else ANSWER_TOKEN_PREFIX
+                labels.append(f"{prefix}{token}")
         for tree in trees:
             append_syntax(tree)
 
@@ -241,17 +269,9 @@ def _text_answer_graph(
             append_text(f"context {kind}", entry["text"], language=None if kind == "text" else kind)
     question_start = len(labels)
     labels.append("<QUESTION>")
-    append_text("question", fields["question"])
+    question = fields["question"]
+    append_text("question", question, place_text=_rewrite_arithmetic_question(question))
     question_end = len(labels)
-    arithmetic_inputs: list[tuple[str, int]] = []
-    if expression := ARITHMETIC_QUESTION.fullmatch(fields["question"].strip()):
-        left, operator, right = expression.groups()
-        arithmetic_inputs.append(("arithmetic_operation", len(labels)))
-        labels.append("arithmetic:add" if operator == "+" else "arithmetic:multiply")
-        for relation, operand in (("arithmetic_left", left), ("arithmetic_right", right)):
-            for place, digit in enumerate(reversed(operand)):
-                arithmetic_inputs.append((relation, len(labels)))
-                labels.append(f"arithmetic:placed_digit:{place}:{digit}")
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
@@ -260,7 +280,6 @@ def _text_answer_graph(
     def prediction_slot() -> int:
         target = len(labels)
         targets.append(target)
-        edges.extend((relation, source, target, 1.0) for relation, source in arithmetic_inputs)
         for offset, source_node in enumerate(reversed(visible_tokens[-ANSWER_HISTORY_WIDTH:]), 1):
             edges.append((ANSWER_HISTORY_RELATION, source_node, target, float(offset)))
         return target
@@ -992,14 +1011,11 @@ def main() -> None:
 
     if base_checkpoint is None:
         graph_labels = {label for graph in train_graphs for label in graph.labels}
-        arithmetic_places = {
-            label.split(":")[2]
-            for label in graph_labels if label.startswith("arithmetic:placed_digit:")
-        }
         labels = sorted(
             graph_labels
             | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
-            | {f"arithmetic:placed_digit:{place}:{digit}" for place in arithmetic_places for digit in range(10)}
+            | {f"{PLACE_TOKEN_PREFIX}{token}" for token in range(PLACE_DIGIT_BASE, PLACE_DIGIT_END)}
+            | {f"grammar_relation:{relation}" for relation in TREE_SITTER_RELATION_NAMES}
         )
         label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
         relation_names = {

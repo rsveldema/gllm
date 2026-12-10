@@ -7,11 +7,31 @@ import torch
 
 from cli import NextWordPredictor, main
 from gllm.completion_syntax import syntax_trees
+from gllm.cpp_recovery import recover_cpp_tree
+from gllm.tree_sitter_recovery import recover_source_tree
 from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL, UNKNOWN_LABEL, UNKNOWN_RELATION
 from train import _document_completion_graphs, _qa_jsonl_record, _text_answer_graph
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
+    def test_strict_and_recovery_trees_share_code_relations(self) -> None:
+        cases = (
+            ("python", "def f(x):\n    if x:\n        return g(x + 2)\n", recover_source_tree),
+            ("cpp", "int f(int x) { if (x) { return g(x + 2); } return 0; }",
+             lambda source, **kw: recover_cpp_tree(source, None, **kw)),
+        )
+
+        def relations(tree):
+            return {(edge.name, edge.source_text, edge.target_text)
+                    for node in tree.iter_subtrees() for edge in getattr(node.meta, "relations", ())}
+
+        for language, source, recover in cases:
+            with self.subTest(language=language):
+                (strict,) = syntax_trees(source, language=language)
+                expected = relations(strict)
+                self.assertEqual(relations(recover(source, language=language)), expected)
+                self.assertTrue({"calls", "controls", "operand", "has_body"} <= {name for name, *_ in expected})
+
     def test_interactive_help_lists_commands_without_calling_model(self) -> None:
         with (
             patch("sys.argv", ["cli.py", "checkpoint.pt"]),

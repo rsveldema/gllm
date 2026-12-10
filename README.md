@@ -43,6 +43,9 @@ prose stays as comment text. A block comment or documentation line directly
 above a declaration contributes `documents` and `documented_by` edges.
 Exact identifier mentions in comments contribute `mentions_symbol` and
 `mentioned_in` edges when a declaration can be resolved in the same file.
+Normal Tree-sitter parsing and recovery share named-field relations for C,
+C++, Python, and Rust. They connect visible endpoints for operations such as
+calls, assignments, arithmetic operands, and control flow.
 Resolution uses the nearest scope and skips ambiguous names. The C++ subset
 does not expand macros or compile the source.
 Python `.py` and Rust `.rs` files use the `tree-sitter-python` and
@@ -259,14 +262,13 @@ shows partial products by place value. The arithmetic scoring pairs and their
 reversed forms are excluded from both files.
 The trainer keeps direct and worked requests for the same operand pair in one
 train or validation group, including reordered operands and equivalent operator spellings.
-For simple two-operand addition and multiplication prompts, the training and
-inference graphs connect the operator and operand digits directly to each
-answer prediction, with distinct left- and right-operand edges. Digit nodes encode both the digit and
-its decimal place, so the 2 in 234 is labeled as a hundreds digit. The base
-vocabulary reserves all ten digits at every place it encounters in training.
-These nodes use only the prompt's digits and operator.
-Checkpoints from before these graph
-relations require retraining.
+For recognized two-operand addition and multiplication questions, training and
+inference rewrite each operand of up to ten digits into reserved Unicode input
+tokens. The token for digit `d` at decimal place `p` is `U+E000 + 10*p + d`,
+so 42 becomes U+E00E followed by U+E002. The tokenizer keeps each symbol atomic
+and the graph uses its ordinary question edges. Original text drives syntax
+parsing, and generated answers use the ordinary byte-level vocabulary.
+Checkpoints from before this input representation require retraining.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use
 addition; string assignments use concatenation.
@@ -388,6 +390,8 @@ they measure, and formulas to their operands. It distinguishes exact
 conversions from approximations.
 Supervised questions in `curriculum_qa/physics.jsonl` ask about units and
 formula results, grounded in the physics statements used as context.
+The physics expert also uses `physics_mechanics.jsonl` for formulas and numeric
+applications, and `physics_predictions.jsonl` for five worked predictions in plain English.
 
 ### Logic curriculum
 
@@ -500,13 +504,16 @@ run:
 topic, and merges the resulting task vectors with MergeKit. It never trains topic B on top of topic
 A. The default launcher runs six base epochs on mixed QA, including single-digit addition and
 multi-digit addition and multiplication. This gives the shared vocabulary arithmetic graph labels
-before fine-tuning. The base run is followed by twenty epochs
+before fine-tuning. The base run is followed by forty epochs
 per specialist in the order tool use, math, logic, coding, and physics. The specialists use topic corpora covering
 tool routing, tool history, and completion documents in `curriculum/tools/`; math QA and documents
 (including arithmetic and circle formulas);
 logic QA and documents, coding QA and algorithm source files, and physics QA and documents.
 The physics run also includes conversation, context recall, and reading comprehension, so the five
-specialists cover every JSONL dataset in `curriculum_qa/`. To run it:
+specialists cover every JSONL dataset in `curriculum_qa/`. Each specialist also uses
+its own 50-example `*_practice.jsonl` file. The coding expert also uses
+`coding_python_arithmetic.jsonl` for arithmetic functions that print, log,
+append to a global list, or remove a value from it. To run the workflow:
 
 ```bash
 uv sync

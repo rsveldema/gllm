@@ -12,6 +12,7 @@ from tree_sitter import Language, Node, Parser
 
 from .english_syntax import english_syntax
 from .parser import GrammarParser, ParseError
+from .tree_sitter_relations import annotate_tree_sitter
 
 
 _CODE_LANGUAGES = ("cpp", "c", "python", "rust", "java", "bash")
@@ -157,12 +158,13 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
         if initializer is not None:
             node = initializer
     macro_statement = language == "cpp" and _cpp_macro_statement(node, source)
-    children = [
-        _syntax_node(child, language, source)
-        for child in node.children
+    indexed_children = [
+        (index, _syntax_node(child, language, source))
+        for index, child in enumerate(node.children)
         if not (macro_statement and child.is_missing)
         and not (language == "cpp" and _cpp_attributed_enum_name(child))
     ]
+    children = [child for _, child in indexed_children]
     if not children and node.type != "inline":
         token = Token("SYNTAX_TOKEN", node.text.decode("utf-8"))
         if not node.is_named:
@@ -185,7 +187,9 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
                     # Incomplete snippets still have Markdown structure.
                     pass
     kind = "macro_expansion" if macro_statement else node.type
-    return Tree(f"{language}_{kind}", children)
+    tree = Tree(f"{language}_{kind}", children)
+    annotate_tree_sitter(node, tree, language, indexed_children)
+    return tree
 
 
 @lru_cache(maxsize=2048)

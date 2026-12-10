@@ -1,0 +1,50 @@
+{"context":[{"type":"text","text":"Everyone carrying a amber badge has a pass. Ari is carrying a amber badge."}],"question":"Given the premises, must Ari have a pass?","answer":"Yes."}
+{"context":[{"type":"text","text":"Anyone who sorts the amber samples signs the log. Ari signed the log."}],"question":"Does this prove that Ari sorted the samples?","answer":"No."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the amber box or the spare box. The spare box is not sealed."}],"question":"Is the amber box sealed?","answer":"Yes."}
+{"context":[{"type":"text","text":"Some tiles are amber. No square tiles are rough. Some square tiles are amber."}],"question":"Must any amber tile be rough under these rules?","answer":"No."}
+{"context":[{"type":"text","text":"Dara checked in before Gio. Gio checked in before Ari."}],"question":"Who was first among Ari, Dara, and Gio?","answer":"Dara"}
+{"context":[{"type":"text","text":"Everyone carrying a violet badge has a pass. Belle is not carrying a violet badge."}],"question":"Given the premises, must Belle have a pass?","answer":"No."}
+{"context":[{"type":"text","text":"Anyone who sorts the violet samples signs the log. Belle signed the log. Belle sorted the violet samples."}],"question":"Does this prove that Belle sorted the samples?","answer":"Yes."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the violet box or the spare box. The spare box is sealed."}],"question":"Is the violet box sealed?","answer":"No."}
+{"context":[{"type":"text","text":"Some tiles are violet. All violet tiles are rough."}],"question":"Must any violet tile be rough under these rules?","answer":"Yes."}
+{"context":[{"type":"text","text":"Eli checked in before Hana. Hana checked in before Belle."}],"question":"Who was first among Belle, Eli, and Hana?","answer":"Eli"}
+{"context":[{"type":"text","text":"Everyone carrying a silver badge has a pass. Cleo is carrying a silver badge."}],"question":"Given the premises, must Cleo have a pass?","answer":"Yes."}
+{"context":[{"type":"text","text":"Anyone who sorts the silver samples signs the log. Cleo signed the log."}],"question":"Does this prove that Cleo sorted the samples?","answer":"No."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the silver box or the spare box. The spare box is not sealed."}],"question":"Is the silver box sealed?","answer":"Yes."}
+{"context":[{"type":"text","text":"Some tiles are silver. No square tiles are rough. Some square tiles are silver."}],"question":"Must any silver tile be rough under these rules?","answer":"No."}
+{"context":[{"type":"text","text":"Fern checked in before Ivo. Ivo checked in before Cleo."}],"question":"Who was first among Cleo, Fern, and Ivo?","answer":"Fern"}
+{"context":[{"type":"text","text":"Everyone carrying a green badge has a pass. Dara is not carrying a green badge."}],"question":"Given the premises, must Dara have a pass?","answer":"No."}
+{"context":[{"type":"text","text":"Anyone who sorts the green samples signs the log. Dara signed the log. Dara sorted the green samples."}],"question":"Does this prove that Dara sorted the samples?","answer":"Yes."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the green box or the spare box. The spare box is sealed."}],"question":"Is the green box sealed?","answer":"No."}
+{"context":[{"type":"text","text":"Some tiles are green. All green tiles are rough."}],"question":"Must any green tile be rough under these rules?","answer":"Yes."}
+{"context":[{"type":"text","text":"Gio checked in before Juno. Juno checked in before Dara."}],"question":"Who was first among Dara, Gio, and Juno?","answer":"Gio"}
+{"context":[{"type":"text","text":"Everyone carrying a blue badge has a pass. Eli is carrying a blue badge."}],"question":"Given the premises, must Eli have a pass?","answer":"Yes."}
+{"context":[{"type":"text","text":"Anyone who sorts the blue samples signs the log. Eli signed the log."}],"question":"Does this prove that Eli sorted the samples?","answer":"No."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the blue box or the spare box. The spare box is not sealed."}],"question":"Is the blue box sealed?","answer":"Yes."}
+{"context":[{"type":"text","text":"Some tiles are blue. No square tiles are rough. Some square tiles are blue."}],"question":"Must any blue tile be rough under these rules?","answer":"No."}
+{"context":[{"type":"text","text":"Hana checked in before Ari. Ari checked in before Eli."}],"question":"Who was first among Eli, Hana, and Ari?","answer":"Hana"}
+{"context":[{"type":"text","text":"Everyone carrying a red badge has a pass. Fern is not carrying a red badge."}],"question":"Given the premises, must Fern have a pass?","answer":"No."}
+{"context":[{"type":"text","text":"Anyone who sorts the red samples signs the log. Fern signed the log. Fern sorted the red samples."}],"question":"Does this prove that Fern sorted the samples?","answer":"Yes."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the red box or the spare box. The spare box is sealed."}],"question":"Is the red box sealed?","answer":"No."}
+{"context":[{"type":"text","text":"Some tiles are red. All red tiles are rough."}],"question":"Must any red tile be rough under these rules?","answer":"Yes."}
+{"context":[{"type":"text","text":"Ivo checked in before Belle. Belle checked in before Fern."}],"question":"Who was first among Fern, Ivo, and Belle?","answer":"Ivo"}
+{"context":[{"type":"text","text":"Everyone carrying a white badge has a pass. Gio is carrying a white badge."}],"question":"Given the premises, must Gio have a pass?","answer":"Yes."}
+{"context":[{"type":"text","text":"Anyone who sorts the white samples signs the log. Gio signed the log."}],"question":"Does this prove that Gio sorted the samples?","answer":"No."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the white box or the spare box. The spare box is not sealed."}],"question":"Is the white box sealed?","answer":"Yes."}
+{"context":[{"type":"text","text":"Some tiles are white. No square tiles are rough. Some square tiles are white."}],"question":"Must any white tile be rough under these rules?","answer":"No."}
+{"context":[{"type":"text","text":"Juno checked in before Cleo. Cleo checked in before Gio."}],"question":"Who was first among Gio, Juno, and Cleo?","answer":"Juno"}
+{"context":[{"type":"text","text":"Everyone carrying a gold badge has a pass. Hana is not carrying a gold badge."}],"question":"Given the premises, must Hana have a pass?","answer":"No."}
+{"context":[{"type":"text","text":"Anyone who sorts the gold samples signs the log. Hana signed the log. Hana sorted the gold samples."}],"question":"Does this prove that Hana sorted the samples?","answer":"Yes."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the gold box or the spare box. The spare box is sealed."}],"question":"Is the gold box sealed?","answer":"No."}
+{"context":[{"type":"text","text":"Some tiles are gold. All gold tiles are rough."}],"question":"Must any gold tile be rough under these rules?","answer":"Yes."}
+{"context":[{"type":"text","text":"Ari checked in before Dara. Dara checked in before Hana."}],"question":"Who was first among Hana, Ari, and Dara?","answer":"Ari"}
+{"context":[{"type":"text","text":"Everyone carrying a orange badge has a pass. Ivo is carrying a orange badge."}],"question":"Given the premises, must Ivo have a pass?","answer":"Yes."}
+{"context":[{"type":"text","text":"Anyone who sorts the orange samples signs the log. Ivo signed the log."}],"question":"Does this prove that Ivo sorted the samples?","answer":"No."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the orange box or the spare box. The spare box is not sealed."}],"question":"Is the orange box sealed?","answer":"Yes."}
+{"context":[{"type":"text","text":"Some tiles are orange. No square tiles are rough. Some square tiles are orange."}],"question":"Must any orange tile be rough under these rules?","answer":"No."}
+{"context":[{"type":"text","text":"Belle checked in before Eli. Eli checked in before Ivo."}],"question":"Who was first among Ivo, Belle, and Eli?","answer":"Belle"}
+{"context":[{"type":"text","text":"Everyone carrying a black badge has a pass. Juno is not carrying a black badge."}],"question":"Given the premises, must Juno have a pass?","answer":"No."}
+{"context":[{"type":"text","text":"Anyone who sorts the black samples signs the log. Juno signed the log. Juno sorted the black samples."}],"question":"Does this prove that Juno sorted the samples?","answer":"Yes."}
+{"context":[{"type":"text","text":"Exactly one box is sealed: the black box or the spare box. The spare box is sealed."}],"question":"Is the black box sealed?","answer":"No."}
+{"context":[{"type":"text","text":"Some tiles are black. All black tiles are rough."}],"question":"Must any black tile be rough under these rules?","answer":"Yes."}
+{"context":[{"type":"text","text":"Cleo checked in before Fern. Fern checked in before Juno."}],"question":"Who was first among Juno, Cleo, and Fern?","answer":"Cleo"}

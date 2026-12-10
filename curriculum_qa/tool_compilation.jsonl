@@ -1,0 +1,25 @@
+{"context":[],"question":"Use gcc to build hello.c as an executable named hello, with C17 and common warnings enabled.","answer":"```bash\ngcc -std=c17 -Wall -Wextra hello.c -o hello\n```"}
+{"context":[],"question":"Compile packet_reader.c with cc in C11 mode, include debug symbols, and write an object file called packet_reader.o.","answer":"```bash\ncc -std=c11 -g -c packet_reader.c -o packet_reader.o\n```"}
+{"context":[],"question":"Build report_stats.c with gcc optimization level 2 and name the executable report-tool.","answer":"```bash\ngcc -O2 report_stats.c -o report-tool\n```"}
+{"context":[],"question":"Use cc to compile geometry.c without linking, with strict warnings, into geometry.o.","answer":"```bash\ncc -std=c17 -Wall -Wextra -pedantic -c geometry.c -o geometry.o\n```"}
+{"context":[],"question":"Compile csv_reader.c with gcc using C11, optimization level 1, and output the executable csv-reader.","answer":"```bash\ngcc -std=c11 -O1 csv_reader.c -o csv-reader\n```"}
+{"context":[],"question":"Build word_counter.c with cc and debug information; call the resulting executable word-counter-debug.","answer":"```bash\ncc -g word_counter.c -o word-counter-debug\n```"}
+{"context":[],"question":"Use g++ to build vector_demo.cpp as C++20 with warnings, naming the executable vector-demo.","answer":"```bash\ng++ -std=c++20 -Wall -Wextra vector_demo.cpp -o vector-demo\n```"}
+{"context":[],"question":"Compile memory_pool.cpp with g++ in C++17 mode and optimization level 2, producing pool-checker.","answer":"```bash\ng++ -std=c++17 -O2 memory_pool.cpp -o pool-checker\n```"}
+{"context":[],"question":"Compile parse_tree.cpp as C++20 with g++ and warnings, but create only the object file parse_tree.o.","answer":"```bash\ng++ -std=c++20 -Wall -Wextra -c parse_tree.cpp -o parse_tree.o\n```"}
+{"context":[],"question":"Use g++ to compile curriculum/algos/quick_sort.cpp into an object named quick_sort_impl.o without linking.","answer":"```bash\ng++ -std=c++17 -c curriculum/algos/quick_sort.cpp -o quick_sort_impl.o\n```"}
+{"context":[],"question":"Compile curriculum/algos/merge_sort.cpp with g++, optimization level 2, and save the object as merge_impl.o.","answer":"```bash\ng++ -O2 -c curriculum/algos/merge_sort.cpp -o merge_impl.o\n```"}
+{"context":[],"question":"Build radix_sort.cpp using g++ with C++20 and common warnings, naming the executable radix-demo.","answer":"```bash\ng++ -std=c++20 -Wall -Wextra radix_sort.cpp -o radix-demo\n```"}
+{"context":[],"question":"Build the project's default target with Make from the current directory.","answer":"```bash\nmake\n```"}
+{"context":[],"question":"Ask Make to run the test target.","answer":"```bash\nmake test\n```"}
+{"context":[],"question":"Configure the current source tree with CMake and place generated build files in build/.","answer":"```bash\ncmake -S . -B build\n```"}
+{"context":[],"question":"Build the CMake project that was configured in build/, using four parallel jobs.","answer":"```bash\ncmake --build build --parallel 4\n```"}
+{"context":[],"question":"Configure a separate Release build with CMake in the build-release directory.","answer":"```bash\ncmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release\n```"}
+{"context":[],"question":"Use Bison to generate a parser source and header from arithmetic.y.","answer":"```bash\nbison -d arithmetic.y\n```"}
+{"context":[],"question":"Generate parser source and a header with Bison from sql_grammar.y, naming the outputs sql_parser.c and sql_parser.h.","answer":"```bash\nbison -o sql_parser.c --defines=sql_parser.h sql_grammar.y\n```"}
+{"context":[],"question":"Run Bison on expression_grammar.y, write expression_parser.c, and also produce the parser report.","answer":"```bash\nbison -v -o expression_parser.c expression_grammar.y\n```"}
+{"context":[],"question":"Use Bison to generate calc_parser.c and calc_parser.h from calculator_rules.y.","answer":"```bash\nbison --output=calc_parser.c --defines=calc_parser.h calculator_rules.y\n```"}
+{"context":[],"question":"Run yacc with header generation enabled on boolean_expr.y.","answer":"```bash\nyacc -d boolean_expr.y\n```"}
+{"context":[],"question":"Generate a parser and report from query_language.y using yacc.","answer":"```bash\nyacc -v -d query_language.y\n```"}
+{"context":[],"question":"Use yacc to process json_value.y and set the output file prefix to json_parser.","answer":"```bash\nyacc -b json_parser -d json_value.y\n```"}
+{"context":[],"question":"Generate parser source and header files from calculator.y with yacc.","answer":"```bash\nyacc -d calculator.y\n```"}

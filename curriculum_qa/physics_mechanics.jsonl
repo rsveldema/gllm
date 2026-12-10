@@ -1,0 +1,20 @@
+{"context":[],"question":"At constant velocity V for time T, what is the displacement X?","answer":"X = V * T"}
+{"context":[],"question":"An object begins at position X0 and moves with constant velocity V for time T. What is its position X?","answer":"X = X0 + V * T"}
+{"context":[],"question":"A cart moves west at 7 meters per second for 9 seconds. Taking east as positive, what is its displacement in meters?","answer":"-63"}
+{"context":[],"question":"An object starts from rest and accelerates at a constant rate A for time T. What is its velocity V?","answer":"V = A * T"}
+{"context":[],"question":"An object begins with velocity V0 and accelerates at a constant rate A for time T. What is its final velocity V?","answer":"V = V0 + A * T"}
+{"context":[],"question":"What formula gives displacement X for initial velocity V0 and constant acceleration A over elapsed time T?","answer":"X = V0 * T + A * T * T / 2"}
+{"context":[],"question":"Starting from rest, a scooter accelerates at 4 meters per second squared for 7 seconds. What is its final speed in meters per second?","answer":"28"}
+{"context":[],"question":"A cart initially moving at 17 meters per second slows at 3 meters per second squared for 4 seconds. What is its final speed in meters per second?","answer":"5"}
+{"context":[],"question":"A glider starts at position 6 meters and moves in the positive direction at a constant 3 meters per second for 8 seconds. What is its final position in meters?","answer":"30"}
+{"context":[],"question":"A puck starts from rest and accelerates at 2 meters per second squared for 9 seconds. What is its displacement in meters?","answer":"81"}
+{"context":[],"question":"At constant acceleration A, how are final velocity V, initial velocity V0, and displacement X related without using time?","answer":"V * V = V0 * V0 + 2 * A * X"}
+{"context":[],"question":"A sled moving at 3 meters per second accelerates at 2 meters per second squared over 10 meters. What is its final speed in meters per second?","answer":"7"}
+{"context":[],"question":"What is net force F in terms of mass M and acceleration A?","answer":"F = M * A"}
+{"context":[],"question":"What is momentum P in terms of mass M and velocity V?","answer":"P = M * V"}
+{"context":[],"question":"A 9 kilogram cart moves east at 4 meters per second. Taking east as positive, what is its momentum in kilogram meters per second?","answer":"36"}
+{"context":[],"question":"A constant net force F acts for a time interval T. What impulse J does it deliver?","answer":"J = F * T"}
+{"context":[],"question":"A force of 11 newtons pushes a box 8 meters in the direction of the force. How much work is done in joules?","answer":"88"}
+{"context":[],"question":"What is the kinetic energy K of a mass M moving at speed V?","answer":"K = M * V * V / 2"}
+{"context":[],"question":"What is the change in gravitational potential energy E when mass M rises by height H in a uniform gravitational field of magnitude G?","answer":"E = M * G * H"}
+{"context":[],"question":"A 3 kilogram package is raised by 4 meters where gravitational acceleration is 10 meters per second squared. How much gravitational potential energy does it gain in joules?","answer":"120"}
