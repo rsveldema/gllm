@@ -75,11 +75,6 @@ class GrammarParserTests(unittest.TestCase):
 
     def test_python_and_rust_tree_sitter_grammars_parse_curriculum_sources(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        config = json.loads(
-            (ROOT / "configs" / "train-config.json").read_text(encoding="utf-8")
-        )
-        self.assertIn(".py", config["data_extensions"])
-        self.assertIn(".rs", config["data_extensions"])
 
         for language in ("python", "rust"):
             extension = ".py" if language == "python" else ".rs"

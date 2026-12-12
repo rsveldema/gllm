@@ -3,7 +3,7 @@ from pathlib import Path
 
 from gllm import GrammarParser
 from gllm.qa import ANSWER_CANDIDATE, PHYSICS_SUPPORTED, question_tree
-from train import _completion_training_groups
+from train import _qa_training_groups
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +54,7 @@ class PhysicsQuestionTests(unittest.TestCase):
                 self.assertIn(answer, [str(node) for node in candidates])
 
     def test_default_physics_examples_hold_out_entire_contexts(self) -> None:
-        groups = _completion_training_groups([ROOT / "curriculum_qa" / "physics.jsonl"])
+        groups = _qa_training_groups([ROOT / "curriculum_qa" / "physics.jsonl"])
         self.assertEqual(len(groups), 11)
         self.assertEqual(sum(map(len, groups)), 12)
 

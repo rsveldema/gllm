@@ -13,16 +13,12 @@ if TYPE_CHECKING:
 CHARTS = (
     {"title": "Cross-entropy loss", "series": {"train_loss": "Training", "validation_loss": "Validation"}},
     {"title": "Masked-node perplexity", "series": {"train_perplexity": "Training", "validation_perplexity": "Validation"}},
-    {"title": "Document completion loss", "series": {
-        "train_completion_loss": "Training", "validation_completion_loss": "Validation",
-    }, "allow_empty": True},
     {"title": "QA loss", "series": {
         "train_qa_loss": "Training", "validation_qa_loss": "Validation",
-    }, "allow_empty": True},
-    {"title": "Validation accuracy by workload", "series": {
-        "validation_completion_accuracy": "Document completion",
+    }},
+    {"title": "Validation QA accuracy", "series": {
         "validation_qa_accuracy": "QA",
-    }, "percent": True, "allow_empty": True},
+    }, "percent": True},
     {"title": "Learning rate", "series": {"learning_rate": "Training"}},
 )
 
@@ -74,7 +70,7 @@ def plot_metrics(
     axes = figure.subplots(3, 2, sharex=True)
     colors = {
         "Training": "#116a75", "Validation": "#8542ba",
-        "Document completion": "#116a75", "QA": "#8542ba",
+        "QA": "#8542ba",
     }
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"

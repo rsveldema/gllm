@@ -3,7 +3,6 @@
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",
   "data": [
-    "tests/examples/english_basic.txt",
-    "tests/examples/english_relations.txt"
+    "curriculum_qa/greetings.jsonl"
   ]
 }

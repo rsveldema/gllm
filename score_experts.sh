@@ -4,9 +4,48 @@ set -euo pipefail
 cd "$(dirname "$0")"
 status=0
 
-score_expert() {
-  local expert="$1" checkpoint="checkpoints/focused-$1.pt"
+usage() {
+  printf 'usage: %s [--latest]\n' "$(basename "$0")"
+  printf '\nScore the focused expert checkpoints in checkpoints/.\n'
+  printf '\n  --latest   Score the newest training snapshot (focused-<expert>.pt.resume-<timestamp>.pt)\n'
+  printf '             instead of the best-validation checkpoint (focused-<expert>.pt).\n'
+  printf '  -h, --help Show this message.\n'
+}
+
+latest=0
+while (( $# > 0 )); do
+  case "$1" in
+    --latest) latest=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
   shift
+done
+
+# Resume snapshots carry a fixed-width UTC timestamp, so the last glob match is
+# the newest one, matching the resume selection in train.py.
+latest_snapshot() {
+  local expert="$1"
+  shopt -s nullglob
+  local snapshots=(
+    "checkpoints/focused-$expert.pt.resume-"[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]Z.pt
+  )
+  shopt -u nullglob
+  (( ${#snapshots[@]} > 0 )) || return 1
+  printf '%s\n' "${snapshots[-1]}"
+}
+
+score_expert() {
+  local expert="$1"
+  shift
+  local checkpoint="checkpoints/focused-$expert.pt"
+  if (( latest )); then
+    if ! checkpoint="$(latest_snapshot "$expert")"; then
+      printf 'Missing latest %s checkpoint: checkpoints/focused-%s.pt.resume-<timestamp>.pt\n' "$expert" "$expert" >&2
+      status=1
+      return
+    fi
+  fi
   if [[ ! -f "$checkpoint" ]]; then
     printf 'Missing %s checkpoint: %s\n' "$expert" "$checkpoint" >&2
     status=1

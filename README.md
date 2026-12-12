@@ -113,7 +113,7 @@ Edges are directed from source to destination. Pass them as a mapping from
 integer relation IDs to `torch.long` tensors shaped `[2, num_edges]`. Messages
 flow from each source node to its destination. For a masked-node objective,
 use a designated mask token in `node_ids` and compute cross-entropy only at the
-masked node positions. The completion trainer uses forward-only edges so
+masked node positions. The QA trainer uses forward-only edges so
 answer tokens can inform later predictions.
 
 ## Training
@@ -123,8 +123,8 @@ under `data_extensions` in `configs/train-config.json`. The same config uses
 `output` for the best-model checkpoint and `omitted_log` for the skipped-sample
 log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
 from the repository root.
-Nonempty `.txt` lines and source documents become JSONL completion records in
-memory. The trainer uses `grammars/json.bnf` to parse `.json` documents.
+Training inputs must be `.jsonl` QA records with `context`, `question`, and
+`answer` fields. Plain documents and source files are not training inputs.
 The only training objective is predicting the next token in the
 `answer` field, including the end-of-answer marker. At least two groups
 are needed for the train and validation split.
@@ -158,10 +158,8 @@ Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
 answer-token perplexity, validation accuracy, and the learning rate used for
 that epoch. Perplexity is the exponential of mean answer-token cross-entropy.
-The CSV also records training and validation loss and target counts for
-document completion and QA separately, plus validation accuracy for each.
-Loss is averaged per target token, including repeats from workload balancing.
-A workload with zero targets has empty loss and accuracy fields.
+The CSV also records QA training and validation loss, target counts, and
+validation accuracy. Loss is averaged per answer target token.
 
 The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
 after each validation pass and after a completed batch when the checkpoint
@@ -180,10 +178,8 @@ checkpoints can still be scored, but lack the state required to resume.
 python visualize.py checkpoints/curriculum.metrics.csv
 ```
 
-This opens the Matplotlib report in a desktop window, with separate
-training and validation loss panels for document completion and QA.
-The validation accuracy panel shows a separate answer-token accuracy curve
-for each workload. A workload with no validation targets has a gap.
+This opens the Matplotlib report in a desktop window with QA training and
+validation loss, perplexity, answer-token accuracy, and learning rate.
 If your Python has no
 GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
@@ -227,11 +223,22 @@ Pass a context file and a question. The CLI puts the file contents in the
 JSONL `context` array as a `text`, `code`, or `json` entry, based on the file extension.
 JSON context files use `grammars/json.bnf`.
 The prompt goes in `question`. Each prior question and answer is appended as
-an `exchange` entry. Related examples that share a context stay together in
-the train or validation split.
+an `exchange` entry. A tool request and its result are appended as a
+`tool_call` and a `tool_reply` entry, each holding the text in `text`. Related
+examples that share a context stay together in the train or validation split.
+Context entries use the markers `<CONTEXT_TEXT>`, `<CONTEXT_CODE>`, `<CONTEXT_JSON>`,
+`<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, `<CONTEXT_TOOL_CALL>`, and
+`<CONTEXT_TOOL_REPLY>`.
 
 ```json
 {"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1"}
+```
+
+A tool exchange uses the same array, so the model sees the request it made and
+the reply it received before the answer:
+
+```json
+{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"wc\",\"arguments\":{\"args\":[\"-l\",\"cli.log\"]}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>128 cli.log</stdout><stderr></stderr><code>0</code></reply>"}],"question":"Count the lines in cli.log and tell me the total.","answer":"cli.log has 128 lines."}
 ```
 
 ```bash
@@ -281,7 +288,7 @@ question stay in the same split. The grammar constrains the record format,
 so question text can use arbitrary wording. Answer quality depends on the
 examples and checkpoint.
 
-Score a checkpoint on arithmetic and read-only tool calling with:
+Score a checkpoint on arithmetic and tool calling with:
 
 ```bash
 ./score.sh checkpoints/focused_merged.pt --count 5
@@ -291,8 +298,10 @@ By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
 first ten questions in `tests/score_questions.jsonl`. Use `--checkpoint`,
 `--count`, or `--questions` to change those defaults. Each question becomes
 one JUnit testcase. Wrong answers and CLI errors fail the test and make the
-suite exit nonzero. The report also includes ten separately named tool-calling
-cases that check the exact tool and arguments and require successful execution.
+suite exit nonzero. The report also includes twenty-four separately named
+tool-calling cases that check the exact tool name and arguments the model
+requested. They never execute the requested program, so destructive and
+external commands are scored the same way as the file tools.
 `--count` limits arithmetic questions only.
 The report goes to `checkpoints/score.junit.xml` by
 default. Pass `--junitxml=PATH` to choose another location.
@@ -301,11 +310,23 @@ case IDs, model input records and answer-prefix token IDs, each predicted
 token, raw completions, and CLI or tool results. The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
 
-Run `./score_experts.sh` to score the focused checkpoints per topic. Math and
-tool use each have ten cases. Logic, coding, and physics each have five exact-answer
+Run `./score_experts.sh` to score the focused checkpoints per topic. Math has
+ten cases and tool use has twenty-five. Logic, coding, and physics each have five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing.
+
+The tool suite labels exact corpus examples as `reproduction` and held-out
+questions as `novel`. At scoring time it verifies that reproduction cases match
+`tool_routing_generalization.jsonl` exactly and that novel questions do not
+occur in any curriculum JSONL file.
+
+By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
+trainer only overwrites when validation loss improves, so it holds the
+best-validation epoch. Pass `--latest` to score the newest training snapshot
+instead (`checkpoints/focused-<expert>.pt.resume-<timestamp>.pt`, the same file
+`train.py --resume` loads), which reports the final epoch even when validation
+loss later degraded.
 
 The records in `curriculum_qa/squad_reading.jsonl` come from the training split
 of [SQuAD v1.1](https://huggingface.co/datasets/rajpurkar/squad) by Pranav
@@ -349,45 +370,28 @@ source Wikipedia passages and original question IDs are listed below.
 - [Nanjing](https://en.wikipedia.org/wiki/Nanjing) · `56e791fe37bdd419002c4167`, `56e791fe37bdd419002c4169`
 - [Daylight saving time](https://en.wikipedia.org/wiki/Daylight_saving_time) · `56e793ad00c9c71400d772f7`, `56e793ad00c9c71400d772fa`
 
-Short code completion samples use the same schema. Save them in
-`code_completion.jsonl`, with the full source snippet in `"answer"`.
+Code-answer samples use the same QA schema. Save them in
+`code_answers.jsonl`, with an explicit request in `"question"` and the full source snippet in `"answer"`.
 Escape line breaks as `\n` in the file. The training encoder preserves code
-punctuation, indentation, and line breaks. See `curriculum_qa/code_completion.jsonl`.
+punctuation, indentation, and line breaks. See `curriculum_qa/code_answers.jsonl`.
 Questions can include Markdown. A fenced block tagged `cpp`, `c++`, or
 `cxx` contributes C++ syntax, `python` or `py` contributes Python syntax, and
 `rust` or `rs` contributes Rust syntax. The surrounding prose contributes
 English grammar features.
 See `curriculum_qa/code_translation.jsonl`.
 
-All training inputs are JSONL records. The trainer converts plain corpus text
-and source files into JSONL records in memory, putting their content in
-`"answer"`. Long documents are split into 128-token windows that stay in the
-same train or validation split. Retrain before using the CLI with this format.
-Use `cli.py CHECKPOINT --complete-code PREFIX` to complete code.
-Enter `/help` or `/?` to list the interactive commands.
-In an interactive session without a context file, enter `/complete PREFIX`
-for text continuation. Ordinary input, including greetings and requests
-without a question mark, goes to the model as a question.
-
-The addition and multiplication examples in `curriculum/math/commutativity.txt`
-use the logic grammar to link swapped operands.
-
-The math completion corpus includes 100 short worked stories in
-`curriculum/math/gsm8k/` from the [GSM8K main training split on Hugging Face](https://huggingface.co/datasets/openai/gsm8k/blob/740312add88f781978c0658806c59bc2815b9866/main/train-00000-of-00001.parquet).
-Filenames record the zero-based source row. The Markdown preserves the worked solutions
-with calculator annotations removed. The directory includes the upstream MIT license.
+All training inputs are JSONL QA records. Retrain before using the CLI with
+this format. Enter `/help` or `/?` to list the interactive commands. Ordinary
+input, including greetings and requests without a question mark, goes to the
+model as a question.
 
 The focused math run also uses `curriculum_qa/math_gsm8k.jsonl`, with 100 distinct
 short problems from the same training split and numeric final-answer targets.
 The selection covers fractions and percentages, money, time and rates, measurement,
-and counting. It excludes the rows used for the completion stories.
+and counting.
 
 ### Physics curriculum
 
-`curriculum/physics.txt` covers mass, weight, velocity, acceleration, and
-unit conversions. The grammar links amounts to units, units to the quantities
-they measure, and formulas to their operands. It distinguishes exact
-conversions from approximations.
 Supervised questions in `curriculum_qa/physics.jsonl` ask about units and
 formula results, grounded in the physics statements used as context.
 The physics expert also uses `physics_mechanics.jsonl` for formulas and numeric
@@ -395,14 +399,7 @@ applications, and `physics_predictions.jsonl` for five worked predictions in pla
 
 ### Logic curriculum
 
-`curriculum/logic.txt` trains on transitive classifications and universal rules. A universal
-rule can apply to a particular member or carry through a chain of categories.
-Universal predicate examples include `for-all P: f(P)` and categories with
-several shared traits, such as rectangles with four sides and four right angles.
-Existential examples include `exists N: is_prime(N)` and “Some rectangles
-have four equal sides.”
-Category and group examples cover inclusion, overlap, disjointness,
-membership, and properties that hold for all or some group members.
+Logic training uses the supervised records in `curriculum_qa/logic*.jsonl`.
 The focused logic run also uses `logic_conditionals.jsonl`, `logic_quantifiers.jsonl`, and
 `logic_constraints.jsonl` for implication, quantified inference, and reasoning about constraints.
 The three `logic_ruletaker_depth*.jsonl` files add 100 distinct theories from the
@@ -433,7 +430,19 @@ the model about your own premises.
 
 The model can emit a tool call such as
 `<tool>{"name":"git","arguments":{"args":["status"]}}</tool>`.
-The CLI validates the generated call, runs the tool, and prints its result.
+The CLI validates the generated call, runs the tool when it is allowed, and
+feeds the result back as a reply envelope:
+
+```text
+<reply><stdout>On branch main</stdout><stderr></stderr><code>0</code></reply>
+```
+
+`<stdout>` and `<stderr>` may be empty and `<code>` holds the exit status, which
+may be negative. The CLI appends the request and the reply to the record
+`context` as `tool_call` and `tool_reply` entries and generates a second answer,
+so the model reports the result or decides the next step. It repeats this at
+most three times. A request the CLI must not run is printed back unchanged
+instead of being executed.
 
 ```bash
 uv run --no-sync python cli.py checkpoints/curriculum.pt \
@@ -446,17 +455,60 @@ optional `path`; `find` takes a filename glob in `name` and an optional `path`.
 `cat` takes a file `path` and returns bounded UTF-8 text.
 `awk` takes a file `path` and a one-based `field` number and prints that
 whitespace-delimited field from each line.
-With `--allow-edits`, a model-generated `sed` call takes a workspace file
-`path`, an `old` string, and a `new` string. It replaces all literal matches
-in the UTF-8 file. For example, ask “replace foo with bar in foo.txt.”
+A `sed` call takes a workspace file `path`, an `old` string, and a `new`
+string. It replaces all literal matches in the UTF-8 file. For example, ask
+“replace foo with bar in foo.txt.”
 Both search tools skip `.git`, `.venv`, `__pycache__`, `.pytest_cache`, and
 `checkpoints`, and return at most 100 results. `grep` reports when it skips
 non-UTF-8 files.
 
-The Git tool accepts read-only `status`, `diff`, `log`, `show`, `branch`, and
-`ls-files` commands, with a restricted set of options. The
+The Git tool runs the requested `git` subcommand in the workspace with paging
+disabled. Every executed workspace tool returns the program's standard output,
+standard error, and exit status as a reply envelope; a nonzero status is
+reported to the model rather than raised as an error. The
 `curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
 patterns as masked tool-call answers.
+
+### Which tools the CLI runs
+
+Any program name is a valid request. The CLI runs it with the argument vector
+the model gave, in the workspace directory, with a 30-second timeout. Only
+commands listed in `whitelist.json` in the project directory run without asking:
+
+```json
+[
+  "cat",
+  "git",
+  "grep"
+]
+```
+
+Every other request prompts first:
+
+```text
+Model requests: zip -r backup.zip reports
+Allow this command? [y/N]
+```
+
+An allowed command is added to `whitelist.json`, so later sessions run it
+without asking. Delete entries from that file to revoke the approvals. A refused
+command is added to `denylist.json` as the argument vector that was refused, and
+denied commands are never run or asked about again:
+
+```json
+[
+  ["git", "restore"],
+  ["rm", "-rf"]
+]
+```
+
+The denylist is matched against the start of the requested argument vector and
+checked before the whitelist, so `git restore src/app.py` is blocked even when
+`git` is whitelisted while `git status` still runs. `git restore` and `rm -rf`
+are denied in every session; delete entries from `denylist.json` to reconsider
+the ones the CLI recorded. Any request in a session without a terminal is denied
+and printed back unchanged. Pass `--no-execute` to disable execution entirely;
+the scorer always uses it so scoring compares requests without running them.
 
 The general and tool-routing training profiles also include
 `curriculum_qa/tool_routing_nl2bash.jsonl`, adapted from the
@@ -467,8 +519,7 @@ placeholder refs with concrete examples, and converts supported read-only Git
 commands into the CLI's JSON tool-call format.
 
 The focused tool-use corpus also adapts the same pinned training split into 100 QA records
-in `curriculum_qa/tool_hf_nl2bash_*.jsonl` and 50 completion documents in
-`curriculum/tools/huggingface/`. The examples rewrite the requests for this workspace and
+in `curriculum_qa/tool_hf_nl2bash_*.jsonl`. The examples rewrite the requests for this workspace and
 use structured calls for read-only file and Git operations. Some search templates are adapted
 to multiple workspace queries.
 The focused tool-use corpus also includes 50 regex searches in
@@ -479,6 +530,37 @@ Both profiles also include `curriculum_qa/tool_routing_linux_readonly.jsonl`.
 Its 1,000 examples were generated using existing repository paths and cover
 bounded file reads, whitespace field extraction, regex searches, and filename
 glob searches through the CLI's read-only workspace tools.
+
+The focused tool-use topic also trains on 112 command examples in
+`curriculum_qa/tool_unix_text.jsonl`, `tool_unix_compare.jsonl`,
+`tool_unix_archive.jsonl`, `tool_unix_files.jsonl`, `tool_unix_shell.jsonl`,
+and `tool_unix_system.jsonl`, plus four `clang-format` examples appended to
+`curriculum_qa/tool_compilation.jsonl`. Each command gets four argument
+variants for `echo`, `printf`, `strings`, `locate`, `uniq`, `tee`, `cmp`,
+`diff`, `zip`, `unzip`, `zcat`, `cp`, `mv`, `chown`, `chgrp`, `shopt`, `type`,
+`trap`, `ulimit`, `cd`, `time`, `sleep`, `usleep`, `xargs`, `yq`, `whoami`,
+`which`, and `busctl`. Like every other tool corpus, each answer is a tool
+request with the program name and its argument vector, for example
+`<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>`.
+`tool_routing_generalization.jsonl` adds 38 paraphrased routing examples for
+the command shapes used by expert scoring. It varies paths, operands, field
+numbers, patterns, and prose so those shapes are reinforced without copying
+the held-out scoring questions.
+The same argv form replaced the fenced `bash` snippets in
+`curriculum_qa/tool_bash.jsonl`, `tool_curl.jsonl`, `tool_wget.jsonl`, and
+`tool_compilation.jsonl`. Shell syntax that has no single command, such as a
+pipeline or a loop, uses `bash` with `["-c", "..."]`. The CLI runs any of these
+requests once the user has approved the command. Scoring passes `--no-execute`,
+so it compares the request without running anything.
+
+The focused tool-use topic also trains the reply leg of the exchange in
+`curriculum_qa/tool_reply_basics.jsonl`, `tool_reply_text.jsonl`,
+`tool_reply_shell.jsonl`, `tool_reply_system.jsonl`, `tool_reply_compare.jsonl`,
+`tool_reply_archive.jsonl`, `tool_reply_build.jsonl`,
+`tool_reply_network.jsonl`, and `tool_reply_workspace.jsonl`, 189 records in
+total. Each record puts a `tool_call` entry and the matching `tool_reply` entry
+in `context` and asks for the answer after the reply, including empty output,
+stderr-only failures, and nonzero exit statuses.
 
 To train a checkpoint focused on tool routing and try it with the CLI, run:
 
@@ -505,10 +587,8 @@ topic, and merges the resulting task vectors with MergeKit. It never trains topi
 A. The default launcher runs six base epochs on mixed QA, including single-digit addition and
 multi-digit addition and multiplication. This gives the shared vocabulary arithmetic graph labels
 before fine-tuning. The base run is followed by forty epochs
-per specialist in the order tool use, math, logic, coding, and physics. The specialists use topic corpora covering
-tool routing, tool history, and completion documents in `curriculum/tools/`; math QA and documents
-(including arithmetic and circle formulas);
-logic QA and documents, coding QA and algorithm source files, and physics QA and documents.
+per specialist in the order tool use, math, logic, coding, and physics. Every
+specialist trains solely on topic-specific JSONL QA records.
 The physics run also includes conversation, context recall, and reading comprehension, so the five
 specialists cover every JSONL dataset in `curriculum_qa/`. Each specialist also uses
 its own 50-example `*_practice.jsonl` file. The coding expert also uses
@@ -528,12 +608,27 @@ manifest are relative to the manifest. Generated, fully resolved training config
 `<merged output directory>/.focused-configs/` for reproducibility. To repeat only the merge after
 changing its method or parameters, use `--skip-training`.
 
+To retrain one expert without touching the others, pass `--expert`:
+
+```bash
+./train_MoE.sh --expert math
+./train_MoE.sh configs/focused-learning.example.json --expert tools
+```
+
+The name may be the manifest topic name or the checkpoint name, so `math`,
+`focused-math.pt`, and `focused-math` all select the math expert; `tools` works
+even though that topic is named "tool use". The run reuses the existing base
+checkpoint instead of retraining it, trains only that topic, and skips the merge,
+leaving `checkpoints/focused-<expert>.pt` for `./score_experts.sh`. It fails if
+the base checkpoint is missing; run the full workflow first. `--expert` cannot be
+combined with `--skip-training`.
+
 The merged `.pt` is a normal GLLM inference checkpoint. It records the MergeKit method, base,
 inputs, and parameters under its `merge` metadata key. MergeKit combines model weights only; the
 merged checkpoint is not a resumable optimizer snapshot.
 
-The trainer uses each nonblank `.txt` line as its own sample and validates
-each Markdown or source file before splitting it into completion windows.
+The trainer validates each JSONL record before splitting grouped questions
+between training and validation.
 Set `batch_size` in the training config or pass `--batch-size` to `train.py`
 to control how many graphs share an optimizer step. Each epoch reports
 training graphs per second before validation.
@@ -541,18 +636,7 @@ Training runs for the configured number of epochs by default and saves the
 best validation checkpoint. Set `"patience": null` in the training config to
 disable early stopping, or set it to a positive integer to stop after that
 many validation checks without sufficient improvement.
-It splits document-completion and JSONL question-answer groups separately,
-then balances both workloads during training and validation so a large source
-corpus does not drown out conversational answers and tool routing.
-The `excluded_dirs` list controls which corpus directories are skipped.
-The `cpp_excerpt_dirs` list enables C++ syntax recovery for incomplete source
-files such as the Effective C++ excerpts. Recovered trees retain explicit error
-and missing nodes.
-The `c_excerpt_files` list enables Tree-sitter recovery for selected C
-documents such as the liburing amalgamation, which contains conditional C++
-and macros that require preprocessing. Other C documents use strict parsing.
-The `cpp_bnf_dirs` list validates complete C++ documents with
-`grammars/cpp_subset.bnf`. Partial training windows use Tree-sitter.
+Related QA variants remain in one split to prevent train/validation leakage.
 The `omitted_log` records skipped input files. Set `device` in the config
 to `auto`, `cpu`, or `cuda`.
 Set `"precision": "float16"` in `configs/train-config.json` or in a JSON

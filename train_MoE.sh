@@ -2,6 +2,25 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")" && pwd)"
+
+usage() {
+  printf 'usage: %s [manifest] [focused_learning.py options]\n' "$(basename "$0")"
+  printf '\nFine-tune each expert from one base checkpoint, then merge them.\n'
+  printf '\n  --expert NAME   Train only this expert and skip the merge. NAME is the manifest\n'
+  printf '                    topic name or its checkpoint name, so "math" and\n'
+  printf '                    "focused-math.pt" both select the math expert. The existing\n'
+  printf '                    base checkpoint is reused, never retrained.\n'
+  printf '  --skip-training  Merge the existing expert checkpoints without training.\n'
+  printf '  -h, --help       Show this message.\n'
+  printf '\nThe manifest defaults to configs/focused-learning.example.json.\n'
+}
+
+for argument in "$@"; do
+  case "$argument" in
+    -h|--help) usage; exit 0 ;;
+  esac
+done
+
 if [[ $# -eq 0 ]]; then
   set -- "$project_dir/configs/focused-learning.example.json"
 fi

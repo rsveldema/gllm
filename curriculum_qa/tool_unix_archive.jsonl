@@ -1,0 +1,12 @@
+{"context":[],"question":"Create a zip archive named backup.zip containing the reports directory and everything under it.","answer":"<tool>{\"name\":\"zip\",\"arguments\":{\"args\":[\"-r\",\"backup.zip\",\"reports\"]}}</tool>"}
+{"context":[],"question":"Add the file notes.txt to the existing archive backup.zip.","answer":"<tool>{\"name\":\"zip\",\"arguments\":{\"args\":[\"backup.zip\",\"notes.txt\"]}}</tool>"}
+{"context":[],"question":"Zip the logs directory with the strongest deflate compression.","answer":"<tool>{\"name\":\"zip\",\"arguments\":{\"args\":[\"-r\",\"-9\",\"logs.zip\",\"logs\"]}}</tool>"}
+{"context":[],"question":"Create archive.zip from src but leave out every .pyc file and do not list the added files.","answer":"<tool>{\"name\":\"zip\",\"arguments\":{\"args\":[\"-r\",\"-q\",\"archive.zip\",\"src\",\"-x\",\"*.pyc\"]}}</tool>"}
+{"context":[],"question":"List the contents of release.zip without extracting anything.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"-l\",\"release.zip\"]}}</tool>"}
+{"context":[],"question":"Extract release.zip into the directory out.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"release.zip\",\"-d\",\"out\"]}}</tool>"}
+{"context":[],"question":"Extract release.zip, overwriting existing files without asking.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"-o\",\"release.zip\"]}}</tool>"}
+{"context":[],"question":"Extract only docs/README.md from release.zip.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"release.zip\",\"docs/README.md\"]}}</tool>"}
+{"context":[],"question":"Print the contents of app.log.gz to the terminal without making an uncompressed copy.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"app.log.gz\"]}}</tool>"}
+{"context":[],"question":"Print the contents of a gzip file whose name does not end in .gz.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"-f\",\"backup.1\"]}}</tool>"}
+{"context":[],"question":"List the stored name, size, and ratio of the entries in app.log.gz.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"-l\",\"app.log.gz\"]}}</tool>"}
+{"context":[],"question":"Check whether app.log.gz is a valid gzip file without printing its contents.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"-t\",\"app.log.gz\"]}}</tool>"}

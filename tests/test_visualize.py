@@ -19,13 +19,10 @@ class VisualizeTests(unittest.TestCase):
             "elapsed_seconds",
             "train_loss",
             "validation_loss",
-            "train_completion_loss",
-            "validation_completion_loss",
             "train_qa_loss",
             "validation_qa_loss",
             "train_perplexity",
             "validation_perplexity",
-            "validation_completion_accuracy",
             "validation_qa_accuracy",
             "learning_rate",
         )
@@ -73,13 +70,10 @@ class VisualizeTests(unittest.TestCase):
                     "elapsed_seconds": 1,
                     "train_loss": 2,
                     "validation_loss": 3,
-                    "train_completion_loss": 2.5,
-                    "validation_completion_loss": 3.5,
                     "train_qa_loss": 1.5,
                     "validation_qa_loss": 2.5,
                     "train_perplexity": 4,
                     "validation_perplexity": 5,
-                    "validation_completion_accuracy": 0.5,
                     "validation_qa_accuracy": 0.25,
                     "learning_rate": 0.1,
                 })
@@ -88,12 +82,11 @@ class VisualizeTests(unittest.TestCase):
                     "elapsed_seconds": 2,
                     "train_loss": 1,
                     "validation_loss": 2,
-                    "train_completion_loss": 1.5,
-                    "validation_completion_loss": 2.5,
                     "train_qa_loss": 0.5,
+                    "validation_qa_loss": 1.5,
                     "train_perplexity": 3,
                     "validation_perplexity": 4,
-                    "validation_completion_accuracy": 0.75,
+                    "validation_qa_accuracy": 0.5,
                     "learning_rate": 0.05,
                 })
 
@@ -112,10 +105,10 @@ class VisualizeTests(unittest.TestCase):
 
             self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 1])
             self.assertEqual(list(figure.axes[0].lines[0].get_xdata()), [1, 2])
-            self.assertEqual(list(figure.axes[2].lines[0].get_ydata()), [2.5, 1.5])
-            self.assertEqual(list(figure.axes[3].lines[1].get_ydata()), [2.5, None])
-            self.assertEqual(list(figure.axes[4].lines[0].get_ydata()), [0.5, 0.75])
-            self.assertEqual(list(figure.axes[4].lines[1].get_ydata()), [0.25, None])
+            self.assertEqual(list(figure.axes[2].lines[0].get_ydata()), [1.5, 0.5])
+            self.assertEqual(list(figure.axes[2].lines[1].get_ydata()), [2.5, 1.5])
+            self.assertEqual(list(figure.axes[3].lines[0].get_ydata()), [0.25, 0.5])
+            self.assertEqual(list(figure.axes[4].lines[0].get_ydata()), [0.1, 0.05])
 
 
 if __name__ == "__main__":

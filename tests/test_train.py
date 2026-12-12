@@ -14,8 +14,7 @@ from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
     PLACE_TOKEN_PREFIX,
-    _balanced_epoch_graphs,
-    _completion_training_groups,
+    _qa_training_groups,
     _move_batch,
     _qa_example_groups,
     _tensorize_graphs,
@@ -98,23 +97,12 @@ class TrainingScriptTests(unittest.TestCase):
                 predictions(graphs), torch.cat([predictions([graph]) for graph in graphs]),
             )
 
-    def test_epoch_balances_document_and_qa_graphs(self) -> None:
-        import random
-
-        epoch = _balanced_epoch_graphs(
-            ["document-1", "document-2", "document-3"], ["qa"], random.Random(7),
-        )
-
-        self.assertEqual(len(epoch), 6)
-        self.assertEqual(sum(item.startswith("document") for item in epoch), 3)
-        self.assertEqual(epoch.count("qa"), 3)
-
-    def test_all_datasets_use_one_answer_completion_objective(self) -> None:
+    def test_all_datasets_use_one_qa_answer_objective(self) -> None:
         paths = sorted((ROOT / "curriculum_qa").glob("*.jsonl"))
         for path in paths:
             with self.subTest(path=path.name):
                 records = [json.loads(line) for line in path.read_text().splitlines()]
-                groups = _completion_training_groups([path])
+                groups = _qa_training_groups([path])
                 self.assertTrue(groups)
                 self.assertTrue(all(set(record) == {"context", "question", "answer"} for record in records))
                 for graph in (graph for group in groups for graph in group):
@@ -128,12 +116,12 @@ class TrainingScriptTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             checkpoint = Path(directory) / "model.pt"
             omitted_log = Path(directory) / "omitted.log"
-            extra_example = Path(directory) / "extra.txt"
-            extra_example.write_text("the child reads a book.", encoding="utf-8")
             qa_examples = Path(directory) / "qa.jsonl"
             qa_examples.write_text(
                 '{"context":[],"question":"What is 2 + 3?","answer":"5"}\n'
-                '{"context":[],"question":"What is 3 + 3?","answer":"6"}\n',
+                '{"context":[],"question":"What is 3 + 3?","answer":"6"}\n'
+                '{"context":[],"question":"What is 4 + 3?","answer":"7"}\n'
+                '{"context":[],"question":"What is 5 + 3?","answer":"8"}\n',
                 encoding="utf-8",
             )
             config = Path(directory) / "train.json"
@@ -145,12 +133,7 @@ class TrainingScriptTests(unittest.TestCase):
                 "omitted_log": str(omitted_log),
                 "hidden_dim": 16,
                 "layers": 2,
-                "data": [
-                    "tests/examples/english_basic.txt",
-                    "tests/examples/english_relations.txt",
-                    str(extra_example),
-                    str(qa_examples),
-                ],
+                "data": [str(qa_examples)],
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
             command = [
@@ -174,7 +157,7 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertTrue(checkpoint.is_file())
             self.assertTrue(diagnostics.is_file())
             payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-            self.assertTrue(payload["bpe_merges"])
+            self.assertIsInstance(payload["bpe_merges"], list)
             self.assertTrue(all(f"{ANSWER_TOKEN_PREFIX}{byte}" in payload["vocabulary"] for byte in range(256)))
             inference = subprocess.run(
                 [sys.executable, str(ROOT / "cli.py"), str(checkpoint),
@@ -192,13 +175,8 @@ class TrainingScriptTests(unittest.TestCase):
                 [epoch] = csv.DictReader(stream)
             self.assertEqual(epoch["epoch"], "1")
             for split in ("train", "validation"):
-                counts = [int(epoch[f"{split}_{name}_targets"]) for name in ("completion", "qa")]
-                losses = [float(epoch[f"{split}_{name}_loss"]) for name in ("completion", "qa")]
-                self.assertTrue(all(count > 0 for count in counts))
-                self.assertAlmostEqual(
-                    float(epoch[f"{split}_loss"]),
-                    sum(count * loss for count, loss in zip(counts, losses, strict=True)) / sum(counts),
-                )
+                self.assertGreater(int(epoch[f"{split}_qa_targets"]), 0)
+                self.assertEqual(float(epoch[f"{split}_loss"]), float(epoch[f"{split}_qa_loss"]))
             self.assertAlmostEqual(
                 float(epoch["train_perplexity"]), math.exp(float(epoch["train_loss"])),
             )
@@ -216,23 +194,22 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
             self.assertEqual(report["latest_validation"]["epoch"], 1)
-            for name in ("completion", "qa"):
-                workload = report["latest_validation"]["by_workload"][name]
-                self.assertEqual(workload["targets"], int(epoch[f"validation_{name}_targets"]))
-                self.assertEqual(workload["accuracy"], float(epoch[f"validation_{name}_accuracy"]))
+            workload = report["latest_validation"]["by_workload"]["qa"]
+            self.assertEqual(workload["targets"], int(epoch["validation_qa_targets"]))
+            self.assertEqual(workload["accuracy"], float(epoch["validation_qa_accuracy"]))
             self.assertEqual(
                 set(report["latest_validation"]["by_target_vocabulary"]), {"in_vocabulary"},
             )
             self.assertIn("best checkpoint", completed.stdout)
             self.assertIn(
-                "Loaded 3 document completion groups and 2 QA completion groups",
+                "Loaded 4 QA groups",
                 completed.stderr,
             )
             self.assertEqual(omitted_log.read_text(encoding="utf-8"), "")
             checked = subprocess.run(
                 [*command, "--check-data"], cwd=ROOT, check=True, capture_output=True, text=True,
             )
-            self.assertEqual(checked.stdout.strip(), "5")
+            self.assertEqual(checked.stdout.strip(), "4")
 
             config.write_text(json.dumps({**settings, "patience": 1}), encoding="utf-8")
             plateau_run = subprocess.run(
@@ -249,14 +226,16 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertEqual(losses, sorted(losses, reverse=True))
             self.assertTrue(all(rule["count"] > 0 for rule in rules))
 
-            extra_example.write_text("@@@ %%%", encoding="utf-8")
+            qa_examples.write_text(
+                qa_examples.read_text(encoding="utf-8")
+                + '{"context":[],"question":"Broken?","answer":"@@@ %%%"}\n',
+                encoding="utf-8",
+            )
             rejected = subprocess.run(
                 [*command, "--check-data"], cwd=ROOT, capture_output=True, text=True,
             )
-            self.assertEqual(rejected.returncode, 0, rejected.stderr)
-            self.assertIn(f"{extra_example}:1: answer: no prose grammar matched", rejected.stderr)
-            self.assertIn(f"{extra_example}:1: answer: no prose grammar matched",
-                          omitted_log.read_text(encoding="utf-8"))
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn(f"{qa_examples}:5: answer: no prose grammar matched", rejected.stderr)
 
 
 if __name__ == "__main__":

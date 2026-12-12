@@ -1,16 +1,20 @@
 import io
+import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 import torch
 
+import cli
 from cli import NextWordPredictor, main
 from gllm.completion_syntax import syntax_trees
 from gllm.cpp_recovery import recover_cpp_tree
+from gllm.tool_call import ToolReply
 from gllm.tree_sitter_recovery import recover_source_tree
 from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL, UNKNOWN_LABEL, UNKNOWN_RELATION
-from train import _document_completion_graphs, _qa_jsonl_record, _text_answer_graph
+from train import _qa_jsonl_record, _text_answer_graph
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
@@ -41,34 +45,217 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         ):
             main()
 
-        for command in ("/help, /?", "/complete PREFIX", "/quit"):
+        for command in ("/help, /?", "/quit"):
             self.assertEqual(stdout.getvalue().count(command), 2)
         predictor_class.return_value.answer.assert_not_called()
-        predictor_class.return_value.generate.assert_not_called()
 
     def test_interactive_git_status_uses_workspace_tool(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
-        with (
-            patch("sys.argv", ["cli.py", "checkpoint.pt"]),
-            patch("builtins.input", side_effect=["git status", "/quit"]),
-            patch("sys.stdout", new_callable=io.StringIO) as stdout,
-            patch("cli.NextWordPredictor", return_value=predictor),
-            patch("cli.run_workspace_tool", return_value="working tree clean") as run,
-            patch.object(predictor, "_generate_completion", return_value=(
-                'I can check. <tool>{"name":"git","arguments":{"args":["status"]}}</tool>'
-            )) as complete,
-        ):
-            main()
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            whitelist.write_text('["git"]\n', encoding="utf-8")
+            with (
+                patch("sys.argv", ["cli.py", "checkpoint.pt"]),
+                patch("builtins.input", side_effect=["git status", "/quit"]),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("cli.TOOL_WHITELIST_PATH", whitelist),
+                patch("cli.NextWordPredictor", return_value=predictor),
+                patch("cli.run_workspace_tool", return_value=ToolReply("working tree clean", "", 0)) as run,
+                patch.object(predictor, "_generate_completion", side_effect=[
+                    'I can check. <tool>{"name":"git","arguments":{"args":["status"]}}</tool>',
+                    "The working tree is clean.",
+                ]) as complete,
+            ):
+                main()
 
-        self.assertEqual(stdout.getvalue(), "working tree clean\n")
+        self.assertEqual(stdout.getvalue(), "The working tree is clean.\n")
         self.assertEqual(run.call_args.args[:2], ("git", {"args": ["status"]}))
-        self.assertEqual(complete.call_args.args[:3], ([], "git status", ""))
+        self.assertEqual(complete.call_args_list[0].args[:3], ([], "git status", ""))
+        self.assertEqual(complete.call_args_list[-1].args[:3], (
+            [
+                {"type": "tool_call",
+                 "text": '<tool>{"name":"git","arguments":{"args":["status"]}}</tool>'},
+                {"type": "tool_reply",
+                 "text": "<reply><stdout>working tree clean</stdout><stderr></stderr><code>0</code></reply>"},
+            ],
+            "git status",
+            "",
+        ))
 
     def test_arithmetic_question_uses_model_generation(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with patch.object(predictor, "_generate_completion", return_value="5") as complete:
             self.assertEqual(predictor.answer("What is 2 plus 3?"), "5")
         self.assertEqual(complete.call_args.args[:3], ([], "What is 2 plus 3?", ""))
+
+    def test_unapproved_tool_request_is_returned_without_running(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>'
+        with (
+            patch.object(predictor, "_generate_completion", return_value=request),
+            patch("cli.run_workspace_tool") as run,
+        ):
+            self.assertEqual(
+                predictor.answer("Zip the reports directory.", policy=cli.ToolPolicy(execute=False)),
+                request,
+            )
+        run.assert_not_called()
+
+    def test_allowed_tool_request_is_added_to_the_whitelist(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>'
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            policy = cli.ToolPolicy(whitelist_path=whitelist, prompt=lambda name, arguments: True)
+            with (
+                patch.object(predictor, "_generate_completion", side_effect=[request, "Zipped."]),
+                patch("cli.run_workspace_tool", return_value=ToolReply("added 1 file", "", 0)) as run,
+            ):
+                self.assertEqual(predictor.answer("Zip the reports directory.", policy=policy), "Zipped.")
+            self.assertEqual(json.loads(whitelist.read_text(encoding="utf-8")), ["zip"])
+        run.assert_called_once_with("zip", {"args": ["-r", "backup.zip", "reports"]}, Path(__file__).resolve().parents[1])
+
+    def test_refused_tool_request_is_added_to_the_denylist(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"rm","arguments":{"args":["-rf","build"]}}</tool>'
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            denylist = Path(temporary) / "denylist.json"
+            policy = cli.ToolPolicy(
+                whitelist_path=whitelist,
+                denylist_path=denylist,
+                denied=(),
+                prompt=lambda name, arguments: False,
+            )
+            with (
+                patch.object(predictor, "_generate_completion", return_value=request),
+                patch("cli.run_workspace_tool") as run,
+            ):
+                self.assertEqual(predictor.answer("Delete the build directory.", policy=policy), request)
+            self.assertFalse(whitelist.exists())
+            self.assertEqual(json.loads(denylist.read_text(encoding="utf-8")), [["rm", "-rf", "build"]])
+        run.assert_not_called()
+
+    def test_denied_command_is_not_asked_about_again(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"rm","arguments":{"args":["-rf","build"]}}</tool>'
+        with tempfile.TemporaryDirectory() as temporary:
+            denylist = Path(temporary) / "denylist.json"
+            denylist.write_text('[["rm", "-rf"]]\n', encoding="utf-8")
+            policy = cli.ToolPolicy(
+                whitelist_path=Path(temporary) / "whitelist.json",
+                denylist_path=denylist,
+                denied=(),
+                prompt=lambda name, arguments: self.fail("asked"),
+            )
+            with (
+                patch.object(predictor, "_generate_completion", return_value=request),
+                patch("cli.run_workspace_tool") as run,
+            ):
+                self.assertEqual(predictor.answer("Delete the build directory.", policy=policy), request)
+        run.assert_not_called()
+
+    def test_built_in_denied_commands_are_never_run(self) -> None:
+        requests = {
+            "git restore": '<tool>{"name":"git","arguments":{"args":["restore","src/app.py"]}}</tool>',
+            "rm -rf": '<tool>{"name":"rm","arguments":{"args":["-rf","build"]}}</tool>',
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            whitelist.write_text('["git", "rm"]\n', encoding="utf-8")
+            denylist = Path(temporary) / "denylist.json"
+            policy = cli.ToolPolicy(
+                whitelist_path=whitelist,
+                denylist_path=denylist,
+                prompt=lambda name, arguments: self.fail("asked"),
+            )
+            for question, request in requests.items():
+                predictor = NextWordPredictor.__new__(NextWordPredictor)
+                with (
+                    patch.object(predictor, "_generate_completion", return_value=request),
+                    patch("cli.run_workspace_tool") as run,
+                ):
+                    self.assertEqual(predictor.answer(question, policy=policy), request)
+                run.assert_not_called()
+            self.assertFalse(denylist.exists())
+
+    def test_denylist_entries_are_prefix_matched(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            policy = cli.ToolPolicy(
+                whitelist_path=Path(temporary) / "whitelist.json",
+                denylist_path=Path(temporary) / "denylist.json",
+                prompt=lambda name, arguments: self.fail("asked"),
+            )
+            policy.whitelist.update({"git", "rm"})
+            cases = (
+                # The denied vector is a prefix of the request.
+                (("rm", {"args": ["-rf", "abc"]}), False),
+                (("rm", {"args": ["-rf", "build", "dist"]}), False),
+                (("rm", {"args": ["-rf"]}), False),
+                (("git", {"args": ["restore", "src/app.py"]}), False),
+                (("git", {"args": ["restore", "--staged", "src/app.py"]}), False),
+                # A denied vector must match whole arguments from the start.
+                (("rm", {"args": ["abc"]}), True),
+                (("rm", {"args": ["-fr", "abc"]}), True),
+                (("rm", {"args": ["--recursive", "--force", "abc"]}), True),
+                (("git", {"args": ["restore", "--help"]}), False),
+                (("git", {"args": ["status"]}), True),
+            )
+            for (name, arguments), expected in cases:
+                with self.subTest(name=name, **arguments):
+                    self.assertEqual(policy.authorize(name, arguments), expected)
+
+    def test_other_commands_of_a_denied_program_still_run(self) -> None:
+
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"git","arguments":{"args":["status", "--short"]}}</tool>'
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            whitelist.write_text('["git"]\n', encoding="utf-8")
+            policy = cli.ToolPolicy(
+                whitelist_path=whitelist,
+                denylist_path=Path(temporary) / "denylist.json",
+                prompt=lambda name, arguments: self.fail("asked"),
+            )
+            with (
+                patch.object(predictor, "_generate_completion", side_effect=[request, "Clean."]),
+                patch("cli.run_workspace_tool", return_value=ToolReply("", "", 0)) as run,
+            ):
+                self.assertEqual(predictor.answer("Is the tree clean?", policy=policy), "Clean.")
+        run.assert_called_once_with("git", {"args": ["status", "--short"]}, Path(__file__).resolve().parents[1])
+
+    def test_whitelisted_command_runs_without_asking(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>'
+        with tempfile.TemporaryDirectory() as temporary:
+            whitelist = Path(temporary) / "whitelist.json"
+            whitelist.write_text('["zip"]\n', encoding="utf-8")
+            policy = cli.ToolPolicy(whitelist_path=whitelist, prompt=lambda name, arguments: self.fail("asked"))
+            with (
+                patch.object(predictor, "_generate_completion", side_effect=[request, "Zipped."]),
+                patch("cli.run_workspace_tool", return_value=ToolReply("added 1 file", "", 0)),
+            ):
+                self.assertEqual(predictor.answer("Zip the reports directory.", policy=policy), "Zipped.")
+
+    def test_invalid_whitelist_file_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            for contents in ("not json", '{"zip": true}', '["zip", 5]'):
+                whitelist = Path(temporary) / "whitelist.json"
+                whitelist.write_text(contents, encoding="utf-8")
+                with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                    self.assertEqual(cli.ToolPolicy(whitelist_path=whitelist).whitelist, set())
+                self.assertIn("whitelist", stderr.getvalue())
+
+    def test_invalid_denylist_file_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            for contents in ("not json", '["rm -rf"]', '[["rm", ""]]'):
+                denylist = Path(temporary) / "denylist.json"
+                denylist.write_text(contents, encoding="utf-8")
+                with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                    policy = cli.ToolPolicy(denylist_path=denylist)
+                    self.assertEqual(policy.denylist, set())
+                    self.assertEqual(policy.denied, set(cli.DENIED_COMMANDS))
+                self.assertIn("denylist", stderr.getvalue())
 
     def test_incomplete_model_tool_call_is_rejected(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
@@ -80,62 +267,54 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             predictor.answer("git status")
         run.assert_not_called()
 
-    def test_preprocessor_document_accepts_standalone_macro_expansions(self) -> None:
+    def test_qa_code_answer_accepts_standalone_macro_expansions(self) -> None:
         path = Path(__file__).resolve().parents[1] / "curriculum/syntax/preprocessor.cpp"
         source = path.read_text(encoding="utf-8")
         (tree,) = syntax_trees(source, language="cpp")
         self.assertEqual(len(list(tree.find_data("cpp_macro_expansion"))), 2)
-        self.assertTrue(_document_completion_graphs(str(path), source))
+        graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
+            [], "Provide the C++ preprocessor example.", source,
+        ))
+        self.assertTrue(graph.target_nodes)
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
             syntax_trees("void f() { g() }", language="cpp")
 
-    def test_systems_documents_parse_without_excerpt_recovery(self) -> None:
+    def test_systems_code_answers_parse_without_excerpt_recovery(self) -> None:
         systems = Path(__file__).resolve().parents[1] / "curriculum" / "systems"
         for name in ("esched.cpp", "iuring.cpp"):
             with self.subTest(name=name):
                 path = systems / name
-                self.assertTrue(_document_completion_graphs(str(path), path.read_text().strip()))
+                graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
+                    [], "Provide the requested C++ implementation.", path.read_text().strip(),
+                ))
+                self.assertTrue(graph.target_nodes)
         with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
             syntax_trees("enum class [[nodiscard]] E { X = };", language="cpp")
 
-    def test_c_excerpt_recovers_syntax_for_training(self) -> None:
-        source = "int value = ;"
-        with self.assertRaisesRegex(ValueError, "invalid c syntax"):
-            _document_completion_graphs("excerpt.c", source)
-        graphs = _document_completion_graphs("excerpt.c", source, c_excerpt=True)
-        self.assertTrue(any("syntax:c_ERROR" in graph.labels for graph in graphs))
-
-    def test_incomplete_cpp_excerpt_produces_training_graph(self) -> None:
-        source = "int f() // missing opening brace{\nreturn 1;\n}\n"
-        with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
-            _document_completion_graphs("excerpt.cpp", source)
-        graphs = _document_completion_graphs("excerpt.cpp", source, cpp_excerpt=True)
-        self.assertTrue(any("cpp_error" in label for graph in graphs for label in graph.labels))
-
-    def test_cpp_algorithm_documents_parse(self) -> None:
+    def test_cpp_algorithm_qa_answers_parse(self) -> None:
         algorithms = Path(__file__).resolve().parents[1] / "curriculum" / "algos"
         paths = sorted(algorithms.glob("*.cpp"))
         self.assertTrue(paths)
         for path in paths:
             with self.subTest(path=path.name):
-                graphs = _document_completion_graphs(str(path), path.read_text(encoding="utf-8"))
-                self.assertTrue(graphs)
+                graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
+                    [], "Provide the requested C++ algorithm.", path.read_text(encoding="utf-8"),
+                ))
+                self.assertTrue(graph.target_nodes)
 
-    def test_interactive_greeting_and_explicit_completion_use_distinct_paths(self) -> None:
+    def test_interactive_questions_use_answer_path(self) -> None:
         with (
             patch("sys.argv", ["cli.py", "checkpoint.pt"]),
-            patch("builtins.input", side_effect=["hello", "/complete the child", "/quit"]),
+            patch("builtins.input", side_effect=["hello", "/quit"]),
             patch("sys.stdout", new_callable=io.StringIO) as stdout,
             patch("cli.NextWordPredictor") as predictor_class,
         ):
             predictor = predictor_class.return_value
             predictor.answer.return_value = "Hello!"
-            predictor.generate.return_value = " reads."
             main()
 
-        self.assertEqual(stdout.getvalue(), "Hello!\n reads.\n")
+        self.assertEqual(stdout.getvalue(), "Hello!\n")
         self.assertEqual(predictor.answer.call_args.args, ("hello", None))
-        self.assertEqual(predictor.generate.call_args.args, ("the child",))
 
     def test_interactive_triangle_question_uses_answer_path(self) -> None:
         question = "How many sides to a triangle?"
@@ -153,7 +332,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(predictor.answer.call_args.args, (question, None))
         predictor.generate.assert_not_called()
 
-    def test_jsonl_completion_uses_same_graph_for_training_and_inference(self) -> None:
+    def test_jsonl_qa_uses_same_graph_for_training_and_inference(self) -> None:
         question = "Solve for x: x + 1 = 7?"
         context = [{"type": "text", "text": "x + 1 = 7."}]
         training = _text_answer_graph("<train>", _qa_jsonl_record(context, question, "x = 6"))
@@ -221,19 +400,15 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         )
         self.assertTrue(all(source < destination for _, source, destination, _ in training.edges))
 
-    def test_document_completion_preserves_markdown_and_hides_future_tokens(self) -> None:
+    def test_qa_answer_preserves_markdown_and_hides_future_tokens(self) -> None:
         markdown = "# Heading\n\nthe curious child reads a book."
-        (graph,) = _document_completion_graphs("sample.md", markdown)
+        graph = _text_answer_graph("sample.jsonl", _qa_jsonl_record(
+            [], "Return the requested Markdown passage.", markdown,
+        ))
         tokens = [int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                   for index in graph.target_nodes[:-1]]
         self.assertEqual(BYTE_TOKENIZER.decode(tokens), markdown)
         self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
-
-    def test_sentence_generation_dispatches_to_jsonl_completion(self) -> None:
-        predictor = NextWordPredictor.__new__(NextWordPredictor)
-        with patch.object(predictor, "_generate_completion", return_value=" child") as complete:
-            self.assertEqual(predictor.generate("the", max_tokens=2), " child")
-        complete.assert_called_once_with([], "Complete the text.", "the", 2)
 
     def test_grounded_question_passes_context_separately(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)

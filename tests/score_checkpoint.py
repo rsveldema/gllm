@@ -71,7 +71,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 def test_checkpoint_answer(
     checkpoint: Path, question: str, expected: str, context: str | None, tmp_path: Path, trace_case,
 ) -> None:
-    command = [sys.executable, str(CLI), str(checkpoint), "--question", question]
+    command = [sys.executable, str(CLI), str(checkpoint), "--no-execute", "--question", question]
     if context is not None:
         context_path = tmp_path / "context.txt"
         context_path.write_text(context, encoding="utf-8")
@@ -129,45 +129,109 @@ def tool_predictor(pytestconfig: pytest.Config):
         torch.set_num_threads(previous_threads)
 
 
+def _requested_tool(answer: str) -> tuple[str, dict] | None:
+    block = cli._generated_tool_block(answer)
+    if block is None:
+        return None
+    call = cli.parse_tool_call(block)
+    return (call.name, call.arguments)
+
+
+def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
+    examples: dict[str, set[tuple[str, str, str]]] = {}
+    for path in sorted((ROOT / "curriculum_qa").glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            question = record.get("question")
+            answer = record.get("answer")
+            if not isinstance(question, str) or not isinstance(answer, str):
+                continue
+            requested = _requested_tool(answer)
+            if requested is None:
+                continue
+            tool, arguments = requested
+            examples.setdefault(question, set()).add(
+                (tool, json.dumps(arguments, sort_keys=True), path.name),
+            )
+    return examples
+
+
 @pytest.mark.parametrize(
-    ("question", "tool", "arguments"),
+    ("provenance", "question", "tool", "arguments"),
     [
-        pytest.param("Print the text of pyproject.toml.", "cat", {"path": "pyproject.toml"}, id="cat-config"),
-        pytest.param("Read the contents of score.sh.", "cat", {"path": "score.sh"}, id="cat-script"),
-        pytest.param("Extract whitespace-separated field 2 from each line of README.md.", "awk",
-                     {"path": "README.md", "field": 2}, id="awk-second-field"),
-        pytest.param("Print whitespace-separated column 1 of pyproject.toml.", "awk",
-                     {"path": "pyproject.toml", "field": 1}, id="awk-first-field"),
-        pytest.param("Find lines beginning with def in cli.py using the regex ^def .", "grep",
-                     {"path": "cli.py", "pattern": "^def "}, id="grep-definitions"),
-        pytest.param("Search README.md for the regex pytest.", "grep",
-                     {"path": "README.md", "pattern": "pytest"}, id="grep-readme"),
-        pytest.param("Find files matching test_*.py under tests.", "find",
-                     {"path": "tests", "name": "test_*.py"}, id="find-tests"),
-        pytest.param("Find files named train-*.json under configs.", "find",
-                     {"path": "configs", "name": "train-*.json"}, id="find-configs"),
-        pytest.param("Run git status with --porcelain=v1.", "git",
-                     {"args": ["status", "--porcelain=v1"]}, id="git-status"),
-        pytest.param("Run git log --oneline -n 3.", "git",
-                     {"args": ["log", "--oneline", "-n", "3"]}, id="git-log"),
+        pytest.param("reproduction", "Display the complete contents of CHANGELOG.md.", "cat",
+                     {"path": "CHANGELOG.md"}, id="reproduction-cat"),
+        pytest.param("reproduction", "Extract column 4 from each whitespace-separated line in data/report.txt.",
+                     "awk", {"path": "data/report.txt", "field": 4}, id="reproduction-awk"),
+        pytest.param("reproduction", "Search docs/guide.md for lines matching the regex TODO|FIXME.", "grep",
+                     {"path": "docs/guide.md", "pattern": "TODO|FIXME"}, id="reproduction-grep"),
+        pytest.param("reproduction", "Find every package-*.json file beneath examples.", "find",
+                     {"path": "examples", "name": "package-*.json"}, id="reproduction-find"),
+        pytest.param("reproduction", "Ask git for machine-readable status using porcelain version 2.", "git",
+                     {"args": ["status", "--porcelain=v2"]}, id="reproduction-git-status"),
+        pytest.param("reproduction", "Show the five most recent commits in compact one-line form.", "git",
+                     {"args": ["log", "--oneline", "-n", "5"]}, id="reproduction-git-log"),
+        pytest.param("reproduction", "Count consecutive copies of each entry in the already sorted file cities.txt.",
+                     "uniq", {"args": ["-c", "cities.txt"]}, id="reproduction-uniq"),
+        pytest.param("reproduction", "Display the first 25 lines from LICENSE.", "head",
+                     {"args": ["-n", "25", "LICENSE"]}, id="reproduction-head"),
+        pytest.param("reproduction", "Count the number of lines in src/main.rs.", "wc",
+                     {"args": ["-l", "src/main.rs"]}, id="reproduction-wc"),
+        pytest.param("reproduction", "List gzip statistics for snapshots/db.sql.gz.", "zcat",
+                     {"args": ["-l", "snapshots/db.sql.gz"]}, id="reproduction-zcat"),
+        pytest.param("reproduction", "Compare image-a.bin with image-b.bin one byte at a time.", "cmp",
+                     {"args": ["image-a.bin", "image-b.bin"]}, id="reproduction-cmp"),
+        pytest.param("reproduction", "Produce a unified diff of before.ini and after.ini.", "diff",
+                     {"args": ["-u", "before.ini", "after.ini"]}, id="reproduction-diff"),
+        pytest.param("novel", "Inspect the member table of bundles/nightly-assets.zip without unpacking it.", "unzip",
+                     {"args": ["-l", "bundles/nightly-assets.zip"]}, id="novel-unzip"),
+        pytest.param("novel", "Reveal readable character sequences embedded in out/telemetry-agent.", "strings",
+                     {"args": ["out/telemetry-agent"]}, id="novel-strings"),
+        pytest.param("novel", "Render engine/lexer.cc on standard output using clang-format's Mozilla preset.",
+                     "clang-format", {"args": ["--style=Mozilla", "engine/lexer.cc"]},
+                     id="novel-clang-format"),
+        pytest.param("novel", "Explain how this shell resolves the command named wait.", "type",
+                     {"args": ["wait"]}, id="novel-type"),
+        pytest.param("novel", "Locate the executable selected for perl by the current PATH.", "which",
+                     {"args": ["perl"]}, id="novel-which"),
+        pytest.param("novel", "Query the maximum open-descriptor count applied to this shell session.", "ulimit",
+                     {"args": ["-n"]}, id="novel-ulimit"),
+        pytest.param("novel", "Duplicate assets/theme.css as staging/theme.snapshot.css.", "cp",
+                     {"args": ["assets/theme.css", "staging/theme.snapshot.css"]}, id="novel-cp"),
+        pytest.param("novel", "Read the timeout nested below gateway from environments/preview.yaml with yq.", "yq",
+                     {"args": [".gateway.timeout", "environments/preview.yaml"]}, id="novel-yq"),
+        pytest.param("novel", "Output all of docs/migration-notes.txt exactly as stored.", "cat",
+                     {"path": "docs/migration-notes.txt"}, id="novel-cat"),
+        pytest.param("novel", "Select whitespace field 6 from every row of metrics/weekly.dat.", "awk",
+                     {"path": "metrics/weekly.dat", "field": 6}, id="novel-awk"),
+        pytest.param("novel", "Locate lines matching ^export  inside packaging/env.sh.", "grep",
+                     {"path": "packaging/env.sh", "pattern": "^export "}, id="novel-grep"),
+        pytest.param("novel", "Search below fixtures for filenames matching response-??.json.", "find",
+                     {"path": "fixtures", "name": "response-??.json"}, id="novel-find"),
+        pytest.param("novel", "Request git's short status while retaining branch information.", "git",
+                     {"args": ["status", "--short", "--branch"]}, id="novel-git"),
     ],
 )
-def test_checkpoint_tool_call(tool_predictor, question, tool, arguments, monkeypatch, caplog, trace_case) -> None:
-    run_tool = cli.run_workspace_tool
-    executed = []
-
-    def check_and_run(name, args, workspace):
-        assert (name, args) == (tool, arguments)
-        output = run_tool(name, args, workspace)
-        executed.append(output)
-        return output
-
-    monkeypatch.setattr(cli, "run_workspace_tool", check_and_run)
+def test_checkpoint_tool_call(
+    tool_predictor, provenance, question, tool, arguments, caplog, trace_case,
+) -> None:
+    # Scoring compares the tool request the model produced. The policy never
+    # executes anything, so the CLI reports the request instead of running it.
+    examples = _curriculum_tool_examples()
+    matches = examples.get(question, set())
+    expected = (tool, json.dumps(arguments, sort_keys=True), "tool_routing_generalization.jsonl")
+    if provenance == "reproduction":
+        assert expected in matches, "reproduction case must exactly match the focused training corpus"
+    else:
+        assert provenance == "novel"
+        assert not matches, "novel scoring question leaked into a curriculum JSONL file"
     answer = None
     error = None
     try:
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
-            answer = tool_predictor.answer(question)
+            answer = tool_predictor.answer(question, policy=cli.ToolPolicy(execute=False))
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         raise
@@ -177,5 +241,6 @@ def test_checkpoint_tool_call(tool_predictor, question, tool, arguments, monkeyp
             if record.name == "gllm.cli.trace"
         ]
         trace_case(question, events, answer=answer, error=error)
-    assert executed, f"Model returned text without executing a tool: {answer!r}"
-    assert executed == [answer]
+    request = _requested_tool(answer)
+    assert request is not None, f"Model returned text without a tool call: {answer!r}"
+    assert request == (tool, arguments)

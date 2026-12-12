@@ -1,0 +1,38 @@
+{"context":[],"question":"Display the complete contents of CHANGELOG.md.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"CHANGELOG.md\"}}</tool>"}
+{"context":[],"question":"Print the text stored in scripts/release.sh.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"scripts/release.sh\"}}</tool>"}
+{"context":[],"question":"For every row in inventory.txt, output its third whitespace-delimited field.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"inventory.txt\",\"field\":3}}</tool>"}
+{"context":[],"question":"Extract column 4 from each whitespace-separated line in data/report.txt.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"data/report.txt\",\"field\":4}}</tool>"}
+{"context":[],"question":"Find occurrences of the regular expression ^class  in src/models.py.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"src/models.py\",\"pattern\":\"^class \"}}</tool>"}
+{"context":[],"question":"Search docs/guide.md for lines matching the regex TODO|FIXME.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"docs/guide.md\",\"pattern\":\"TODO|FIXME\"}}</tool>"}
+{"context":[],"question":"Look below src for files whose names match *_test.go.","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"path\":\"src\",\"name\":\"*_test.go\"}}</tool>"}
+{"context":[],"question":"Find every package-*.json file beneath examples.","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"path\":\"examples\",\"name\":\"package-*.json\"}}</tool>"}
+{"context":[],"question":"Ask git for machine-readable status using porcelain version 2.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain=v2\"]}}</tool>"}
+{"context":[],"question":"Show the five most recent commits in compact one-line form.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"-n\",\"5\"]}}</tool>"}
+{"context":[],"question":"Prefix each distinct line in the sorted file colors.txt with its occurrence count.","answer":"<tool>{\"name\":\"uniq\",\"arguments\":{\"args\":[\"-c\",\"colors.txt\"]}}</tool>"}
+{"context":[],"question":"Count consecutive copies of each entry in the already sorted file cities.txt.","answer":"<tool>{\"name\":\"uniq\",\"arguments\":{\"args\":[\"-c\",\"cities.txt\"]}}</tool>"}
+{"context":[],"question":"Display the first 25 lines from LICENSE.","answer":"<tool>{\"name\":\"head\",\"arguments\":{\"args\":[\"-n\",\"25\",\"LICENSE\"]}}</tool>"}
+{"context":[],"question":"Show only the initial three lines of logs/server.log.","answer":"<tool>{\"name\":\"head\",\"arguments\":{\"args\":[\"-n\",\"3\",\"logs/server.log\"]}}</tool>"}
+{"context":[],"question":"Count the number of lines in src/main.rs.","answer":"<tool>{\"name\":\"wc\",\"arguments\":{\"args\":[\"-l\",\"src/main.rs\"]}}</tool>"}
+{"context":[],"question":"Tell me how many lines are in data/events.csv.","answer":"<tool>{\"name\":\"wc\",\"arguments\":{\"args\":[\"-l\",\"data/events.csv\"]}}</tool>"}
+{"context":[],"question":"Report the compressed size, original size, and compression ratio recorded in access.log.gz.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"-l\",\"access.log.gz\"]}}</tool>"}
+{"context":[],"question":"List gzip statistics for snapshots/db.sql.gz.","answer":"<tool>{\"name\":\"zcat\",\"arguments\":{\"args\":[\"-l\",\"snapshots/db.sql.gz\"]}}</tool>"}
+{"context":[],"question":"Compare image-a.bin with image-b.bin one byte at a time.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"image-a.bin\",\"image-b.bin\"]}}</tool>"}
+{"context":[],"question":"Check whether build/first.dat and build/second.dat differ at the byte level.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"build/first.dat\",\"build/second.dat\"]}}</tool>"}
+{"context":[],"question":"Produce a unified diff of before.ini and after.ini.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-u\",\"before.ini\",\"after.ini\"]}}</tool>"}
+{"context":[],"question":"Compare expected.txt and actual.txt using unified diff format.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-u\",\"expected.txt\",\"actual.txt\"]}}</tool>"}
+{"context":[],"question":"List the files and metadata contained in release.zip without extracting it.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"-l\",\"release.zip\"]}}</tool>"}
+{"context":[],"question":"Show the member listing for artifacts/site.zip.","answer":"<tool>{\"name\":\"unzip\",\"arguments\":{\"args\":[\"-l\",\"artifacts/site.zip\"]}}</tool>"}
+{"context":[],"question":"Extract and print human-readable character sequences from build/server.","answer":"<tool>{\"name\":\"strings\",\"arguments\":{\"args\":[\"build/server\"]}}</tool>"}
+{"context":[],"question":"Show printable strings embedded in firmware.bin.","answer":"<tool>{\"name\":\"strings\",\"arguments\":{\"args\":[\"firmware.bin\"]}}</tool>"}
+{"context":[],"question":"Format widget.cc to stdout according to the LLVM style.","answer":"<tool>{\"name\":\"clang-format\",\"arguments\":{\"args\":[\"--style=LLVM\",\"widget.cc\"]}}</tool>"}
+{"context":[],"question":"Print service.cpp formatted with the Chromium preset, without editing the file.","answer":"<tool>{\"name\":\"clang-format\",\"arguments\":{\"args\":[\"--style=Chromium\",\"service.cpp\"]}}</tool>"}
+{"context":[],"question":"Tell me how the shell resolves the command alias ll.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"ll\"]}}</tool>"}
+{"context":[],"question":"Show whether printf is a builtin, alias, function, or executable.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"printf\"]}}</tool>"}
+{"context":[],"question":"Print the executable path that would be used for node.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"node\"]}}</tool>"}
+{"context":[],"question":"Locate the ruby executable on PATH.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"ruby\"]}}</tool>"}
+{"context":[],"question":"Display the current maximum number of open file descriptors for this shell.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-n\"]}}</tool>"}
+{"context":[],"question":"Query the shell's open-files resource limit.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-n\"]}}</tool>"}
+{"context":[],"question":"Copy settings.toml to settings.toml.bak.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"settings.toml\",\"settings.toml.bak\"]}}</tool>"}
+{"context":[],"question":"Make a copy of notes.md named notes-copy.md.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"notes.md\",\"notes-copy.md\"]}}</tool>"}
+{"context":[],"question":"Read the replicas value nested under database from deploy.yaml with yq.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\".database.replicas\",\"deploy.yaml\"]}}</tool>"}
+{"context":[],"question":"Use yq to print the image tag from the container mapping in service.yml.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\".container.tag\",\"service.yml\"]}}</tool>"}

@@ -1,0 +1,20 @@
+{"context":[],"question":"Print the effective user name of the current shell.","answer":"<tool>{\"name\":\"whoami\",\"arguments\":{\"args\":[]}}</tool>"}
+{"context":[],"question":"Print the user name that sudo would run a command as.","answer":"<tool>{\"name\":\"sudo\",\"arguments\":{\"args\":[\"whoami\"]}}</tool>"}
+{"context":[],"question":"Print the user name that sudo would use for the deploy account without starting a shell.","answer":"<tool>{\"name\":\"sudo\",\"arguments\":{\"args\":[\"-u\",\"deploy\",\"whoami\"]}}</tool>"}
+{"context":[],"question":"Save the current user name to current-user.txt.","answer":"<tool>{\"name\":\"bash\",\"arguments\":{\"args\":[\"-c\",\"whoami > current-user.txt\"]}}</tool>"}
+{"context":[],"question":"Show the full path the shell would run for python3.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"python3\"]}}</tool>"}
+{"context":[],"question":"Show every match for gcc on PATH, not just the first one.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"-a\",\"gcc\"]}}</tool>"}
+{"context":[],"question":"Show the paths for both node and npm in one command.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"node\",\"npm\"]}}</tool>"}
+{"context":[],"question":"Show the PATH entry for vim while ignoring any shell alias of that name.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"--skip-alias\",\"vim\"]}}</tool>"}
+{"context":[],"question":"Run wc -l on every filename listed in files.txt, batching them into as few commands as possible.","answer":"<tool>{\"name\":\"xargs\",\"arguments\":{\"args\":[\"-a\",\"files.txt\",\"wc\",\"-l\"]}}</tool>"}
+{"context":[],"question":"Run echo once per line read from names.txt using xargs.","answer":"<tool>{\"name\":\"xargs\",\"arguments\":{\"args\":[\"-n\",\"1\",\"-a\",\"names.txt\",\"echo\"]}}</tool>"}
+{"context":[],"question":"Convert the images listed in images.txt with four parallel processes.","answer":"<tool>{\"name\":\"xargs\",\"arguments\":{\"args\":[\"-P\",\"4\",\"-n\",\"1\",\"-a\",\"images.txt\",\"convert\"]}}</tool>"}
+{"context":[],"question":"Download every URL in urls.txt, substituting each URL into the command in place of a placeholder.","answer":"<tool>{\"name\":\"xargs\",\"arguments\":{\"args\":[\"-I\",\"{}\",\"-a\",\"urls.txt\",\"curl\",\"--fail\",\"--output\",\"{}\"]}}</tool>"}
+{"context":[],"question":"Print the value of the key server.port from config.yaml using yq.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\".server.port\",\"config.yaml\"]}}</tool>"}
+{"context":[],"question":"Print every element of the services mapping in compose.yaml using yq.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\".services[]\",\"compose.yaml\"]}}</tool>"}
+{"context":[],"question":"Set the image of the service app in compose.yaml to nginx:1.27 and print the updated document.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\".services.app.image = \\\"nginx:1.27\\\"\",\"compose.yaml\"]}}</tool>"}
+{"context":[],"question":"Convert config.yaml to JSON with yq.","answer":"<tool>{\"name\":\"yq\",\"arguments\":{\"args\":[\"-o=json\",\".\",\"config.yaml\"]}}</tool>"}
+{"context":[],"question":"List the D-Bus services on the system bus.","answer":"<tool>{\"name\":\"busctl\",\"arguments\":{\"args\":[\"list\"]}}</tool>"}
+{"context":[],"question":"List the D-Bus services on the user session bus.","answer":"<tool>{\"name\":\"busctl\",\"arguments\":{\"args\":[\"--user\",\"list\"]}}</tool>"}
+{"context":[],"question":"Show the object tree exported by the systemd D-Bus service.","answer":"<tool>{\"name\":\"busctl\",\"arguments\":{\"args\":[\"tree\",\"org.freedesktop.systemd1\"]}}</tool>"}
+{"context":[],"question":"Show the methods, signals, and properties of the systemd Manager object.","answer":"<tool>{\"name\":\"busctl\",\"arguments\":{\"args\":[\"introspect\",\"org.freedesktop.systemd1\",\"/org/freedesktop/systemd1\"]}}</tool>"}

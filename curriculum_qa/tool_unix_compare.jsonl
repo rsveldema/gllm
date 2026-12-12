@@ -1,0 +1,8 @@
+{"context":[],"question":"Report where a.txt and b.txt first differ.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"a.txt\",\"b.txt\"]}}</tool>"}
+{"context":[],"question":"List every byte that differs between a.txt and b.txt with its offset and octal values.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"-l\",\"a.txt\",\"b.txt\"]}}</tool>"}
+{"context":[],"question":"Compare a.txt and b.txt and report only whether they differ, with no output.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"-s\",\"a.txt\",\"b.txt\"]}}</tool>"}
+{"context":[],"question":"Compare two files while ignoring the first 16 bytes of each.","answer":"<tool>{\"name\":\"cmp\",\"arguments\":{\"args\":[\"-i\",\"16\",\"header.bin\",\"payload.bin\"]}}</tool>"}
+{"context":[],"question":"Show the differences between old.txt and new.txt in unified format.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-u\",\"old.txt\",\"new.txt\"]}}</tool>"}
+{"context":[],"question":"Compare the directories old and new recursively and report only which files differ or are missing.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-rq\",\"old\",\"new\"]}}</tool>"}
+{"context":[],"question":"Compare a.txt and b.txt ignoring changes in the amount of whitespace and blank lines.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-b\",\"-B\",\"a.txt\",\"b.txt\"]}}</tool>"}
+{"context":[],"question":"Show the differences between old.txt and new.txt side by side in a 120 column display.","answer":"<tool>{\"name\":\"diff\",\"arguments\":{\"args\":[\"-y\",\"-W\",\"120\",\"old.txt\",\"new.txt\"]}}</tool>"}

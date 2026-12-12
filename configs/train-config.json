@@ -10,16 +10,8 @@
   "skip_unparseable": true,
   "output": "checkpoints/curriculum.pt",
   "omitted_log": "checkpoints/curriculum-omitted.log",
-  "excluded_dirs": ["curriculum/english-large"],
-  "cpp_excerpt_dirs": ["curriculum/comments/effectivecpp"],
-  "c_excerpt_files": ["curriculum/systems/liburing-all.c"],
-  "cpp_bnf_dirs": ["curriculum/grammar"],
   "data": [
-    "curriculum",
-    "curriculum_qa",
-    "tests/examples/english_basic.txt",
-    "tests/examples/english_relations.txt",
-    "tests/examples/ambiguous_expression.txt"
+    "curriculum_qa"
   ],
-  "data_extensions": [".txt", ".md", ".cpp", ".c", ".py", ".rs", ".java", ".sh", ".json", ".jsonl"]
+  "data_extensions": [".jsonl"]
 }

@@ -1,0 +1,32 @@
+{"context":[],"question":"Make Bash filename globs include dotfiles.","answer":"<tool>{\"name\":\"shopt\",\"arguments\":{\"args\":[\"-s\",\"dotglob\"]}}</tool>"}
+{"context":[],"question":"Show whether the Bash nullglob option is currently enabled.","answer":"<tool>{\"name\":\"shopt\",\"arguments\":{\"args\":[\"nullglob\"]}}</tool>"}
+{"context":[],"question":"Turn off the Bash histappend option in the current shell.","answer":"<tool>{\"name\":\"shopt\",\"arguments\":{\"args\":[\"-u\",\"histappend\"]}}</tool>"}
+{"context":[],"question":"Print the current extglob setting as a command that can be pasted back into a script.","answer":"<tool>{\"name\":\"shopt\",\"arguments\":{\"args\":[\"-p\",\"extglob\"]}}</tool>"}
+{"context":[],"question":"Show how the shell would interpret the name ls: alias, function, builtin, or file.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"ls\"]}}</tool>"}
+{"context":[],"question":"Report only the kind of the command cd.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"-t\",\"cd\"]}}</tool>"}
+{"context":[],"question":"Show every definition the shell would find for python3, aliases and functions included.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"-a\",\"python3\"]}}</tool>"}
+{"context":[],"question":"Print only the PATH entry the shell would run for git.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"-p\",\"git\"]}}</tool>"}
+{"context":[],"question":"Run a handler that prints interrupted when the script receives SIGINT.","answer":"<tool>{\"name\":\"trap\",\"arguments\":{\"args\":[\"echo interrupted\",\"INT\"]}}</tool>"}
+{"context":[],"question":"Run the cleanup function whenever the script exits, whatever the exit status.","answer":"<tool>{\"name\":\"trap\",\"arguments\":{\"args\":[\"cleanup\",\"EXIT\"]}}</tool>"}
+{"context":[],"question":"Remove the handler that was set for SIGTERM.","answer":"<tool>{\"name\":\"trap\",\"arguments\":{\"args\":[\"-\",\"TERM\"]}}</tool>"}
+{"context":[],"question":"List the traps currently set in the shell as commands that could restore them.","answer":"<tool>{\"name\":\"trap\",\"arguments\":{\"args\":[\"-p\"]}}</tool>"}
+{"context":[],"question":"Show the maximum number of open files allowed in the current shell.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-n\"]}}</tool>"}
+{"context":[],"question":"Raise the open-file limit of the current shell to 4096.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-n\",\"4096\"]}}</tool>"}
+{"context":[],"question":"Show the hard limit for the stack size.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-Hs\"]}}</tool>"}
+{"context":[],"question":"Show every resource limit of the current shell in a human-readable form.","answer":"<tool>{\"name\":\"ulimit\",\"arguments\":{\"args\":[\"-a\"]}}</tool>"}
+{"context":[],"question":"Change the working directory to curriculum_qa.","answer":"<tool>{\"name\":\"cd\",\"arguments\":{\"args\":[\"curriculum_qa\"]}}</tool>"}
+{"context":[],"question":"Switch back to the directory the shell was in before.","answer":"<tool>{\"name\":\"cd\",\"arguments\":{\"args\":[\"-\"]}}</tool>"}
+{"context":[],"question":"Change into the directory named -weird-dir, whose name begins with a dash.","answer":"<tool>{\"name\":\"cd\",\"arguments\":{\"args\":[\"--\",\"-weird-dir\"]}}</tool>"}
+{"context":[],"question":"Change to a directory after resolving every symlink in the path.","answer":"<tool>{\"name\":\"cd\",\"arguments\":{\"args\":[\"-P\",\"/var/log\"]}}</tool>"}
+{"context":[],"question":"Measure how long make -j4 takes, showing real, user, and system time.","answer":"<tool>{\"name\":\"time\",\"arguments\":{\"args\":[\"make\",\"-j4\"]}}</tool>"}
+{"context":[],"question":"Time make -j4 using the portable POSIX output format.","answer":"<tool>{\"name\":\"time\",\"arguments\":{\"args\":[\"-p\",\"make\",\"-j4\"]}}</tool>"}
+{"context":[],"question":"Time a pipeline so that the whole pipeline is measured.","answer":"<tool>{\"name\":\"time\",\"arguments\":{\"args\":[\"bash\",\"-c\",\"grep error build.log | sort | uniq -c\"]}}</tool>"}
+{"context":[],"question":"Time make -j4 with the external time command and write the timing report to timing.log.","answer":"<tool>{\"name\":\"time\",\"arguments\":{\"args\":[\"-o\",\"timing.log\",\"make\",\"-j4\"]}}</tool>"}
+{"context":[],"question":"Pause the script for 30 seconds.","answer":"<tool>{\"name\":\"sleep\",\"arguments\":{\"args\":[\"30\"]}}</tool>"}
+{"context":[],"question":"Pause the script for fifteen minutes using a suffix.","answer":"<tool>{\"name\":\"sleep\",\"arguments\":{\"args\":[\"15m\"]}}</tool>"}
+{"context":[],"question":"Pause for half a second.","answer":"<tool>{\"name\":\"sleep\",\"arguments\":{\"args\":[\"0.5\"]}}</tool>"}
+{"context":[],"question":"Wait one hour and twenty minutes before continuing.","answer":"<tool>{\"name\":\"sleep\",\"arguments\":{\"args\":[\"1h20m\"]}}</tool>"}
+{"context":[],"question":"Pause for 250 milliseconds with usleep.","answer":"<tool>{\"name\":\"usleep\",\"arguments\":{\"args\":[\"250000\"]}}</tool>"}
+{"context":[],"question":"Pause for two seconds with usleep.","answer":"<tool>{\"name\":\"usleep\",\"arguments\":{\"args\":[\"2000000\"]}}</tool>"}
+{"context":[],"question":"Pause for 10 microseconds with usleep.","answer":"<tool>{\"name\":\"usleep\",\"arguments\":{\"args\":[\"10\"]}}</tool>"}
+{"context":[],"question":"Pause for one second with usleep.","answer":"<tool>{\"name\":\"usleep\",\"arguments\":{\"args\":[\"1000000\"]}}</tool>"}

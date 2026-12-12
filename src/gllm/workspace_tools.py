@@ -1,4 +1,4 @@
-"""Bounded file search and Python-script tools for the CLI."""
+"""Workspace tools: bounded file search, Python scripts, and approved commands."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from gllm.tool_call import ToolReply
+
 
 IGNORED_DIRECTORIES = frozenset(
     {".git", ".venv", "__pycache__", ".pytest_cache", "checkpoints"}
@@ -21,15 +23,8 @@ MAX_OUTPUT_CHARS = 20_000
 MAX_FILE_CHARS = 1_000_000
 PYTHON_TIMEOUT_SECONDS = 30
 GIT_TIMEOUT_SECONDS = 30
-GIT_READ_ONLY_COMMANDS = {
-    "status": {"--short", "-s", "--branch", "-b", "--porcelain", "--porcelain=v1"},
-    "diff": {"--stat", "--name-only", "--name-status", "--cached", "--staged", "--check"},
-    "log": {"--oneline", "--graph", "--decorate", "--all"},
-    "show": {"--stat", "--name-only", "--oneline"},
-    "branch": {"--list", "-a", "--all", "-r", "--remotes", "--show-current", "-v"},
-    "ls-files": {"--cached", "--others", "--exclude-standard", "--stage", "--modified"},
-}
-_GIT_REFERENCE = re.compile(r"(?:HEAD(?:~[0-9]+|\^[0-9]*)?|[A-Za-z0-9][A-Za-z0-9._/-]*)")
+COMMAND_TIMEOUT_SECONDS = 30
+_PROGRAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def _raise_walk_error(error: OSError) -> None:
@@ -38,7 +33,7 @@ def _raise_walk_error(error: OSError) -> None:
 
 def run_workspace_tool(
     name: str, arguments: dict[str, object], workspace: Path
-) -> str:
+) -> ToolReply:
     workspace = workspace.resolve()
     if name == "awk":
         _validate_arguments(arguments, {"path", "field"})
@@ -62,9 +57,7 @@ def run_workspace_tool(
             (fields[field - 1] if field <= len(fields) else "") + "\n"
             for fields in map(str.split, lines)
         )
-        if len(output) > MAX_OUTPUT_CHARS:
-            return output[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
-        return output
+        return _text_reply(output)
     if name == "cat":
         _validate_arguments(arguments, {"path"})
         path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
@@ -75,14 +68,12 @@ def run_workspace_tool(
                 text = stream.read(MAX_OUTPUT_CHARS + 1)
         except (OSError, UnicodeError) as exc:
             raise ValueError(f"could not read workspace file: {exc}") from exc
-        if len(text) > MAX_OUTPUT_CHARS:
-            return text[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
-        return text
+        return _text_reply(text)
     if name == "grep":
         _validate_arguments(arguments, {"pattern"}, {"path"})
         pattern = _string_argument(arguments, "pattern")
         path = _string_argument(arguments, "path", default=".")
-        return _grep(workspace, pattern, path)
+        return _text_reply(_grep(workspace, pattern, path))
     if name == "sed":
         _validate_arguments(arguments, {"path", "old", "new"})
         path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
@@ -90,12 +81,12 @@ def run_workspace_tool(
         new = arguments["new"]
         if not isinstance(new, str):
             raise ValueError("sed requires a string replacement")
-        return _replace_file_text(workspace, path, old, new)
+        return _text_reply(_replace_file_text(workspace, path, old, new))
     if name == "find":
         _validate_arguments(arguments, {"name"}, {"path"})
         name_pattern = _string_argument(arguments, "name")
         path = _string_argument(arguments, "path", default=".")
-        return _find(workspace, name_pattern, path)
+        return _text_reply(_find(workspace, name_pattern, path))
     if name == "python":
         _validate_arguments(arguments, {"path"})
         script_path = _string_argument(arguments, "path")
@@ -109,7 +100,37 @@ def run_workspace_tool(
         ):
             raise ValueError("git requires a nonempty array of argument strings")
         return _run_git(workspace, git_arguments)
-    raise ValueError(f"unknown workspace tool: {name}")
+    return _run_command(workspace, name, arguments)
+
+
+def _run_command(workspace: Path, name: str, arguments: dict[str, object]) -> ToolReply:
+    """Run an approved program with the argv the model requested."""
+    if not _PROGRAM_NAME.fullmatch(name):
+        raise ValueError("tool names must be a program name without path separators")
+    _validate_arguments(arguments, {"args"})
+    command_arguments = arguments["args"]
+    if not isinstance(command_arguments, list) or any(
+        not isinstance(argument, str) for argument in command_arguments
+    ):
+        raise ValueError("tool arguments must be an array of argument strings")
+    try:
+        result = subprocess.run(
+            [name, *command_arguments],
+            cwd=workspace,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=COMMAND_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(
+            f"{name} timed out after {COMMAND_TIMEOUT_SECONDS} seconds"
+        ) from exc
+    except OSError as exc:
+        raise ValueError(f"could not run {name}: {exc}") from exc
+    return _process_reply(result)
 
 
 def _validate_arguments(
@@ -211,6 +232,13 @@ def _replace_file_text(workspace: Path, path: Path, old: str, new: str) -> str:
     return f"Replaced {count} occurrence(s) in {relative}."
 
 
+def _text_reply(stdout: str, return_code: int = 0) -> ToolReply:
+    """Wrap a tool message as a successful reply, bounded by the output limit."""
+    if len(stdout) > MAX_OUTPUT_CHARS:
+        stdout = stdout[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
+    return ToolReply(stdout.rstrip("\n"), "", return_code)
+
+
 def _format_results(results: list[str], empty_message: str) -> str:
     if not results:
         return empty_message
@@ -262,48 +290,7 @@ def _find(workspace: Path, name_pattern: str, path: str) -> str:
     return _format_results(results, "No files found.")
 
 
-def _validate_git_arguments(arguments: list[str]) -> list[str]:
-    if not arguments or arguments[0] not in GIT_READ_ONLY_COMMANDS:
-        commands = ", ".join(sorted(GIT_READ_ONLY_COMMANDS))
-        raise ValueError(f"git supports read-only commands: {commands}")
-
-    command, *options = arguments
-    allowed_options = GIT_READ_ONLY_COMMANDS[command]
-    index = 0
-    while index < len(options):
-        option = options[index]
-        if command == "status" and option == "--":
-            paths = [Path(value) for value in options[index + 1:]]
-            if not paths or any(path.is_absolute() or ".." in path.parts for path in paths):
-                raise ValueError("git status requires repository-relative paths after --")
-            return arguments
-        if option in allowed_options:
-            index += 1
-            continue
-        if command in {"log", "show"} and _GIT_REFERENCE.fullmatch(option):
-            index += 1
-            continue
-        if command == "log" and option == "-n":
-            index += 1
-            if index >= len(options) or not options[index].isdecimal():
-                raise ValueError("git log -n requires a positive count")
-            count = int(options[index])
-            if not 1 <= count <= 100:
-                raise ValueError("git log count must be between 1 and 100")
-            index += 1
-            continue
-        if command == "log" and option.startswith("--max-count="):
-            count_text = option.removeprefix("--max-count=")
-            if not count_text.isdecimal() or not 1 <= int(count_text) <= 100:
-                raise ValueError("git log count must be between 1 and 100")
-            index += 1
-            continue
-        raise ValueError(f"unsupported or unsafe git argument: {option}")
-    return arguments
-
-
-def _run_git(workspace: Path, arguments: list[str]) -> str:
-    arguments = _validate_git_arguments(arguments)
+def _run_git(workspace: Path, arguments: list[str]) -> ToolReply:
     command = arguments[0]
     safe_options = []
     if command in {"diff", "show"}:
@@ -351,24 +338,10 @@ def _run_git(workspace: Path, arguments: list[str]) -> str:
     except OSError as exc:
         raise ValueError(f"could not run git: {exc}") from exc
 
-    if result.returncode:
-        detail = result.stderr.strip() or result.stdout.strip()
-        message = f"git command exited with status {result.returncode}"
-        if detail:
-            message += f": {detail}"
-        raise ValueError(message)
-    output = result.stdout
-    if result.stderr:
-        output += ("\n" if output and not output.endswith("\n") else "")
-        output += f"[stderr]\n{result.stderr}"
-    if not output:
-        output = "Git command completed successfully (no output)."
-    if len(output) > MAX_OUTPUT_CHARS:
-        output = output[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
-    return output.rstrip("\n")
+    return _process_reply(result)
 
 
-def _run_python(workspace: Path, path: str) -> str:
+def _run_python(workspace: Path, path: str) -> ToolReply:
     script = _resolve_workspace_path(workspace, path)
     if not script.is_file() or script.suffix != ".py":
         raise ValueError("python requires the path of a .py file in the repository")
@@ -390,19 +363,14 @@ def _run_python(workspace: Path, path: str) -> str:
     except OSError as exc:
         raise ValueError(f"could not run Python script: {exc}") from exc
 
-    if result.returncode:
-        detail = result.stderr.strip() or result.stdout.strip()
-        message = f"Python script exited with status {result.returncode}"
-        if detail:
-            message += f": {detail}"
-        raise ValueError(message)
+    return _process_reply(result)
 
-    output = result.stdout
-    if result.stderr:
-        output += ("\n" if output and not output.endswith("\n") else "")
-        output += f"[stderr]\n{result.stderr}"
-    if not output:
-        output = "Script completed successfully (no output)."
-    if len(output) > MAX_OUTPUT_CHARS:
-        output = output[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
-    return output.rstrip("\n")
+
+def _process_reply(result: subprocess.CompletedProcess[str]) -> ToolReply:
+    """Report a subprocess run as stdout, stderr, and its exit status."""
+    def bound(text: str) -> str:
+        if len(text) > MAX_OUTPUT_CHARS:
+            text = text[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
+        return text.rstrip("\n")
+
+    return ToolReply(bound(result.stdout), bound(result.stderr), result.returncode)

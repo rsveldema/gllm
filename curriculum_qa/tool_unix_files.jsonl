@@ -1,0 +1,16 @@
+{"context":[],"question":"Copy report.pdf into the archive directory.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"report.pdf\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Copy report.pdf into archive keeping the original timestamps and permissions.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"-p\",\"report.pdf\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Copy the whole site directory to site-backup.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"-r\",\"site\",\"site-backup\"]}}</tool>"}
+{"context":[],"question":"Copy app.log and error.log into archive only when the source is newer, and report each copy.","answer":"<tool>{\"name\":\"cp\",\"arguments\":{\"args\":[\"-vu\",\"app.log\",\"error.log\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Rename old.txt to new.txt.","answer":"<tool>{\"name\":\"mv\",\"arguments\":{\"args\":[\"old.txt\",\"new.txt\"]}}</tool>"}
+{"context":[],"question":"Move report.pdf into the archive directory.","answer":"<tool>{\"name\":\"mv\",\"arguments\":{\"args\":[\"report.pdf\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Move app.log and error.log into archive without overwriting files that are already there.","answer":"<tool>{\"name\":\"mv\",\"arguments\":{\"args\":[\"-n\",\"app.log\",\"error.log\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Move report.pdf into archive only if it is newer than the copy already there.","answer":"<tool>{\"name\":\"mv\",\"arguments\":{\"args\":[\"-u\",\"report.pdf\",\"archive/\"]}}</tool>"}
+{"context":[],"question":"Change the owner of report.pdf to the user bob.","answer":"<tool>{\"name\":\"chown\",\"arguments\":{\"args\":[\"bob\",\"report.pdf\"]}}</tool>"}
+{"context":[],"question":"Change both the owner and the group of report.pdf to bob and staff.","answer":"<tool>{\"name\":\"chown\",\"arguments\":{\"args\":[\"bob:staff\",\"report.pdf\"]}}</tool>"}
+{"context":[],"question":"Change only the group of report.pdf to staff.","answer":"<tool>{\"name\":\"chown\",\"arguments\":{\"args\":[\":staff\",\"report.pdf\"]}}</tool>"}
+{"context":[],"question":"Change the owner of everything under site to www-data.","answer":"<tool>{\"name\":\"chown\",\"arguments\":{\"args\":[\"-R\",\"www-data\",\"site\"]}}</tool>"}
+{"context":[],"question":"Change the group of report.pdf to staff.","answer":"<tool>{\"name\":\"chgrp\",\"arguments\":{\"args\":[\"staff\",\"report.pdf\"]}}</tool>"}
+{"context":[],"question":"Change the group of the shared directory and everything under it to devs.","answer":"<tool>{\"name\":\"chgrp\",\"arguments\":{\"args\":[\"-R\",\"devs\",\"shared\"]}}</tool>"}
+{"context":[],"question":"Give draft.txt the same group as final.txt.","answer":"<tool>{\"name\":\"chgrp\",\"arguments\":{\"args\":[\"--reference=final.txt\",\"draft.txt\"]}}</tool>"}
+{"context":[],"question":"Change the group of app.log and error.log to staff and report each change.","answer":"<tool>{\"name\":\"chgrp\",\"arguments\":{\"args\":[\"-v\",\"staff\",\"app.log\",\"error.log\"]}}</tool>"}

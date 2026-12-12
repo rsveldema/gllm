@@ -138,6 +138,37 @@ def tool_payload(text: str) -> str:
     return text.removeprefix("<tool>").removesuffix("</tool>").strip()
 
 
+TOOL_REPLY_START = "<reply>"
+_REPLY_SECTIONS = re.compile(
+    r"<reply><stdout>(?P<stdout>(?:(?!</stdout>).)*)</stdout>"
+    r"<stderr>(?P<stderr>(?:(?!</stderr>).)*)</stderr><code>(?P<code>-?[0-9]+)</code></reply>",
+    re.DOTALL,
+)
+
+
+def reply_sections(text: str) -> tuple[str, str, int]:
+    """Split a tool reply envelope into stdout, stderr, and return code."""
+    match = _REPLY_SECTIONS.fullmatch(text.strip())
+    if match is None:
+        raise ParseError(
+            "expected one complete <reply> envelope with stdout, stderr, and code sections"
+        )
+    return match["stdout"], match["stderr"], int(match["code"])
+
+
+def _reply_trees(text: str) -> tuple[Tree, ...]:
+    stdout, stderr, return_code = reply_sections(text)
+    sections = []
+    for name, payload in (("stdout", stdout), ("stderr", stderr)):
+        try:
+            children: list[Tree | Token] = list(syntax_trees(payload, language="prose"))
+        except ParseError:
+            children = [Token("SYNTAX_TOKEN", payload)] if payload else []
+        sections.append(Tree(f"reply_{name}", children))
+    sections.append(Tree("reply_code", [Token("SYNTAX_TOKEN", str(return_code))]))
+    return (Tree("reply_envelope", sections),)
+
+
 def code_language(text: str) -> str | None:
     if re.search(r"(?m)^\s*(?:async\s+def |def |from \S+ import |import \w+\s*$)", text):
         return "python"
@@ -208,6 +239,8 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
     if text.lstrip().startswith("<tool>"):
         root = parse_tree(tool_payload(text), "json")
         return (_syntax_node(root, "json"),)
+    if text.lstrip().startswith(TOOL_REPLY_START):
+        return _reply_trees(text)
 
     if language == "code":
         preferred = code_language(text)
@@ -235,7 +268,7 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
 def answer_language(question: str, answer: str) -> str | None:
     if question == "Complete the JSON.":
         return "json"
-    if answer.lstrip().startswith("<tool>"):
+    if answer.lstrip().startswith(("<tool>", TOOL_REPLY_START)):
         return None
     if question == "Complete the code.":
         return "code"

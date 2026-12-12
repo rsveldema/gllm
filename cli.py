@@ -12,7 +12,7 @@ import torch
 
 from gllm import RelationalGraphPredictor
 from gllm.bpe import ByteBPE
-from gllm.tool_call import parse_tool_call
+from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
@@ -31,7 +31,15 @@ from train import (
 
 
 MAX_GENERATED_TOKENS = 128
+MAX_TOOL_ROUNDS = 3
 
+# Commands the user approved, stored as a JSON array of program names. Commands
+# the user refused are stored in the denylist as argument vectors and are never
+# run. The denylist is checked before the whitelist, so these stay denied even
+# if the program itself was approved earlier.
+TOOL_WHITELIST_PATH = Path(__file__).resolve().parent / "whitelist.json"
+TOOL_DENYLIST_PATH = Path(__file__).resolve().parent / "denylist.json"
+DENIED_COMMANDS: tuple[tuple[str, ...], ...] = (("git", "restore"), ("rm", "-rf"))
 
 _TOOL_BLOCK = re.compile(r"<tool>.*?</tool>", re.DOTALL)
 _TRACE = logging.getLogger("gllm.cli.trace")
@@ -42,14 +50,138 @@ def _trace(event: str, **data: object) -> None:
         _TRACE.info("%s", json.dumps({"event": event, **data}))
 
 
-def _workspace_request(name: str, arguments: dict, workspace: Path) -> str:
+def _load_whitelist(path: Path) -> set[str]:
+    try:
+        with path.open(encoding="utf-8") as stream:
+            names = json.load(stream)
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError) as exc:
+        print(f"Ignoring invalid tool whitelist {path}: {exc}", file=sys.stderr)
+        return set()
+    if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+        print(f"Ignoring tool whitelist {path}: expected an array of program names", file=sys.stderr)
+        return set()
+    return {name for name in names if name}
+
+
+def _save_whitelist(path: Path, names: set[str]) -> None:
+    try:
+        path.write_text(json.dumps(sorted(names), indent=2) + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"Could not save tool whitelist {path}: {exc}", file=sys.stderr)
+
+
+def _load_denylist(path: Path) -> set[tuple[str, ...]]:
+    """Read denied argument vectors, each one starting with the program name."""
+    try:
+        with path.open(encoding="utf-8") as stream:
+            vectors = json.load(stream)
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError) as exc:
+        print(f"Ignoring invalid tool denylist {path}: {exc}", file=sys.stderr)
+        return set()
+    if not isinstance(vectors, list) or any(
+        not isinstance(vector, list)
+        or not vector
+        or any(not isinstance(argument, str) or not argument for argument in vector)
+        for vector in vectors
+    ):
+        print(
+            f"Ignoring tool denylist {path}: expected an array of argument arrays",
+            file=sys.stderr,
+        )
+        return set()
+    return {tuple(vector) for vector in vectors}
+
+
+def _save_denylist(path: Path, vectors: set[tuple[str, ...]]) -> None:
+    try:
+        contents = [list(vector) for vector in sorted(vectors)]
+        path.write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"Could not save tool denylist {path}: {exc}", file=sys.stderr)
+
+
+def _requested_argv(name: str, arguments: dict) -> tuple[str, ...]:
+    args = arguments.get("args")
+    if isinstance(args, list) and all(isinstance(argument, str) for argument in args):
+        return (name, *args)
+    return (name,)
+
+
+def _is_denied(argv: tuple[str, ...], denylist: set[tuple[str, ...]]) -> bool:
+    return any(argv[: len(vector)] == vector for vector in denylist)
+
+
+def _request_permission(name: str, arguments: dict) -> bool | None:
+    """Ask whether the model may run a program that is not whitelisted.
+
+    Returns None when there is no terminal to ask on, which is different from a
+    refusal: only an actual refusal is remembered in the denylist.
+    """
+    if not sys.stdin.isatty():
+        return None
+    request = (
+        " ".join([name, *(str(argument) for argument in arguments["args"])])
+        if isinstance(arguments.get("args"), list)
+        else f"{name} {json.dumps(arguments, sort_keys=True)}"
+    )
+    try:
+        answer = input(f"Model requests: {request}\nAllow this command? [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer in {"y", "yes"}
+
+
+class ToolPolicy:
+    """Decide which model-requested tools the CLI may actually run."""
+
+    def __init__(
+        self, *, execute: bool = True,
+        whitelist_path: Path | None = None,
+        denylist_path: Path | None = None,
+        denied: tuple[tuple[str, ...], ...] = DENIED_COMMANDS,
+        prompt=_request_permission,
+    ) -> None:
+        self.execute = execute
+        self.whitelist_path = whitelist_path or TOOL_WHITELIST_PATH
+        self.denylist_path = denylist_path or TOOL_DENYLIST_PATH
+        self.whitelist = _load_whitelist(self.whitelist_path)
+        self.denylist = _load_denylist(self.denylist_path)
+        self.denied = set(denied)
+        self._prompt = prompt
+
+    def authorize(self, name: str, arguments: dict) -> bool:
+        if not self.execute:
+            return False
+        argv = _requested_argv(name, arguments)
+        if _is_denied(argv, self.denylist | self.denied):
+            return False
+        if name in self.whitelist:
+            return True
+        approved = self._prompt(name, arguments)
+        if approved is None:
+            return False
+        if not approved:
+            self.denylist.add(argv)
+            _save_denylist(self.denylist_path, self.denylist)
+            return False
+        self.whitelist.add(name)
+        _save_whitelist(self.whitelist_path, self.whitelist)
+        return True
+
+
+def _workspace_request(name: str, arguments: dict, workspace: Path) -> ToolReply:
     _trace("tool.sent", name=name, arguments=arguments)
     try:
         result = run_workspace_tool(name, arguments, workspace)
     except ValueError as exc:
         _trace("tool.received", name=name, error=str(exc))
         raise
-    _trace("tool.received", name=name, result=result)
+    _trace("tool.received", name=name, reply=result.envelope())
     return result
 
 
@@ -88,24 +220,34 @@ class NextWordPredictor:
     def answer(
         self, question: str, source: str | None = None, *,
         source_type: str = "text", history: list[ContextEntry] | None = None,
-        allow_edits: bool = False,
+        policy: ToolPolicy | None = None,
     ) -> str:
         question = question.strip()
+        policy = policy or ToolPolicy()
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
         answer = self._generate_completion(context, question, "", MAX_GENERATED_TOKENS)
-        if (block := _generated_tool_block(answer)) is not None:
+        for _ in range(MAX_TOOL_ROUNDS):
+            block = _generated_tool_block(answer)
+            if block is None:
+                return answer
             call = parse_tool_call(block)
-            if call.name == "sed" and not allow_edits:
-                raise ValueError("sed modifies files and requires --allow-edits")
-            if call.name in {"awk", "cat", "grep", "find", "git", "sed"}:
-                return _workspace_request(
-                    call.name,
-                    call.arguments,
-                    Path(__file__).resolve().parent,
-                )
-            raise ValueError(f"unknown tool: {call.name}")
-        return answer
+            if not policy.authorize(call.name, call.arguments):
+                # Requests the CLI must not run are reported back verbatim so
+                # the caller can see exactly what the model asked for.
+                _trace("tool.requested", name=call.name, arguments=call.arguments)
+                return block
+            reply = _workspace_request(call.name, call.arguments, Path(__file__).resolve().parent)
+            # The tool request and its reply join the record context, so the model
+            # answers the original question with the tool output in view.
+            tool_entries: list[ContextEntry] = [
+                {"type": "tool_call", "text": block},
+                {"type": "tool_reply", "text": reply.envelope()},
+            ]
+            if history is not None:
+                history.extend(tool_entries)
+            answer = self._generate_completion([*context, *tool_entries], question, "", MAX_GENERATED_TOKENS)
+        raise ValueError(f"model kept requesting tools after {MAX_TOOL_ROUNDS} rounds")
 
     @torch.inference_mode()
     def _generate_completion(self, context: list[ContextEntry], question: str, prefix: str, limit: int) -> str:
@@ -169,25 +311,16 @@ class NextWordPredictor:
         _validate_answer(question, answer)
         return completion
 
-    def generate(
-        self, prefix: str, max_tokens: int = MAX_GENERATED_TOKENS, *,
-        context: list[ContextEntry] | None = None,
-    ) -> str | None:
-        if not prefix or max_tokens < 1:
-            return None
-        return self._generate_completion(context or [], "Complete the text.", prefix, max_tokens) or None
-
-
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
     arguments.add_argument("checkpoint", type=Path)
     arguments.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
-    arguments.add_argument("--allow-edits", action="store_true", help="Allow model-generated sed calls to edit workspace files.")
+    arguments.add_argument("--no-execute", action="store_true",
+                           help="Report model tool requests without running any program.")
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
     )
-    request.add_argument("--complete-code", metavar="PREFIX", help="Generate the rest of a code snippet.")
     args = arguments.parse_args()
 
     torch.set_num_threads(1)
@@ -195,6 +328,7 @@ def main() -> None:
         predictor = NextWordPredictor(args.checkpoint)
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
+    policy = ToolPolicy(execute=not args.no_execute)
     context = None
     source_type = "text"
     if args.context is not None:
@@ -209,21 +343,11 @@ def main() -> None:
             arguments.exit(1, f"Could not load context {args.context}: {exc}\n")
     if args.question is not None:
         try:
-            answer = predictor.answer(args.question, context, source_type=source_type, allow_edits=args.allow_edits)
+            answer = predictor.answer(args.question, context, source_type=source_type, policy=policy)
             print(answer, end="" if answer.endswith("\n") else "\n")
         except ValueError as exc:
             arguments.exit(1, f"Could not answer question: {exc}\n")
         return
-    if args.complete_code is not None:
-        try:
-            entries = [{"type": source_type, "text": context}] if context is not None else []
-            print(predictor._generate_completion(
-                entries, "Complete the code.", args.complete_code, MAX_GENERATED_TOKENS,
-            ), end="")
-        except ValueError as exc:
-            arguments.exit(1, f"Could not complete code: {exc}\n")
-        return
-
     interactive = sys.stdin.isatty()
     if interactive:
         try:
@@ -231,7 +355,7 @@ def main() -> None:
         except ImportError:
             pass
 
-    prompt = "Question or /complete PREFIX> " if context is None else "Question> "
+    prompt = "Question> "
     exchanges: list[ContextEntry] = []
     while True:
         try:
@@ -244,23 +368,13 @@ def main() -> None:
             return
         if prefix in {"/help", "/?"}:
             print("/help, /?          Show built-in commands")
-            if context is None:
-                print("/complete PREFIX   Continue a text prefix")
             print("/quit              End the session")
             continue
         if not prefix:
             continue
-        if context is None and (prefix == "/complete" or prefix.startswith("/complete ")):
-            try:
-                prediction = predictor.generate(prefix.removeprefix("/complete").lstrip(), context=exchanges)
-            except ValueError as exc:
-                print(f"Could not complete text: {exc}", file=sys.stderr)
-                continue
-            print(prediction if prediction is not None else "No continuation generated.")
-            continue
         try:
             answer = predictor.answer(
-                prefix, context, source_type=source_type, history=exchanges, allow_edits=args.allow_edits,
+                prefix, context, source_type=source_type, history=exchanges, policy=policy,
             )
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)

@@ -28,12 +28,13 @@ from gllm import ParseError, RelationalGraphPredictor, Symbol
 from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE, PLACE_DIGIT_END, PLACE_DIGIT_PLACES
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
+from gllm.tool_call import parse_tool_call, parse_tool_reply
 
 
 MASK_LABEL = "<MASK>"
 UNKNOWN_LABEL = "<UNK>"
 UNKNOWN_RELATION = "<UNK_RELATION>"
-WORKLOADS = ("completion", "qa")
+WORKLOADS = ("qa",)
 METRIC_COLUMNS = (
     "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
     "train_perplexity", "validation_perplexity", "validation_accuracy", "learning_rate",
@@ -121,12 +122,14 @@ ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-byte-bpe-v10"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v12"
 ARITHMETIC_QUESTION = re.compile(
     r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
     re.IGNORECASE,
 )
 ContextEntry = dict[str, str]
+TOOL_CONTEXT_TYPES = frozenset({"tool_call", "tool_reply"})
+HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
 
@@ -173,7 +176,18 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
             continue
         if kind == "exchange" and entry.keys() == {"type", "question", "answer"}:
             continue
-        raise ValueError("context entry must be text, code, JSON, or a question–answer exchange")
+        if kind in TOOL_CONTEXT_TYPES and entry.keys() == {"type", "text"}:
+            # A tool request or reply in context must be a complete envelope so
+            # the model always sees well-formed tool traffic in its history.
+            if kind == "tool_call":
+                parse_tool_call(entry["text"])
+            else:
+                parse_tool_reply(entry["text"])
+            continue
+        raise ValueError(
+            "context entry must be text, code, JSON, a question–answer exchange, "
+            "a tool request, or a tool reply"
+        )
     return fields
 
 
@@ -264,6 +278,9 @@ def _text_answer_graph(
             labels.append("<HISTORY_ANSWER>")
             append_text("history answer", entry["answer"],
                         language=answer_language(entry["question"], entry["answer"]))
+        elif kind in TOOL_CONTEXT_TYPES:
+            labels.append(f"<CONTEXT_{kind.upper()}>")
+            append_text(f"context {kind}", entry["text"])
         else:
             labels.append(f"<CONTEXT_{kind.upper()}>")
             append_text(f"context {kind}", entry["text"], language=None if kind == "text" else kind)
@@ -386,8 +403,9 @@ def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> lis
                     key = ("arithmetic", json.dumps(["+" if operator == "+" else "*", *operands]))
                 elif not context:
                     key = ("question", question)
-                elif all(entry["type"] == "exchange" for entry in context):
-                    key = ("question", context[0]["question"])
+                elif all(entry["type"] in HISTORY_CONTEXT_TYPES for entry in context):
+                    first = context[0]
+                    key = ("question", first.get("question") or first["text"])
                 else:
                     key = ("context", json.dumps(context, sort_keys=True))
                 _validate_answer(question, answer)
@@ -397,52 +415,15 @@ def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> lis
     return list(groups.values())
 
 
-def _completion_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
+def _qa_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
     return [
         [graph for example in group for graph in example.graphs(BYTE_TOKENIZER)]
         for group in _qa_example_groups(paths)
     ]
 
-
-def _document_example(
-    name: str, text: str, *, cpp_excerpt: bool = False, cpp_bnf: bool = False,
-    c_excerpt: bool = False,
-) -> CompletionExample:
-    suffix = Path(name).suffix.lower()
-    language = "json" if suffix == ".json" else CODE_LANGUAGES_BY_SUFFIX.get(suffix)
-    if language == "c" and c_excerpt:
-        language = "c_excerpt"
-    if language == "cpp":
-        if cpp_bnf:
-            language = "cpp_bnf"
-        elif cpp_excerpt:
-            language = "cpp_excerpt"
-    question = "Complete the text."
-    if language == "json":
-        question = "Complete the JSON."
-    elif language:
-        question = "Complete the code."
-    try:
-        _validate_answer(question, text, code_hint=language)
-        return CompletionExample(name, [], question, text, language)
-    except ParseError as exc:
-        raise ParseError(f"{name}: {exc}") from exc
-
-
-def _document_completion_graphs(
-    name: str, text: str, *, cpp_excerpt: bool = False, cpp_bnf: bool = False,
-    c_excerpt: bool = False,
-) -> list[ParsedGraph]:
-    example = _document_example(
-        name, text, cpp_excerpt=cpp_excerpt, cpp_bnf=cpp_bnf, c_excerpt=c_excerpt,
-    )
-    return example.graphs(BYTE_TOKENIZER)
-
-
 @dataclass(frozen=True)
 class InputFile:
     path: Path
-    documents: list[tuple[str, str]]
 
 
 @dataclass(frozen=True)
@@ -527,15 +508,9 @@ def _input_files(
             if omitted_log is not None:
                 print(f"empty data file: {path}", file=omitted_log)
             continue
-        if path.suffix.lower() == ".txt":
-            documents = [
-                (f"{path}:{line_number}", line.strip())
-                for line_number, line in enumerate(text.splitlines(), 1)
-                if line.strip()
-            ]
-        else:
-            documents = [(str(path), text.strip())]
-        sources.append(InputFile(path, documents))
+        if path.suffix.lower() != ".jsonl":
+            raise ValueError(f"training data must be JSONL QA: {path}")
+        sources.append(InputFile(path))
     return sources
 
 
@@ -552,30 +527,6 @@ def _split_graphs(
     train = [graph for index, graph in enumerate(graphs) if index not in validation_indices]
     validation = [graph for index, graph in enumerate(graphs) if index in validation_indices]
     return train, validation
-
-
-def _balanced_epoch_graphs(
-    document_graphs: list[Sample], qa_graphs: list[Sample], rng: random.Random,
-) -> list[Sample]:
-    """Shuffle an epoch while giving completion and QA workloads equal weight."""
-    if not document_graphs or not qa_graphs:
-        graphs = [*document_graphs, *qa_graphs]
-        rng.shuffle(graphs)
-        return graphs
-
-    size = max(len(document_graphs), len(qa_graphs))
-
-    def sample(graphs: list[Sample]) -> list[Sample]:
-        result = []
-        while len(result) < size:
-            shuffled = graphs.copy()
-            rng.shuffle(shuffled)
-            result.extend(shuffled[:size - len(result)])
-        return result
-
-    epoch = [*sample(document_graphs), *sample(qa_graphs)]
-    rng.shuffle(epoch)
-    return epoch
 
 
 def _tensorize_graphs(
@@ -788,7 +739,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--check-data",
         action="store_true",
-        help="parse and count usable documents without training",
+        help="parse and count usable QA groups without training",
     )
     args = parser.parse_args()
     if args.resume and args.check_data:
@@ -835,19 +786,6 @@ def _arguments() -> argparse.Namespace:
     ):
         parser.error(f"{config_path}: excluded_dirs must be a list of directory paths")
     args.excluded_dirs = tuple((project_dir / path).resolve() for path in excluded_dirs)
-    for key in ("cpp_excerpt_dirs", "cpp_bnf_dirs"):
-        directories = config.get(key, [])
-        if not isinstance(directories, list) or any(
-            not isinstance(path, str) or not path.strip() for path in directories
-        ):
-            parser.error(f"{config_path}: {key} must be a list of directory paths")
-        setattr(args, key, tuple((project_dir / path).resolve() for path in directories))
-    c_excerpt_files = config.get("c_excerpt_files", [])
-    if not isinstance(c_excerpt_files, list) or any(
-        not isinstance(path, str) or not path.strip() for path in c_excerpt_files
-    ):
-        parser.error(f"{config_path}: c_excerpt_files must be a list of file paths")
-    args.c_excerpt_files = {(project_dir / path).resolve() for path in c_excerpt_files}
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
         not isinstance(path, str) or not path.strip() for path in data
@@ -923,37 +861,14 @@ def main() -> None:
             args.data, args.skip_unparseable, omitted_log,
             excluded_dirs=args.excluded_dirs, extensions=args.data_extensions,
         )
-        document_groups = []
-        document_sources = [source for source in sources if source.path.suffix.lower() != ".jsonl"]
-        for source in _preprocessing_progress(document_sources, "Validating document files"):
-            cpp_excerpt = any(source.path.is_relative_to(path) for path in args.cpp_excerpt_dirs)
-            cpp_bnf = any(source.path.is_relative_to(path) for path in args.cpp_bnf_dirs)
-            for name, text in source.documents:
-                try:
-                    document_groups.append([_document_example(
-                        name, text, cpp_excerpt=cpp_excerpt, cpp_bnf=cpp_bnf,
-                        c_excerpt=source.path in args.c_excerpt_files,
-                    )])
-                except ParseError as exc:
-                    if not args.skip_unparseable:
-                        raise
-                    message = f"Skipping unparseable document: {exc}"
-                    print(message, file=sys.stderr)
-                    if omitted_log is not None:
-                        print(message, file=omitted_log)
-    jsonl_paths = [source.path for source in sources if source.path.suffix.lower() == ".jsonl"]
+    jsonl_paths = [source.path for source in sources]
     qa_groups = _qa_example_groups(jsonl_paths, show_progress=True)
     corpus = sha256()
-    for workload, groups in zip(WORKLOADS, (document_groups, qa_groups)):
-        corpus.update(workload.encode())
-        for group in groups:
-            corpus.update(json.dumps([asdict(example) for example in group]).encode())
+    corpus.update(b"qa")
+    for group in qa_groups:
+        corpus.update(json.dumps([asdict(example) for example in group]).encode())
     corpus_digest = corpus.hexdigest()
-    print(
-        f"Loaded {len(document_groups)} document completion groups and "
-        f"{len(qa_groups)} QA completion groups.",
-        file=sys.stderr,
-    )
+    print(f"Loaded {len(qa_groups)} QA groups.", file=sys.stderr)
     if args.check_data:
         for group in qa_groups:
             for example in group:
@@ -964,25 +879,20 @@ def main() -> None:
                     )
                 except ParseError as exc:
                     raise ParseError(f"{example.source}: {exc}") from exc
-        print(len(document_groups) + len(qa_groups))
+        print(len(qa_groups))
         return
-    if len(document_groups) + len(qa_groups) < 2:
-        raise ValueError("at least two completion groups are required")
-    train_document_groups, validation_document_groups = _split_graphs(
-        document_groups,
-        args.validation_fraction,
-        args.seed,
-    ) if len(document_groups) >= 2 else (document_groups, [])
+    if len(qa_groups) < 2:
+        raise ValueError("at least two QA groups are required")
     train_qa_groups, validation_qa_groups = _split_graphs(
         qa_groups,
         args.validation_fraction,
         args.seed,
-    ) if len(qa_groups) >= 2 else (qa_groups, [])
+    )
     base_checkpoint = None
     if args.base_checkpoint is None:
         print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
         tokenizer = ByteBPE.fit(
-            example.answer for group in [*train_document_groups, *train_qa_groups] for example in group
+            example.answer for group in train_qa_groups for example in group
         )
         print(f"Learned {len(tokenizer.merges)} merges ({len(tokenizer.pieces)} tokens).", flush=True)
     else:
@@ -1000,14 +910,12 @@ def main() -> None:
         examples = [example for group in groups for example in group]
         return [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
 
-    train_document_graphs = build_graphs(train_document_groups, "Building training document graphs")
     train_qa_graphs = build_graphs(train_qa_groups, "Building training QA graphs")
-    validation_document_graphs = build_graphs(validation_document_groups, "Building validation document graphs")
     validation_qa_graphs = build_graphs(validation_qa_groups, "Building validation QA graphs")
-    validation_graphs = [*validation_document_graphs, *validation_qa_graphs]
+    validation_graphs = validation_qa_graphs
     if not validation_graphs:
         raise ValueError("the training split requires at least one validation group")
-    train_graphs = [*train_document_graphs, *train_qa_graphs]
+    train_graphs = train_qa_graphs
 
     if base_checkpoint is None:
         graph_labels = {label for graph in train_graphs for label in graph.labels}
@@ -1034,14 +942,9 @@ def main() -> None:
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
     train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
-    train_document_tensors = [("completion", graph) for graph in train_tensors[:len(train_document_graphs)]]
-    train_qa_tensors = [("qa", graph) for graph in train_tensors[len(train_document_graphs):]]
+    train_qa_tensors = [("qa", graph) for graph in train_tensors]
     validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
-    validation_tensors = _balanced_epoch_graphs(
-        [("completion", graph) for graph in validation_graph_tensors[:len(validation_document_graphs)]],
-        [("qa", graph) for graph in validation_graph_tensors[len(validation_document_graphs):]],
-        random.Random(args.seed),
-    )
+    validation_tensors = [("qa", graph) for graph in validation_graph_tensors]
 
     model = RelationalGraphPredictor(
         vocab_size=len(label_to_id),
@@ -1103,8 +1006,8 @@ def main() -> None:
                 temporary.unlink(missing_ok=True)
 
     print(
-        f"training {len(train_document_tensors)} document and {len(train_qa_tensors)} QA graphs, "
-        f"validating {len(validation_tensors)} balanced graphs "
+        f"training {len(train_qa_tensors)} QA graphs, "
+        f"validating {len(validation_tensors)} QA graphs "
         f"on {device} with {args.precision} precision; "
         f"vocab={len(label_to_id)}, relations={len(relation_to_id)}"
     )
@@ -1236,9 +1139,8 @@ def main() -> None:
             epoch_started -= resume_progress["elapsed_seconds"]
             resume_progress = None
         epoch_shuffle_rng = rng.getstate()
-        shuffled_graphs = _balanced_epoch_graphs(
-            train_document_tensors, train_qa_tensors, rng,
-        )
+        shuffled_graphs = train_qa_tensors.copy()
+        rng.shuffle(shuffled_graphs)
         batches = range(step * args.batch_size, len(shuffled_graphs), args.batch_size)
         for step, start in enumerate(batches, step + 1):
             batch = shuffled_graphs[start:start + args.batch_size]

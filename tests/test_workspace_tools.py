@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import cli
 from cli import NextWordPredictor
+from gllm.tool_call import ToolReply
 from gllm.workspace_tools import run_workspace_tool
 
 
@@ -17,18 +19,24 @@ class WorkspaceToolTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
 
+    def make_policy(self, *names: str) -> cli.ToolPolicy:
+        """Build a policy whose whitelist.json already contains ``names``."""
+        path = self.workspace / "whitelist.json"
+        path.write_text(json.dumps(sorted(names)), encoding="utf-8")
+        return cli.ToolPolicy(whitelist_path=path)
+
     def test_awk_prints_selected_field(self) -> None:
         (self.workspace / "foo.txt").write_text("a\tfirst\nb second\nc", encoding="utf-8")
         args = {"path": "foo.txt", "field": 2}
-        self.assertEqual(run_workspace_tool("awk", args, self.workspace), "first\nsecond\n\n")
+        self.assertEqual(run_workspace_tool("awk", args, self.workspace).stdout, "first\nsecond")
         with self.assertRaisesRegex(ValueError, "positive field number"):
             run_workspace_tool("awk", {**args, "field": 0}, self.workspace)
 
     def test_cat_reads_workspace_text_and_rejects_directory(self) -> None:
         (self.workspace / "foo.txt").write_bytes(b"first\r\nsecond\n")
         self.assertEqual(
-            run_workspace_tool("cat", {"path": "foo.txt"}, self.workspace),
-            "first\r\nsecond\n",
+            run_workspace_tool("cat", {"path": "foo.txt"}, self.workspace).stdout,
+            "first\r\nsecond",
         )
         with self.assertRaisesRegex(ValueError, "regular workspace file"):
             run_workspace_tool("cat", {"path": "."}, self.workspace)
@@ -38,26 +46,43 @@ class WorkspaceToolTests(unittest.TestCase):
         path.write_bytes(b"f.o foo\r\nf.o\n")
         arguments = {"path": "foo.txt", "old": "f.o", "new": ""}
         self.assertEqual(
-            run_workspace_tool("sed", arguments, self.workspace),
+            run_workspace_tool("sed", arguments, self.workspace).stdout,
             "Replaced 2 occurrence(s) in foo.txt.",
         )
         self.assertEqual(path.read_bytes(), b" foo\r\n\n")
         with self.assertRaisesRegex(ValueError, "must stay inside"):
             run_workspace_tool("sed", {**arguments, "path": "../foo.txt"}, self.workspace)
 
-    def test_model_generated_sed_requires_edit_permission(self) -> None:
+    def test_model_generated_sed_requires_permission(self) -> None:
         predictor = object.__new__(NextWordPredictor)
         question = "replace foo with bar in foo.txt"
         answer = '<tool>{"name":"sed","arguments":{"path":"foo.txt","old":"foo","new":"bar"}}</tool>'
-        with (
-            patch.object(predictor, "_generate_completion", return_value=answer),
-            patch("cli.run_workspace_tool", return_value="updated") as run,
-        ):
-            with self.assertRaisesRegex(ValueError, "--allow-edits"):
-                predictor.answer(question)
-            run.assert_not_called()
-            self.assertEqual(predictor.answer(question, allow_edits=True), "updated")
-            run.assert_called_once()
+        with tempfile.TemporaryDirectory() as temporary:
+            denied = cli.ToolPolicy(
+                whitelist_path=Path(temporary) / "whitelist.json",
+                denylist_path=Path(temporary) / "denylist.json",
+                prompt=lambda name, arguments: False,
+            )
+            approved = cli.ToolPolicy(
+                whitelist_path=Path(temporary) / "whitelist.json",
+                denylist_path=Path(temporary) / "denylist-unused.json",
+                prompt=lambda name, arguments: True,
+            )
+            with (
+                patch.object(predictor, "_generate_completion",
+                             side_effect=[answer, answer, "Done."]) as generate,
+                patch("cli.run_workspace_tool", return_value=ToolReply("updated", "", 0)) as run,
+            ):
+                self.assertEqual(predictor.answer(question, policy=denied), answer)
+                run.assert_not_called()
+                self.assertEqual(predictor.answer(question, policy=approved), "Done.")
+                run.assert_called_once()
+            self.assertEqual(generate.call_args_list[-1].args[0][-2:], [
+                {"type": "tool_call", "text": answer},
+                {"type": "tool_reply",
+                 "text": "<reply><stdout>updated</stdout><stderr></stderr><code>0</code></reply>"},
+            ])
+            self.assertEqual(json.loads((Path(temporary) / "whitelist.json").read_text(encoding="utf-8")), ["sed"])
 
     def test_grep_searches_repository_files_and_skips_environment_dirs(self) -> None:
         source = self.workspace / "src" / "sample.py"
@@ -74,9 +99,9 @@ class WorkspaceToolTests(unittest.TestCase):
             self.workspace,
         )
 
-        self.assertIn("src/sample.py:1:needle found", result)
-        self.assertNotIn(".venv", result)
-        self.assertIn("Skipped 1 non-UTF-8 file(s)", result)
+        self.assertIn("src/sample.py:1:needle found", result.stdout)
+        self.assertNotIn(".venv", result.stdout)
+        self.assertIn("Skipped 1 non-UTF-8 file(s)", result.stdout)
 
     def test_find_matches_names_within_the_requested_path(self) -> None:
         target = self.workspace / "src" / "module.py"
@@ -90,7 +115,7 @@ class WorkspaceToolTests(unittest.TestCase):
             self.workspace,
         )
 
-        self.assertEqual(result, "src/module.py")
+        self.assertEqual(result.stdout, "src/module.py")
 
     def test_python_runs_a_workspace_script_and_returns_its_output(self) -> None:
         script = self.workspace / "scripts" / "example.py"
@@ -106,7 +131,7 @@ class WorkspaceToolTests(unittest.TestCase):
             self.workspace,
         )
 
-        self.assertEqual(result, str(self.workspace))
+        self.assertEqual(result.stdout, str(self.workspace))
 
     def test_paths_cannot_escape_the_repository(self) -> None:
         for name, arguments in (
@@ -123,7 +148,7 @@ class WorkspaceToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"path of a \.py file"):
             run_workspace_tool("python", {"path": "example.txt"}, self.workspace)
 
-    def test_git_runs_read_only_status_and_rejects_mutating_commands(self) -> None:
+    def test_git_runs_the_requested_command_in_the_workspace(self) -> None:
         subprocess.run(
             ["git", "init", str(self.workspace)],
             check=True,
@@ -138,22 +163,46 @@ class WorkspaceToolTests(unittest.TestCase):
             self.workspace,
         )
 
-        self.assertIn("?? notes.txt", result)
+        self.assertIn("?? notes.txt", result.stdout)
         (self.workspace / "foo.txt").touch()
         self.assertEqual(
-            run_workspace_tool("git", {"args": ["status", "--short", "--", "foo.txt"]}, self.workspace),
+            run_workspace_tool("git", {"args": ["status", "--short", "--", "foo.txt"]}, self.workspace).stdout,
             "?? foo.txt",
         )
-        with self.assertRaisesRegex(ValueError, "repository-relative"):
-            run_workspace_tool("git", {"args": ["status", "--", "../foo.txt"]}, self.workspace)
-        with self.assertRaisesRegex(ValueError, "read-only commands"):
-            run_workspace_tool("git", {"args": ["reset", "--hard"]}, self.workspace)
-        with self.assertRaisesRegex(ValueError, "unsupported or unsafe"):
-            run_workspace_tool("git", {"args": ["diff", "--output=patch.txt"]}, self.workspace)
+        self.assertEqual(run_workspace_tool("git", {"args": ["add", "foo.txt"]}, self.workspace).return_code, 0)
+        self.assertEqual(
+            run_workspace_tool("git", {"args": ["status", "--short", "--", "foo.txt"]}, self.workspace).stdout,
+            "A  foo.txt",
+        )
+        failed = run_workspace_tool("git", {"args": ["log"]}, self.workspace)
+        self.assertNotEqual(failed.return_code, 0)
+        self.assertIn("does not have any commits yet", failed.stderr)
+
+    def test_approved_commands_run_with_the_requested_arguments(self) -> None:
+        (self.workspace / "names.txt").write_text("ann\nann\nbo\n", encoding="utf-8")
+
+        counted = run_workspace_tool("uniq", {"args": ["-c", "names.txt"]}, self.workspace)
+        self.assertEqual((counted.stdout, counted.stderr, counted.return_code), ("      2 ann\n      1 bo", "", 0))
+
+        failed = run_workspace_tool("cmp", {"args": ["names.txt", "missing.txt"]}, self.workspace)
+        self.assertNotEqual(failed.return_code, 0)
+        self.assertIn("missing.txt", failed.stderr)
+
+        with self.assertRaisesRegex(ValueError, "array of argument strings"):
+            run_workspace_tool("uniq", {"args": ["-c", 1]}, self.workspace)
+        with self.assertRaisesRegex(ValueError, "missing: args"):
+            run_workspace_tool("uniq", {}, self.workspace)
+
+    def test_tool_names_cannot_address_paths(self) -> None:
+        for name in ("./evil", "../evil", "rm -rf", ""):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "program name"):
+                run_workspace_tool(name, {"args": []}, self.workspace)
 
     def test_workspace_tool_calls_do_not_require_context(self) -> None:
         predictor = object.__new__(NextWordPredictor)
         workspace = Path(__file__).resolve().parents[1]
+        policy = cli.ToolPolicy(whitelist_path=Path("/nonexistent/whitelist.json"))
+        policy.whitelist.update({"awk", "cat", "grep", "find", "git"})
         for name, tool_arguments in (
             ("awk", {"path": "foo.txt", "field": 2}),
             ("cat", {"path": "foo.txt"}),
@@ -164,15 +213,17 @@ class WorkspaceToolTests(unittest.TestCase):
             request = f"<tool>{json.dumps({'name': name, 'arguments': tool_arguments})}</tool>"
             with (
                 self.subTest(name=name),
-                patch("cli.run_workspace_tool", return_value="result") as run_tool,
-                patch.object(predictor, "_generate_completion", return_value=request),
+                patch("cli.run_workspace_tool", return_value=ToolReply("result", "", 0)) as run_tool,
+                patch.object(predictor, "_generate_completion", side_effect=[request, "The answer."]),
             ):
-                self.assertEqual(predictor.answer("Check the workspace."), "result")
+                self.assertEqual(predictor.answer("Check the workspace.", policy=policy), "The answer.")
                 run_tool.assert_called_once_with(name, tool_arguments, workspace)
 
     def test_natural_language_requests_route_to_workspace_tools(self) -> None:
         predictor = object.__new__(NextWordPredictor)
         workspace = Path(__file__).resolve().parents[1]
+        policy = cli.ToolPolicy(whitelist_path=Path("/nonexistent/whitelist.json"))
+        policy.whitelist.update({"git", "grep", "find"})
         cases = (
             ("git status --short", "git", {"args": ["status", "--short"]}),
             (
@@ -190,11 +241,11 @@ class WorkspaceToolTests(unittest.TestCase):
             response = f"<tool>{json.dumps({'name': name, 'arguments': tool_arguments})}</tool>"
             with (
                 self.subTest(request=request),
-                patch("cli.run_workspace_tool", return_value="result") as run_tool,
-                patch.object(predictor, "_generate_completion", return_value=response) as generate,
+                patch("cli.run_workspace_tool", return_value=ToolReply("result", "", 0)) as run_tool,
+                patch.object(predictor, "_generate_completion", side_effect=[response, "The answer."]) as generate,
             ):
-                self.assertEqual(predictor.answer(request), "result")
-                self.assertEqual(generate.call_args.args[:3], ([], request, ""))
+                self.assertEqual(predictor.answer(request, policy=policy), "The answer.")
+                self.assertEqual(generate.call_args_list[0].args[:3], ([], request, ""))
                 run_tool.assert_called_once_with(name, tool_arguments, workspace)
 
 

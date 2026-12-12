@@ -2,7 +2,7 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
-    "epochs": 6,
+    "epochs": 16,
     "batch_size": 4,
     "patience": null,
     "device": "cpu",
@@ -30,6 +30,7 @@
         "../curriculum_qa/tool_routing.jsonl",
         "../curriculum_qa/tool_routing_nl2bash.jsonl",
         "../curriculum_qa/tool_routing_linux_readonly.jsonl",
+        "../curriculum_qa/tool_routing_generalization.jsonl",
         "../curriculum_qa/tool_history.jsonl",
         "../curriculum_qa/tool_python.jsonl",
         "../curriculum_qa/tool_ruby.jsonl",
@@ -40,8 +41,22 @@
         "../curriculum_qa/tool_hf_nl2bash_1.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_2.jsonl",
         "../curriculum_qa/tool_hf_nl2bash_regex.jsonl",
-        "../curriculum_qa/tools_practice.jsonl",
-        "../curriculum/tools"
+        "../curriculum_qa/tool_unix_text.jsonl",
+        "../curriculum_qa/tool_unix_compare.jsonl",
+        "../curriculum_qa/tool_unix_archive.jsonl",
+        "../curriculum_qa/tool_unix_files.jsonl",
+        "../curriculum_qa/tool_unix_shell.jsonl",
+        "../curriculum_qa/tool_unix_system.jsonl",
+        "../curriculum_qa/tool_reply_basics.jsonl",
+        "../curriculum_qa/tool_reply_text.jsonl",
+        "../curriculum_qa/tool_reply_shell.jsonl",
+        "../curriculum_qa/tool_reply_system.jsonl",
+        "../curriculum_qa/tool_reply_compare.jsonl",
+        "../curriculum_qa/tool_reply_archive.jsonl",
+        "../curriculum_qa/tool_reply_build.jsonl",
+        "../curriculum_qa/tool_reply_network.jsonl",
+        "../curriculum_qa/tool_reply_workspace.jsonl",
+        "../curriculum_qa/tools_practice.jsonl"
       ],
       "output": "../checkpoints/focused-tools.pt"
     },
@@ -54,8 +69,7 @@
         "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
         "../curriculum_qa/circle_formulas.jsonl",
         "../curriculum_qa/math_gsm8k.jsonl",
-        "../curriculum_qa/math_practice.jsonl",
-        "../curriculum/math"
+        "../curriculum_qa/math_practice.jsonl"
       ],
       "output": "../checkpoints/focused-math.pt"
     },
@@ -71,8 +85,7 @@
         "../curriculum_qa/logic_ruletaker_depth3.jsonl",
         "../curriculum_qa/logic_folio_1.jsonl",
         "../curriculum_qa/logic_folio_2.jsonl",
-        "../curriculum_qa/logic_practice.jsonl",
-        "../curriculum/logic.txt"
+        "../curriculum_qa/logic_practice.jsonl"
       ],
       "output": "../checkpoints/focused-logic.pt"
     },
@@ -80,14 +93,13 @@
       "name": "coding",
       "data": [
         "../curriculum_qa/code.jsonl",
-        "../curriculum_qa/code_completion.jsonl",
+        "../curriculum_qa/code_answers.jsonl",
         "../curriculum_qa/code_generation.jsonl",
         "../curriculum_qa/code_revisions.jsonl",
         "../curriculum_qa/code_translation.jsonl",
         "../curriculum_qa/openmp.jsonl",
         "../curriculum_qa/coding_practice.jsonl",
-        "../curriculum_qa/coding_python_arithmetic.jsonl",
-        "../curriculum/algos"
+        "../curriculum_qa/coding_python_arithmetic.jsonl"
       ],
       "output": "../checkpoints/focused-coding.pt"
     },
@@ -95,7 +107,6 @@
       "name": "physics",
       "data": [
         "../curriculum_qa/physics.jsonl",
-        "../curriculum/physics.txt",
         "../curriculum_qa/context_recall.jsonl",
         "../curriculum_qa/greeting_history.jsonl",
         "../curriculum_qa/greetings.jsonl",

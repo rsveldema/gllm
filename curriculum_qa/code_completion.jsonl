@@ -1,3 +1,0 @@
-{"context":[{"type":"code","text":"def cube(x):\n    return x * x * x\n\n# Also provide a function that squares its input.\n"}],"question":"Complete the code.","answer":"def square(x):\n    return x * x\n"}
-{"context":[{"type":"code","text":"def subtract(a, b):\n    return a - b\n\n# Also provide a function that adds its inputs.\n"}],"question":"Complete the code.","answer":"def add(a, b):\n    return a + b\n"}
-{"context":[{"type":"code","text":"int cube(int x) {\n    return x * x * x;\n}\n\n// Also provide a function that squares its input.\n"}],"question":"Complete the code.","answer":"int square(int x) {\n    return x * x;\n}\n"}

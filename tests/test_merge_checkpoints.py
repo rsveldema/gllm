@@ -9,11 +9,12 @@ from unittest import TestCase, mock
 import torch
 
 from merge_checkpoints import merge_checkpoints
+from train import TRAINING_FORMAT
 
 
 def _checkpoint(weight: float) -> dict:
     return {
-        "training_format": "jsonl-byte-bpe-v10",
+        "training_format": TRAINING_FORMAT,
         "bpe_merges": [],
         "vocabulary": {"<UNK>": 0, "<MASK>": 1},
         "relations": {"<UNK_RELATION>": 0},
