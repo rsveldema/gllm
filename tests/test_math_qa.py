@@ -4,7 +4,11 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, _qa_training_groups
+from gllm.bpe import PLACE_DIGIT_BASE
+from train import (
+    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, PLACE_TOKEN_PREFIX,
+    _qa_training_groups, _render_place_answer,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,11 +149,14 @@ class MathQuestionTests(unittest.TestCase):
         groups = _qa_training_groups([path])
         self.assertEqual(len(groups), len(records))
         for record, (graph,) in zip(records, groups, strict=True):
-            target_tokens = [
-                int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
-                for index in graph.target_nodes[:-1]
-            ]
-            self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), record["answer"])
+            target_labels = [graph.labels[index] for index in graph.target_nodes[:-1]]
+            if target_labels and target_labels[0].startswith(PLACE_TOKEN_PREFIX):
+                target_tokens = [int(label.removeprefix(PLACE_TOKEN_PREFIX)) for label in target_labels]
+                answer = _render_place_answer(target_tokens)
+            else:
+                target_tokens = [int(label.removeprefix(ANSWER_TOKEN_PREFIX)) for label in target_labels]
+                answer = BYTE_TOKENIZER.decode(target_tokens)
+            self.assertEqual(answer, record["answer"])
 
     def test_training_keeps_labeled_answers_without_calculating_them(self) -> None:
         with TemporaryDirectory() as directory:
@@ -158,5 +165,5 @@ class MathQuestionTests(unittest.TestCase):
             [[graph]] = _qa_training_groups([path])
             self.assertEqual(
                 [graph.labels[index] for index in graph.target_nodes],
-                [f"{ANSWER_TOKEN_PREFIX}{ord('6')}", ANSWER_END],
+                [f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 6}", ANSWER_END],
             )

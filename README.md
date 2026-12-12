@@ -279,8 +279,17 @@ For recognized two-operand addition and multiplication questions, training and
 inference rewrite each operand of up to ten digits into reserved Unicode input
 tokens. The token for digit `d` at decimal place `p` is `U+E000 + 10*p + d`,
 so 42 becomes U+E00E followed by U+E002. The tokenizer keeps each symbol atomic
-and the graph uses its ordinary question edges. Original text drives syntax
-parsing, and generated answers use the ordinary byte-level vocabulary.
+and the graph connects adjacent digits within each operand with directed
+`more_significant_digit` and `less_significant_digit` relations. A normalized
+arithmetic operator node also connects to every digit through directed
+`left_operand` and `right_operand` relations and their inverses. Each decimal
+place has an explicit column node connected to its left and right digits; a
+missing place receives an explicit zero digit. Significance relations connect
+adjacent columns. Original text drives syntax parsing, and generated answers
+to direct arithmetic questions use the same positional digit vocabulary. The
+decoder requires descending, contiguous places and renders them as ordinary
+decimal text. Worked arithmetic explanations and other answers continue to use
+the byte-level vocabulary.
 Checkpoints from before this input representation require retraining.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use

@@ -59,17 +59,88 @@ class TrainingScriptTests(unittest.TestCase):
                     for label in graph.labels if label.startswith(PLACE_TOKEN_PREFIX)]
 
         for graph in (prompt, answered):
-            self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
+            self.assertTrue(all(
+                source < target or relation in {
+                    "less_significant_digit", "left_operand", "right_operand",
+                    "column_left_digit", "column_right_digit", "less_significant_column",
+                }
+                for relation, source, target, _ in graph.edges
+            ))
             self.assertFalse(any(label.startswith("arithmetic:") for label in graph.labels))
-            self.assertFalse(any(relation.startswith("arithmetic_") for relation, *_ in graph.edges))
-            self.assertEqual(place_ids(graph), [22, 13, 4, 15, 6])
+            self.assertEqual(place_ids(graph), [22, 13, 4, 15, 6, 20])
+            [operator_node] = [
+                index for index, label in enumerate(graph.labels)
+                if label == "arithmetic_operator:add"
+            ]
+            place_nodes = [
+                index for index, label in enumerate(graph.labels)
+                if index < operator_node and label.startswith(PLACE_TOKEN_PREFIX)
+            ]
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "more_significant_digit"],
+                [(place_nodes[0], place_nodes[1]), (place_nodes[1], place_nodes[2]),
+                 (place_nodes[3], place_nodes[4])],
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "less_significant_digit"],
+                [(place_nodes[1], place_nodes[0]), (place_nodes[2], place_nodes[1]),
+                 (place_nodes[4], place_nodes[3])],
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "left_operand"],
+                [(operator_node, node) for node in place_nodes[:3]],
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "right_operand"],
+                [(operator_node, node) for node in place_nodes[3:]],
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "left_operand_of"],
+                [(node, operator_node) for node in place_nodes[:3]],
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "right_operand_of"],
+                [(node, operator_node) for node in place_nodes[3:]],
+            )
+            column_nodes = [
+                index for index, label in enumerate(graph.labels)
+                if label.startswith("arithmetic_column:")
+            ]
+            self.assertEqual(
+                [graph.labels[node] for node in column_nodes],
+                ["arithmetic_column:2", "arithmetic_column:1", "arithmetic_column:0"],
+            )
+            missing_zero = next(
+                index for index, label in enumerate(graph.labels)
+                if index > operator_node and label == f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 20}"
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "column_left_digit"],
+                list(zip(column_nodes, place_nodes[:3], strict=True)),
+            )
+            self.assertEqual(
+                [(source, target) for relation, source, target, _ in graph.edges
+                 if relation == "column_right_digit"],
+                [(column_nodes[0], missing_zero),
+                 (column_nodes[1], place_nodes[3]), (column_nodes[2], place_nodes[4])],
+            )
         self.assertEqual(
             [answered.labels[i] for i in answered.target_nodes],
             [f"{ANSWER_TOKEN_PREFIX}{ord(digit)}" for digit in "290"] + [ANSWER_END],
         )
 
         multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "1234567890 times 2", ""))
-        self.assertEqual(place_ids(multiplication), [91, 82, 73, 64, 55, 46, 37, 28, 19, 0, 2])
+        self.assertEqual(
+            place_ids(multiplication),
+            [91, 82, 73, 64, 55, 46, 37, 28, 19, 0, 2, 90, 80, 70, 60, 50, 40, 30, 20, 10],
+        )
         ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Read chapter 42.", ""))
         self.assertEqual(place_ids(ordinary), [])
 
@@ -108,10 +179,18 @@ class TrainingScriptTests(unittest.TestCase):
                 self.assertTrue(all(set(record) == {"context", "question", "answer"} for record in records))
                 for graph in (graph for group in groups for graph in group):
                     *targets, end = graph.target_nodes
-                    self.assertTrue(all(graph.labels[index].startswith(ANSWER_TOKEN_PREFIX)
-                                        for index in targets))
+                    self.assertTrue(all(
+                        graph.labels[index].startswith((ANSWER_TOKEN_PREFIX, PLACE_TOKEN_PREFIX))
+                        for index in targets
+                    ))
                     self.assertEqual(graph.labels[end], ANSWER_END)
-                    self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
+                    self.assertTrue(all(
+                        source < target or relation in {
+                            "less_significant_digit", "left_operand", "right_operand",
+                            "column_left_digit", "column_right_digit", "less_significant_column",
+                        }
+                        for relation, source, target, _ in graph.edges
+                    ))
 
     def test_coding_score_separates_reproduction_and_unseen_basics(self) -> None:
         scorer = [

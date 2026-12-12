@@ -2,13 +2,13 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
-    "epochs": 8,
+    "epochs": 10,
     "batch_size": 4,
     "patience": null,
     "device": "cuda",
     "precision": "float32",
     "hidden_dim": 512,
-    "layers": 4
+    "layers": 8
   },
   "base_training": {
     "data": [
@@ -72,7 +72,6 @@
         "../curriculum_qa/math_gsm8k.jsonl",
         "../curriculum_qa/math_practice.jsonl"
       ],
-      "training": {"patience": 2},
       "output": "../checkpoints/focused-math.pt"
     },
     {

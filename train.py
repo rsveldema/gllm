@@ -122,7 +122,37 @@ ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v12"
+MORE_SIGNIFICANT_DIGIT_RELATION = "more_significant_digit"
+LESS_SIGNIFICANT_DIGIT_RELATION = "less_significant_digit"
+ARITHMETIC_DIGIT_RELATIONS = {
+    MORE_SIGNIFICANT_DIGIT_RELATION,
+    LESS_SIGNIFICANT_DIGIT_RELATION,
+}
+LEFT_OPERAND_RELATION = "left_operand"
+RIGHT_OPERAND_RELATION = "right_operand"
+LEFT_OPERAND_OF_RELATION = "left_operand_of"
+RIGHT_OPERAND_OF_RELATION = "right_operand_of"
+ARITHMETIC_OPERAND_RELATIONS = {
+    LEFT_OPERAND_RELATION,
+    RIGHT_OPERAND_RELATION,
+    LEFT_OPERAND_OF_RELATION,
+    RIGHT_OPERAND_OF_RELATION,
+}
+COLUMN_LEFT_DIGIT_RELATION = "column_left_digit"
+COLUMN_RIGHT_DIGIT_RELATION = "column_right_digit"
+LEFT_DIGIT_COLUMN_RELATION = "left_digit_column"
+RIGHT_DIGIT_COLUMN_RELATION = "right_digit_column"
+MORE_SIGNIFICANT_COLUMN_RELATION = "more_significant_column"
+LESS_SIGNIFICANT_COLUMN_RELATION = "less_significant_column"
+ARITHMETIC_COLUMN_RELATIONS = {
+    COLUMN_LEFT_DIGIT_RELATION,
+    COLUMN_RIGHT_DIGIT_RELATION,
+    LEFT_DIGIT_COLUMN_RELATION,
+    RIGHT_DIGIT_COLUMN_RELATION,
+    MORE_SIGNIFICANT_COLUMN_RELATION,
+    LESS_SIGNIFICANT_COLUMN_RELATION,
+}
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v16"
 ARITHMETIC_QUESTION = re.compile(
     r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
     re.IGNORECASE,
@@ -151,6 +181,30 @@ def _rewrite_arithmetic_question(question: str) -> str | None:
         )
         question = question[:offset + start] + encoded + question[offset + end:]
     return question
+
+
+def _uses_place_answer(question: str) -> bool:
+    """Use positional output tokens for direct, bounded two-operand arithmetic."""
+    stripped = question.strip()
+    expression = ARITHMETIC_QUESTION.fullmatch(stripped)
+    return (
+        expression is not None
+        and not stripped.lower().startswith("show the steps for")
+        and all(len(expression[index]) <= PLACE_DIGIT_PLACES for index in (1, 3))
+    )
+
+
+def _encode_answer(question: str, answer: str, tokenizer: ByteBPE) -> list[int]:
+    if _uses_place_answer(question) and answer.isdecimal() and len(answer) <= PLACE_DIGIT_PLACES:
+        return [
+            PLACE_DIGIT_BASE + 10 * place + int(digit)
+            for place, digit in zip(range(len(answer) - 1, -1, -1), answer, strict=True)
+        ]
+    return tokenizer.encode(answer)
+
+
+def _render_place_answer(tokens: list[int]) -> str:
+    return "".join(str((token - PLACE_DIGIT_BASE) % 10) for token in tokens)
 
 
 def _qa_jsonl_record(context: list[ContextEntry], question: str, answer: str) -> str:
@@ -254,6 +308,7 @@ def _text_answer_graph(
 
     def append_text(
         field: str, text: str, *, language: str | None = None, place_text: str | None = None,
+        arithmetic_operator: str | None = None,
     ) -> None:
         try:
             trees = syntax_trees(text, language=language)
@@ -262,9 +317,56 @@ def _text_answer_graph(
         if place_text is None:
             labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
         else:
+            previous_place_node = None
+            operand_nodes: list[list[tuple[int, int]]] = []
             for token in tokenizer.encode_place_input(place_text):
                 prefix = PLACE_TOKEN_PREFIX if PLACE_DIGIT_BASE <= token < PLACE_DIGIT_END else ANSWER_TOKEN_PREFIX
+                node = len(labels)
                 labels.append(f"{prefix}{token}")
+                if prefix == PLACE_TOKEN_PREFIX:
+                    if previous_place_node is None:
+                        operand_nodes.append([])
+                    place = (token - PLACE_DIGIT_BASE) // 10
+                    operand_nodes[-1].append((place, node))
+                    if previous_place_node is not None:
+                        edges.append((MORE_SIGNIFICANT_DIGIT_RELATION, previous_place_node, node, 1.0))
+                        edges.append((LESS_SIGNIFICANT_DIGIT_RELATION, node, previous_place_node, 1.0))
+                    previous_place_node = node
+                else:
+                    previous_place_node = None
+            if arithmetic_operator is not None and len(operand_nodes) == 2:
+                operator_node = len(labels)
+                labels.append(f"arithmetic_operator:{arithmetic_operator}")
+                for relation, inverse, nodes in (
+                    (LEFT_OPERAND_RELATION, LEFT_OPERAND_OF_RELATION, operand_nodes[0]),
+                    (RIGHT_OPERAND_RELATION, RIGHT_OPERAND_OF_RELATION, operand_nodes[1]),
+                ):
+                    edges.extend((relation, operator_node, node, 1.0) for _, node in nodes)
+                    edges.extend((inverse, node, operator_node, 1.0) for _, node in nodes)
+
+                operands_by_place = [dict(nodes) for nodes in operand_nodes]
+                highest_place = max(place for nodes in operand_nodes for place, _ in nodes)
+                previous_column = None
+                for place in range(highest_place, -1, -1):
+                    digit_nodes = []
+                    for nodes in operands_by_place:
+                        digit_node = nodes.get(place)
+                        if digit_node is None:
+                            digit_node = len(labels)
+                            labels.append(f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 10 * place}")
+                        digit_nodes.append(digit_node)
+                    column_node = len(labels)
+                    labels.append(f"arithmetic_column:{place}")
+                    for relation, inverse, digit_node in (
+                        (COLUMN_LEFT_DIGIT_RELATION, LEFT_DIGIT_COLUMN_RELATION, digit_nodes[0]),
+                        (COLUMN_RIGHT_DIGIT_RELATION, RIGHT_DIGIT_COLUMN_RELATION, digit_nodes[1]),
+                    ):
+                        edges.append((relation, column_node, digit_node, 1.0))
+                        edges.append((inverse, digit_node, column_node, 1.0))
+                    if previous_column is not None:
+                        edges.append((MORE_SIGNIFICANT_COLUMN_RELATION, previous_column, column_node, 1.0))
+                        edges.append((LESS_SIGNIFICANT_COLUMN_RELATION, column_node, previous_column, 1.0))
+                    previous_column = column_node
         for tree in trees:
             append_syntax(tree)
 
@@ -287,7 +389,14 @@ def _text_answer_graph(
     question_start = len(labels)
     labels.append("<QUESTION>")
     question = fields["question"]
-    append_text("question", question, place_text=_rewrite_arithmetic_question(question))
+    arithmetic = ARITHMETIC_QUESTION.fullmatch(question.strip())
+    operator = None
+    if arithmetic is not None:
+        operator = "add" if arithmetic[2] == "+" else "multiply"
+    append_text(
+        "question", question, place_text=_rewrite_arithmetic_question(question),
+        arithmetic_operator=operator,
+    )
     question_end = len(labels)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
@@ -306,11 +415,14 @@ def _text_answer_graph(
     language = code_hint or answer_language(fields["question"], "")
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
     for position, token in enumerate(tokens):
-        label = f"{ANSWER_TOKEN_PREFIX}{token}"
+        place_token = PLACE_DIGIT_BASE <= token < PLACE_DIGIT_END
+        label = f"{PLACE_TOKEN_PREFIX if place_token else ANSWER_TOKEN_PREFIX}{token}"
         target = prediction_slot()
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
         labels.extend((label, label))
         visible_tokens.append(target + 1)
+        if place_token:
+            continue
         pending.append(token)
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
@@ -367,7 +479,7 @@ class CompletionExample:
 
     def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
-        tokens = tokenizer.encode(self.answer)
+        tokens = _encode_answer(self.question, self.answer, tokenizer)
         record = _qa_jsonl_record(self.context, self.question, "")
         try:
             return [
@@ -933,7 +1045,16 @@ def main() -> None:
         }
         relation_to_id = {
             name: index
-            for index, name in enumerate([UNKNOWN_RELATION, *sorted(relation_names | {ANSWER_HISTORY_RELATION})])
+            for index, name in enumerate([
+                UNKNOWN_RELATION,
+                *sorted(
+                    relation_names
+                    | {ANSWER_HISTORY_RELATION}
+                    | ARITHMETIC_DIGIT_RELATIONS
+                    | ARITHMETIC_OPERAND_RELATIONS
+                    | ARITHMETIC_COLUMN_RELATIONS
+                ),
+            ])
         }
     else:
         label_to_id = base_checkpoint["vocabulary"]

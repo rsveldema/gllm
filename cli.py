@@ -11,7 +11,7 @@ from pickle import UnpicklingError
 import torch
 
 from gllm import RelationalGraphPredictor
-from gllm.bpe import ByteBPE
+from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE, PLACE_DIGIT_END
 from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
@@ -21,12 +21,15 @@ from train import (
     CODE_SUFFIXES,
     ContextEntry,
     MASK_LABEL,
+    PLACE_TOKEN_PREFIX,
     TEXT_COMPLETION_WINDOW,
     TRAINING_FORMAT,
     _qa_jsonl_record,
+    _render_place_answer,
     _tensorize_graphs,
     _text_answer_graph,
     _validate_answer,
+    _uses_place_answer,
 )
 
 
@@ -251,15 +254,17 @@ class NextWordPredictor:
 
     @torch.inference_mode()
     def _generate_completion(self, context: list[ContextEntry], question: str, prefix: str, limit: int) -> str:
+        place_answer = _uses_place_answer(question) and not prefix
+        token_prefix = PLACE_TOKEN_PREFIX if place_answer else ANSWER_TOKEN_PREFIX
         labels = [
             label for label in self.vocabulary
-            if label == ANSWER_END or label.startswith(ANSWER_TOKEN_PREFIX)
+            if label == ANSWER_END or label.startswith(token_prefix)
         ]
         if len(labels) < 2:
             raise ValueError("checkpoint has no answer tokens")
         label_ids = torch.tensor([self.vocabulary[label] for label in labels])
         token_ids = [
-            None if label == ANSWER_END else int(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            None if label == ANSWER_END else int(label.removeprefix(token_prefix))
             for label in labels
         ]
         history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
@@ -269,7 +274,10 @@ class NextWordPredictor:
             tokens = history[-TEXT_COMPLETION_WINDOW:]
             record = _qa_jsonl_record(context, question, "")
             if _TRACE.isEnabledFor(logging.INFO):
-                visible = self.tokenizer.decode(tokens, errors="replace")
+                visible = (
+                    _render_place_answer(tokens)
+                    if place_answer else self.tokenizer.decode(tokens, errors="replace")
+                )
                 _trace(
                     "model.sent", step=step,
                     record=json.loads(_qa_jsonl_record(context, question, visible)),
@@ -284,12 +292,27 @@ class NextWordPredictor:
                 inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
             )
             scores = self.model.output_projection(features[-1])[label_ids]
-            tails = [
-                (b"" if not utf8_tail else None) if token is None
-                else self.tokenizer.utf8_tail(utf8_tail, token)
-                for token in token_ids
-            ]
-            allowed = [tail is not None and (step < limit or not tail) for tail in tails]
+            if place_answer:
+                previous_place = None if not generated else (generated[-1] - PLACE_DIGIT_BASE) // 10
+                allowed = []
+                for token in token_ids:
+                    if token is None:
+                        allowed.append(previous_place == 0)
+                        continue
+                    place = (token - PLACE_DIGIT_BASE) // 10
+                    digit = (token - PLACE_DIGIT_BASE) % 10
+                    allowed.append(
+                        (previous_place is None and (place == 0 or digit != 0))
+                        or (previous_place is not None and place == previous_place - 1)
+                    )
+                tails = [b""] * len(token_ids)
+            else:
+                tails = [
+                    (b"" if not utf8_tail else None) if token is None
+                    else self.tokenizer.utf8_tail(utf8_tail, token)
+                    for token in token_ids
+                ]
+                allowed = [tail is not None and (step < limit or not tail) for tail in tails]
             if not any(allowed):
                 raise ValueError("model has no valid UTF-8 continuation")
             scores = scores.masked_fill(~torch.tensor(allowed, device=scores.device), -torch.inf)
@@ -303,7 +326,7 @@ class NextWordPredictor:
             assert token is not None and utf8_tail is not None
             generated.append(token)
             history.append(token)
-        completion = self.tokenizer.decode(generated)
+        completion = _render_place_answer(generated) if place_answer else self.tokenizer.decode(generated)
         _trace("model.completed", completion=completion)
         answer = prefix + completion
         if not prefix and (block := _generated_tool_block(answer)) is not None:

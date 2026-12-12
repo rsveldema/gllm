@@ -1,0 +1,27 @@
+{
+  "base_checkpoint": null,
+  "data": [
+    "curriculum_qa/code.jsonl",
+    "curriculum_qa/code_answers.jsonl",
+    "curriculum_qa/code_generation.jsonl",
+    "curriculum_qa/code_revisions.jsonl",
+    "curriculum_qa/code_translation.jsonl",
+    "curriculum_qa/openmp.jsonl",
+    "curriculum_qa/coding_practice.jsonl",
+    "curriculum_qa/coding_basics.jsonl",
+    "curriculum_qa/coding_dynamic_programming.jsonl",
+    "curriculum_qa/coding_python_arithmetic.jsonl"
+  ],
+  "output": "checkpoints/focused-coding.pt",
+  "omitted_log": "checkpoints/focused-coding-omitted.log",
+  "epochs": 10,
+  "batch_size": 4,
+  "patience": null,
+  "checkpoint_interval_seconds": 60,
+  "device": "cuda",
+  "precision": "float32",
+  "hidden_dim": 512,
+  "layers": 8,
+  "skip_unparseable": true,
+  "data_extensions": [".jsonl"]
+}

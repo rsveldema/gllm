@@ -1,0 +1,27 @@
+{
+  "base_checkpoint": null,
+  "data": [
+    "curriculum_qa/logic.jsonl",
+    "curriculum_qa/logic_conditionals.jsonl",
+    "curriculum_qa/logic_quantifiers.jsonl",
+    "curriculum_qa/logic_constraints.jsonl",
+    "curriculum_qa/logic_ruletaker_depth1.jsonl",
+    "curriculum_qa/logic_ruletaker_depth2.jsonl",
+    "curriculum_qa/logic_ruletaker_depth3.jsonl",
+    "curriculum_qa/logic_folio_1.jsonl",
+    "curriculum_qa/logic_folio_2.jsonl",
+    "curriculum_qa/logic_practice.jsonl"
+  ],
+  "output": "checkpoints/focused-logic.pt",
+  "omitted_log": "checkpoints/focused-logic-omitted.log",
+  "epochs": 10,
+  "batch_size": 4,
+  "patience": null,
+  "checkpoint_interval_seconds": 60,
+  "device": "cuda",
+  "precision": "float32",
+  "hidden_dim": 512,
+  "layers": 8,
+  "skip_unparseable": true,
+  "data_extensions": [".jsonl"]
+}

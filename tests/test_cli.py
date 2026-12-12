@@ -9,15 +9,46 @@ import torch
 
 import cli
 from cli import NextWordPredictor, main
+from gllm.bpe import PLACE_DIGIT_BASE
 from gllm.completion_syntax import syntax_trees
 from gllm.cpp_recovery import recover_cpp_tree
 from gllm.tool_call import ToolReply
 from gllm.tree_sitter_recovery import recover_source_tree
-from train import ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL, UNKNOWN_LABEL, UNKNOWN_RELATION
+from train import (
+    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL, PLACE_TOKEN_PREFIX,
+    UNKNOWN_LABEL, UNKNOWN_RELATION,
+)
 from train import _qa_jsonl_record, _text_answer_graph
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
+    def test_arithmetic_generation_renders_positional_digit_tokens(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        labels = (
+            UNKNOWN_LABEL, MASK_LABEL, ANSWER_END,
+            f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 22}",
+            f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 19}",
+            f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE}",
+        )
+        predictor.vocabulary = {label: index for index, label in enumerate(labels)}
+        predictor.tokenizer = BYTE_TOKENIZER
+        predictor.relations = {UNKNOWN_RELATION: 0}
+        predictor.model = Mock()
+        predictor.model.encode.return_value = torch.zeros(1, 1)
+
+        def logits(choice: int) -> torch.Tensor:
+            result = torch.zeros(len(labels))
+            result[choice] = 10
+            return result
+
+        predictor.model.output_projection.side_effect = [
+            logits(3), logits(4), logits(5), logits(2),
+        ]
+        self.assertEqual(
+            predictor._generate_completion([], "What is 234 + 56?", "", 4),
+            "290",
+        )
+
     def test_strict_and_recovery_trees_share_code_relations(self) -> None:
         cases = (
             ("python", "def f(x):\n    if x:\n        return g(x + 2)\n", recover_source_tree),
@@ -448,7 +479,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         predictor.model.encode.return_value = torch.zeros(1, 1)
         predictor.model.output_projection.return_value = torch.tensor([0., 0., 0., 1.])
         with self.assertRaisesRegex(ValueError, "answer: no prose grammar matched"):
-            predictor._generate_completion([], "What is 2 + 3?", "", 1)
+            predictor._generate_completion([], "Answer this question.", "", 1)
 
     def test_interactive_questions_carry_successful_pairs_into_context(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
