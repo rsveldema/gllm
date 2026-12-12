@@ -15,6 +15,7 @@ from train import (
     ANSWER_TOKEN_PREFIX,
     PLACE_TOKEN_PREFIX,
     _qa_training_groups,
+    _split_graphs,
     _move_batch,
     _qa_example_groups,
     _tensorize_graphs,
@@ -111,6 +112,47 @@ class TrainingScriptTests(unittest.TestCase):
                                         for index in targets))
                     self.assertEqual(graph.labels[end], ANSWER_END)
                     self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
+
+    def test_coding_score_separates_reproduction_and_unseen_basics(self) -> None:
+        scorer = [
+            json.loads(line)
+            for line in (ROOT / "tests" / "score_coding.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        manifest = json.loads(
+            (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
+        )
+        topic = next(topic for topic in manifest["topics"] if topic["name"] == "coding")
+        paths = [(ROOT / "configs" / path).resolve() for path in topic["data"]]
+        groups = _qa_example_groups(paths)
+        training, _ = _split_graphs(groups, 0.2, 42)
+        training_pairs = {
+            (example.question, example.answer)
+            for group in training
+            for example in group
+        }
+        curriculum_questions = {
+            record["question"]
+            for path in (ROOT / "curriculum_qa").glob("*.jsonl")
+            for record in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        }
+
+        self.assertEqual(len(scorer), 10)
+        self.assertTrue(all(
+            (record["question"], record["answer"]) in training_pairs
+            for record in scorer[:5]
+        ))
+        self.assertTrue(all(record["question"] not in curriculum_questions for record in scorer[5:]))
+
+    def test_dynamic_programming_curriculum_has_fibonacci_and_eight_variations(self) -> None:
+        path = ROOT / "curriculum_qa" / "coding_dynamic_programming.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(records), 10)
+        self.assertIn("def fibonacci_recursive(n):", records[0]["answer"])
+        self.assertIn("fibonacci_recursive(n - 1)", records[0]["answer"])
+        self.assertIn("def fibonacci_iterative(n):", records[1]["answer"])
+        self.assertNotIn("fibonacci_iterative(", records[1]["answer"].splitlines()[-1])
+        self.assertEqual(len(records[2:]), 8)
+        self.assertTrue(_qa_training_groups([path]))
 
     def test_training_saves_checkpoint_and_validation_diagnostics(self) -> None:
         with TemporaryDirectory() as directory:

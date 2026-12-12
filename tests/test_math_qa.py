@@ -11,6 +11,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MathQuestionTests(unittest.TestCase):
+    def test_addition_generalization_pairs_are_correct_reversed_and_held_out(self) -> None:
+        path = ROOT / "curriculum_qa" / "arithmetic_addition_generalization.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        score_questions = {
+            json.loads(line)["question"]
+            for line in (ROOT / "tests" / "score_questions.jsonl").read_text(encoding="utf-8").splitlines()
+        }
+        pairs = {}
+        for record in records:
+            match = re.fullmatch(r"What is (\d+) \+ (\d+)\?", record["question"])
+            self.assertIsNotNone(match)
+            assert match is not None
+            left, right = int(match[1]), int(match[2])
+            self.assertEqual(int(record["answer"]), left + right)
+            pairs[(left, right)] = record["answer"]
+
+        self.assertEqual(len(records), 40)
+        self.assertTrue(all((right, left) in pairs for left, right in pairs))
+        self.assertFalse(score_questions & {record["question"] for record in records})
+        self.assertEqual(len(_qa_training_groups([path])), 20)
+
     def test_context_recall_examples_preserve_facts_across_irrelevant_turns(self) -> None:
         path = ROOT / "curriculum_qa" / "context_recall.jsonl"
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

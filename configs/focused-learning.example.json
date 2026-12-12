@@ -2,10 +2,10 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
-    "epochs": 16,
+    "epochs": 8,
     "batch_size": 4,
     "patience": null,
-    "device": "cpu",
+    "device": "cuda",
     "precision": "float32",
     "hidden_dim": 512,
     "layers": 4
@@ -66,11 +66,13 @@
         "../curriculum_qa/math.jsonl",
         "../curriculum_qa/arithmetic_addition.jsonl",
         "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
+        "../curriculum_qa/arithmetic_addition_generalization.jsonl",
         "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
         "../curriculum_qa/circle_formulas.jsonl",
         "../curriculum_qa/math_gsm8k.jsonl",
         "../curriculum_qa/math_practice.jsonl"
       ],
+      "training": {"patience": 2},
       "output": "../checkpoints/focused-math.pt"
     },
     {
@@ -99,6 +101,8 @@
         "../curriculum_qa/code_translation.jsonl",
         "../curriculum_qa/openmp.jsonl",
         "../curriculum_qa/coding_practice.jsonl",
+        "../curriculum_qa/coding_basics.jsonl",
+        "../curriculum_qa/coding_dynamic_programming.jsonl",
         "../curriculum_qa/coding_python_arithmetic.jsonl"
       ],
       "output": "../checkpoints/focused-coding.pt"

@@ -9,23 +9,90 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.widgets import Button
 
-from visualize import plot_metrics, read_metrics
+from visualize import find_expert_metrics, plot_expert_metrics, plot_metrics, read_metrics
 
 
 class VisualizeTests(unittest.TestCase):
+    columns = (
+        "epoch", "elapsed_seconds", "train_loss", "validation_loss",
+        "train_qa_loss", "validation_qa_loss", "train_perplexity",
+        "validation_perplexity", "validation_qa_accuracy", "learning_rate",
+    )
+
+    def write_metrics(self, path: Path, value: float) -> None:
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=self.columns)
+            writer.writeheader()
+            writer.writerow({column: value for column in self.columns})
+
+    def test_all_experts_discovers_and_plots_each_expert(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_metrics(root / "focused-tools.metrics.csv", 1)
+            self.write_metrics(root / "focused-math.metrics.csv", 2)
+            self.write_metrics(root / "focused-base.metrics.csv", 3)
+            self.write_metrics(root / "curriculum.metrics.csv", 4)
+
+            paths = find_expert_metrics(root)
+            self.assertEqual(list(paths), ["math", "tools"])
+            output = root / "experts.png"
+            plot_expert_metrics(
+                {name: read_metrics(path) for name, path in paths.items()},
+                "epoch",
+                output,
+                "Experts",
+            )
+
+            self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_all_experts_requires_at_least_one_expert_log(self) -> None:
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "no focused expert metrics"):
+                find_expert_metrics(Path(directory))
+
+    def test_all_experts_reload_button_refreshes_every_log(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "focused-tools.metrics.csv"
+            self.write_metrics(path, 1)
+            figure = Figure(figsize=(15, 5), layout="constrained")
+            canvas = FigureCanvasAgg(figure)
+            canvas.required_interactive_framework = "qt"
+            canvas.manager = type("Manager", (), {"set_window_title": lambda self, title: None})()
+
+            with (
+                patch("matplotlib.pyplot.figure", return_value=figure),
+                patch("matplotlib.pyplot.show"),
+            ):
+                plot_expert_metrics(
+                    {"tools": read_metrics(path)},
+                    "epoch",
+                    None,
+                    "Experts",
+                    reload_paths={"tools": path},
+                )
+
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=self.columns)
+                writer.writeheader()
+                writer.writerow({column: 2 for column in self.columns})
+                writer.writerow({column: 3 for column in self.columns})
+
+            canvas.draw()
+            button_axes = figure.axes[-1]
+            x = int((button_axes.bbox.x0 + button_axes.bbox.x1) / 2)
+            y = int((button_axes.bbox.y0 + button_axes.bbox.y1) / 2)
+            canvas.callbacks.process(
+                "button_press_event", MouseEvent("button_press_event", canvas, x, y, button=1),
+            )
+            canvas.callbacks.process(
+                "button_release_event", MouseEvent("button_release_event", canvas, x, y, button=1),
+            )
+
+            self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 3])
+            self.assertEqual(list(figure.axes[0].lines[0].get_xdata()), [2, 3])
+
     def test_reload_button_refreshes_metrics_from_csv(self) -> None:
-        columns = (
-            "epoch",
-            "elapsed_seconds",
-            "train_loss",
-            "validation_loss",
-            "train_qa_loss",
-            "validation_qa_loss",
-            "train_perplexity",
-            "validation_perplexity",
-            "validation_qa_accuracy",
-            "learning_rate",
-        )
+        columns = self.columns
         with TemporaryDirectory() as directory:
             metrics_path = Path(directory) / "metrics.csv"
             with metrics_path.open("w", encoding="utf-8", newline="") as stream:

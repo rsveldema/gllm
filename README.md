@@ -184,6 +184,12 @@ If your Python has no
 GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
 headless machine, or `--x-axis elapsed_seconds` to plot against elapsed time.
+Use `python visualize.py --all-experts` to discover
+`checkpoints/focused-*.metrics.csv` and show one row of metric charts per
+expert. Pass another directory as the positional argument when the expert logs
+are elsewhere. The interactive dashboard reloads every expert log together
+when you click **Reload**. Use `--output checkpoints/experts.png` for a static
+dashboard image.
 For the starter examples, pass `checkpoints/english-demo.metrics.csv` instead.
 
 To try next-word prediction with a saved checkpoint, run:
@@ -310,8 +316,8 @@ case IDs, model input records and answer-prefix token IDs, each predicted
 token, raw completions, and CLI or tool results. The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
 
-Run `./score_experts.sh` to score the focused checkpoints per topic. Math has
-ten cases and tool use has twenty-five. Logic, coding, and physics each have five exact-answer
+Run `./score_experts.sh` to score the focused checkpoints per topic. Math and
+coding have ten cases, tool use has twenty-five, and logic and physics each have five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing.
@@ -320,6 +326,16 @@ The tool suite labels exact corpus examples as `reproduction` and held-out
 questions as `novel`. At scoring time it verifies that reproduction cases match
 `tool_routing_generalization.jsonl` exactly and that novel questions do not
 occur in any curriculum JSONL file.
+
+The coding suite starts with five exact training-set reproduction cases, one
+for each basic pattern in `coding_basics.jsonl`, followed by five unseen cases
+using the same simple patterns. More complex coding patterns should only be
+added after the expert reproduces these basics reliably.
+
+The coding expert also trains on `coding_dynamic_programming.jsonl`: recursive
+and constant-space iterative Fibonacci, followed by eight small dynamic-programming
+variations covering stairs, coin combinations, nonadjacent sums, grid paths,
+maximum subarrays, 0/1 knapsack, and longest common subsequences.
 
 By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
 trainer only overwrites when validation loss improves, so it holds the
@@ -389,6 +405,12 @@ The focused math run also uses `curriculum_qa/math_gsm8k.jsonl`, with 100 distin
 short problems from the same training split and numeric final-answer targets.
 The selection covers fractions and percentages, money, time and rates, measurement,
 and counting.
+
+`arithmetic_addition_generalization.jsonl` adds reversed operand pairs across
+no-carry, ones-carry, hundreds-carry, and three-plus-two-digit addition. The
+held-out score operands do not occur in this file. The math expert uses a
+patience of two validation checks so falling training loss cannot keep it
+running long after validation loss begins to rise.
 
 ### Physics curriculum
 

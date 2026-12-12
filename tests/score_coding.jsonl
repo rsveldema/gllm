@@ -1,5 +1,10 @@
-{"question":"In Python, what does len([8, 3, 5, 9]) return? Reply with just the value.","answer":"4"}
-{"question":"In Python, what is the value of [12, 19, 27][1]? Reply with just the value.","answer":"19"}
-{"question":"In C++, what value does this function return? int sample() { int value = 7; value += 6; return value; } Reply with just the value.","answer":"13"}
-{"question":"In Python, how many times does the loop body run in for step in range(2, 8, 2)? Reply with just the number.","answer":"3"}
-{"question":"Which Python keyword immediately exits the innermost loop? Reply with just the keyword.","answer":"break"}
+{"question":"In Python, what does len([2, 4]) return? Reply with just the value.","answer":"2"}
+{"question":"In Python, what is the value of [6, 15, 24][1]? Reply with just the value.","answer":"15"}
+{"question":"In C++, what value does this function return? int sample_b() { int value = 5; value += 4; return value; } Reply with just the value.","answer":"9"}
+{"question":"In Python, how many times does the loop body run in for step in range(1, 5)? Reply with just the number.","answer":"4"}
+{"question":"Which Python keyword begins a function definition? Reply with just the keyword.","answer":"def"}
+{"question":"In Python, what does len([12, 4, 18, 7, 9]) return? Reply with just the value.","answer":"5"}
+{"question":"In Python, what is the value of [22, 31, 47, 58][2]? Reply with just the value.","answer":"47"}
+{"question":"In C++, what value does this function return? int basic_score() { int value = 6; value += 7; return value; } Reply with just the value.","answer":"13"}
+{"question":"In Python, how many times does the loop body run in for step in range(3, 12, 3)? Reply with just the number.","answer":"3"}
+{"question":"Which Python keyword imports a module? Reply with just the keyword.","answer":"import"}

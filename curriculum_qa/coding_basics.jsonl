@@ -1,0 +1,40 @@
+{"context":[],"question":"In Python, what does len([2, 4]) return? Reply with just the value.","answer":"2"}
+{"context":[],"question":"In Python, what does len([7, 1, 8]) return? Reply with just the value.","answer":"3"}
+{"context":[],"question":"In Python, what does len([5, 9, 2, 6]) return? Reply with just the value.","answer":"4"}
+{"context":[],"question":"In Python, what does len([3, 0, 4, 1, 7]) return? Reply with just the value.","answer":"5"}
+{"context":[],"question":"In Python, what does len([8, 6, 2, 9, 1, 5]) return? Reply with just the value.","answer":"6"}
+{"context":[],"question":"In Python, what does len([4]) return? Reply with just the value.","answer":"1"}
+{"context":[],"question":"In Python, what does len([]) return? Reply with just the value.","answer":"0"}
+{"context":[],"question":"In Python, what does len([11, 13, 17, 19, 23, 29, 31]) return? Reply with just the value.","answer":"7"}
+{"context":[],"question":"In Python, what is the value of [14, 21, 28][0]? Reply with just the value.","answer":"14"}
+{"context":[],"question":"In Python, what is the value of [6, 15, 24][1]? Reply with just the value.","answer":"15"}
+{"context":[],"question":"In Python, what is the value of [3, 8, 13][2]? Reply with just the value.","answer":"13"}
+{"context":[],"question":"In Python, what is the value of [10, 20, 30, 40][3]? Reply with just the value.","answer":"40"}
+{"context":[],"question":"In Python, what is the value of [9, 18, 27, 36][2]? Reply with just the value.","answer":"27"}
+{"context":[],"question":"In Python, what is the value of [5, 12, 19, 26][1]? Reply with just the value.","answer":"12"}
+{"context":[],"question":"In Python, what is the value of [32, 16][0]? Reply with just the value.","answer":"32"}
+{"context":[],"question":"In Python, what is the value of [4, 7][1]? Reply with just the value.","answer":"7"}
+{"context":[],"question":"In C++, what value does this function return? int sample_a() { int value = 3; value += 2; return value; } Reply with just the value.","answer":"5"}
+{"context":[],"question":"In C++, what value does this function return? int sample_b() { int value = 5; value += 4; return value; } Reply with just the value.","answer":"9"}
+{"context":[],"question":"In C++, what value does this function return? int sample_c() { int value = 8; value += 3; return value; } Reply with just the value.","answer":"11"}
+{"context":[],"question":"In C++, what value does this function return? int sample_d() { int value = 10; value += 5; return value; } Reply with just the value.","answer":"15"}
+{"context":[],"question":"In C++, what value does this function return? int sample_e() { int value = 12; value += 6; return value; } Reply with just the value.","answer":"18"}
+{"context":[],"question":"In C++, what value does this function return? int sample_f() { int value = 4; value += 7; return value; } Reply with just the value.","answer":"11"}
+{"context":[],"question":"In C++, what value does this function return? int sample_g() { int value = 9; value += 8; return value; } Reply with just the value.","answer":"17"}
+{"context":[],"question":"In C++, what value does this function return? int sample_h() { int value = 15; value += 2; return value; } Reply with just the value.","answer":"17"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(0, 4)? Reply with just the number.","answer":"4"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(1, 5)? Reply with just the number.","answer":"4"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(0, 6, 2)? Reply with just the number.","answer":"3"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(1, 8, 2)? Reply with just the number.","answer":"4"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(2, 7)? Reply with just the number.","answer":"5"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(3)? Reply with just the number.","answer":"3"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(5, 9)? Reply with just the number.","answer":"4"}
+{"context":[],"question":"In Python, how many times does the loop body run in for step in range(2, 11, 3)? Reply with just the number.","answer":"3"}
+{"context":[],"question":"Which Python keyword immediately exits the innermost loop? Reply with just the keyword.","answer":"break"}
+{"context":[],"question":"Which Python keyword skips directly to the next loop iteration? Reply with just the keyword.","answer":"continue"}
+{"context":[],"question":"Which Python keyword begins a function definition? Reply with just the keyword.","answer":"def"}
+{"context":[],"question":"Which Python keyword sends a value back from a function? Reply with just the keyword.","answer":"return"}
+{"context":[],"question":"Which Python keyword starts a conditional branch? Reply with just the keyword.","answer":"if"}
+{"context":[],"question":"Which Python keyword introduces the fallback branch of a conditional? Reply with just the keyword.","answer":"else"}
+{"context":[],"question":"Which Python keyword iterates over the items of a sequence? Reply with just the keyword.","answer":"for"}
+{"context":[],"question":"Which Python keyword creates a class definition? Reply with just the keyword.","answer":"class"}

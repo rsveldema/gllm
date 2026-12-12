@@ -21,6 +21,19 @@ CHARTS = (
     }, "percent": True},
     {"title": "Learning rate", "series": {"learning_rate": "Training"}},
 )
+SERIES_COLORS = {"Training": "#116a75", "Validation": "#8542ba", "QA": "#8542ba"}
+
+
+def find_expert_metrics(directory: Path) -> dict[str, Path]:
+    paths = sorted(directory.glob("focused-*.metrics.csv"))
+    result = {}
+    for path in paths:
+        name = path.name.removeprefix("focused-").removesuffix(".metrics.csv")
+        if name != "base":
+            result[name] = path
+    if not result:
+        raise ValueError(f"no focused expert metrics found in {directory}")
+    return result
 
 def read_metrics(path: Path) -> list[dict[str, float | None]]:
     keys = ("epoch", "elapsed_seconds", *(key for chart in CHARTS for key in chart["series"]))
@@ -68,16 +81,12 @@ def plot_metrics(
         FigureCanvasAgg(figure)
     figure.suptitle(title)
     axes = figure.subplots(3, 2, sharex=True)
-    colors = {
-        "Training": "#116a75", "Validation": "#8542ba",
-        "QA": "#8542ba",
-    }
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
     for subplot, chart in zip(axes.flat, CHARTS):
         for key, label in chart["series"].items():
             values = [row[key] for row in rows]
-            subplot.plot(x_values, values, label=label, color=colors[label], marker="o", markersize=3)
+            subplot.plot(x_values, values, label=label, color=SERIES_COLORS[label], marker="o", markersize=3)
         subplot.set_title(chart["title"], loc="left")
         subplot.grid(axis="y", alpha=0.25)
         if chart.get("percent"):
@@ -96,6 +105,7 @@ def plot_metrics(
 
             button_axes = figure.add_axes([0.88, 0.015, 0.1, 0.04])
             reload_button = Button(button_axes, "Reload")
+            figure._reload_button = reload_button
 
             def reload_metrics(event: MouseEvent) -> None:
                 try:
@@ -131,9 +141,113 @@ def plot_metrics(
         figure.savefig(output, dpi=160)
 
 
+def plot_expert_metrics(
+    experts: dict[str, list[dict[str, float | None]]],
+    axis: str,
+    output: Path | None,
+    title: str,
+    reload_paths: dict[str, Path] | None = None,
+) -> None:
+    from matplotlib.ticker import MaxNLocator, PercentFormatter
+
+    if output is None:
+        from matplotlib import pyplot
+
+        figure = pyplot.figure(
+            figsize=(4 * len(CHARTS), 2.8 * len(experts)), layout="constrained",
+        )
+        if figure.canvas.required_interactive_framework is None:
+            pyplot.close(figure)
+            raise RuntimeError("no desktop display is available; use --output to export")
+        figure.canvas.manager.set_window_title(title)
+    else:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+
+        figure = Figure(figsize=(4 * len(CHARTS), 2.8 * len(experts)), layout="constrained")
+        FigureCanvasAgg(figure)
+
+    figure.suptitle(title)
+    axes = figure.subplots(len(experts), len(CHARTS), squeeze=False, sharex="col")
+    x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
+    for row, (expert, rows) in enumerate(experts.items()):
+        x_values = [record[axis] for record in rows]
+        for column, chart in enumerate(CHARTS):
+            subplot = axes[row][column]
+            for key, label in chart["series"].items():
+                subplot.plot(
+                    x_values,
+                    [record[key] for record in rows],
+                    label=label,
+                    color=SERIES_COLORS[label],
+                    marker="o",
+                    markersize=2,
+                )
+            if row == 0:
+                subplot.set_title(chart["title"])
+            if column == 0:
+                subplot.set_ylabel(expert)
+            subplot.grid(axis="y", alpha=0.25)
+            if chart.get("percent"):
+                subplot.set_ylim(0, 1)
+                subplot.yaxis.set_major_formatter(PercentFormatter(1))
+            if len(chart["series"]) > 1:
+                subplot.legend(fontsize="small")
+            if axis == "epoch":
+                subplot.xaxis.set_major_locator(MaxNLocator(integer=True))
+            if row == len(experts) - 1:
+                subplot.set_xlabel(x_label)
+
+    if output is None:
+        from matplotlib import pyplot
+
+        if reload_paths is not None:
+            import sys
+
+            from matplotlib.widgets import Button
+
+            button_axes = figure.add_axes([0.88, 0.015, 0.1, 0.035])
+            reload_button = Button(button_axes, "Reload")
+            figure._reload_button = reload_button
+
+            def reload_metrics(event: MouseEvent) -> None:
+                try:
+                    refreshed = {
+                        expert: read_metrics(reload_paths[expert])
+                        for expert in experts
+                    }
+                except (OSError, ValueError, csv.Error) as exc:
+                    reload_button.label.set_text("Reload failed")
+                    print(f"Could not reload expert metrics: {exc}", file=sys.stderr)
+                    event.canvas.draw_idle()
+                    return
+
+                reload_button.label.set_text("Reload")
+                for row, (expert, rows) in enumerate(refreshed.items()):
+                    refreshed_x = [record[axis] for record in rows]
+                    for column, chart in enumerate(CHARTS):
+                        subplot = axes[row][column]
+                        for line, key in zip(subplot.lines, chart["series"]):
+                            line.set_data(refreshed_x, [record[key] for record in rows])
+                        subplot.relim()
+                        subplot.autoscale_view()
+                        if chart.get("percent"):
+                            subplot.set_ylim(0, 1)
+                event.canvas.draw_idle()
+
+            reload_button.on_clicked(reload_metrics)
+        pyplot.show()
+    else:
+        figure.savefig(output, dpi=160)
+
+
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Plot training metrics from a CSV log.")
-    arguments.add_argument("metrics", nargs="?", type=Path, default=Path("checkpoints/curriculum.metrics.csv"))
+    arguments.add_argument("metrics", nargs="?", type=Path)
+    arguments.add_argument(
+        "--all-experts", action="store_true",
+        help="load focused-*.metrics.csv files from METRICS directory (default: checkpoints)",
+    )
     arguments.add_argument("--output", type=Path, help="export the plot to a file instead of opening a window")
     arguments.add_argument(
         "--x-axis", choices=("epoch", "elapsed_seconds"), default="epoch",
@@ -142,18 +256,33 @@ def main() -> None:
     args = arguments.parse_args()
     output = args.output
     try:
-        if output is not None and output.resolve() == args.metrics.resolve():
-            raise ValueError("the plot destination must differ from the input log")
-        rows = read_metrics(args.metrics)
         if output is not None:
             output.parent.mkdir(parents=True, exist_ok=True)
-        plot_metrics(
-            rows,
-            args.x_axis,
-            output,
-            f"Training metrics · {args.metrics.stem}",
-            reload_path=args.metrics,
-        )
+        if args.all_experts:
+            directory = args.metrics or Path("checkpoints")
+            if not directory.is_dir():
+                raise ValueError(f"expert metrics path is not a directory: {directory}")
+            paths = find_expert_metrics(directory)
+            if output is not None and output.resolve() in {path.resolve() for path in paths.values()}:
+                raise ValueError("the plot destination must differ from the input logs")
+            plot_expert_metrics(
+                {name: read_metrics(path) for name, path in paths.items()},
+                args.x_axis,
+                output,
+                "Focused expert training metrics",
+                reload_paths=paths,
+            )
+        else:
+            metrics = args.metrics or Path("checkpoints/curriculum.metrics.csv")
+            if output is not None and output.resolve() == metrics.resolve():
+                raise ValueError("the plot destination must differ from the input log")
+            plot_metrics(
+                read_metrics(metrics),
+                args.x_axis,
+                output,
+                f"Training metrics · {metrics.stem}",
+                reload_path=metrics,
+            )
     except ImportError as exc:
         arguments.exit(1, f"Matplotlib is required to visualize training metrics: {exc}\n")
     except (OSError, RuntimeError, ValueError, csv.Error) as exc:
