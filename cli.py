@@ -11,7 +11,7 @@ from pickle import UnpicklingError
 import torch
 
 from gllm import RelationalGraphPredictor
-from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE, PLACE_DIGIT_END
+from gllm.bpe import ByteBPE
 from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
@@ -21,15 +21,12 @@ from train import (
     CODE_SUFFIXES,
     ContextEntry,
     MASK_LABEL,
-    PLACE_TOKEN_PREFIX,
     TEXT_COMPLETION_WINDOW,
     TRAINING_FORMAT,
     _qa_jsonl_record,
-    _render_place_answer,
     _tensorize_graphs,
     _text_answer_graph,
     _validate_answer,
-    _uses_place_answer,
 )
 
 
@@ -147,6 +144,7 @@ class ToolPolicy:
         whitelist_path: Path | None = None,
         denylist_path: Path | None = None,
         denied: tuple[tuple[str, ...], ...] = DENIED_COMMANDS,
+        calculator_only: bool = False,
         prompt=_request_permission,
     ) -> None:
         self.execute = execute
@@ -155,10 +153,15 @@ class ToolPolicy:
         self.whitelist = _load_whitelist(self.whitelist_path)
         self.denylist = _load_denylist(self.denylist_path)
         self.denied = set(denied)
+        self.calculator_only = calculator_only
         self._prompt = prompt
 
     def authorize(self, name: str, arguments: dict) -> bool:
         if not self.execute:
+            return False
+        if name == "calculate":
+            return True
+        if self.calculator_only:
             return False
         argv = _requested_argv(name, arguments)
         if _is_denied(argv, self.denylist | self.denied):
@@ -254,8 +257,7 @@ class NextWordPredictor:
 
     @torch.inference_mode()
     def _generate_completion(self, context: list[ContextEntry], question: str, prefix: str, limit: int) -> str:
-        place_answer = _uses_place_answer(question) and not prefix
-        token_prefix = PLACE_TOKEN_PREFIX if place_answer else ANSWER_TOKEN_PREFIX
+        token_prefix = ANSWER_TOKEN_PREFIX
         labels = [
             label for label in self.vocabulary
             if label == ANSWER_END or label.startswith(token_prefix)
@@ -274,17 +276,15 @@ class NextWordPredictor:
             tokens = history[-TEXT_COMPLETION_WINDOW:]
             record = _qa_jsonl_record(context, question, "")
             if _TRACE.isEnabledFor(logging.INFO):
-                visible = (
-                    _render_place_answer(tokens)
-                    if place_answer else self.tokenizer.decode(tokens, errors="replace")
-                )
+                visible = self.tokenizer.decode(tokens, errors="replace")
                 _trace(
                     "model.sent", step=step,
                     record=json.loads(_qa_jsonl_record(context, question, visible)),
                     answer_tokens=tokens,
                 )
             graph = _text_answer_graph(
-                "<completion>", record, complete_answer=False, tokenizer=self.tokenizer, answer_tokens=tokens,
+                "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
+                answer_tokens=tokens,
             )
             (inputs,) = _tensorize_graphs([graph], self.vocabulary, self.relations)
             inputs.node_ids[list(graph.target_nodes)] = self.vocabulary[MASK_LABEL]
@@ -292,27 +292,12 @@ class NextWordPredictor:
                 inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
             )
             scores = self.model.output_projection(features[-1])[label_ids]
-            if place_answer:
-                previous_place = None if not generated else (generated[-1] - PLACE_DIGIT_BASE) // 10
-                allowed = []
-                for token in token_ids:
-                    if token is None:
-                        allowed.append(previous_place == 0)
-                        continue
-                    place = (token - PLACE_DIGIT_BASE) // 10
-                    digit = (token - PLACE_DIGIT_BASE) % 10
-                    allowed.append(
-                        (previous_place is None and (place == 0 or digit != 0))
-                        or (previous_place is not None and place == previous_place - 1)
-                    )
-                tails = [b""] * len(token_ids)
-            else:
-                tails = [
-                    (b"" if not utf8_tail else None) if token is None
-                    else self.tokenizer.utf8_tail(utf8_tail, token)
-                    for token in token_ids
-                ]
-                allowed = [tail is not None and (step < limit or not tail) for tail in tails]
+            tails = [
+                (b"" if not utf8_tail else None) if token is None
+                else self.tokenizer.utf8_tail(utf8_tail, token)
+                for token in token_ids
+            ]
+            allowed = [tail is not None and (step < limit or not tail) for tail in tails]
             if not any(allowed):
                 raise ValueError("model has no valid UTF-8 continuation")
             scores = scores.masked_fill(~torch.tensor(allowed, device=scores.device), -torch.inf)
@@ -326,7 +311,7 @@ class NextWordPredictor:
             assert token is not None and utf8_tail is not None
             generated.append(token)
             history.append(token)
-        completion = _render_place_answer(generated) if place_answer else self.tokenizer.decode(generated)
+        completion = self.tokenizer.decode(generated)
         _trace("model.completed", completion=completion)
         answer = prefix + completion
         if not prefix and (block := _generated_tool_block(answer)) is not None:
@@ -340,6 +325,10 @@ def main() -> None:
     arguments.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
     arguments.add_argument("--no-execute", action="store_true",
                            help="Report model tool requests without running any program.")
+    arguments.add_argument(
+        "--calculator-only", action="store_true",
+        help="Execute the built-in calculator but deny every other tool.",
+    )
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
@@ -351,7 +340,7 @@ def main() -> None:
         predictor = NextWordPredictor(args.checkpoint)
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
-    policy = ToolPolicy(execute=not args.no_execute)
+    policy = ToolPolicy(execute=not args.no_execute, calculator_only=args.calculator_only)
     context = None
     source_type = "text"
     if args.context is not None:

@@ -9,11 +9,9 @@ from tempfile import TemporaryDirectory
 
 import torch
 
-from gllm.bpe import PLACE_DIGIT_BASE
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
-    PLACE_TOKEN_PREFIX,
     _qa_training_groups,
     _split_graphs,
     _move_batch,
@@ -31,119 +29,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
-    def test_arithmetic_variants_stay_in_one_group(self) -> None:
-        questions = [
-            "What is 23 + 4?",
-            "Show the steps for 4 + 023.",
-            "What is 4 + 23?",
-            "What is 23 times 4?",
-            "Show the steps for 4 × 23.",
-        ]
-        with TemporaryDirectory() as directory:
-            data = Path(directory) / "arithmetic.jsonl"
-            data.write_text("\n".join(
-                _qa_jsonl_record([], question, "27" if index < 3 else "92")
-                for index, question in enumerate(questions)
-            ), encoding="utf-8")
-            groups = _qa_example_groups([data])
-        self.assertEqual([[example.question for example in group] for group in groups],
-                         [questions[:3], questions[3:]])
-
-    def test_arithmetic_prompt_uses_atomic_unicode_place_tokens(self) -> None:
-        question = "What is 234 + 56?"
-        prompt = _text_answer_graph("<test>", _qa_jsonl_record([], question, ""))
-        answered = _text_answer_graph("<test>", _qa_jsonl_record([], question, "290"))
-
-        def place_ids(graph):
-            return [int(label.removeprefix(PLACE_TOKEN_PREFIX)) - PLACE_DIGIT_BASE
-                    for label in graph.labels if label.startswith(PLACE_TOKEN_PREFIX)]
-
-        for graph in (prompt, answered):
-            self.assertTrue(all(
-                source < target or relation in {
-                    "less_significant_digit", "left_operand", "right_operand",
-                    "column_left_digit", "column_right_digit", "less_significant_column",
-                }
-                for relation, source, target, _ in graph.edges
-            ))
-            self.assertFalse(any(label.startswith("arithmetic:") for label in graph.labels))
-            self.assertEqual(place_ids(graph), [22, 13, 4, 15, 6, 20])
-            [operator_node] = [
-                index for index, label in enumerate(graph.labels)
-                if label == "arithmetic_operator:add"
-            ]
-            place_nodes = [
-                index for index, label in enumerate(graph.labels)
-                if index < operator_node and label.startswith(PLACE_TOKEN_PREFIX)
-            ]
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "more_significant_digit"],
-                [(place_nodes[0], place_nodes[1]), (place_nodes[1], place_nodes[2]),
-                 (place_nodes[3], place_nodes[4])],
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "less_significant_digit"],
-                [(place_nodes[1], place_nodes[0]), (place_nodes[2], place_nodes[1]),
-                 (place_nodes[4], place_nodes[3])],
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "left_operand"],
-                [(operator_node, node) for node in place_nodes[:3]],
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "right_operand"],
-                [(operator_node, node) for node in place_nodes[3:]],
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "left_operand_of"],
-                [(node, operator_node) for node in place_nodes[:3]],
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "right_operand_of"],
-                [(node, operator_node) for node in place_nodes[3:]],
-            )
-            column_nodes = [
-                index for index, label in enumerate(graph.labels)
-                if label.startswith("arithmetic_column:")
-            ]
-            self.assertEqual(
-                [graph.labels[node] for node in column_nodes],
-                ["arithmetic_column:2", "arithmetic_column:1", "arithmetic_column:0"],
-            )
-            missing_zero = next(
-                index for index, label in enumerate(graph.labels)
-                if index > operator_node and label == f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 20}"
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "column_left_digit"],
-                list(zip(column_nodes, place_nodes[:3], strict=True)),
-            )
-            self.assertEqual(
-                [(source, target) for relation, source, target, _ in graph.edges
-                 if relation == "column_right_digit"],
-                [(column_nodes[0], missing_zero),
-                 (column_nodes[1], place_nodes[3]), (column_nodes[2], place_nodes[4])],
-            )
-        self.assertEqual(
-            [answered.labels[i] for i in answered.target_nodes],
-            [f"{ANSWER_TOKEN_PREFIX}{ord(digit)}" for digit in "290"] + [ANSWER_END],
-        )
-
-        multiplication = _text_answer_graph("<test>", _qa_jsonl_record([], "1234567890 times 2", ""))
-        self.assertEqual(
-            place_ids(multiplication),
-            [91, 82, 73, 64, 55, 46, 37, 28, 19, 0, 2, 90, 80, 70, 60, 50, 40, 30, 20, 10],
-        )
-        ordinary = _text_answer_graph("<test>", _qa_jsonl_record([], "Read chapter 42.", ""))
-        self.assertEqual(place_ids(ordinary), [])
-
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [
             _text_answer_graph("<test>", _qa_jsonl_record([], question, answer))
@@ -180,15 +65,12 @@ class TrainingScriptTests(unittest.TestCase):
                 for graph in (graph for group in groups for graph in group):
                     *targets, end = graph.target_nodes
                     self.assertTrue(all(
-                        graph.labels[index].startswith((ANSWER_TOKEN_PREFIX, PLACE_TOKEN_PREFIX))
+                        graph.labels[index].startswith(ANSWER_TOKEN_PREFIX)
                         for index in targets
                     ))
                     self.assertEqual(graph.labels[end], ANSWER_END)
                     self.assertTrue(all(
-                        source < target or relation in {
-                            "less_significant_digit", "left_operand", "right_operand",
-                            "column_left_digit", "column_right_digit", "less_significant_column",
-                        }
+                        source < target
                         for relation, source, target, _ in graph.edges
                     ))
 
@@ -201,7 +83,7 @@ class TrainingScriptTests(unittest.TestCase):
             (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
         )
         topic = next(topic for topic in manifest["topics"] if topic["name"] == "coding")
-        paths = [(ROOT / "configs" / path).resolve() for path in topic["data"]]
+        paths = [(ROOT / "configs" / source["path"]).resolve() for source in topic["data"]]
         groups = _qa_example_groups(paths)
         training, _ = _split_graphs(groups, 0.2, 42)
         training_pairs = {
@@ -254,7 +136,7 @@ class TrainingScriptTests(unittest.TestCase):
                 "omitted_log": str(omitted_log),
                 "hidden_dim": 16,
                 "layers": 2,
-                "data": [str(qa_examples)],
+                "data": [{"path": str(qa_examples), "priority": 0, "split": "random"}],
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
             command = [

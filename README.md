@@ -118,8 +118,16 @@ answer tokens can inform later predictions.
 
 ## Training
 
-Set the input files or directories under `data` and the allowed suffixes
-under `data_extensions` in `configs/train-config.json`. The same config uses
+Set the input files or directories under `data` as `path`/`priority` objects
+and the allowed suffixes under `data_extensions` in `configs/train-config.json`.
+Priorities define cumulative curriculum phases: training starts with the
+highest priority and progressively introduces lower priorities while retaining
+the earlier material. Active examples are shuffled together each epoch.
+Validation is restricted to priorities active in the current phase. Introducing
+a new phase restores the configured learning rate and resets plateau tracking,
+so unseen future tasks cannot prematurely reduce the rate. Each object also requires a
+`split` of `random`, `train`, or `validation`; the latter two bypass the random
+split and force the source into the selected partition. The same config uses
 `output` for the best-model checkpoint and `omitted_log` for the skipped-sample
 log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
 from the repository root.
@@ -268,29 +276,23 @@ Math question–answer examples live in `curriculum_qa/math.jsonl`; the
 single-digit addends, with both punctuation forms and no context, irrelevant
 prose context, or unrelated numeric context. The same sums are used in each.
 `curriculum_qa/arithmetic_multidigit_addition.jsonl` and
-`curriculum_qa/arithmetic_multidigit_multiplication.jsonl` each contain 240
-distinct operand pairs, with a direct answer and a worked solution per pair.
-Addition covers carry and no-carry cases across operand widths. Multiplication
-shows partial products by place value. The arithmetic scoring pairs and their
-reversed forms are excluded from both files.
-The trainer keeps direct and worked requests for the same operand pair in one
-train or validation group, including reordered operands and equivalent operator spellings.
-For recognized two-operand addition and multiplication questions, training and
-inference rewrite each operand of up to ten digits into reserved Unicode input
-tokens. The token for digit `d` at decimal place `p` is `U+E000 + 10*p + d`,
-so 42 becomes U+E00E followed by U+E002. The tokenizer keeps each symbol atomic
-and the graph connects adjacent digits within each operand with directed
-`more_significant_digit` and `less_significant_digit` relations. A normalized
-arithmetic operator node also connects to every digit through directed
-`left_operand` and `right_operand` relations and their inverses. Each decimal
-place has an explicit column node connected to its left and right digits; a
-missing place receives an explicit zero digit. Significance relations connect
-adjacent columns. Original text drives syntax parsing, and generated answers
-to direct arithmetic questions use the same positional digit vocabulary. The
-decoder requires descending, contiguous places and renders them as ordinary
-decimal text. Worked arithmetic explanations and other answers continue to use
-the byte-level vocabulary.
-Checkpoints from before this input representation require retraining.
+`curriculum_qa/arithmetic_multidigit_multiplication.jsonl` cover varied operand
+widths and operator spellings. Arithmetic examples are paired: the first target
+is a structured `calculate` tool request and the second shows the numeric answer
+after the tool reply is added to context. The trainer keeps both records in the
+same train or validation group. The calculator evaluates bounded integer
+expressions (`+`, `-`, `*`, `//`, `%`, and nonnegative powers) without executing
+Python code. The model must choose and construct the tool call; the CLI only
+validates and executes that request. Arithmetic scoring enables this calculator
+while denying other tools. The held-out scoring operands and their reversed
+forms are excluded from the arithmetic curricula.
+Checkpoints from before this tool-call representation require retraining.
+`curriculum_qa/arithmetic_language.jsonl` additionally teaches number-word
+normalization and calculator routing for operator words, operator paraphrases,
+mixed digit/word operands, compound expressions with precedence, and percentage
+questions written with either `%` or `percent`. Percentage language is converted
+to multiplication and division; the calculator's `%` operator remains modulo.
+Regenerate the dataset deterministically with `generate_arithmetic_language.py`.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
 unique irrelevant statements, and follow-up lookups. Numeric assignments use
 addition; string assignments use concatenation.
@@ -310,7 +312,9 @@ Score a checkpoint on arithmetic and tool calling with:
 ```
 
 By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
-first ten questions in `tests/score_questions.jsonl`. Use `--checkpoint`,
+first ten questions in `tests/score_questions.jsonl`. The focused math scoring
+script scores all fourteen, including four held-out percentage questions using
+both `%` and `percent`. Use `--checkpoint`,
 `--count`, or `--questions` to change those defaults. Each question becomes
 one JUnit testcase. Wrong answers and CLI errors fail the test and make the
 suite exit nonzero. The report also includes twenty-four separately named
@@ -325,8 +329,9 @@ case IDs, model input records and answer-prefix token IDs, each predicted
 token, raw completions, and CLI or tool results. The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
 
-Run `./score_experts.sh` to score the focused checkpoints per topic. Math and
-coding have ten cases, tool use has twenty-five, and logic and physics each have five exact-answer
+Run `./score_experts.sh` to score the focused checkpoints per topic. Math has
+ten direct-answer and five exact worked-addition cases, coding has ten cases,
+tool use has twenty-five, and logic and physics each have five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing.
@@ -416,10 +421,8 @@ The selection covers fractions and percentages, money, time and rates, measureme
 and counting.
 
 `arithmetic_addition_generalization.jsonl` adds reversed operand pairs across
-no-carry, ones-carry, hundreds-carry, and three-plus-two-digit addition. The
-held-out score operands do not occur in this file. The math expert uses a
-patience of two validation checks so falling training loss cannot keep it
-running long after validation loss begins to rise.
+no-carry, carry, and mixed-width addition. The held-out score operands do not
+occur in this file.
 
 ### Physics curriculum
 

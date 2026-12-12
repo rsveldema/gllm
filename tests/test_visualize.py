@@ -78,6 +78,7 @@ class VisualizeTests(unittest.TestCase):
                 writer.writerow({column: 3 for column in self.columns})
 
             canvas.draw()
+            self.assertEqual(figure.axes[1].get_yscale(), "log")
             button_axes = figure.axes[-1]
             x = int((button_axes.bbox.x0 + button_axes.bbox.x1) / 2)
             y = int((button_axes.bbox.y0 + button_axes.bbox.y1) / 2)
@@ -129,6 +130,7 @@ class VisualizeTests(unittest.TestCase):
                 )
 
             self.assertEqual(len(figure.axes), 7)
+            self.assertEqual(figure.axes[1].get_yscale(), "log")
             with metrics_path.open("w", encoding="utf-8", newline="") as stream:
                 writer = csv.DictWriter(stream, fieldnames=columns)
                 writer.writeheader()

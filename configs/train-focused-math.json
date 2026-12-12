@@ -1,25 +1,62 @@
 {
   "base_checkpoint": null,
   "data": [
-    "curriculum_qa/math.jsonl",
-    "curriculum_qa/arithmetic_addition.jsonl",
-    "curriculum_qa/arithmetic_multidigit_addition.jsonl",
-    "curriculum_qa/arithmetic_addition_generalization.jsonl",
-    "curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
-    "curriculum_qa/circle_formulas.jsonl",
-    "curriculum_qa/math_gsm8k.jsonl",
-    "curriculum_qa/math_practice.jsonl"
+    {
+      "path": "curriculum_qa/arithmetic_language.jsonl",
+      "priority": 100,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/math.jsonl",
+      "priority": 60,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/arithmetic_addition.jsonl",
+      "priority": 90,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/arithmetic_multidigit_addition.jsonl",
+      "priority": 80,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/arithmetic_addition_generalization.jsonl",
+      "priority": 80,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
+      "priority": 70,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/circle_formulas.jsonl",
+      "priority": 50,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/math_gsm8k.jsonl",
+      "priority": 40,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/math_practice.jsonl",
+      "priority": 30,
+      "split": "random"
+    }
   ],
   "output": "checkpoints/focused-math.pt",
   "omitted_log": "checkpoints/focused-math-omitted.log",
-  "epochs": 20,
-  "batch_size": 4,
+  "epochs": 40,
+  "batch_size": 16,
   "patience": null,
   "checkpoint_interval_seconds": 60,
   "device": "cuda",
   "precision": "float32",
   "hidden_dim": 512,
-  "layers": 8,
+  "layers": 12,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

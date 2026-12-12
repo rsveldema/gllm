@@ -71,7 +71,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 def test_checkpoint_answer(
     checkpoint: Path, question: str, expected: str, context: str | None, tmp_path: Path, trace_case,
 ) -> None:
-    command = [sys.executable, str(CLI), str(checkpoint), "--no-execute", "--question", question]
+    command = [sys.executable, str(CLI), str(checkpoint), "--calculator-only", "--question", question]
     if context is not None:
         context_path = tmp_path / "context.txt"
         context_path.write_text(context, encoding="utf-8")

@@ -1,15 +1,51 @@
 {
   "base_checkpoint": null,
   "data": [
-    "curriculum_qa/physics.jsonl",
-    "curriculum_qa/context_recall.jsonl",
-    "curriculum_qa/greeting_history.jsonl",
-    "curriculum_qa/greetings.jsonl",
-    "curriculum_qa/history.jsonl",
-    "curriculum_qa/squad_reading.jsonl",
-    "curriculum_qa/physics_practice.jsonl",
-    "curriculum_qa/physics_mechanics.jsonl",
-    "curriculum_qa/physics_predictions.jsonl"
+    {
+      "path": "curriculum_qa/physics.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/context_recall.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/greeting_history.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/greetings.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/history.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/squad_reading.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/physics_practice.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/physics_mechanics.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/physics_predictions.jsonl",
+      "priority": 0,
+      "split": "random"
+    }
   ],
   "output": "checkpoints/focused-physics.pt",
   "omitted_log": "checkpoints/focused-physics-omitted.log",
@@ -22,5 +58,7 @@
   "hidden_dim": 512,
   "layers": 8,
   "skip_unparseable": true,
-  "data_extensions": [".jsonl"]
+  "data_extensions": [
+    ".jsonl"
+  ]
 }

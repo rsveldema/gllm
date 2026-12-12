@@ -25,7 +25,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from gllm import ParseError, RelationalGraphPredictor, Symbol
-from gllm.bpe import ByteBPE, PLACE_DIGIT_BASE, PLACE_DIGIT_END, PLACE_DIGIT_PLACES
+from gllm.bpe import ByteBPE
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -117,94 +117,16 @@ class ParsedGraph:
 
 
 ANSWER_TOKEN_PREFIX = "answer_token:"
-PLACE_TOKEN_PREFIX = "place_token:"
 ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-MORE_SIGNIFICANT_DIGIT_RELATION = "more_significant_digit"
-LESS_SIGNIFICANT_DIGIT_RELATION = "less_significant_digit"
-ARITHMETIC_DIGIT_RELATIONS = {
-    MORE_SIGNIFICANT_DIGIT_RELATION,
-    LESS_SIGNIFICANT_DIGIT_RELATION,
-}
-LEFT_OPERAND_RELATION = "left_operand"
-RIGHT_OPERAND_RELATION = "right_operand"
-LEFT_OPERAND_OF_RELATION = "left_operand_of"
-RIGHT_OPERAND_OF_RELATION = "right_operand_of"
-ARITHMETIC_OPERAND_RELATIONS = {
-    LEFT_OPERAND_RELATION,
-    RIGHT_OPERAND_RELATION,
-    LEFT_OPERAND_OF_RELATION,
-    RIGHT_OPERAND_OF_RELATION,
-}
-COLUMN_LEFT_DIGIT_RELATION = "column_left_digit"
-COLUMN_RIGHT_DIGIT_RELATION = "column_right_digit"
-LEFT_DIGIT_COLUMN_RELATION = "left_digit_column"
-RIGHT_DIGIT_COLUMN_RELATION = "right_digit_column"
-MORE_SIGNIFICANT_COLUMN_RELATION = "more_significant_column"
-LESS_SIGNIFICANT_COLUMN_RELATION = "less_significant_column"
-ARITHMETIC_COLUMN_RELATIONS = {
-    COLUMN_LEFT_DIGIT_RELATION,
-    COLUMN_RIGHT_DIGIT_RELATION,
-    LEFT_DIGIT_COLUMN_RELATION,
-    RIGHT_DIGIT_COLUMN_RELATION,
-    MORE_SIGNIFICANT_COLUMN_RELATION,
-    LESS_SIGNIFICANT_COLUMN_RELATION,
-}
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v16"
-ARITHMETIC_QUESTION = re.compile(
-    r"(?:(?:what is|show the steps for)\s+)?([0-9]+)\s*(\+|\*|×|\btimes\b)\s*([0-9]+)[?.]?",
-    re.IGNORECASE,
-)
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v20"
 ContextEntry = dict[str, str]
 TOOL_CONTEXT_TYPES = frozenset({"tool_call", "tool_reply"})
 HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
-
-
-def _rewrite_arithmetic_question(question: str) -> str | None:
-    stripped = question.strip()
-    expression = ARITHMETIC_QUESTION.fullmatch(stripped)
-    if expression is None:
-        return None
-    offset = len(question) - len(question.lstrip())
-    for operand in (3, 1):
-        digits = expression[operand]
-        if len(digits) > PLACE_DIGIT_PLACES:
-            continue
-        start, end = expression.span(operand)
-        encoded = "".join(
-            chr(PLACE_DIGIT_BASE + 10 * place + int(digit))
-            for place, digit in zip(range(len(digits) - 1, -1, -1), digits, strict=True)
-        )
-        question = question[:offset + start] + encoded + question[offset + end:]
-    return question
-
-
-def _uses_place_answer(question: str) -> bool:
-    """Use positional output tokens for direct, bounded two-operand arithmetic."""
-    stripped = question.strip()
-    expression = ARITHMETIC_QUESTION.fullmatch(stripped)
-    return (
-        expression is not None
-        and not stripped.lower().startswith("show the steps for")
-        and all(len(expression[index]) <= PLACE_DIGIT_PLACES for index in (1, 3))
-    )
-
-
-def _encode_answer(question: str, answer: str, tokenizer: ByteBPE) -> list[int]:
-    if _uses_place_answer(question) and answer.isdecimal() and len(answer) <= PLACE_DIGIT_PLACES:
-        return [
-            PLACE_DIGIT_BASE + 10 * place + int(digit)
-            for place, digit in zip(range(len(answer) - 1, -1, -1), answer, strict=True)
-        ]
-    return tokenizer.encode(answer)
-
-
-def _render_place_answer(tokens: list[int]) -> str:
-    return "".join(str((token - PLACE_DIGIT_BASE) % 10) for token in tokens)
 
 
 def _qa_jsonl_record(context: list[ContextEntry], question: str, answer: str) -> str:
@@ -306,67 +228,12 @@ def _text_answer_graph(
 
         return visit(node)
 
-    def append_text(
-        field: str, text: str, *, language: str | None = None, place_text: str | None = None,
-        arithmetic_operator: str | None = None,
-    ) -> None:
+    def append_text(field: str, text: str, *, language: str | None = None) -> None:
         try:
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
             raise ParseError(f"{field}: {exc}") from exc
-        if place_text is None:
-            labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
-        else:
-            previous_place_node = None
-            operand_nodes: list[list[tuple[int, int]]] = []
-            for token in tokenizer.encode_place_input(place_text):
-                prefix = PLACE_TOKEN_PREFIX if PLACE_DIGIT_BASE <= token < PLACE_DIGIT_END else ANSWER_TOKEN_PREFIX
-                node = len(labels)
-                labels.append(f"{prefix}{token}")
-                if prefix == PLACE_TOKEN_PREFIX:
-                    if previous_place_node is None:
-                        operand_nodes.append([])
-                    place = (token - PLACE_DIGIT_BASE) // 10
-                    operand_nodes[-1].append((place, node))
-                    if previous_place_node is not None:
-                        edges.append((MORE_SIGNIFICANT_DIGIT_RELATION, previous_place_node, node, 1.0))
-                        edges.append((LESS_SIGNIFICANT_DIGIT_RELATION, node, previous_place_node, 1.0))
-                    previous_place_node = node
-                else:
-                    previous_place_node = None
-            if arithmetic_operator is not None and len(operand_nodes) == 2:
-                operator_node = len(labels)
-                labels.append(f"arithmetic_operator:{arithmetic_operator}")
-                for relation, inverse, nodes in (
-                    (LEFT_OPERAND_RELATION, LEFT_OPERAND_OF_RELATION, operand_nodes[0]),
-                    (RIGHT_OPERAND_RELATION, RIGHT_OPERAND_OF_RELATION, operand_nodes[1]),
-                ):
-                    edges.extend((relation, operator_node, node, 1.0) for _, node in nodes)
-                    edges.extend((inverse, node, operator_node, 1.0) for _, node in nodes)
-
-                operands_by_place = [dict(nodes) for nodes in operand_nodes]
-                highest_place = max(place for nodes in operand_nodes for place, _ in nodes)
-                previous_column = None
-                for place in range(highest_place, -1, -1):
-                    digit_nodes = []
-                    for nodes in operands_by_place:
-                        digit_node = nodes.get(place)
-                        if digit_node is None:
-                            digit_node = len(labels)
-                            labels.append(f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 10 * place}")
-                        digit_nodes.append(digit_node)
-                    column_node = len(labels)
-                    labels.append(f"arithmetic_column:{place}")
-                    for relation, inverse, digit_node in (
-                        (COLUMN_LEFT_DIGIT_RELATION, LEFT_DIGIT_COLUMN_RELATION, digit_nodes[0]),
-                        (COLUMN_RIGHT_DIGIT_RELATION, RIGHT_DIGIT_COLUMN_RELATION, digit_nodes[1]),
-                    ):
-                        edges.append((relation, column_node, digit_node, 1.0))
-                        edges.append((inverse, digit_node, column_node, 1.0))
-                    if previous_column is not None:
-                        edges.append((MORE_SIGNIFICANT_COLUMN_RELATION, previous_column, column_node, 1.0))
-                        edges.append((LESS_SIGNIFICANT_COLUMN_RELATION, column_node, previous_column, 1.0))
-                    previous_column = column_node
+        labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
         for tree in trees:
             append_syntax(tree)
 
@@ -389,14 +256,7 @@ def _text_answer_graph(
     question_start = len(labels)
     labels.append("<QUESTION>")
     question = fields["question"]
-    arithmetic = ARITHMETIC_QUESTION.fullmatch(question.strip())
-    operator = None
-    if arithmetic is not None:
-        operator = "add" if arithmetic[2] == "+" else "multiply"
-    append_text(
-        "question", question, place_text=_rewrite_arithmetic_question(question),
-        arithmetic_operator=operator,
-    )
+    append_text("question", question)
     question_end = len(labels)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
@@ -415,14 +275,11 @@ def _text_answer_graph(
     language = code_hint or answer_language(fields["question"], "")
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
     for position, token in enumerate(tokens):
-        place_token = PLACE_DIGIT_BASE <= token < PLACE_DIGIT_END
-        label = f"{PLACE_TOKEN_PREFIX if place_token else ANSWER_TOKEN_PREFIX}{token}"
+        label = f"{ANSWER_TOKEN_PREFIX}{token}"
         target = prediction_slot()
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
         labels.extend((label, label))
         visible_tokens.append(target + 1)
-        if place_token:
-            continue
         pending.append(token)
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
@@ -479,7 +336,7 @@ class CompletionExample:
 
     def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
-        tokens = _encode_answer(self.question, self.answer, tokenizer)
+        tokens = tokenizer.encode(self.answer)
         record = _qa_jsonl_record(self.context, self.question, "")
         try:
             return [
@@ -508,18 +365,16 @@ def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> lis
                 question, answer = record["question"], record["answer"]
                 if not answer.strip():
                     raise ValueError("training answer must be nonempty")
-                if arithmetic := ARITHMETIC_QUESTION.fullmatch(question.strip()):
-                    left, operator, right = arithmetic.groups()
-                    operands = sorted(value.lstrip("0") or "0" for value in (left, right))
-                    # Keep direct, worked, and reversed instances of a problem in one split.
-                    key = ("arithmetic", json.dumps(["+" if operator == "+" else "*", *operands]))
-                elif not context:
+                base_context = [
+                    entry for entry in context if entry["type"] not in TOOL_CONTEXT_TYPES
+                ]
+                if not base_context:
                     key = ("question", question)
-                elif all(entry["type"] in HISTORY_CONTEXT_TYPES for entry in context):
-                    first = context[0]
+                elif all(entry["type"] in HISTORY_CONTEXT_TYPES for entry in base_context):
+                    first = base_context[0]
                     key = ("question", first.get("question") or first["text"])
                 else:
-                    key = ("context", json.dumps(context, sort_keys=True))
+                    key = ("context", json.dumps(base_context, sort_keys=True))
                 _validate_answer(question, answer)
                 groups.setdefault(key, []).append(CompletionExample(source, context, question, answer))
             except ValueError as exc:
@@ -900,10 +755,22 @@ def _arguments() -> argparse.Namespace:
     args.excluded_dirs = tuple((project_dir / path).resolve() for path in excluded_dirs)
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
-        not isinstance(path, str) or not path.strip() for path in data
+        not isinstance(source, dict)
+        or source.keys() != {"path", "priority", "split"}
+        or not isinstance(source["path"], str)
+        or not source["path"].strip()
+        or type(source["priority"]) is not int
+        or source["split"] not in {"random", "train", "validation"}
+        for source in data
     ):
-        parser.error(f"{config_path}: data must be a non-empty list of file or directory paths")
-    args.data = [project_dir / path for path in data]
+        parser.error(
+            f"{config_path}: data must be a non-empty list of path/priority/split objects"
+        )
+    args.data = [project_dir / source["path"] for source in data]
+    args.data_settings = tuple(
+        ((project_dir / source["path"]).resolve(), source["priority"], source["split"])
+        for source in data
+    )
     extensions = config.get("data_extensions", [])
     if not isinstance(extensions, list) or any(
         not isinstance(suffix, str) or len(suffix) < 2 or not suffix.startswith(".")
@@ -974,7 +841,24 @@ def main() -> None:
             excluded_dirs=args.excluded_dirs, extensions=args.data_extensions,
         )
     jsonl_paths = [source.path for source in sources]
-    qa_groups = _qa_example_groups(jsonl_paths, show_progress=True)
+    def data_setting(path: Path) -> tuple[int, str]:
+        matches = [
+            (len(root.parts), priority, split)
+            for root, priority, split in args.data_settings
+            if path == root or path.is_relative_to(root)
+        ]
+        if not matches:
+            raise ValueError(f"no data settings configured for {path}")
+        _, priority, split = max(matches)
+        return priority, split
+
+    train_only_paths = [path for path in jsonl_paths if data_setting(path)[1] == "train"]
+    validation_only_paths = [path for path in jsonl_paths if data_setting(path)[1] == "validation"]
+    regular_paths = [path for path in jsonl_paths if data_setting(path)[1] == "random"]
+    regular_groups = _qa_example_groups(regular_paths, show_progress=True)
+    train_only_groups = _qa_example_groups(train_only_paths, show_progress=True)
+    validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True)
+    qa_groups = [*regular_groups, *train_only_groups, *validation_only_groups]
     corpus = sha256()
     corpus.update(b"qa")
     for group in qa_groups:
@@ -995,11 +879,18 @@ def main() -> None:
         return
     if len(qa_groups) < 2:
         raise ValueError("at least two QA groups are required")
-    train_qa_groups, validation_qa_groups = _split_graphs(
-        qa_groups,
-        args.validation_fraction,
-        args.seed,
-    )
+    if regular_groups:
+        train_qa_groups, validation_qa_groups = _split_graphs(
+            regular_groups,
+            args.validation_fraction,
+            args.seed,
+        )
+    else:
+        train_qa_groups, validation_qa_groups = [], []
+    train_qa_groups.extend(train_only_groups)
+    validation_qa_groups.extend(validation_only_groups)
+    if not train_qa_groups or not validation_qa_groups:
+        raise ValueError("training and validation splits must both contain QA groups")
     base_checkpoint = None
     if args.base_checkpoint is None:
         print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
@@ -1034,7 +925,6 @@ def main() -> None:
         labels = sorted(
             graph_labels
             | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
-            | {f"{PLACE_TOKEN_PREFIX}{token}" for token in range(PLACE_DIGIT_BASE, PLACE_DIGIT_END)}
             | {f"grammar_relation:{relation}" for relation in TREE_SITTER_RELATION_NAMES}
         )
         label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
@@ -1050,9 +940,6 @@ def main() -> None:
                 *sorted(
                     relation_names
                     | {ANSWER_HISTORY_RELATION}
-                    | ARITHMETIC_DIGIT_RELATIONS
-                    | ARITHMETIC_OPERAND_RELATIONS
-                    | ARITHMETIC_COLUMN_RELATIONS
                 ),
             ])
         }
@@ -1242,6 +1129,26 @@ def main() -> None:
         print(f"training snapshot: {path} (epoch {epoch}, step {step})", flush=True)
         next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 
+    def source_priority(item: tuple[str, TensorGraph]) -> int:
+        source = Path(item[1].source.rsplit(":", 1)[0])
+        matches = [
+            (len(root.parts), priority)
+            for root, priority, _ in args.data_settings
+            if source == root or source.is_relative_to(root)
+        ]
+        if not matches:
+            raise ValueError(f"no data priority configured for {source}")
+        return max(matches)[1]
+
+    priority_levels = sorted({source_priority(item) for item in train_qa_tensors}, reverse=True)
+
+    def stage_for_epoch(epoch: int) -> int:
+        return min(
+            (epoch - 1) * len(priority_levels) // args.epochs,
+            len(priority_levels) - 1,
+        )
+
+    previous_curriculum_stage = None if start_epoch == 1 else stage_for_epoch(start_epoch - 1)
     for epoch in range(start_epoch, args.epochs + 1):
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
@@ -1260,7 +1167,24 @@ def main() -> None:
             epoch_started -= resume_progress["elapsed_seconds"]
             resume_progress = None
         epoch_shuffle_rng = rng.getstate()
-        shuffled_graphs = train_qa_tensors.copy()
+
+        curriculum_stage = stage_for_epoch(epoch)
+        if previous_curriculum_stage is not None and curriculum_stage != previous_curriculum_stage:
+            for parameter_group in optimizer.param_groups:
+                parameter_group["lr"] = args.learning_rate
+            scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                optimizer, mode="min", factor=0.5, patience=2,
+            )
+            best_validation_loss = float("inf")
+            best_epoch = 0
+            stale_epochs = 0
+            best_diagnostics = None
+            learning_rate = args.learning_rate
+        previous_curriculum_stage = curriculum_stage
+        minimum_priority = priority_levels[curriculum_stage]
+        shuffled_graphs = [
+            item for item in train_qa_tensors if source_priority(item) >= minimum_priority
+        ]
         rng.shuffle(shuffled_graphs)
         batches = range(step * args.batch_size, len(shuffled_graphs), args.batch_size)
         for step, start in enumerate(batches, step + 1):
@@ -1302,9 +1226,16 @@ def main() -> None:
             for name, count in train_target_counts.items()
         }
         graphs_per_second = len(shuffled_graphs) / (monotonic() - epoch_started)
+        active_validation_tensors = [
+            item for item in validation_tensors if source_priority(item) >= minimum_priority
+        ]
+        if not active_validation_tensors:
+            raise ValueError(
+                f"curriculum priority {minimum_priority} has no active validation graphs"
+            )
         validation_loss, validation_accuracy, diagnostics = _evaluate(
             model,
-            validation_tensors,
+            active_validation_tensors,
             mask_id,
             device,
             label_to_id[UNKNOWN_LABEL],

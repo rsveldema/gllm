@@ -9,8 +9,8 @@ import focused_learning
 
 
 TOPICS = [
-    {"name": "tool use", "data": ["../curriculum_qa/tool_routing.jsonl"], "output": "../checkpoints/focused-tools.pt"},
-    {"name": "math", "data": ["../curriculum_qa/math.jsonl"], "output": "../checkpoints/focused-math.pt"},
+    {"name": "tool use", "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random"}], "output": "../checkpoints/focused-tools.pt"},
+    {"name": "math", "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random"}], "output": "../checkpoints/focused-math.pt"},
 ]
 
 
@@ -37,7 +37,7 @@ class ExpertTrainingTests(TestCase):
             "base_checkpoint": "../checkpoints/focused-base.pt",
             "merged_output": "../checkpoints/focused_merged.pt",
             "training": {"epochs": 6, "batch_size": 4},
-            "base_training": {"data": ["../curriculum_qa/math.jsonl"], "training": {"epochs": 6}},
+            "base_training": {"data": [{"path": "../curriculum_qa/math.jsonl", "priority": 0, "split": "random"}], "training": {"epochs": 6}},
             "topics": TOPICS,
             "merge": {"method": "ties", "parameters": {"weight": [1.0, 1.0]}},
         }
@@ -68,7 +68,11 @@ class ExpertTrainingTests(TestCase):
             merge.assert_not_called()
             self.assertEqual(len(runs), 1)
             self.assertEqual(runs[0]["base_checkpoint"], str(base.resolve()))
-            self.assertEqual(runs[0]["data"], [str((root / "curriculum_qa/math.jsonl").resolve())])
+            self.assertEqual(runs[0]["data"], [{
+                "path": str((root / "curriculum_qa/math.jsonl").resolve()),
+                "priority": 10,
+                "split": "random",
+            }])
             self.assertEqual(runs[0]["output"], str(root / "checkpoints/focused-math.pt"))
             self.assertEqual(runs[0]["epochs"], 6)
 

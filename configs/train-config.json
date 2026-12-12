@@ -11,7 +11,13 @@
   "output": "checkpoints/curriculum.pt",
   "omitted_log": "checkpoints/curriculum-omitted.log",
   "data": [
-    "curriculum_qa"
+    {
+      "path": "curriculum_qa",
+      "priority": 0,
+      "split": "random"
+    }
   ],
-  "data_extensions": [".jsonl"]
+  "data_extensions": [
+    ".jsonl"
+  ]
 }

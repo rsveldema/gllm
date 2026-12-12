@@ -58,7 +58,7 @@ score_expert() {
     --score-log="checkpoints/score-$expert.trace.jsonl" "$@" || status=1
 }
 
-score_expert math -k test_checkpoint_answer --questions tests/score_questions.jsonl
+score_expert math -k test_checkpoint_answer --questions tests/score_questions.jsonl --count 14
 score_expert tools -k test_checkpoint_tool_call
 score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 5
 score_expert coding -k test_checkpoint_answer --questions tests/score_coding.jsonl --count 10

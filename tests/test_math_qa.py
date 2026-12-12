@@ -4,10 +4,11 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from gllm.bpe import PLACE_DIGIT_BASE
+from gllm.tool_call import parse_tool_call, parse_tool_reply
+from gllm.workspace_tools import run_workspace_tool
 from train import (
-    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, PLACE_TOKEN_PREFIX,
-    _qa_training_groups, _render_place_answer,
+    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER,
+    _qa_example_groups, _qa_training_groups,
 )
 
 
@@ -15,6 +16,87 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MathQuestionTests(unittest.TestCase):
+    def test_percentage_score_questions_are_held_out_and_calculator_correct(self) -> None:
+        scorer = [
+            json.loads(line)
+            for line in (ROOT / "tests" / "score_questions.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        percentage_cases = scorer[-4:]
+        self.assertEqual(
+            [item["answer"] for item in percentage_cases],
+            ["36", "27", "300", "288"],
+        )
+        curriculum_questions = {
+            item["question"]
+            for path in (ROOT / "curriculum_qa").glob("*.jsonl")
+            for item in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        }
+        self.assertTrue(all(item["question"] not in curriculum_questions for item in percentage_cases))
+        expressions = (
+            "(15 * 240) // 100",
+            "(30 * 90) // 100",
+            "240 + (25 * 240) // 100",
+            "360 - (20 * 360) // 100",
+        )
+        self.assertEqual(
+            [run_workspace_tool("calculate", {"expression": expression}, ROOT).stdout
+             for expression in expressions],
+            [item["answer"] for item in percentage_cases],
+        )
+
+    def test_arithmetic_language_covers_normalization_paraphrases_and_compounds(self) -> None:
+        path = ROOT / "curriculum_qa" / "arithmetic_language.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertGreaterEqual(len(records), 2_000)
+        questions = [record["question"].lower() for record in records]
+        self.assertIn("what is twentyone as a number?", questions)
+        for phrase in (
+            "sum of", "difference between", "product of", "quotient of", "then multiply",
+            "% of", "percent of", "increase", "decrease",
+        ):
+            self.assertTrue(any(phrase in question for question in questions), phrase)
+        self.assertTrue(any(re.search(r"\d+.*(?:one|two|three|four|five)", question)
+                            for question in questions))
+
+        routing_indexes = [
+            index for index, item in enumerate(records) if item["answer"].startswith("<tool>")
+        ]
+        self.assertGreaterEqual(len(routing_indexes), 800)
+        for index in routing_indexes:
+            routing, final = records[index:index + 2]
+            call = parse_tool_call(routing["answer"])
+            result = run_workspace_tool(call.name, call.arguments, ROOT)
+            self.assertEqual(final["question"], routing["question"])
+            self.assertEqual(final["answer"], result.stdout)
+            self.assertEqual(parse_tool_reply(final["context"][-1]["text"]), result)
+
+    def test_arithmetic_examples_route_to_calculator_then_use_its_reply(self) -> None:
+        names = (
+            "arithmetic_addition.jsonl",
+            "arithmetic_addition_generalization.jsonl",
+            "arithmetic_multidigit_addition.jsonl",
+            "arithmetic_multidigit_multiplication.jsonl",
+        )
+        for name in names:
+            path = ROOT / "curriculum_qa" / name
+            records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(records) % 2, 0)
+            for routing, final in zip(records[::2], records[1::2], strict=True):
+                call = parse_tool_call(routing["answer"])
+                self.assertEqual(call.name, "calculate")
+                result = run_workspace_tool(call.name, call.arguments, ROOT)
+                self.assertEqual(final["question"], routing["question"])
+                self.assertEqual(final["answer"], result.stdout)
+                self.assertEqual(final["context"][:-2], routing["context"])
+                self.assertEqual(final["context"][-2], {"type": "tool_call", "text": routing["answer"]})
+                self.assertEqual(parse_tool_reply(final["context"][-1]["text"]), result)
+            groups = _qa_example_groups([path])
+            self.assertTrue(all(len(group) in {2, 4} for group in groups))
+            self.assertTrue(all(
+                sum(example.answer.startswith("<tool>") for example in group) * 2 == len(group)
+                for group in groups
+            ))
+
     def test_addition_generalization_pairs_are_correct_reversed_and_held_out(self) -> None:
         path = ROOT / "curriculum_qa" / "arithmetic_addition_generalization.jsonl"
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
@@ -23,18 +105,19 @@ class MathQuestionTests(unittest.TestCase):
             for line in (ROOT / "tests" / "score_questions.jsonl").read_text(encoding="utf-8").splitlines()
         }
         pairs = {}
-        for record in records:
+        for record in records[::2]:
             match = re.fullmatch(r"What is (\d+) \+ (\d+)\?", record["question"])
             self.assertIsNotNone(match)
             assert match is not None
             left, right = int(match[1]), int(match[2])
-            self.assertEqual(int(record["answer"]), left + right)
+            call = parse_tool_call(record["answer"])
+            self.assertEqual(call.arguments["expression"], f"{left} + {right}")
             pairs[(left, right)] = record["answer"]
 
-        self.assertEqual(len(records), 40)
+        self.assertEqual(len(records), 80)
         self.assertTrue(all((right, left) in pairs for left, right in pairs))
         self.assertFalse(score_questions & {record["question"] for record in records})
-        self.assertEqual(len(_qa_training_groups([path])), 20)
+        self.assertEqual(len(_qa_training_groups([path])), 40)
 
     def test_context_recall_examples_preserve_facts_across_irrelevant_turns(self) -> None:
         path = ROOT / "curriculum_qa" / "context_recall.jsonl"
@@ -99,19 +182,20 @@ class MathQuestionTests(unittest.TestCase):
         self.assertEqual(len(irrelevant_statements), 96)
         self.assertEqual(len(set(irrelevant_statements)), 96)
 
-    def test_addition_curriculum_covers_single_digit_pairs_without_answers_drifting(self) -> None:
+    def test_addition_curriculum_covers_single_digit_pairs_and_contexts(self) -> None:
         path = ROOT / "curriculum_qa" / "arithmetic_addition.jsonl"
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
         groups = _qa_training_groups([path])
         examples: dict[tuple[int, int], dict[str, set[str]]] = {}
 
         self.assertEqual(sum(len(group) for group in groups), len(records))
-        for record in records:
+        for record in records[::2]:
             match = re.fullmatch(r"What is ([0-9]) \+ ([0-9])(\?)?", record["question"])
             self.assertIsNotNone(match, record["question"])
             assert match is not None
             left, right = int(match[1]), int(match[2])
-            self.assertEqual(record["answer"], str(left + right))
+            call = parse_tool_call(record["answer"])
+            self.assertEqual(call.arguments["expression"], f"{left} + {right}")
             context = record["context"]
             if not context:
                 context_type = "none"
@@ -146,17 +230,16 @@ class MathQuestionTests(unittest.TestCase):
     def test_math_jsonl_examples_supervise_answer_tokens(self) -> None:
         path = ROOT / "curriculum_qa" / "math.jsonl"
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        groups = _qa_training_groups([path])
-        self.assertEqual(len(groups), len(records))
-        for record, (graph,) in zip(records, groups, strict=True):
-            target_labels = [graph.labels[index] for index in graph.target_nodes[:-1]]
-            if target_labels and target_labels[0].startswith(PLACE_TOKEN_PREFIX):
-                target_tokens = [int(label.removeprefix(PLACE_TOKEN_PREFIX)) for label in target_labels]
-                answer = _render_place_answer(target_tokens)
-            else:
-                target_tokens = [int(label.removeprefix(ANSWER_TOKEN_PREFIX)) for label in target_labels]
-                answer = BYTE_TOKENIZER.decode(target_tokens)
-            self.assertEqual(answer, record["answer"])
+        examples = [example for group in _qa_example_groups([path]) for example in group]
+        self.assertEqual(len(examples), len(records))
+        for example in examples:
+            target_tokens = []
+            for graph in example.graphs(BYTE_TOKENIZER):
+                target_labels = [graph.labels[index] for index in graph.target_nodes[:-1]]
+                target_tokens.extend(
+                    int(label.removeprefix(ANSWER_TOKEN_PREFIX)) for label in target_labels
+                )
+            self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), example.answer)
 
     def test_training_keeps_labeled_answers_without_calculating_them(self) -> None:
         with TemporaryDirectory() as directory:
@@ -165,5 +248,5 @@ class MathQuestionTests(unittest.TestCase):
             [[graph]] = _qa_training_groups([path])
             self.assertEqual(
                 [graph.labels[index] for index in graph.target_nodes],
-                [f"{PLACE_TOKEN_PREFIX}{PLACE_DIGIT_BASE + 6}", ANSWER_END],
+                [f"{ANSWER_TOKEN_PREFIX}{BYTE_TOKENIZER.encode('6')[0]}", ANSWER_END],
             )

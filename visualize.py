@@ -12,7 +12,11 @@ if TYPE_CHECKING:
 
 CHARTS = (
     {"title": "Cross-entropy loss", "series": {"train_loss": "Training", "validation_loss": "Validation"}},
-    {"title": "Masked-node perplexity", "series": {"train_perplexity": "Training", "validation_perplexity": "Validation"}},
+    {
+        "title": "Masked-node perplexity",
+        "series": {"train_perplexity": "Training", "validation_perplexity": "Validation"},
+        "yscale": "log",
+    },
     {"title": "QA loss", "series": {
         "train_qa_loss": "Training", "validation_qa_loss": "Validation",
     }},
@@ -88,6 +92,7 @@ def plot_metrics(
             values = [row[key] for row in rows]
             subplot.plot(x_values, values, label=label, color=SERIES_COLORS[label], marker="o", markersize=3)
         subplot.set_title(chart["title"], loc="left")
+        subplot.set_yscale(chart.get("yscale", "linear"))
         subplot.grid(axis="y", alpha=0.25)
         if chart.get("percent"):
             subplot.set_ylim(0, 1)
@@ -187,6 +192,7 @@ def plot_expert_metrics(
                 subplot.set_title(chart["title"])
             if column == 0:
                 subplot.set_ylabel(expert)
+            subplot.set_yscale(chart.get("yscale", "linear"))
             subplot.grid(axis="y", alpha=0.25)
             if chart.get("percent"):
                 subplot.set_ylim(0, 1)

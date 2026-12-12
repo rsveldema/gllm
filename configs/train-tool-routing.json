@@ -1,8 +1,20 @@
 {
   "data": [
-    "curriculum_qa/tool_routing.jsonl",
-    "curriculum_qa/tool_routing_nl2bash.jsonl",
-    "curriculum_qa/tool_routing_linux_readonly.jsonl"
+    {
+      "path": "curriculum_qa/tool_routing.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/tool_routing_nl2bash.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/tool_routing_linux_readonly.jsonl",
+      "priority": 0,
+      "split": "random"
+    }
   ],
   "output": "checkpoints/tool-routing.pt",
   "omitted_log": null,

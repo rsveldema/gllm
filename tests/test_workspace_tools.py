@@ -25,6 +25,24 @@ class WorkspaceToolTests(unittest.TestCase):
         path.write_text(json.dumps(sorted(names)), encoding="utf-8")
         return cli.ToolPolicy(whitelist_path=path)
 
+    def test_calculate_evaluates_bounded_integer_expressions_without_permission(self) -> None:
+        self.assertEqual(
+            run_workspace_tool("calculate", {"expression": "(34 + 56) * 2"}, self.workspace).stdout,
+            "180",
+        )
+        policy = cli.ToolPolicy(
+            calculator_only=True,
+            whitelist_path=self.workspace / "missing.json",
+            prompt=lambda *_: self.fail("calculator requested permission"),
+        )
+        self.assertTrue(policy.authorize("calculate", {"expression": "2 + 3"}))
+        self.assertFalse(policy.authorize("git", {"args": ["status"]}))
+
+    def test_calculate_rejects_code_floats_and_unbounded_results(self) -> None:
+        for expression in ("open('secret')", "1.5 + 2", "1 / 0", "2 ** 1001"):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                run_workspace_tool("calculate", {"expression": expression}, self.workspace)
+
     def test_awk_prints_selected_field(self) -> None:
         (self.workspace / "foo.txt").write_text("a\tfirst\nb second\nc", encoding="utf-8")
         args = {"path": "foo.txt", "field": 2}

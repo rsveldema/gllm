@@ -1,16 +1,56 @@
 {
   "base_checkpoint": null,
   "data": [
-    "curriculum_qa/logic.jsonl",
-    "curriculum_qa/logic_conditionals.jsonl",
-    "curriculum_qa/logic_quantifiers.jsonl",
-    "curriculum_qa/logic_constraints.jsonl",
-    "curriculum_qa/logic_ruletaker_depth1.jsonl",
-    "curriculum_qa/logic_ruletaker_depth2.jsonl",
-    "curriculum_qa/logic_ruletaker_depth3.jsonl",
-    "curriculum_qa/logic_folio_1.jsonl",
-    "curriculum_qa/logic_folio_2.jsonl",
-    "curriculum_qa/logic_practice.jsonl"
+    {
+      "path": "curriculum_qa/logic.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_conditionals.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_quantifiers.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_constraints.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_ruletaker_depth1.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_ruletaker_depth2.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_ruletaker_depth3.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_folio_1.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_folio_2.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
+      "path": "curriculum_qa/logic_practice.jsonl",
+      "priority": 0,
+      "split": "random"
+    }
   ],
   "output": "checkpoints/focused-logic.pt",
   "omitted_log": "checkpoints/focused-logic-omitted.log",
@@ -23,5 +63,7 @@
   "hidden_dim": 512,
   "layers": 8,
   "skip_unparseable": true,
-  "data_extensions": [".jsonl"]
+  "data_extensions": [
+    ".jsonl"
+  ]
 }

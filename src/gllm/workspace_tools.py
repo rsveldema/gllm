@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import os
 import re
@@ -35,6 +36,9 @@ def run_workspace_tool(
     name: str, arguments: dict[str, object], workspace: Path
 ) -> ToolReply:
     workspace = workspace.resolve()
+    if name == "calculate":
+        _validate_arguments(arguments, {"expression"})
+        return _text_reply(_calculate(_string_argument(arguments, "expression")))
     if name == "awk":
         _validate_arguments(arguments, {"path", "field"})
         path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
@@ -101,6 +105,52 @@ def run_workspace_tool(
             raise ValueError("git requires a nonempty array of argument strings")
         return _run_git(workspace, git_arguments)
     return _run_command(workspace, name, arguments)
+
+
+def _calculate(expression: str) -> str:
+    """Evaluate bounded integer arithmetic without executing Python code."""
+    if len(expression) > 256:
+        raise ValueError("calculate expression exceeds 256 characters")
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError("calculate requires a valid arithmetic expression") from exc
+
+    operations = {
+        ast.Add: lambda left, right: left + right,
+        ast.Sub: lambda left, right: left - right,
+        ast.Mult: lambda left, right: left * right,
+        ast.FloorDiv: lambda left, right: left // right,
+        ast.Mod: lambda left, right: left % right,
+    }
+
+    def evaluate(node: ast.AST, depth: int = 0) -> int:
+        if depth > 32:
+            raise ValueError("calculate expression is too deeply nested")
+        if isinstance(node, ast.Constant) and type(node.value) is int:
+            result = node.value
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = evaluate(node.operand, depth + 1)
+            result = value if isinstance(node.op, ast.UAdd) else -value
+        elif isinstance(node, ast.BinOp) and type(node.op) in operations:
+            left = evaluate(node.left, depth + 1)
+            right = evaluate(node.right, depth + 1)
+            if isinstance(node.op, (ast.FloorDiv, ast.Mod)) and right == 0:
+                raise ValueError("calculate cannot divide by zero")
+            result = operations[type(node.op)](left, right)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            left = evaluate(node.left, depth + 1)
+            right = evaluate(node.right, depth + 1)
+            if right < 0 or right > 1000:
+                raise ValueError("calculate exponent must be between 0 and 1000")
+            result = left ** right
+        else:
+            raise ValueError("calculate accepts integer arithmetic only")
+        if result.bit_length() > 4096:
+            raise ValueError("calculate result is too large")
+        return result
+
+    return str(evaluate(tree.body))
 
 
 def _run_command(workspace: Path, name: str, arguments: dict[str, object]) -> ToolReply:

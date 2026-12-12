@@ -1,3 +1,9 @@
 {
-  "data": ["curriculum_qa"]
+  "data": [
+    {
+      "path": "curriculum_qa",
+      "priority": 0,
+      "split": "random"
+    }
+  ]
 }

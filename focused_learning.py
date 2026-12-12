@@ -78,11 +78,18 @@ def main() -> None:
     if not args.expert and len(set([base.resolve(), merged_output.resolve(), *outputs])) != len(outputs) + 2:
         raise ValueError("base, topic, and merged checkpoints must use distinct paths")
 
-    def train(name: str, data: list[str], output: Path, settings: dict, initial: Path | None) -> None:
+    def train(name: str, data: list[dict[str, Any]], output: Path, settings: dict, initial: Path | None) -> None:
         config = {
             **settings,
             "base_checkpoint": str(initial) if initial else None,
-            "data": [str(_path(path, manifest_dir)) for path in data],
+            "data": [
+                {
+                    "path": str(_path(source["path"], manifest_dir)),
+                    "priority": source["priority"],
+                    "split": source["split"],
+                }
+                for source in data
+            ],
             "output": str(output),
             "omitted_log": str(output.with_name(f"{output.stem}-omitted.log")),
         }

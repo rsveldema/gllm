@@ -3,6 +3,10 @@
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",
   "data": [
-    "curriculum_qa/greetings.jsonl"
+    {
+      "path": "curriculum_qa/greetings.jsonl",
+      "priority": 0,
+      "split": "random"
+    }
   ]
 }
