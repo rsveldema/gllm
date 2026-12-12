@@ -7,6 +7,16 @@ from functools import lru_cache
 
 
 _CHUNKS = re.compile(r"\s+|\w+|[^\w\s]")
+# Chunks that contain a digit (a number, or an identifier such as "x2") must stay
+# digit-by-digit: merged number tokens let the model answer an unseen question by
+# recalling a familiar whole-number token instead of copying the input digits.
+# UTF-8 continuation bytes are all >= 0x80, so this byte test cannot split a
+# multi-byte character.
+_DIGIT_BYTES = frozenset(range(ord("0"), ord("9") + 1))
+
+
+def _has_digit(word: tuple[int, ...]) -> bool:
+    return _DIGIT_BYTES.intersection(word)
 
 
 def _merge(sequence: tuple[int, ...], pair: tuple[int, int], token: int) -> tuple[int, ...]:
@@ -41,8 +51,12 @@ class ByteBPE:
         counts: Counter[tuple[int, ...]] = Counter()
         for text in texts:
             counts.update(tuple(match[0].encode("utf-8")) for match in _CHUNKS.finditer(text))
-        # Singleton chunks never participate in a merge.
-        words = {word: count for word, count in counts.items() if len(word) > 1}
+        # Singleton chunks and digit-containing chunks never participate in a merge.
+        words = {
+            word: count
+            for word, count in counts.items()
+            if len(word) > 1 and not _has_digit(word)
+        }
         merges = []
         for token in range(256, 256 + max_merges):
             pairs: Counter[tuple[int, int]] = Counter()

@@ -209,8 +209,12 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt
 The CLI parses a JSONL record and extends its answer one byte-level BPE token
 at a time. The trainer learns merges from training answers after the split and
 stores them in the checkpoint. All 256 bytes are available, so held-out
-identifiers, whitespace, and Unicode remain representable. Context and
-questions use the same subword vocabulary alongside their grammar nodes.
+identifiers, whitespace, and Unicode remain representable. Chunks that contain a
+digit never take part in a merge, so numbers and digit-bearing identifiers stay
+one token per digit; learned multi-digit number tokens let the model answer an
+unseen question with a familiar number instead of copying the input digits.
+Context and questions use the same subword vocabulary alongside their grammar
+nodes.
 Grammar parsing uses the original text or the decoded answer prefix.
 The answer graph connects each prediction to the previous eight visible tokens.
 Their shared relation rotates messages by relative token distance. Grammar and
@@ -283,7 +287,9 @@ after the tool reply is added to context. The trainer keeps both records in the
 same train or validation group. The calculator evaluates bounded integer
 expressions (`+`, `-`, `*`, `//`, `%`, and nonnegative powers) without executing
 Python code. The model must choose and construct the tool call; the CLI only
-validates and executes that request. Arithmetic scoring enables this calculator
+validates and executes that request. The CLI returns a successful calculator
+reply as the answer, so the arithmetic result never passes through the model a
+second time. Arithmetic scoring enables this calculator
 while denying other tools. The held-out scoring operands and their reversed
 forms are excluded from the arithmetic curricula.
 Checkpoints from before this tool-call representation require retraining.
@@ -476,7 +482,9 @@ may be negative. The CLI appends the request and the reply to the record
 `context` as `tool_call` and `tool_reply` entries and generates a second answer,
 so the model reports the result or decides the next step. It repeats this at
 most three times. A request the CLI must not run is printed back unchanged
-instead of being executed.
+instead of being executed. A successful `calculate` reply is the exception: its
+`<stdout>` value is returned as the answer without a second model pass, because
+regenerating it only gives the model another chance to change the digits.
 
 ```bash
 uv run --no-sync python cli.py checkpoints/curriculum.pt \

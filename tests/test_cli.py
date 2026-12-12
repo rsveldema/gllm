@@ -91,6 +91,22 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             self.assertEqual(predictor.answer("What is 2 plus 3?"), "5")
         self.assertEqual(complete.call_args.args[:3], ([], "What is 2 plus 3?", ""))
 
+    def test_calculator_reply_is_the_answer_without_a_second_model_pass(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'
+        with patch.object(predictor, "_generate_completion", return_value=request) as complete:
+            self.assertEqual(predictor.answer("What is 34 + 56?"), "90")
+        complete.assert_called_once()
+
+    def test_failed_calculator_reply_still_goes_back_to_the_model(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        request = '<tool>{"name":"calculate","arguments":{"expression":"34 +"}}</tool>'
+        with (
+            patch.object(predictor, "_generate_completion", side_effect=[request, "That is not an expression."]),
+            patch("cli.run_workspace_tool", return_value=ToolReply("", "invalid expression", 1)),
+        ):
+            self.assertEqual(predictor.answer("What is 34 +?"), "That is not an expression.")
+
     def test_unapproved_tool_request_is_returned_without_running(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         request = '<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>'

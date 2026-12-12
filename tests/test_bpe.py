@@ -14,6 +14,23 @@ class ByteBPETests(unittest.TestCase):
         self.assertIsNone(tokenizer.utf8_tail(tail, ord("a")))
         self.assertEqual(tokenizer.utf8_tail(tail, continuation), b"")
 
+    def test_digit_containing_chunks_are_never_merged(self) -> None:
+        # Repeated numbers would otherwise become single learned tokens, which lets
+        # the model answer "34 + 56" with a familiar token such as "43".
+        corpus = [f"What is {left} + {right}?\n<tool>{left} + {right}</tool> {left + right} multiplication"
+                  for left in range(10, 60) for right in range(10, 60)]
+        tokenizer = ByteBPE.fit(corpus)
+        self.assertTrue(tokenizer.merges)
+        for pair in tokenizer.merges:
+            pieces = tokenizer.pieces
+            merged = pieces[pair[0]] + pieces[pair[1]]
+            self.assertFalse(any(byte in b"0123456789" for byte in merged), merged)
+        for number in ("34", "56", "240", "117"):
+            self.assertEqual(tokenizer.encode(number), list(number.encode()))
+            self.assertEqual(tokenizer.decode(tokenizer.encode(number)), number)
+        # Words and identifiers still merge.
+        self.assertLess(len(tokenizer.encode("multiply")), len(b"multiply"))
+
     def test_round_trip_with_unseen_identifiers_and_unicode(self) -> None:
         tokenizer = ByteBPE.fit(["hello hello hello", "def lookup():\n    return 7\n"])
         self.assertLess(len(tokenizer.encode("hello")), len(b"hello"))

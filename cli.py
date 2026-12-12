@@ -33,6 +33,11 @@ from train import (
 MAX_GENERATED_TOKENS = 128
 MAX_TOOL_ROUNDS = 3
 
+# Tools whose successful reply already is the answer to the question. The CLI
+# returns that reply instead of asking the model to restate it, because a second
+# model pass can only retype the value and tends to corrupt digits.
+TERMINAL_TOOLS = frozenset({"calculate"})
+
 # Commands the user approved, stored as a JSON array of program names. Commands
 # the user refused are stored in the denylist as argument vectors and are never
 # run. The denylist is checked before the whitelist, so these stay denied even
@@ -191,6 +196,13 @@ def _workspace_request(name: str, arguments: dict, workspace: Path) -> ToolReply
     return result
 
 
+def _terminal_answer(name: str, reply: ToolReply) -> str | None:
+    """Return the tool reply text that is the final answer, or None."""
+    if name not in TERMINAL_TOOLS or reply.return_code != 0:
+        return None
+    return reply.stdout.strip()
+
+
 def _generated_tool_block(answer: str) -> str | None:
     if "<tool>" not in answer and "</tool>" not in answer:
         return None
@@ -252,6 +264,11 @@ class NextWordPredictor:
             ]
             if history is not None:
                 history.extend(tool_entries)
+            # A calculator reply is already the exact answer. Retyping it through a
+            # second model pass only risks changing the digits, so it ends the turn.
+            if (terminal := _terminal_answer(call.name, reply)) is not None:
+                _trace("tool.terminal", name=call.name, answer=terminal)
+                return terminal
             answer = self._generate_completion([*context, *tool_entries], question, "", MAX_GENERATED_TOKENS)
         raise ValueError(f"model kept requesting tools after {MAX_TOOL_ROUNDS} rounds")
 
