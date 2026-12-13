@@ -1,80 +1,80 @@
 {"context":[],"question":"What is 24 + 35?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 + 35\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 + 35\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>59</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 + 35?","answer":"59"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>59</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 + 35?","answer":"59"}
 {"context":[],"question":"What is 35 + 24?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 + 24\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 + 24\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>59</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 + 24?","answer":"59"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>59</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 + 24?","answer":"59"}
 {"context":[],"question":"What is 42 + 16?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 + 16\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 + 16\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>58</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 + 16?","answer":"58"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>58</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 + 16?","answer":"58"}
 {"context":[],"question":"What is 16 + 42?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"16 + 42\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"16 + 42\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>58</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 16 + 42?","answer":"58"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>58</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 16 + 42?","answer":"58"}
 {"context":[],"question":"What is 31 + 47?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 + 47\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 + 47\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>78</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 + 47?","answer":"78"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>78</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 + 47?","answer":"78"}
 {"context":[],"question":"What is 47 + 31?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 31\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 31\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>78</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 31?","answer":"78"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>78</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 31?","answer":"78"}
 {"context":[],"question":"What is 53 + 26?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"53 + 26\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"53 + 26\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 53 + 26?","answer":"79"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 53 + 26?","answer":"79"}
 {"context":[],"question":"What is 26 + 53?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 + 53\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 + 53\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 + 53?","answer":"79"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 + 53?","answer":"79"}
 {"context":[],"question":"What is 62 + 17?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"62 + 17\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"62 + 17\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 62 + 17?","answer":"79"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 62 + 17?","answer":"79"}
 {"context":[],"question":"What is 17 + 62?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"17 + 62\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"17 + 62\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 17 + 62?","answer":"79"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 17 + 62?","answer":"79"}
 {"context":[],"question":"What is 28 + 35?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"28 + 35\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"28 + 35\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>63</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 28 + 35?","answer":"63"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>63</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 28 + 35?","answer":"63"}
 {"context":[],"question":"What is 35 + 28?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 + 28\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 + 28\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>63</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 + 28?","answer":"63"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>63</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 + 28?","answer":"63"}
 {"context":[],"question":"What is 47 + 26?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 26\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 26\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 26?","answer":"73"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 26?","answer":"73"}
 {"context":[],"question":"What is 26 + 47?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 + 47\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 + 47\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 + 47?","answer":"73"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 + 47?","answer":"73"}
 {"context":[],"question":"What is 58 + 24?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"58 + 24\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"58 + 24\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 58 + 24?","answer":"82"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 58 + 24?","answer":"82"}
 {"context":[],"question":"What is 24 + 58?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 + 58\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 + 58\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 + 58?","answer":"82"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 + 58?","answer":"82"}
 {"context":[],"question":"What is 69 + 13?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"69 + 13\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"69 + 13\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 69 + 13?","answer":"82"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 69 + 13?","answer":"82"}
 {"context":[],"question":"What is 13 + 69?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 + 69\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 + 69\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 + 69?","answer":"82"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>82</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 + 69?","answer":"82"}
 {"context":[],"question":"What is 36 + 57?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"36 + 57\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"36 + 57\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 36 + 57?","answer":"93"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 36 + 57?","answer":"93"}
 {"context":[],"question":"What is 57 + 36?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"57 + 36\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"57 + 36\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 57 + 36?","answer":"93"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 57 + 36?","answer":"93"}
 {"context":[],"question":"What is 64 + 48?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 + 48\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 + 48\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>112</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 + 48?","answer":"112"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>112</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 + 48?","answer":"112"}
 {"context":[],"question":"What is 48 + 64?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"48 + 64\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"48 + 64\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>112</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 48 + 64?","answer":"112"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>112</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 48 + 64?","answer":"112"}
 {"context":[],"question":"What is 75 + 39?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"75 + 39\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"75 + 39\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>114</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 75 + 39?","answer":"114"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>114</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 75 + 39?","answer":"114"}
 {"context":[],"question":"What is 39 + 75?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 + 75\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 + 75\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>114</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 + 75?","answer":"114"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>114</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 + 75?","answer":"114"}
 {"context":[],"question":"What is 86 + 27?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 + 27\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 + 27\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>113</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 + 27?","answer":"113"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>113</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 + 27?","answer":"113"}
 {"context":[],"question":"What is 27 + 86?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"27 + 86\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"27 + 86\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>113</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 27 + 86?","answer":"113"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>113</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 27 + 86?","answer":"113"}
 {"context":[],"question":"What is 92 + 18?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"92 + 18\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"92 + 18\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>110</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 92 + 18?","answer":"110"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>110</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 92 + 18?","answer":"110"}
 {"context":[],"question":"What is 18 + 92?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"18 + 92\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"18 + 92\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>110</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 18 + 92?","answer":"110"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>110</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 18 + 92?","answer":"110"}
 {"context":[],"question":"What is 57 + 68?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"57 + 68\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"57 + 68\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>125</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 57 + 68?","answer":"125"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>125</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 57 + 68?","answer":"125"}
 {"context":[],"question":"What is 68 + 57?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 + 57\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 + 57\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>125</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 + 57?","answer":"125"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>125</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 + 57?","answer":"125"}
 {"context":[],"question":"What is 123 + 47?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"123 + 47\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"123 + 47\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 123 + 47?","answer":"170"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 123 + 47?","answer":"170"}
 {"context":[],"question":"What is 47 + 123?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 123\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 + 123\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 123?","answer":"170"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 + 123?","answer":"170"}
 {"context":[],"question":"What is 156 + 68?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"156 + 68\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"156 + 68\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>224</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 156 + 68?","answer":"224"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>224</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 156 + 68?","answer":"224"}
 {"context":[],"question":"What is 68 + 156?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 + 156\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 + 156\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>224</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 + 156?","answer":"224"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>224</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 + 156?","answer":"224"}
 {"context":[],"question":"What is 207 + 95?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"207 + 95\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"207 + 95\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>302</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 207 + 95?","answer":"302"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>302</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 207 + 95?","answer":"302"}
 {"context":[],"question":"What is 95 + 207?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"95 + 207\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"95 + 207\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>302</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 95 + 207?","answer":"302"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>302</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 95 + 207?","answer":"302"}
 {"context":[],"question":"What is 318 + 76?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"318 + 76\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"318 + 76\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>394</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 318 + 76?","answer":"394"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>394</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 318 + 76?","answer":"394"}
 {"context":[],"question":"What is 76 + 318?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"76 + 318\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"76 + 318\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>394</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 76 + 318?","answer":"394"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>394</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 76 + 318?","answer":"394"}
 {"context":[],"question":"What is 429 + 84?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"429 + 84\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"429 + 84\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>513</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 429 + 84?","answer":"513"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>513</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 429 + 84?","answer":"513"}
 {"context":[],"question":"What is 84 + 429?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"84 + 429\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"84 + 429\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>513</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 84 + 429?","answer":"513"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>513</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 84 + 429?","answer":"513"}

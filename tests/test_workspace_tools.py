@@ -96,7 +96,6 @@ class WorkspaceToolTests(unittest.TestCase):
                 self.assertEqual(predictor.answer(question, policy=approved), "Done.")
                 run.assert_called_once()
             self.assertEqual(generate.call_args_list[-1].args[0][-2:], [
-                {"type": "tool_call", "text": answer},
                 {"type": "tool_reply",
                  "text": "<reply><stdout>updated</stdout><stderr></stderr><code>0</code></reply>"},
             ])

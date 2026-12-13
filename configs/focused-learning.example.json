@@ -5,7 +5,7 @@
     "epochs": 10,
     "batch_size": 4,
     "patience": null,
-    "device": "cuda",
+    "device": "auto",
     "precision": "float32",
     "hidden_dim": 512,
     "layers": 8

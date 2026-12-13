@@ -70,6 +70,32 @@ class MathQuestionTests(unittest.TestCase):
             self.assertEqual(final["answer"], result.stdout)
             self.assertEqual(parse_tool_reply(final["context"][-1]["text"]), result)
 
+    def test_percentage_curriculum_covers_broad_numeric_operands(self) -> None:
+        records = [
+            json.loads(line)
+            for line in (ROOT / "curriculum_qa" / "arithmetic_language.jsonl").read_text().splitlines()
+        ]
+        operands = set()
+        for item in records:
+            if not item["answer"].startswith("<tool>"):
+                continue
+            expression = parse_tool_call(item["answer"]).arguments["expression"]
+            direct = re.fullmatch(r"\((\d+) \* (\d+)\) // 100", expression)
+            adjusted = re.fullmatch(
+                r"(\d+) [+-] \((\d+) \* \1\) // 100", expression,
+            )
+            if direct:
+                operands.add((int(direct[1]), int(direct[2])))
+            elif adjusted:
+                operands.add((int(adjusted[2]), int(adjusted[1])))
+
+        percentages = {percentage for percentage, _ in operands}
+        values = {value for _, value in operands}
+        self.assertEqual(percentages, set(range(1, 100)))
+        self.assertGreaterEqual(len(values), 90)
+        self.assertLess(min(values), 10)
+        self.assertGreater(max(values), 900)
+
     def test_arithmetic_examples_route_to_calculator_then_use_its_reply(self) -> None:
         names = (
             "arithmetic_addition.jsonl",
@@ -87,8 +113,7 @@ class MathQuestionTests(unittest.TestCase):
                 result = run_workspace_tool(call.name, call.arguments, ROOT)
                 self.assertEqual(final["question"], routing["question"])
                 self.assertEqual(final["answer"], result.stdout)
-                self.assertEqual(final["context"][:-2], routing["context"])
-                self.assertEqual(final["context"][-2], {"type": "tool_call", "text": routing["answer"]})
+                self.assertEqual(final["context"][:-1], routing["context"])
                 self.assertEqual(parse_tool_reply(final["context"][-1]["text"]), result)
             groups = _qa_example_groups([path])
             self.assertTrue(all(len(group) in {2, 4} for group in groups))
@@ -118,6 +143,32 @@ class MathQuestionTests(unittest.TestCase):
         self.assertTrue(all((right, left) in pairs for left, right in pairs))
         self.assertFalse(score_questions & {record["question"] for record in records})
         self.assertEqual(len(_qa_training_groups([path])), 40)
+
+    def test_multidigit_addition_balances_operand_shapes_and_carries(self) -> None:
+        records = [
+            json.loads(line)
+            for line in (ROOT / "curriculum_qa" / "arithmetic_multidigit_addition.jsonl")
+            .read_text(encoding="utf-8").splitlines()
+        ]
+        scorer_questions = {
+            json.loads(line)["question"]
+            for line in (ROOT / "tests" / "score_questions.jsonl").read_text().splitlines()
+        }
+        shape_counts: dict[tuple[int, int], int] = {}
+        carries = 0
+        for item in records[::2]:
+            expression = parse_tool_call(item["answer"]).arguments["expression"]
+            match = re.fullmatch(r"(\d+) \+ (\d+)", expression)
+            self.assertIsNotNone(match, expression)
+            assert match is not None
+            left, right = int(match[1]), int(match[2])
+            shape = (len(match[1]), len(match[2]))
+            shape_counts[shape] = shape_counts.get(shape, 0) + 1
+            carries += (left % 10 + right % 10) >= 10
+
+        self.assertEqual(shape_counts, {(2, 1): 200, (2, 2): 200, (3, 2): 200, (3, 3): 200})
+        self.assertGreaterEqual(carries, 300)
+        self.assertFalse(scorer_questions & {item["question"] for item in records})
 
     def test_context_recall_examples_preserve_facts_across_irrelevant_turns(self) -> None:
         path = ROOT / "curriculum_qa" / "context_recall.jsonl"
@@ -237,7 +288,8 @@ class MathQuestionTests(unittest.TestCase):
             for graph in example.graphs(BYTE_TOKENIZER):
                 target_labels = [graph.labels[index] for index in graph.target_nodes[:-1]]
                 target_tokens.extend(
-                    int(label.removeprefix(ANSWER_TOKEN_PREFIX)) for label in target_labels
+                    BYTE_TOKENIZER.token_id(label.removeprefix(ANSWER_TOKEN_PREFIX))
+                    for label in target_labels
                 )
             self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), example.answer)
 

@@ -12,6 +12,10 @@ import torch
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
+    BYTE_TOKENIZER,
+    TOOL_CONTENT_WEIGHT,
+    TOOL_TEMPLATE_WEIGHT,
+    _answer_target_metadata,
     _qa_training_groups,
     _split_graphs,
     _move_batch,
@@ -29,6 +33,60 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_tool_call_loss_weights_prioritize_argument_content(self) -> None:
+        answer = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'
+        weights, categories = _answer_target_metadata(answer, BYTE_TOKENIZER)
+        tokens = BYTE_TOKENIZER.encode(answer)
+        grouped = {
+            category: b"".join(
+                BYTE_TOKENIZER.pieces[token]
+                for token, token_category in zip(tokens, categories[:-1], strict=True)
+                if token_category == category
+            ).decode()
+            for category in set(categories[:-1])
+        }
+
+        self.assertIn("calculate", grouped["tool_content"])
+        self.assertIn("34 + 56", grouped["tool_content"])
+        template_pieces = {
+            BYTE_TOKENIZER.pieces[token]
+            for token, category in zip(tokens, categories[:-1], strict=True)
+            if category == "tool_template"
+        }
+        self.assertTrue(
+            {b"<tool>", b"</tool>", b'"name"', b'"arguments"', b'"expression"'}
+            <= template_pieces
+        )
+        self.assertEqual(categories[-1], "answer_end")
+        expected = {
+            "tool_template": TOOL_TEMPLATE_WEIGHT,
+            "tool_content": TOOL_CONTENT_WEIGHT,
+            "answer_end": TOOL_CONTENT_WEIGHT,
+        }
+        self.assertTrue(all(weight == expected[category]
+                            for weight, category in zip(weights, categories, strict=True)))
+
+    def test_plain_answer_tokens_keep_full_loss_weight(self) -> None:
+        weights, categories = _answer_target_metadata("The answer is 42.", BYTE_TOKENIZER)
+        self.assertEqual(set(weights), {TOOL_CONTENT_WEIGHT})
+        self.assertEqual(set(categories), {"answer"})
+
+    def test_every_answer_prediction_directly_receives_the_question(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record([], "What is 34 + 56?", "90"),
+        )
+        question = graph.labels.index("<QUESTION>")
+        answer = graph.labels.index("<ANSWER>")
+        question_nodes = set(range(question, answer))
+        destinations = {
+            target
+            for relation, source, target, _ in graph.edges
+            if relation == "question_input" and source in question_nodes
+        }
+
+        self.assertEqual(destinations, {answer, *graph.target_nodes})
+
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [
             _text_answer_graph("<test>", _qa_jsonl_record([], question, answer))
@@ -196,6 +254,9 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertEqual(report["best_epoch"], 1)
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
+            self.assertEqual(
+                set(report["latest_validation"]["by_target_category"]), {"answer"},
+            )
             self.assertEqual(report["latest_validation"]["epoch"], 1)
             workload = report["latest_validation"]["by_workload"]["qa"]
             self.assertEqual(workload["targets"], int(epoch["validation_qa_targets"]))

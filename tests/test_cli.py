@@ -76,8 +76,6 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(complete.call_args_list[0].args[:3], ([], "git status", ""))
         self.assertEqual(complete.call_args_list[-1].args[:3], (
             [
-                {"type": "tool_call",
-                 "text": '<tool>{"name":"git","arguments":{"args":["status"]}}</tool>'},
                 {"type": "tool_reply",
                  "text": "<reply><stdout>working tree clean</stdout><stderr></stderr><code>0</code></reply>"},
             ],
@@ -106,6 +104,24 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             patch("cli.run_workspace_tool", return_value=ToolReply("", "invalid expression", 1)),
         ):
             self.assertEqual(predictor.answer("What is 34 +?"), "That is not an expression.")
+
+    def test_executed_tool_call_is_replaced_by_its_result_in_context(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        history = [{"type": "exchange", "question": "Earlier?", "answer": "Yes."}]
+        request = '<tool>{"name":"git","arguments":{"args":["status"]}}</tool>'
+        reply = "<reply><stdout>clean</stdout><stderr></stderr><code>0</code></reply>"
+        with (
+            patch.object(predictor, "_generate_completion", side_effect=[request, "Clean."]) as complete,
+            patch("cli.run_workspace_tool", return_value=ToolReply("clean", "", 0)),
+        ):
+            policy = Mock()
+            policy.authorize.return_value = True
+            self.assertEqual(predictor.answer("Status?", history=history, policy=policy), "Clean.")
+
+        self.assertEqual(history, [{"type": "exchange", "question": "Earlier?", "answer": "Yes."}])
+        self.assertEqual(complete.call_args_list[-1].args[0], [
+            history[0], {"type": "tool_reply", "text": reply},
+        ])
 
     def test_unapproved_tool_request_is_returned_without_running(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)

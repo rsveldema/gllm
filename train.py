@@ -112,6 +112,8 @@ class ParsedGraph:
     incident_relations: tuple[tuple[str, ...], ...]
     edges: tuple[tuple[str, int, int, float], ...]
     target_nodes: tuple[int, ...] = ()
+    target_weights: tuple[float, ...] = ()
+    target_categories: tuple[str, ...] = ()
 
 
 
@@ -121,9 +123,11 @@ ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v21"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v25"
+TOOL_TEMPLATE_WEIGHT = 0.2
+TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
-TOOL_CONTEXT_TYPES = frozenset({"tool_call", "tool_reply"})
+TOOL_CONTEXT_TYPES = frozenset({"tool_reply"})
 HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
@@ -153,12 +157,8 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
         if kind == "exchange" and entry.keys() == {"type", "question", "answer"}:
             continue
         if kind in TOOL_CONTEXT_TYPES and entry.keys() == {"type", "text"}:
-            # A tool request or reply in context must be a complete envelope so
-            # the model always sees well-formed tool traffic in its history.
-            if kind == "tool_call":
-                parse_tool_call(entry["text"])
-            else:
-                parse_tool_reply(entry["text"])
+            # Executed requests are replaced by their result in context.
+            parse_tool_reply(entry["text"])
             continue
         raise ValueError(
             "context entry must be text, code, JSON, a question–answer exchange, "
@@ -177,9 +177,34 @@ def _production_symbol(symbol: Symbol) -> str:
     return f"{symbol.alias}:{value}" if symbol.alias else value
 
 
+def _answer_target_metadata(
+    answer: str, tokenizer: ByteBPE,
+) -> tuple[list[float], list[str]]:
+    """Assign loss weights structurally to answer tokens and the end target."""
+    tokens = tokenizer.encode(answer)
+    if not answer.startswith("<tool>"):
+        return [TOOL_CONTENT_WEIGHT] * (len(tokens) + 1), ["answer"] * (len(tokens) + 1)
+
+    # Validation also guarantees that this is one complete tool envelope. Tool
+    # JSON is encoded with reserved template token IDs, so content can never
+    # share a token (and therefore a loss weight) with its surrounding syntax.
+    parse_tool_call(answer)
+    categories = [
+        "tool_template" if token in tokenizer.tool_template_token_ids else "tool_content"
+        for token in tokens
+    ]
+    weights = [
+        TOOL_TEMPLATE_WEIGHT if category == "tool_template" else TOOL_CONTENT_WEIGHT
+        for category in categories
+    ]
+    return [*weights, TOOL_CONTENT_WEIGHT], [*categories, "answer_end"]
+
+
 def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
     tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
+    target_weights: list[float] | None = None,
+    target_categories: list[str] | None = None,
 ) -> ParsedGraph:
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
@@ -233,7 +258,10 @@ def _text_answer_graph(
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
             raise ParseError(f"{field}: {exc}") from exc
-        labels.extend(f"{ANSWER_TOKEN_PREFIX}{token}" for token in tokenizer.encode(text))
+        labels.extend(
+            f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+            for token in tokenizer.encode(text)
+        )
         for tree in trees:
             append_syntax(tree)
 
@@ -274,8 +302,16 @@ def _text_answer_graph(
     syntax_roots: list[int] = []
     language = code_hint or answer_language(fields["question"], "")
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
+    if target_weights is None or target_categories is None:
+        if answer_tokens is None:
+            target_weights, target_categories = _answer_target_metadata(fields["answer"], tokenizer)
+        else:
+            target_weights = [TOOL_CONTENT_WEIGHT] * (len(tokens) + 1)
+            target_categories = ["answer"] * (len(tokens) + 1)
+    if len(target_weights) != len(tokens) + 1 or len(target_categories) != len(tokens) + 1:
+        raise ValueError("target metadata must include every answer token and the end target")
     for position, token in enumerate(tokens):
-        label = f"{ANSWER_TOKEN_PREFIX}{token}"
+        label = f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
         target = prediction_slot()
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
         labels.extend((label, label))
@@ -310,12 +346,26 @@ def _text_answer_graph(
     # Every prediction slot comes before its visible token. Forward-only
     # edges let that token inform later predictions without leaking its label.
     edges.extend(("next_sibling", index, index + 1, 1.0) for index in range(len(labels) - 1))
-    edges.extend(("context_input", index, boundary, 1.0) for index in range(question_start))
-    edges.extend(("question_input", index, boundary, 1.0) for index in range(question_start, question_end))
+    # Keep the boundary summary, but also connect the source material directly
+    # to every prediction.  Requiring a question token to travel through the
+    # single boundary node makes exact copying (especially calculator operands)
+    # needlessly lossy as an answer grows.
+    input_targets = (boundary, *targets)
+    edges.extend(
+        ("context_input", index, target, 1.0)
+        for index in range(question_start)
+        for target in input_targets
+    )
+    edges.extend(
+        ("question_input", index, target, 1.0)
+        for index in range(question_start, question_end)
+        for target in input_targets
+    )
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
     return ParsedGraph(
         source, tuple(labels), ("jsonl_answer",) * len(labels),
         (("next_sibling",),) * len(labels), tuple(edges), tuple(targets),
+        tuple(target_weights), tuple(target_categories),
     )
 
 
@@ -337,12 +387,19 @@ class CompletionExample:
     def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
+        weights, categories = _answer_target_metadata(self.answer, tokenizer)
         record = _qa_jsonl_record(self.context, self.question, "")
         try:
             return [
                 _text_answer_graph(
                     self.source, record, complete_answer=False, code_hint=window_language,
                     tokenizer=tokenizer, answer_tokens=tokens[start:start + TEXT_COMPLETION_WINDOW],
+                    target_weights=[
+                        *weights[:-1][start:start + TEXT_COMPLETION_WINDOW], weights[-1],
+                    ],
+                    target_categories=[
+                        *categories[:-1][start:start + TEXT_COMPLETION_WINDOW], categories[-1],
+                    ],
                 )
                 for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW)
             ]
@@ -403,6 +460,8 @@ class TensorGraph:
     parent_rules: tuple[str, ...]
     incident_relations: tuple[tuple[str, ...], ...]
     target_nodes: tuple[int, ...] = ()
+    target_weights: tuple[float, ...] = ()
+    target_categories: tuple[str, ...] = ()
 
 
 
@@ -536,6 +595,8 @@ def _tensorize_graphs(
                 graph.parent_rules,
                 graph.incident_relations,
                 graph.target_nodes,
+                graph.target_weights,
+                graph.target_categories,
             )
         )
     return result
@@ -589,9 +650,11 @@ def _evaluate(
 ) -> tuple[float, float, dict[str, Any]]:
     model.eval()
     loss_sum = 0.0
+    loss_weight_sum = 0.0
     correct = 0
     target_count = 0
-    workload_totals = {name: [0.0, 0, 0] for name in WORKLOADS}
+    workload_totals = {name: [0.0, 0.0, 0, 0] for name in WORKLOADS}
+    category_totals: dict[str, list[float | int]] = defaultdict(lambda: [0.0, 0.0, 0, 0])
     vocabulary_totals: dict[str, list[float | int]] = defaultdict(lambda: [0.0, 0])
     parent_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     relation_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
@@ -609,20 +672,31 @@ def _evaluate(
             targets = node_ids[masked]
             losses = F.cross_entropy(logits, targets, reduction="none")
             predictions = logits.argmax(dim=-1)
-            graph_loss = losses.sum().item()
+            target_weights = torch.tensor(graph.target_weights, device=device)
+            graph_loss = (losses * target_weights).sum().item()
+            graph_weight = target_weights.sum().item()
             graph_correct = (predictions == targets).sum().item()
             count = targets.numel()
             loss_sum += graph_loss
+            loss_weight_sum += graph_weight
             correct += graph_correct
             target_count += count
             totals = workload_totals[workload]
             totals[0] += graph_loss
-            totals[1] += count
-            totals[2] += graph_correct
+            totals[1] += graph_weight
+            totals[2] += count
+            totals[3] += graph_correct
 
-            for node_index, target_id, loss in zip(
-                graph.target_nodes, graph.node_ids[list(graph.target_nodes)].tolist(), losses.cpu().tolist(),
+            for node_index, target_id, loss, weight, category, is_correct in zip(
+                graph.target_nodes, graph.node_ids[list(graph.target_nodes)].tolist(),
+                losses.cpu().tolist(), graph.target_weights, graph.target_categories,
+                (predictions == targets).cpu().tolist(), strict=True,
             ):
+                category_total = category_totals[category]
+                category_total[0] += loss * weight
+                category_total[1] += weight
+                category_total[2] += 1
+                category_total[3] += int(is_correct)
                 coverage = "out_of_vocabulary" if target_id == unknown_id else "in_vocabulary"
                 vocabulary_totals[coverage][0] += loss
                 vocabulary_totals[coverage][1] += 1
@@ -640,6 +714,8 @@ def _evaluate(
                         "parent_rule": parent,
                         "relations": list(incident),
                         "loss": loss,
+                        "loss_weight": weight,
+                        "category": category,
                     }
                 )
 
@@ -656,11 +732,20 @@ def _evaluate(
     diagnostics = {
         "by_workload": {
             name: {
-                "loss": total / count if count else None,
+                "loss": total / weight if weight else None,
                 "targets": count,
                 "accuracy": correct / count if count else None,
             }
-            for name, (total, count, correct) in workload_totals.items()
+            for name, (total, weight, count, correct) in workload_totals.items()
+        },
+        "by_target_category": {
+            name: {
+                "count": count,
+                "loss_weight": weight,
+                "loss": total / weight,
+                "accuracy": category_correct / count,
+            }
+            for name, (total, weight, count, category_correct) in sorted(category_totals.items())
         },
         "by_target_vocabulary": {
             name: {"count": count, "mean_loss": total / count}
@@ -670,7 +755,7 @@ def _evaluate(
         "by_relation": summarize(relation_totals),
         "highest_loss_nodes": high_loss_nodes[:20],
     }
-    return loss_sum / target_count, correct / target_count, diagnostics
+    return loss_sum / loss_weight_sum, correct / target_count, diagnostics
 
 
 def _positive_int(value: str) -> int:
@@ -924,7 +1009,10 @@ def main() -> None:
         graph_labels = {label for graph in train_graphs for label in graph.labels}
         labels = sorted(
             graph_labels
-            | {f"{ANSWER_TOKEN_PREFIX}{token}" for token in range(len(tokenizer.pieces))}
+            | {
+                f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+                for token in range(len(tokenizer.pieces))
+            }
             | {f"grammar_relation:{relation}" for relation in TREE_SITTER_RELATION_NAMES}
         )
         label_to_id = {label: index for index, label in enumerate([UNKNOWN_LABEL, MASK_LABEL, *labels])}
@@ -1154,12 +1242,14 @@ def main() -> None:
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
         train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
+        train_weight_sums = dict.fromkeys(WORKLOADS, 0.0)
         train_target_counts = dict.fromkeys(WORKLOADS, 0)
         step = 0
         if resume_progress is not None:
             rng.setstate(resume_progress["epoch_shuffle_rng"])
             step = resume_progress["step"]
             train_target_counts = resume_progress["target_counts"]
+            train_weight_sums = resume_progress["weight_sums"]
             train_loss_sums = {
                 name: torch.tensor(total, device=device)
                 for name, total in resume_progress["loss_sums"].items()
@@ -1196,7 +1286,11 @@ def main() -> None:
             with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
                 logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
             losses = F.cross_entropy(logits.float(), node_ids[masked], reduction="none")
-            loss = losses.mean()
+            target_weights = torch.tensor(
+                [weight for _, graph in batch for weight in graph.target_weights],
+                device=device,
+            )
+            loss = (losses * target_weights).sum() / target_weights.sum()
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -1204,9 +1298,14 @@ def main() -> None:
             scaler.update()
             offset = 0
             token_losses = losses.detach()
+            detached_weights = target_weights.detach()
             for workload, graph in batch:
                 count = len(graph.target_nodes)
-                train_loss_sums[workload] += token_losses[offset:offset + count].sum()
+                graph_weights = detached_weights[offset:offset + count]
+                train_loss_sums[workload] += (
+                    token_losses[offset:offset + count] * graph_weights
+                ).sum()
+                train_weight_sums[workload] += graph_weights.sum().item()
                 train_target_counts[workload] += count
                 offset += count
             if monotonic() >= next_checkpoint_at:
@@ -1215,14 +1314,18 @@ def main() -> None:
                     "epoch_shuffle_rng": epoch_shuffle_rng,
                     "step": step,
                     "loss_sums": {name: value.item() for name, value in train_loss_sums.items()},
+                    "weight_sums": train_weight_sums,
                     "target_counts": train_target_counts,
                     "elapsed_seconds": monotonic() - epoch_started,
                 })
 
         train_totals = dict(zip(WORKLOADS, torch.stack(list(train_loss_sums.values())).tolist()))
-        train_loss = sum(train_totals.values()) / sum(train_target_counts.values())
+        train_loss = sum(train_totals.values()) / sum(train_weight_sums.values())
         train_by_workload = {
-            name: {"loss": train_totals[name] / count if count else None, "targets": count}
+            name: {
+                "loss": train_totals[name] / train_weight_sums[name] if count else None,
+                "targets": count,
+            }
             for name, count in train_target_counts.items()
         }
         graphs_per_second = len(shuffled_graphs) / (monotonic() - epoch_started)
@@ -1245,6 +1348,7 @@ def main() -> None:
             "epoch": epoch,
             "loss": validation_loss,
             "by_target_vocabulary": diagnostics["by_target_vocabulary"],
+            "by_target_category": diagnostics["by_target_category"],
             "by_workload": diagnostics["by_workload"],
         }
         finished = monotonic()

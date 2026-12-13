@@ -43,6 +43,22 @@ class ByteBPETests(unittest.TestCase):
                 self.assertEqual(restored.encode(text), tokenizer.encode(text))
                 self.assertEqual(restored.decode(restored.encode(text)), text)
 
+    def test_tool_json_template_parts_have_reserved_token_ids(self) -> None:
+        tokenizer = ByteBPE.fit(["calculate calculate expression expression"])
+        text = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'
+        tokens = tokenizer.encode(text)
+        pieces = [tokenizer.pieces[token] for token in tokens]
+
+        for template in (b"<tool>", b"</tool>", b'"name"', b'"arguments"', b'"expression"'):
+            self.assertEqual(pieces.count(template), 1)
+            token = tokens[pieces.index(template)]
+            self.assertIn(token, tokenizer.tool_template_token_ids)
+            self.assertTrue(tokenizer.token_label(token).startswith("gllm_"))
+            self.assertEqual(tokenizer.token_id(tokenizer.token_label(token)), token)
+        expression = tokens[pieces.index(b'"expression"')]
+        self.assertEqual(tokenizer.token_label(expression), "gllm_json_key_expression")
+        self.assertEqual(tokenizer.decode(tokens), text)
+
     def test_visible_token_ids_are_not_reencoded(self) -> None:
         tokenizer = ByteBPE.fit(["hello hello hello"])
         self.assertNotEqual(tokenizer.encode("hello"), list(b"hello"))

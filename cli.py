@@ -244,7 +244,8 @@ class NextWordPredictor:
         policy = policy or ToolPolicy()
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
-        answer = self._generate_completion(context, question, "", MAX_GENERATED_TOKENS)
+        turn_context = list(context)
+        answer = self._generate_completion(list(turn_context), question, "", MAX_GENERATED_TOKENS)
         for _ in range(MAX_TOOL_ROUNDS):
             block = _generated_tool_block(answer)
             if block is None:
@@ -256,20 +257,15 @@ class NextWordPredictor:
                 _trace("tool.requested", name=call.name, arguments=call.arguments)
                 return block
             reply = _workspace_request(call.name, call.arguments, Path(__file__).resolve().parent)
-            # The tool request and its reply join the record context, so the model
-            # answers the original question with the tool output in view.
-            tool_entries: list[ContextEntry] = [
-                {"type": "tool_call", "text": block},
-                {"type": "tool_reply", "text": reply.envelope()},
-            ]
-            if history is not None:
-                history.extend(tool_entries)
+            # Replace the generated request with its result before continuing.
+            # Raw tool calls are output actions, not conversation history.
+            turn_context.append({"type": "tool_reply", "text": reply.envelope()})
             # A calculator reply is already the exact answer. Retyping it through a
             # second model pass only risks changing the digits, so it ends the turn.
             if (terminal := _terminal_answer(call.name, reply)) is not None:
                 _trace("tool.terminal", name=call.name, answer=terminal)
                 return terminal
-            answer = self._generate_completion([*context, *tool_entries], question, "", MAX_GENERATED_TOKENS)
+            answer = self._generate_completion(list(turn_context), question, "", MAX_GENERATED_TOKENS)
         raise ValueError(f"model kept requesting tools after {MAX_TOOL_ROUNDS} rounds")
 
     @torch.inference_mode()
@@ -283,7 +279,8 @@ class NextWordPredictor:
             raise ValueError("checkpoint has no answer tokens")
         label_ids = torch.tensor([self.vocabulary[label] for label in labels])
         token_ids = [
-            None if label == ANSWER_END else int(label.removeprefix(token_prefix))
+            None if label == ANSWER_END
+            else self.tokenizer.token_id(label.removeprefix(token_prefix))
             for label in labels
         ]
         history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]

@@ -213,6 +213,13 @@ identifiers, whitespace, and Unicode remain representable. Chunks that contain a
 digit never take part in a merge, so numbers and digit-bearing identifiers stay
 one token per digit; learned multi-digit number tokens let the model answer an
 unseen question with a familiar number instead of copying the input digits.
+Tool envelopes, JSON punctuation, and known tool argument keys have reserved
+token IDs whose internal labels use the `gllm_` prefix (for example,
+`gllm_json_key_expression`). Their decoded text remains standard tool-call JSON.
+During training those template tokens receive `0.2` loss weight,
+while tool names and argument values retain weight `1.0`. Weighted losses are
+normalized by the sum of weights, and validation diagnostics report template
+and content categories separately.
 Context and questions use the same subword vocabulary alongside their grammar
 nodes.
 Grammar parsing uses the original text or the decoded answer prefix.
@@ -241,22 +248,22 @@ Pass a context file and a question. The CLI puts the file contents in the
 JSONL `context` array as a `text`, `code`, or `json` entry, based on the file extension.
 JSON context files use `grammars/json.bnf`.
 The prompt goes in `question`. Each prior question and answer is appended as
-an `exchange` entry. A tool request and its result are appended as a
-`tool_call` and a `tool_reply` entry, each holding the text in `text`. Related
+an `exchange` entry. After execution, a tool request is replaced by a
+`tool_reply` entry holding the result in `text`; raw requests are not retained
+in context. Related
 examples that share a context stay together in the train or validation split.
 Context entries use the markers `<CONTEXT_TEXT>`, `<CONTEXT_CODE>`, `<CONTEXT_JSON>`,
-`<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, `<CONTEXT_TOOL_CALL>`, and
-`<CONTEXT_TOOL_REPLY>`.
+`<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, and `<CONTEXT_TOOL_REPLY>`.
 
 ```json
 {"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1"}
 ```
 
-A tool exchange uses the same array, so the model sees the request it made and
-the reply it received before the answer:
+A tool exchange uses the same array, so the model sees the result in place of
+the request before producing the answer:
 
 ```json
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"wc\",\"arguments\":{\"args\":[\"-l\",\"cli.log\"]}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>128 cli.log</stdout><stderr></stderr><code>0</code></reply>"}],"question":"Count the lines in cli.log and tell me the total.","answer":"cli.log has 128 lines."}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>128 cli.log</stdout><stderr></stderr><code>0</code></reply>"}],"question":"Count the lines in cli.log and tell me the total.","answer":"cli.log has 128 lines."}
 ```
 
 ```bash
@@ -281,7 +288,9 @@ single-digit addends, with both punctuation forms and no context, irrelevant
 prose context, or unrelated numeric context. The same sums are used in each.
 `curriculum_qa/arithmetic_multidigit_addition.jsonl` and
 `curriculum_qa/arithmetic_multidigit_multiplication.jsonl` cover varied operand
-widths and operator spellings. Arithmetic examples are paired: the first target
+widths and operator spellings. Multi-digit addition is balanced across 2+1,
+2+2, 3+2, and 3+3 digit shapes; regenerate it deterministically with
+`generate_multidigit_addition.py`. Arithmetic examples are paired: the first target
 is a structured `calculate` tool request and the second shows the numeric answer
 after the tool reply is added to context. The trainer keeps both records in the
 same train or validation group. The calculator evaluates bounded integer
@@ -296,7 +305,8 @@ Checkpoints from before this tool-call representation require retraining.
 `curriculum_qa/arithmetic_language.jsonl` additionally teaches number-word
 normalization and calculator routing for operator words, operator paraphrases,
 mixed digit/word operands, compound expressions with precedence, and percentage
-questions written with either `%` or `percent`. Percentage language is converted
+questions written with either `%` or `percent`, percentages from 1 through 99,
+and values spanning one through three digits. Percentage language is converted
 to multiplication and division; the calculator's `%` operator remains modulo.
 Regenerate the dataset deterministically with `generate_arithmetic_language.py`.
 `curriculum_qa/context_recall.jsonl` contains multi-turn variable assignments,
@@ -309,7 +319,9 @@ At inference the answer prefix starts empty. The
 model predicts the next answer token or stops. All training steps from one
 question stay in the same split. The grammar constrains the record format,
 so question text can use arbitrary wording. Answer quality depends on the
-examples and checkpoint.
+examples and checkpoint. Context and question nodes connect directly to every
+answer prediction slot, allowing exact values such as calculator operands to
+remain available throughout a generated tool call.
 
 Score a checkpoint on arithmetic and tool calling with:
 
@@ -471,7 +483,7 @@ the model about your own premises.
 The model can emit a tool call such as
 `<tool>{"name":"git","arguments":{"args":["status"]}}</tool>`.
 The CLI validates the generated call, runs the tool when it is allowed, and
-feeds the result back as a reply envelope:
+replaces the call with the result as a reply envelope:
 
 ```text
 <reply><stdout>On branch main</stdout><stderr></stderr><code>0</code></reply>
@@ -479,7 +491,7 @@ feeds the result back as a reply envelope:
 
 `<stdout>` and `<stderr>` may be empty and `<code>` holds the exit status, which
 may be negative. The CLI appends the request and the reply to the record
-`context` as `tool_call` and `tool_reply` entries and generates a second answer,
+`context` as a `tool_reply` entry and generates a second answer,
 so the model reports the result or decides the next step. It repeats this at
 most three times. A request the CLI must not run is printed back unchanged
 instead of being executed. A successful `calculate` reply is the exception: its
@@ -600,8 +612,8 @@ The focused tool-use topic also trains the reply leg of the exchange in
 `tool_reply_shell.jsonl`, `tool_reply_system.jsonl`, `tool_reply_compare.jsonl`,
 `tool_reply_archive.jsonl`, `tool_reply_build.jsonl`,
 `tool_reply_network.jsonl`, and `tool_reply_workspace.jsonl`, 189 records in
-total. Each record puts a `tool_call` entry and the matching `tool_reply` entry
-in `context` and asks for the answer after the reply, including empty output,
+total. Each record replaces the call with its matching `tool_reply` entry in
+`context` and asks for the answer after the reply, including empty output,
 stderr-only failures, and nonzero exit statuses.
 
 To train a checkpoint focused on tool routing and try it with the CLI, run:

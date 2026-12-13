@@ -53,7 +53,7 @@
   "batch_size": 16,
   "patience": null,
   "checkpoint_interval_seconds": 60,
-  "device": "cuda",
+  "device": "auto",
   "precision": "float32",
   "hidden_dim": 512,
   "layers": 12,

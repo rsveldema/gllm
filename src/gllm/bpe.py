@@ -13,6 +13,21 @@ _CHUNKS = re.compile(r"\s+|\w+|[^\w\s]")
 # UTF-8 continuation bytes are all >= 0x80, so this byte test cannot split a
 # multi-byte character.
 _DIGIT_BYTES = frozenset(range(ord("0"), ord("9") + 1))
+TOOL_TEMPLATE_TOKENS = (
+    ("gllm_tool_open", b"<tool>"), ("gllm_tool_close", b"</tool>"),
+    ("gllm_json_object_open", b"{"), ("gllm_json_object_close", b"}"),
+    ("gllm_json_array_open", b"["), ("gllm_json_array_close", b"]"),
+    ("gllm_json_colon", b":"), ("gllm_json_comma", b","), ("gllm_json_quote", b'"'),
+    ("gllm_json_key_name", b'"name"'),
+    ("gllm_json_key_arguments", b'"arguments"'),
+    ("gllm_json_key_args", b'"args"'),
+    ("gllm_json_key_expression", b'"expression"'),
+    ("gllm_json_key_field", b'"field"'),
+    ("gllm_json_key_new", b'"new"'), ("gllm_json_key_old", b'"old"'),
+    ("gllm_json_key_path", b'"path"'), ("gllm_json_key_pattern", b'"pattern"'),
+    ("gllm_json_key_context", b'"context"'),
+)
+_TOOL_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 
 
 def _has_digit(word: tuple[int, ...]) -> bool:
@@ -43,6 +58,20 @@ class ByteBPE:
                 raise ValueError("invalid BPE merge table")
             self._ranks[pair] = token
             pieces.append(pieces[left] + pieces[right])
+        self.tool_template_token_start = len(pieces)
+        pieces.extend(piece for _, piece in TOOL_TEMPLATE_TOKENS)
+        self.tool_template_token_ids = frozenset(
+            range(self.tool_template_token_start, len(pieces))
+        )
+        self._tool_piece_ids = {
+            piece.decode("ascii"): token
+            for token, piece in enumerate(pieces[self.tool_template_token_start:], self.tool_template_token_start)
+        }
+        self._special_labels = {
+            token: name
+            for token, (name, _) in enumerate(TOOL_TEMPLATE_TOKENS, self.tool_template_token_start)
+        }
+        self._special_token_ids = {name: token for token, name in self._special_labels.items()}
         self.pieces = tuple(pieces)
         self._encode_chunk = lru_cache(maxsize=16384)(self._encode_chunk)
 
@@ -88,8 +117,57 @@ class ByteBPE:
             sequence = _merge(sequence, self.merges[token - 256], token)
         return sequence
 
-    def encode(self, text: str) -> list[int]:
+    def _encode_plain(self, text: str) -> list[int]:
         return [token for chunk in _CHUNKS.finditer(text) for token in self._encode_chunk(chunk[0])]
+
+    def _encode_tool(self, text: str) -> list[int]:
+        result = [self._tool_piece_ids["<tool>"]]
+        index = len("<tool>")
+        end = len(text) - len("</tool>") if text.endswith("</tool>") else len(text)
+        structural = set('{}[]:,"')
+        while index < end:
+            if text[index] == '"':
+                match = _TOOL_STRING.match(text, index)
+                if match is None:
+                    result.append(self._tool_piece_ids['"'])
+                    index += 1
+                    continue
+                lexeme = match[0]
+                following = text[match.end():end].lstrip()
+                if following.startswith(":") and lexeme in self._tool_piece_ids:
+                    result.append(self._tool_piece_ids[lexeme])
+                else:
+                    result.append(self._tool_piece_ids['"'])
+                    result.extend(self._encode_plain(lexeme[1:-1]))
+                    result.append(self._tool_piece_ids['"'])
+                index = match.end()
+            elif text[index] in structural:
+                result.append(self._tool_piece_ids[text[index]])
+                index += 1
+            else:
+                next_special = min(
+                    (position for character in structural
+                     if (position := text.find(character, index, end)) >= 0),
+                    default=end,
+                )
+                result.extend(self._encode_plain(text[index:next_special]))
+                index = next_special
+        if text.endswith("</tool>"):
+            result.append(self._tool_piece_ids["</tool>"])
+        return result
+
+    def encode(self, text: str) -> list[int]:
+        return self._encode_tool(text) if text.startswith("<tool>") else self._encode_plain(text)
+
+    def token_label(self, token: int) -> str:
+        return self._special_labels.get(token, str(token))
+
+    def token_id(self, label: str) -> int:
+        if label in self._special_token_ids:
+            return self._special_token_ids[label]
+        if label.isdecimal() and int(label) < self.tool_template_token_start:
+            return int(label)
+        raise ValueError(f"unknown token label: {label}")
 
     def decode(self, tokens: Iterable[int], *, errors: str = "strict") -> str:
         return b"".join(self.pieces[token] for token in tokens).decode("utf-8", errors=errors)

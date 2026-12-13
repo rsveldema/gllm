@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -50,7 +51,6 @@ def calculator_pair(question: str, expression: str, result: int) -> list[dict]:
     return [
         record(question, call),
         record(question, str(result), [
-            {"type": "tool_call", "text": call},
             {"type": "tool_reply", "text": reply},
         ]),
     ]
@@ -152,13 +152,20 @@ def main() -> None:
         ("Decrease {value} by {p} percent.", "{value} - ({p} * {value}) // 100",
          lambda p, value: value - p * value // 100),
     )
-    percentages = (1, 2, 4, 5, 10, 20, 25, 50, 75, 100)
-    for index in range(240):
-        template, expression, operation = percentage_templates[index % len(percentage_templates)]
-        percentage = percentages[(index // len(percentage_templates)) % len(percentages)]
-        # Multiples of 100 make every generated percentage result exact while
-        # still exposing varied operand widths and language forms.
-        value = ((index // (len(percentage_templates) * len(percentages))) % 9 + 1) * 100
+    # Cover the full two-digit percentage range and values throughout the
+    # one-, two-, and three-digit space.  Choose values that produce integral
+    # results so calculator replies stay in the integer-answer curriculum.
+    for index in range(600):
+        template_index = index % len(percentage_templates)
+        template, expression, operation = percentage_templates[template_index]
+        sample = index // len(percentage_templates)
+        percentage = (sample * 37 + template_index * 11) % 99 + 1
+        denominator = 100 // math.gcd(percentage, 100)
+        value = denominator * (
+            1 + (sample * 53 + template_index * 17) % (999 // denominator)
+        )
+        if template_index == 0 and percentage in {20, 25, 40, 50, 60, 75, 80}:
+            value = denominator
         displayed_value = (
             str(value) if index % 2 == 0
             else variants(value)[index % len(variants(value))]

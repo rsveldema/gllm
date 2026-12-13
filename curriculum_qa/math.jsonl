@@ -1,5 +1,5 @@
 {"context":[],"question":"What is 2 + 3 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 + 3 * 4\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 + 3 * 4\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>14</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 + 3 * 4?","answer":"14"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>14</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 + 3 * 4?","answer":"14"}
 {"context":[],"question":"What is the quotient of 7 and 2?","answer":"7 / 2"}
 {"context":[],"question":"What is three quarters of 20?","answer":"15"}
 {"context":[],"question":"What is the remainder when 17 is divided by 5?","answer":"2"}
@@ -17,13 +17,13 @@
 {"context":[],"question":"Solve for x: x / 4 = 3?","answer":"x = 12"}
 {"context":[],"question":"Solve for x: x + 7 = 12?","answer":"x = 5"}
 {"context":[],"question":"What is 12 - 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 - 7\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 - 7\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>5</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 - 7?","answer":"5"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 - 7?","answer":"5"}
 {"context":[],"question":"Solve for x: 2 * x = 14?","answer":"x = 7"}
 {"context":[],"question":"What is 14 / 2?","answer":"7"}
 {"context":[],"question":"What is 2 * 4 + 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 * 4 + 1\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 * 4 + 1\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 * 4 + 1?","answer":"9"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 * 4 + 1?","answer":"9"}
 {"context":[],"question":"What is 3 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"3 * 3\"}}</tool>"}
-{"context":[{"type":"tool_call","text":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"3 * 3\"}}</tool>"},{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 3 * 3?","answer":"9"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 3 * 3?","answer":"9"}
 {"context":[],"question":"What is the difference between 12 and 7?","answer":"5"}
 {"context":[],"question":"What is the product of 3 and 5?","answer":"15"}
 {"context":[],"question":"How many sides does a triangle have?","answer":"3"}
