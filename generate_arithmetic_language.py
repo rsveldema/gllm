@@ -152,38 +152,47 @@ def main() -> None:
         ("Decrease {value} by {p} percent.", "{value} - ({p} * {value}) // 100",
          lambda p, value: value - p * value // 100),
     )
-    # Cover the full two-digit percentage range and values throughout the
-    # one-, two-, and three-digit space.  Choose values that produce integral
-    # results so calculator replies stay in the integer-answer curriculum.
-    for index in range(600):
-        template_index = index % len(percentage_templates)
-        template, expression, operation = percentage_templates[template_index]
-        sample = index // len(percentage_templates)
-        percentage = (sample * 37 + template_index * 11) % 99 + 1
+    # Percentages and values form a grid instead of one index-derived curve: every
+    # percentage is practiced against one-, two- and three-digit values, and one
+    # value per shape is a round multiple of ten. Deriving the value from the
+    # percentage index left most (percentage, value shape) pairs unseen, so a
+    # fresh operand shape broke copying. Values stay multiples of
+    # 100/gcd(percentage, 100) so calculator replies remain integers.
+    value_shapes = ((1, 9), (10, 99), (100, 999))
+    slot = 0
+    for percentage in range(1, 100):
         denominator = 100 // math.gcd(percentage, 100)
-        value = denominator * (
-            1 + (sample * 53 + template_index * 17) % (999 // denominator)
-        )
-        if template_index == 0 and percentage in {20, 25, 40, 50, 60, 75, 80}:
-            value = denominator
-        # Spell the two operands independently.  Tying the value's spelling to
-        # the template would leave "Increase 240 by 25 percent." (digits value,
-        # word percentage) unseen, and the model would have to transfer digit
-        # copying across surface forms it never practiced.
-        value_as_word = (sample + template_index) % 2 == 1
-        percentage_as_word = "%" not in template and (sample + template_index) % 3 != 0
-        displayed_value = (
-            variants(value)[index % len(variants(value))] if value_as_word else str(value)
-        )
-        displayed_percentage = (
-            variants(percentage)[index % len(variants(percentage))]
-            if percentage_as_word else str(percentage)
-        )
-        question = template.format(p=displayed_percentage, value=displayed_value)
-        numeric_expression = expression.format(p=percentage, value=value)
-        records.extend(calculator_pair(
-            question, numeric_expression, operation(percentage, value),
-        ))
+        for shape_index, (low, high) in enumerate(value_shapes):
+            candidates = [value for value in range(low, high + 1) if value % denominator == 0]
+            if not candidates:
+                continue
+            round_candidates = [value for value in candidates if value % 10 == 0]
+            for repeat in range(4):
+                pool = round_candidates if repeat == 0 and round_candidates else candidates
+                value = pool[(repeat * 37 + percentage * 7 + low) % len(pool)]
+                template_index = slot % len(percentage_templates)
+                template, expression, operation = percentage_templates[template_index]
+                # Spell the two operands independently of the template.  Tying
+                # the value's spelling to the template would leave
+                # "Increase 240 by 25 percent." (digits value, word percentage)
+                # unseen, and the model would have to transfer digit copying
+                # across surface forms it never practiced.
+                form = (shape_index + repeat) % 4
+                value_as_word = bool(form & 1)
+                percentage_as_word = bool(form & 2) and "%" not in template
+                displayed_value = (
+                    variants(value)[slot % len(variants(value))] if value_as_word else str(value)
+                )
+                displayed_percentage = (
+                    variants(percentage)[slot % len(variants(percentage))]
+                    if percentage_as_word else str(percentage)
+                )
+                question = template.format(p=displayed_percentage, value=displayed_value)
+                numeric_expression = expression.format(p=percentage, value=value)
+                records.extend(calculator_pair(
+                    question, numeric_expression, operation(percentage, value),
+                ))
+                slot += 1
 
     OUTPUT.write_text(
         "".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n" for item in records),

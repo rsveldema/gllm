@@ -11,10 +11,13 @@ import torch
 
 from train import (
     ANSWER_END,
+    ANSWER_HISTORY_RELATION,
+    ANSWER_HISTORY_WIDTH,
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
     QUESTION_INPUT_RELATION,
+    QUESTION_SYNTAX_RELATION,
     ROTARY_RELATIONS,
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
@@ -90,6 +93,25 @@ class TrainingScriptTests(unittest.TestCase):
 
         self.assertEqual(destinations, {answer, *graph.target_nodes})
 
+    def test_question_syntax_still_reaches_every_prediction(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record([], "What is 34 + 56?", "90"),
+        )
+        question = graph.labels.index("<QUESTION>")
+        answer = graph.labels.index("<ANSWER>")
+        parse_nodes = {
+            index for index in range(question + 1, answer)
+            if not graph.labels[index].startswith(ANSWER_TOKEN_PREFIX)
+        }
+        self.assertTrue(parse_nodes)
+        destinations = {
+            target
+            for relation, source, target, _ in graph.edges
+            if relation == QUESTION_SYNTAX_RELATION and source in parse_nodes
+        }
+        self.assertEqual(destinations, {answer, *graph.target_nodes})
+
     def test_copy_edges_carry_source_token_positions(self) -> None:
         context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
         graph = _text_answer_graph(
@@ -97,30 +119,47 @@ class TrainingScriptTests(unittest.TestCase):
             _qa_jsonl_record(context, "What is 34 + 56?", "90"),
         )
         question = graph.labels.index("<QUESTION>")
-        answer = graph.labels.index("<ANSWER>")
 
-        payloads = {
+        edges = {
             relation: {source: weight for relation_name, source, _, weight in graph.edges
                        if relation_name == relation}
             for relation in (CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
         }
         emitted = {relation for relation, _, _, _ in graph.edges}
         self.assertTrue(set(ROTARY_RELATIONS) <= emitted)
-        # Positions restart per field and are one-based, matching the answer
-        # history convention.
-        self.assertEqual(
-            sorted(payloads[CONTEXT_INPUT_RELATION].values()),
-            [float(index + 1) for index in range(question)],
-        )
-        self.assertEqual(
-            sorted(payloads[QUESTION_INPUT_RELATION].values()),
-            [float(index + 1) for index in range(answer - question)],
-        )
-        question_tokens = [
-            source for source in payloads[QUESTION_INPUT_RELATION]
-            if graph.labels[source].startswith(ANSWER_TOKEN_PREFIX)
-        ]
+        # Only byte tokens are copied. Parse nodes repeat the same characters at
+        # unrelated node indices, so their positions would be meaningless.
+        for relation, pairs in edges.items():
+            self.assertTrue(pairs, relation)
+            self.assertTrue(
+                all(graph.labels[source].startswith(ANSWER_TOKEN_PREFIX)
+                    for source in pairs),
+                relation,
+            )
+        question_tokens = list(edges[QUESTION_INPUT_RELATION])
+        context_tokens = list(edges[CONTEXT_INPUT_RELATION])
         self.assertTrue(all(source > question for source in question_tokens))
+        self.assertTrue(all(source < question for source in context_tokens))
+        # Positions are one-based token offsets on a single per-record number
+        # line, so the two fields never share a rotation.
+        history = {
+            weight for relation, _, _, weight in graph.edges
+            if relation == ANSWER_HISTORY_RELATION
+        }
+        self.assertTrue(history)
+        self.assertTrue(history <= {float(offset) for offset in range(1, ANSWER_HISTORY_WIDTH + 1)})
+        question_payloads = sorted(edges[QUESTION_INPUT_RELATION].values())
+        context_payloads = sorted(edges[CONTEXT_INPUT_RELATION].values())
+        self.assertEqual(
+            question_payloads,
+            [float(ANSWER_HISTORY_WIDTH + offset)
+             for offset in range(1, len(question_tokens) + 1)],
+        )
+        self.assertEqual(
+            context_payloads,
+            [float(ANSWER_HISTORY_WIDTH + len(question_tokens) + offset)
+             for offset in range(1, len(context_tokens) + 1)],
+        )
 
     def test_reversed_operands_produce_different_question_positions(self) -> None:
         def digit_positions(question: str) -> dict[int, float]:

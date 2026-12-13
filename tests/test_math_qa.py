@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import unittest
 from pathlib import Path
@@ -95,6 +96,45 @@ class MathQuestionTests(unittest.TestCase):
         self.assertGreaterEqual(len(values), 90)
         self.assertLess(min(values), 10)
         self.assertGreater(max(values), 900)
+
+    def test_percentage_curriculum_pairs_each_percentage_with_every_operand_shape(self) -> None:
+        records = [
+            json.loads(line)
+            for line in (ROOT / "curriculum_qa" / "arithmetic_language.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        values_by_percentage: dict[int, set[int]] = {}
+        for item in records:
+            if not item["answer"].startswith("<tool>"):
+                continue
+            expression = parse_tool_call(item["answer"]).arguments["expression"]
+            direct = re.fullmatch(r"\((\d+) \* (\d+)\) // 100", expression)
+            adjusted = re.fullmatch(r"(\d+) [+-] \((\d+) \* \1\) // 100", expression)
+            if direct:
+                percentage, value = int(direct[1]), int(direct[2])
+            elif adjusted:
+                value, percentage = int(adjusted[1]), int(adjusted[2])
+            else:
+                continue
+            values_by_percentage.setdefault(percentage, set()).add(value)
+
+        self.assertEqual(set(values_by_percentage), set(range(1, 100)))
+        for percentage, values in values_by_percentage.items():
+            # A percentage practiced only against one operand magnitude does not
+            # transfer to a fresh one, so each needs every operand magnitude that
+            # can stay integral, plus a round three-digit value like the scorer's
+            # 240. Integral results require a multiple of 100/gcd(p, 100), which
+            # rules out the smallest magnitudes for percentages that share no
+            # factor with 100.
+            denominator = 100 // math.gcd(percentage, 100)
+            for low, high in ((1, 9), (10, 99), (100, 999)):
+                smallest = -(-low // denominator) * denominator
+                if smallest > high:
+                    continue
+                digits = len(str(low))
+                self.assertTrue(any(len(str(value)) == digits for value in values),
+                                f"{percentage}% lacks a {digits}-digit value")
+            self.assertTrue(any(len(str(value)) == 3 and value % 10 == 0 for value in values),
+                            f"{percentage}% lacks a round three-digit value")
 
     def test_percentage_curriculum_mixes_digit_and_word_operand_forms(self) -> None:
         records = [

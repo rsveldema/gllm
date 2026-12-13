@@ -125,11 +125,20 @@ ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
 CONTEXT_INPUT_RELATION = "context_input"
 QUESTION_INPUT_RELATION = "question_input"
+# The parse nodes of the context and question carry no usable token position: a
+# tree-sitter terminal repeats the same characters at unrelated node indices.
+# They still summarise the surface structure the answer has to follow, so they
+# reach the prediction slots through these ordinary scaled relations.
+CONTEXT_SYNTAX_RELATION = "context_syntax"
+QUESTION_SYNTAX_RELATION = "question_syntax"
 # Relations whose edge payload is a source token position.  Their messages are
 # rotated by that position instead of scaled, so a prediction slot can tell two
 # source tokens apart.  Every other relation uses its payload as a scale.
 ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v26"
+# Rotary payloads share one number line per record so rotations from different
+# relations cannot alias onto each other: the answer history keeps 1..width, the
+# question tokens continue after it, and the context tokens continue after those.
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v27"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -259,39 +268,49 @@ def _text_answer_graph(
 
         return visit(node)
 
-    def append_text(field: str, text: str, *, language: str | None = None) -> None:
+    def append_text(field: str, text: str, *, language: str | None = None) -> tuple[list[int], list[int]]:
         try:
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
             raise ParseError(f"{field}: {exc}") from exc
+        tokens = tokenizer.encode(text)
+        first = len(labels)
         labels.extend(
             f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
-            for token in tokenizer.encode(text)
+            for token in tokens
         )
-        for tree in trees:
-            append_syntax(tree)
+        roots = [append_syntax(tree) for tree in trees]
+        return list(range(first, first + len(tokens))), roots
 
     if complete_answer:
         _validate_answer(fields["question"], fields["answer"], code_hint=code_hint)
+    context_tokens: list[int] = []
+    context_syntax: list[int] = []
     for entry in fields["context"]:
         kind = entry["type"]
         if kind == "exchange":
             labels.append("<HISTORY_QUESTION>")
-            append_text("history question", entry["question"])
+            tokens, roots = append_text("history question", entry["question"])
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
             labels.append("<HISTORY_ANSWER>")
-            append_text("history answer", entry["answer"],
+            tokens, roots = append_text("history answer", entry["answer"],
                         language=answer_language(entry["question"], entry["answer"]))
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
         elif kind in TOOL_CONTEXT_TYPES:
             labels.append(f"<CONTEXT_{kind.upper()}>")
-            append_text(f"context {kind}", entry["text"])
+            tokens, roots = append_text(f"context {kind}", entry["text"])
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
         else:
             labels.append(f"<CONTEXT_{kind.upper()}>")
-            append_text(f"context {kind}", entry["text"], language=None if kind == "text" else kind)
-    question_start = len(labels)
+            tokens, roots = append_text(f"context {kind}", entry["text"], language=None if kind == "text" else kind)
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
     labels.append("<QUESTION>")
     question = fields["question"]
-    append_text("question", question)
-    question_end = len(labels)
+    question_tokens, question_syntax = append_text("question", question)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
@@ -357,18 +376,32 @@ def _text_answer_graph(
     # single boundary node makes exact copying (especially calculator operands)
     # needlessly lossy as an answer grows.
     input_targets = (boundary, *targets)
-    # The payload is the source node's one-based position inside its field.
-    # Averaging these edges without a position makes the question an unordered
-    # bag, so a prediction slot cannot tell "12 + 34" from "34 + 12" and
-    # corrupts copied operands.
+    # Only the byte-token nodes carry copy edges, and their payload is the
+    # token's one-based position on a single per-record number line. Parse
+    # nodes duplicate the same characters at unrelated node indices, and both
+    # fields restarting at 1 made their rotations alias onto each other. The
+    # answer history already owns 1..ANSWER_HISTORY_WIDTH, so the question
+    # tokens continue after it and the context tokens continue after those.
+    question_base = ANSWER_HISTORY_WIDTH
+    context_base = question_base + len(question_tokens)
     edges.extend(
-        (CONTEXT_INPUT_RELATION, index, target, float(index + 1))
-        for index in range(question_start)
+        (QUESTION_INPUT_RELATION, index, target, float(question_base + offset))
+        for offset, index in enumerate(question_tokens, 1)
         for target in input_targets
     )
     edges.extend(
-        (QUESTION_INPUT_RELATION, index, target, float(index - question_start + 1))
-        for index in range(question_start, question_end)
+        (CONTEXT_INPUT_RELATION, index, target, float(context_base + offset))
+        for offset, index in enumerate(context_tokens, 1)
+        for target in input_targets
+    )
+    edges.extend(
+        (QUESTION_SYNTAX_RELATION, root, target, 1.0)
+        for root in question_syntax
+        for target in input_targets
+    )
+    edges.extend(
+        (CONTEXT_SYNTAX_RELATION, root, target, 1.0)
+        for root in context_syntax
         for target in input_targets
     )
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)

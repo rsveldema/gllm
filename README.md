@@ -118,12 +118,17 @@ answer tokens can inform later predictions.
 
 An edge's fourth value is its payload. For most relations it scales the
 message. Relations registered as rotary instead rotate the message by that
-payload, which carries the source node's one-based position inside its field:
-`answer_history` uses the offset from the prediction slot, and `question_input`
-and `context_input` use the token offset in the question or context. Without
-those positions, averaging the fan-out from every source token into every
-prediction slot makes the question an unordered bag, and copied operands such
-as calculator arguments get transposed or dropped.
+payload, which carries a one-based token position. Only byte-token nodes emit
+copy edges; parse nodes repeat the same characters at unrelated node indices,
+so their positions would be meaningless, and they reach the prediction slots
+through the ordinary scaled `question_syntax` and `context_syntax` relations
+instead. The rotary payloads share one number line per record so rotations
+never alias: `answer_history` occupies 1..8 (the offset from the prediction
+slot), `question_input` continues after it with the token offset in the
+question, and `context_input` continues after that. Without those positions,
+averaging the fan-out from every source token into every prediction slot makes
+the question an unordered bag, and copied operands such as calculator arguments
+get transposed or dropped.
 
 ## Training
 
