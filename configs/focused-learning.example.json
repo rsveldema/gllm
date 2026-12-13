@@ -2,13 +2,13 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
-    "epochs": 10,
+    "epochs": 20,
     "batch_size": 4,
     "patience": null,
-    "device": "auto",
+    "device": "cuda",
     "precision": "float32",
     "hidden_dim": 512,
-    "layers": 8
+    "layers": 12
   },
   "base_training": {
     "data": [
@@ -83,6 +83,11 @@
         },
         {
           "path": "../curriculum_qa/tool_routing_generalization.jsonl",
+          "priority": 0,
+          "split": "random"
+        },
+        {
+          "path": "../curriculum_qa/tool_routing_synthetic.jsonl",
           "priority": 0,
           "split": "random"
         },

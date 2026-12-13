@@ -22,6 +22,11 @@
       "split": "random"
     },
     {
+      "path": "curriculum_qa/tool_routing_synthetic.jsonl",
+      "priority": 0,
+      "split": "random"
+    },
+    {
       "path": "curriculum_qa/tool_history.jsonl",
       "priority": 0,
       "split": "random"

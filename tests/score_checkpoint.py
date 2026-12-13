@@ -137,6 +137,13 @@ def _requested_tool(answer: str) -> tuple[str, dict] | None:
     return (call.name, call.arguments)
 
 
+def _trained_tool_name(line: str) -> str | None:
+    answer = json.loads(line).get("answer")
+    if not isinstance(answer, str) or not answer.startswith("<tool>"):
+        return None
+    return json.loads(answer[len("<tool>"):-len("</tool>")])["name"]
+
+
 def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
     examples: dict[str, set[tuple[str, str, str]]] = {}
     for path in sorted((ROOT / "curriculum_qa").glob("*.jsonl")):
@@ -212,6 +219,45 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
                      {"path": "fixtures", "name": "response-??.json"}, id="novel-find"),
         pytest.param("novel", "Request git's short status while retaining branch information.", "git",
                      {"args": ["status", "--short", "--branch"]}, id="novel-git"),
+        # Invented tools exist only in curriculum_qa/tool_routing_synthetic.jsonl.
+        # Their name and arguments are trained, but these sentences are not, so
+        # each case measures whether routing survived the paraphrase.
+        pytest.param("invented", "Have checksum read snippet-6.ini, draft-6.rs and e:\\modules\\scripts\\final-6.zip.",
+                     "checksum",
+                     {"args": ["snippet-6.ini", "draft-6.rs", "e:\\modules\\scripts\\final-6.zip"]},
+                     id="invented-checksum"),
+        pytest.param("invented", "Answer with q, passing --exclude who, --team, -o and --name.", "q",
+                     {"args": ["--exclude who", "--team", "-o", "--name"]}, id="invented-q"),
+        pytest.param("invented", "Let clang-check handle the -q chunk parameter.", "clang-check",
+                     {"args": ["-q chunk"]}, id="invented-clang-check"),
+        pytest.param(
+            "invented",
+            "Point bandwidth at the pipeline using 3764, -g before, -c 258, --realm sort, -e project, "
+            "-p, archive/notes-6.sh, /src/report-6.py, -y and summary-6.gz.",
+            "bandwidth",
+            {"args": ["3764", "-g before", "-c 258", "--realm sort", "-e project", "-p",
+                      "archive/notes-6.sh", "/src/report-6.py", "-y", "summary-6.gz"]},
+            id="invented-bandwidth",
+        ),
+        pytest.param(
+            "invented",
+            "safe-copy should take --dir team, --kind width, theme-4.rs, -j 919, snapshot-4.xml, "
+            "--project unit and e:\\assets\\api\\schema-4.rs.",
+            "safe-copy",
+            {"args": ["--dir team", "--kind width", "theme-4.rs", "-j 919", "snapshot-4.xml",
+                      "--project unit", "e:\\assets\\api\\schema-4.rs"]},
+            id="invented-safe-copy",
+        ),
+        pytest.param("invented", "Run tool-kit over 6497, notes-5.sql, 8096, --realm, specs/report-5.ini and summary-5.tsv.",
+                     "tool-kit",
+                     {"args": ["6497", "notes-5.sql", "8096", "--realm", "specs/report-5.ini", "summary-5.tsv"]},
+                     id="invented-tool-kit"),
+        pytest.param("invented", "lint is the right tool for -z, packaging/ledger-5.csv, -v, --label width and matrix-5.py.",
+                     "lint",
+                     {"args": ["-z", "packaging/ledger-5.csv", "-v", "--label width", "matrix-5.py"]},
+                     id="invented-lint"),
+        pytest.param("invented", "Reach for view-all with agent-6.xml, --where, lexer-6.json and -d.", "view-all",
+                     {"args": ["agent-6.xml", "--where", "lexer-6.json", "-d"]}, id="invented-view-all"),
     ],
 )
 def test_checkpoint_tool_call(
@@ -225,8 +271,16 @@ def test_checkpoint_tool_call(
     if provenance == "reproduction":
         assert expected in matches, "reproduction case must exactly match the focused training corpus"
     else:
-        assert provenance == "novel"
+        assert provenance in {"novel", "invented"}
         assert not matches, "novel scoring question leaked into a curriculum JSONL file"
+    if provenance == "invented":
+        trained = {
+            name
+            for path in (ROOT / "curriculum_qa").glob("*.jsonl")
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and (name := _trained_tool_name(line)) is not None
+        }
+        assert tool in trained, f"invented tool {tool!r} is not part of the training corpus"
     answer = None
     error = None
     try:

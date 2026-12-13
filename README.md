@@ -363,15 +363,17 @@ each run. Use `--score-log PATH` to keep it at a different location.
 
 Run `./score_experts.sh` to score the focused checkpoints per topic. Math has
 ten direct-answer and five exact worked-addition cases, coding has ten cases,
-tool use has twenty-five, and logic and physics each have five exact-answer
+tool use has thirty-three, and logic and physics each have five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing.
 
-The tool suite labels exact corpus examples as `reproduction` and held-out
-questions as `novel`. At scoring time it verifies that reproduction cases match
-`tool_routing_generalization.jsonl` exactly and that novel questions do not
-occur in any curriculum JSONL file.
+The tool suite labels exact corpus examples as `reproduction`, held-out
+questions about real commands as `novel`, and held-out paraphrases of invented
+commands as `invented`. At scoring time it verifies that reproduction cases
+match `tool_routing_generalization.jsonl` exactly, that novel and invented
+questions do not occur in any curriculum JSONL file, and that every invented
+tool name is present in the training corpus.
 
 The coding suite starts with five exact training-set reproduction cases, one
 for each basic pattern in `coding_basics.jsonl`, followed by five unseen cases
@@ -614,6 +616,20 @@ request with the program name and its argument vector, for example
 the command shapes used by expert scoring. It varies paths, operands, field
 numbers, patterns, and prose so those shapes are reinforced without copying
 the held-out scoring questions.
+
+`generate_tool_routing.py` writes `curriculum_qa/tool_routing_synthetic.jsonl`,
+1361 records over 117 tools. Scoring compares the emitted request and never
+executes it, so the generator invents tool names freely: 92 names of one to ten
+letters, some hyphenated, each paired with its own freshly drawn arguments and
+phrased twelve ways. Each invented call carries one to ten parameters in short
+flag (`-x`), flag-with-value (`-y dummy`, `-w 123`), long flag (`--foobar`,
+`--foobar value`), positional, POSIX absolute (`/foo/bar.txt`) and Windows
+(`c:\a\b.md`) shapes, and every parameter is quoted verbatim in the question so
+the answer is a copy task. The remaining 25 tools keep the schemas the CLI and
+scorer use, with fresh values and new phrasings. Because the hand-written
+corpus gave eight scored commands only six examples each, the model had
+memorised those sentences; the synthetic corpus supplies the repetition needed
+to learn the name, its spelling, and argument copying instead.
 The same argv form replaced the fenced `bash` snippets in
 `curriculum_qa/tool_bash.jsonl`, `tool_curl.jsonl`, `tool_wget.jsonl`, and
 `tool_compilation.jsonl`. Shell syntax that has no single command, such as a

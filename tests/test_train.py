@@ -1,13 +1,17 @@
 import csv
 import json
 import math
+import re
 import subprocess
 import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import torch
+
+import generate_tool_routing
 
 from train import (
     ANSWER_END,
@@ -221,6 +225,39 @@ class TrainingScriptTests(unittest.TestCase):
                         source < target
                         for relation, source, target, _ in graph.edges
                     ))
+
+    def test_synthetic_tool_routing_corpus_is_reproducible_and_self_contained(self) -> None:
+        path = ROOT / "curriculum_qa" / "tool_routing_synthetic.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(records, generate_tool_routing.generate())
+
+        answers = [json.loads(record["answer"][len("<tool>"):-len("</tool>")]) for record in records]
+        per_tool = Counter(answer["name"] for answer in answers)
+        self.assertGreaterEqual(len(per_tool), 100)
+        self.assertGreaterEqual(min(per_tool.values()), 6)
+
+        invented = [
+            (record, answer)
+            for record, answer in zip(records, answers)
+            if answer["name"] not in generate_tool_routing.BODIES
+        ]
+        self.assertTrue(invented)
+        for record, answer in invented:
+            name = answer["name"]
+            self.assertTrue(re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", name), name)
+            self.assertLessEqual(len(name.replace("-", "")), 10)
+            parameters = answer["arguments"]["args"]
+            self.assertTrue(generate_tool_routing.MIN_PARAMETERS <= len(parameters) <= generate_tool_routing.MAX_PARAMETERS)
+            for parameter in parameters:
+                self.assertIn(parameter, record["question"])
+
+        # Every invented tool the scorer asks about must be trained, and no
+        # generated question may duplicate a scored one.
+        scorer_source = (ROOT / "tests" / "score_checkpoint.py").read_text(encoding="utf-8")
+        scored_invented = set(re.findall(r'id="invented-([a-z0-9-]+)"', scorer_source))
+        self.assertTrue(scored_invented)
+        self.assertTrue(scored_invented <= set(per_tool))
+        self.assertFalse(any(record["question"] in scorer_source for record in records))
 
     def test_coding_score_separates_reproduction_and_unseen_basics(self) -> None:
         scorer = [
