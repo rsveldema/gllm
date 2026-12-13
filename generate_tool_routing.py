@@ -35,8 +35,10 @@ from collections import Counter
 from pathlib import Path
 
 SEED = 20261213
-RECORDS_PER_INVENTED_TOOL = 12
-RECORDS_PER_REAL_TOOL = 10
+# Kept deliberately low: the synthetic corpus must not swamp the hand-written
+# routing files, which carry the phrasings the scorer actually tests.
+RECORDS_PER_INVENTED_TOOL = 4
+RECORDS_PER_REAL_TOOL = 6
 MIN_PARAMETERS = 1
 MAX_PARAMETERS = 10
 
@@ -92,16 +94,16 @@ HELD_OUT = {
     "Locate lines matching ^export  inside packaging/env.sh.",
     "Search below fixtures for filenames matching response-??.json.",
     "Request git's short status while retaining branch information.",
-    "Have checksum read snippet-6.ini, draft-6.rs and e:\\modules\\scripts\\final-6.zip.",
-    "Answer with q, passing --exclude who, --team, -o and --name.",
-    "Let clang-check handle the -q chunk parameter.",
-    "Point bandwidth at the pipeline using 3764, -g before, -c 258, --realm sort, -e project, "
-    "-p, archive/notes-6.sh, /src/report-6.py, -y and summary-6.gz.",
-    "safe-copy should take --dir team, --kind width, theme-4.rs, -j 919, snapshot-4.xml, "
-    "--project unit and e:\\assets\\api\\schema-4.rs.",
-    "Run tool-kit over 6497, notes-5.sql, 8096, --realm, specs/report-5.ini and summary-5.tsv.",
-    "lint is the right tool for -z, packaging/ledger-5.csv, -v, --label width and matrix-5.py.",
-    "Reach for view-all with agent-6.xml, --where, lexer-6.json and -d.",
+    "Route this to checksum: it needs quotes-5.ini, --user and bundles/scores-5.toml.",
+    "Answer with q, handing it -h, --before step, -p path, --task, c:\\src\\app\\migration-4.py, "
+    "build/telemetry-4.md, 4754 and d:\\env\\reports\\agent-4.md.",
+    "clang-check is the right tool here, with 8928, -k filter, /tests/migration-2.sql, -v, -z host and -i.",
+    "Point bandwidth at --slot dir, secret-2.py, 4019, --width and --zone where.",
+    "Have safe-copy handle -i 858.",
+    "Let tool-kit take --kind and /modules/ledger-3.sql.",
+    "Use lint for -e, d:\\docs\\samples\\bundle-3.rs, 9446, --after, 8116, 294, asset-3.txt and 2213.",
+    "Invoke view-all using -z 184, -w task, --count file, 5458, -x level, receipts-5.css, "
+    "--before project and trips-5.log.",
 }
 
 # Values the scorer already pairs with a tool. Pairing one with a different

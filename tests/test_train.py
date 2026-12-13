@@ -26,6 +26,7 @@ from train import (
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
     _answer_target_metadata,
+    _checkpoint_improved,
     _qa_training_groups,
     _split_graphs,
     _move_batch,
@@ -234,7 +235,8 @@ class TrainingScriptTests(unittest.TestCase):
         answers = [json.loads(record["answer"][len("<tool>"):-len("</tool>")]) for record in records]
         per_tool = Counter(answer["name"] for answer in answers)
         self.assertGreaterEqual(len(per_tool), 100)
-        self.assertGreaterEqual(min(per_tool.values()), 6)
+        self.assertGreaterEqual(min(per_tool.values()), generate_tool_routing.RECORDS_PER_INVENTED_TOOL)
+        self.assertLessEqual(max(per_tool.values()), generate_tool_routing.RECORDS_PER_REAL_TOOL)
 
         invented = [
             (record, answer)
@@ -379,6 +381,9 @@ class TrainingScriptTests(unittest.TestCase):
             self.assertEqual(plot.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
             report = json.loads(diagnostics.read_text(encoding="utf-8"))
             self.assertEqual(report["best_epoch"], 1)
+            self.assertEqual(
+                report["validation_accuracy"], float(epoch["validation_qa_accuracy"]),
+            )
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
             self.assertEqual(
@@ -427,6 +432,42 @@ class TrainingScriptTests(unittest.TestCase):
             )
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn(f"{qa_examples}:5: answer: no prose grammar matched", rejected.stderr)
+
+
+class CheckpointSelectionTests(unittest.TestCase):
+    def test_higher_accuracy_wins_even_when_loss_rises(self) -> None:
+        # The failure mode that discarded 9 of 11 correct tool routes: the
+        # epoch-5 checkpoint had lower loss than epoch 20, but far worse accuracy.
+        self.assertTrue(
+            _checkpoint_improved(
+                best_epoch=5, best_validation_accuracy=0.44, best_validation_loss=0.442,
+                validation_accuracy=0.94, validation_loss=0.492, min_improvement=0.005,
+            )
+        )
+
+    def test_equal_accuracy_improves_only_on_loss(self) -> None:
+        common = dict(
+            best_epoch=5, best_validation_accuracy=0.90, best_validation_loss=0.50,
+            validation_accuracy=0.90, min_improvement=0.005,
+        )
+        self.assertTrue(_checkpoint_improved(**common, validation_loss=0.49))
+        self.assertFalse(_checkpoint_improved(**common, validation_loss=0.50))
+
+    def test_accuracy_below_the_first_epoch_is_rejected(self) -> None:
+        self.assertFalse(
+            _checkpoint_improved(
+                best_epoch=5, best_validation_accuracy=0.90, best_validation_loss=0.50,
+                validation_accuracy=0.89, validation_loss=0.30, min_improvement=0.005,
+            )
+        )
+
+    def test_first_epoch_is_always_saved(self) -> None:
+        self.assertTrue(
+            _checkpoint_improved(
+                best_epoch=0, best_validation_accuracy=-1.0, best_validation_loss=float("inf"),
+                validation_accuracy=0.0, validation_loss=float("inf"), min_improvement=0.005,
+            )
+        )
 
 
 if __name__ == "__main__":

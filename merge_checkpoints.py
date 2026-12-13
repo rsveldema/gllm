@@ -72,6 +72,7 @@ def merge_checkpoints(
     payload["epoch"] = 0
     payload["step"] = 0
     payload["validation_loss"] = None
+    payload["validation_accuracy"] = None
     payload["merge"] = {
         "tool": "mergekit",
         "method": method,

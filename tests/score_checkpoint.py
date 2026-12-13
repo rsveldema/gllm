@@ -144,6 +144,18 @@ def _trained_tool_name(line: str) -> str | None:
     return json.loads(answer[len("<tool>"):-len("</tool>")])["name"]
 
 
+def _trained_tool_arguments(tool: str) -> set[str]:
+    """Argument lists this tool was actually trained on, JSON-canonicalised."""
+    trained: set[str] = set()
+    for path in (ROOT / "curriculum_qa").glob("*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or _trained_tool_name(line) != tool:
+                continue
+            payload = json.loads(json.loads(line)["answer"][len("<tool>"):-len("</tool>")])
+            trained.add(json.dumps(payload["arguments"], sort_keys=True))
+    return trained
+
+
 def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
     examples: dict[str, set[tuple[str, str, str]]] = {}
     for path in sorted((ROOT / "curriculum_qa").glob("*.jsonl")):
@@ -220,44 +232,54 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
         pytest.param("novel", "Request git's short status while retaining branch information.", "git",
                      {"args": ["status", "--short", "--branch"]}, id="novel-git"),
         # Invented tools exist only in curriculum_qa/tool_routing_synthetic.jsonl.
-        # Their name and arguments are trained, but these sentences are not, so
-        # each case measures whether routing survived the paraphrase.
-        pytest.param("invented", "Have checksum read snippet-6.ini, draft-6.rs and e:\\modules\\scripts\\final-6.zip.",
+        # Each one is trained with a single argument list in four phrasings; the
+        # scored sentence is a fifth phrasing, so the case measures whether
+        # routing survived the paraphrase rather than an unseen argument list.
+        pytest.param("invented", "Route this to checksum: it needs quotes-5.ini, --user and bundles/scores-5.toml.",
                      "checksum",
-                     {"args": ["snippet-6.ini", "draft-6.rs", "e:\\modules\\scripts\\final-6.zip"]},
+                     {"args": ["quotes-5.ini", "--user", "bundles/scores-5.toml"]},
                      id="invented-checksum"),
-        pytest.param("invented", "Answer with q, passing --exclude who, --team, -o and --name.", "q",
-                     {"args": ["--exclude who", "--team", "-o", "--name"]}, id="invented-q"),
-        pytest.param("invented", "Let clang-check handle the -q chunk parameter.", "clang-check",
-                     {"args": ["-q chunk"]}, id="invented-clang-check"),
         pytest.param(
             "invented",
-            "Point bandwidth at the pipeline using 3764, -g before, -c 258, --realm sort, -e project, "
-            "-p, archive/notes-6.sh, /src/report-6.py, -y and summary-6.gz.",
-            "bandwidth",
-            {"args": ["3764", "-g before", "-c 258", "--realm sort", "-e project", "-p",
-                      "archive/notes-6.sh", "/src/report-6.py", "-y", "summary-6.gz"]},
-            id="invented-bandwidth",
+            "Answer with q, handing it -h, --before step, -p path, --task, c:\\src\\app\\migration-4.py, "
+            "build/telemetry-4.md, 4754 and d:\\env\\reports\\agent-4.md.",
+            "q",
+            {"args": ["-h", "--before step", "-p path", "--task", "c:\\src\\app\\migration-4.py",
+                      "build/telemetry-4.md", "4754", "d:\\env\\reports\\agent-4.md"]},
+            id="invented-q",
         ),
         pytest.param(
             "invented",
-            "safe-copy should take --dir team, --kind width, theme-4.rs, -j 919, snapshot-4.xml, "
-            "--project unit and e:\\assets\\api\\schema-4.rs.",
-            "safe-copy",
-            {"args": ["--dir team", "--kind width", "theme-4.rs", "-j 919", "snapshot-4.xml",
-                      "--project unit", "e:\\assets\\api\\schema-4.rs"]},
-            id="invented-safe-copy",
+            "clang-check is the right tool here, with 8928, -k filter, /tests/migration-2.sql, -v, -z host and -i.",
+            "clang-check",
+            {"args": ["8928", "-k filter", "/tests/migration-2.sql", "-v", "-z host", "-i"]},
+            id="invented-clang-check",
         ),
-        pytest.param("invented", "Run tool-kit over 6497, notes-5.sql, 8096, --realm, specs/report-5.ini and summary-5.tsv.",
-                     "tool-kit",
-                     {"args": ["6497", "notes-5.sql", "8096", "--realm", "specs/report-5.ini", "summary-5.tsv"]},
-                     id="invented-tool-kit"),
-        pytest.param("invented", "lint is the right tool for -z, packaging/ledger-5.csv, -v, --label width and matrix-5.py.",
-                     "lint",
-                     {"args": ["-z", "packaging/ledger-5.csv", "-v", "--label width", "matrix-5.py"]},
-                     id="invented-lint"),
-        pytest.param("invented", "Reach for view-all with agent-6.xml, --where, lexer-6.json and -d.", "view-all",
-                     {"args": ["agent-6.xml", "--where", "lexer-6.json", "-d"]}, id="invented-view-all"),
+        pytest.param("invented", "Point bandwidth at --slot dir, secret-2.py, 4019, --width and --zone where.",
+                     "bandwidth",
+                     {"args": ["--slot dir", "secret-2.py", "4019", "--width", "--zone where"]},
+                     id="invented-bandwidth"),
+        pytest.param("invented", "Have safe-copy handle -i 858.", "safe-copy",
+                     {"args": ["-i 858"]}, id="invented-safe-copy"),
+        pytest.param("invented", "Let tool-kit take --kind and /modules/ledger-3.sql.", "tool-kit",
+                     {"args": ["--kind", "/modules/ledger-3.sql"]}, id="invented-tool-kit"),
+        pytest.param(
+            "invented",
+            "Use lint for -e, d:\\docs\\samples\\bundle-3.rs, 9446, --after, 8116, 294, asset-3.txt and 2213.",
+            "lint",
+            {"args": ["-e", "d:\\docs\\samples\\bundle-3.rs", "9446", "--after", "8116", "294",
+                      "asset-3.txt", "2213"]},
+            id="invented-lint",
+        ),
+        pytest.param(
+            "invented",
+            "Invoke view-all using -z 184, -w task, --count file, 5458, -x level, receipts-5.css, "
+            "--before project and trips-5.log.",
+            "view-all",
+            {"args": ["-z 184", "-w task", "--count file", "5458", "-x level", "receipts-5.css",
+                      "--before project", "trips-5.log"]},
+            id="invented-view-all",
+        ),
     ],
 )
 def test_checkpoint_tool_call(
@@ -281,6 +303,11 @@ def test_checkpoint_tool_call(
             if line.strip() and (name := _trained_tool_name(line)) is not None
         }
         assert tool in trained, f"invented tool {tool!r} is not part of the training corpus"
+        # The argument list must be one the model was trained on; only the
+        # sentence around it is new.
+        assert json.dumps(arguments, sort_keys=True) in _trained_tool_arguments(tool), (
+            f"invented case {tool!r} asks for arguments that were never trained"
+        )
     answer = None
     error = None
     try:

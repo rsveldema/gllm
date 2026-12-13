@@ -3,7 +3,7 @@
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
     "epochs": 20,
-    "batch_size": 4,
+    "batch_size": 16,
     "patience": null,
     "device": "cuda",
     "precision": "float32",

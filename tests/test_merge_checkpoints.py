@@ -23,6 +23,7 @@ def _checkpoint(weight: float) -> dict:
         "epoch": 1,
         "step": 1,
         "validation_loss": 1.0,
+        "validation_accuracy": 0.5,
     }
 
 
@@ -50,6 +51,7 @@ class MergeCheckpointTests(TestCase):
             self.assertEqual(result["model_state_dict"]["weight"].item(), 2.0)
             self.assertEqual(result["merge"]["tool"], "mergekit")
             self.assertIsNone(result["validation_loss"])
+            self.assertIsNone(result["validation_accuracy"])
 
     def test_rejects_incompatible_topic_schema(self) -> None:
         with TemporaryDirectory() as directory:

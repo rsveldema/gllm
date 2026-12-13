@@ -30,7 +30,9 @@ from train import (
 )
 
 
-MAX_GENERATED_TOKENS = 128
+# Generation budget for one answer. Tool-call answers with 10 parameters run to
+# ~170 BPE tokens under a 221-merge vocabulary, so 128 truncated them mid-argument.
+MAX_GENERATED_TOKENS = 256
 MAX_TOOL_ROUNDS = 3
 
 # Tools whose successful reply already is the answer to the question. The CLI

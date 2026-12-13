@@ -97,6 +97,31 @@ def _save_periodic_checkpoint(output: Path, payload: dict[str, Any]) -> Path:
     return destination
 
 
+def _checkpoint_improved(
+    best_epoch: int,
+    best_validation_accuracy: float,
+    best_validation_loss: float,
+    validation_accuracy: float,
+    validation_loss: float,
+    min_improvement: float,
+) -> bool:
+    """Decide whether an epoch deserves to become the saved checkpoint.
+
+    Selection runs on validation answer-token accuracy: a router that keeps
+    answering correctly while its loss drifts up is still the better model,
+    which is exactly what a loss-only rule throws away. Loss only breaks ties,
+    so equal accuracy prefers the sharper distribution.
+    """
+    if best_epoch == 0:
+        return True
+    if validation_accuracy > best_validation_accuracy * (1.0 + min_improvement):
+        return True
+    return (
+        validation_accuracy >= best_validation_accuracy
+        and validation_loss < best_validation_loss * (1.0 - min_improvement)
+    )
+
+
 def _perplexity(loss: float) -> float:
     try:
         return math.exp(loss)
@@ -1106,6 +1131,7 @@ def main() -> None:
     )
     mask_id = label_to_id[MASK_LABEL]
     rng = random.Random(args.seed)
+    best_validation_accuracy = -1.0
     best_validation_loss = float("inf")
     best_epoch = 0
     stale_epochs = 0
@@ -1130,7 +1156,10 @@ def main() -> None:
             report["latest_validation"] = latest_validation
         if best_diagnostics is not None:
             report.update(
-                best_epoch=best_epoch, validation_loss=best_validation_loss, **best_diagnostics
+                best_epoch=best_epoch,
+                validation_accuracy=best_validation_accuracy,
+                validation_loss=best_validation_loss,
+                **best_diagnostics,
             )
         with NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=diagnostics_path.parent, suffix=".tmp", delete=False
@@ -1178,7 +1207,7 @@ def main() -> None:
     metric_rows = []
     if resume_path is not None:
         snapshot = torch.load(resume_path, map_location="cpu", weights_only=True)
-        if snapshot.get("resume_format") != 1:
+        if snapshot.get("resume_format") != 2:
             raise SystemExit(f"Unsupported resume checkpoint: {resume_path}")
         allowed_changes = {"epochs", "patience", "checkpoint_interval_seconds"}
         if (
@@ -1204,6 +1233,7 @@ def main() -> None:
         if device.type == "cuda":
             torch.cuda.set_rng_state(snapshot["gpu_rng"], device)
         best_epoch = snapshot["best_epoch"]
+        best_validation_accuracy = snapshot["best_validation_accuracy"]
         best_validation_loss = snapshot["best_validation_loss"]
         best_diagnostics = snapshot["best_diagnostics"]
         latest_validation = snapshot["latest_validation"]
@@ -1220,7 +1250,12 @@ def main() -> None:
         writer.writerows(metric_rows)
     print(f"training metrics: {metrics_path}", flush=True)
 
-    def checkpoint_payload(epoch: int, step: int, validation_loss: float | None) -> dict[str, Any]:
+    def checkpoint_payload(
+        epoch: int,
+        step: int,
+        validation_loss: float | None,
+        validation_accuracy: float | None,
+    ) -> dict[str, Any]:
         return {
             **checkpoint_metadata,
             "model_state_dict": {
@@ -1229,6 +1264,7 @@ def main() -> None:
             "epoch": epoch,
             "step": step,
             "validation_loss": validation_loss,
+            "validation_accuracy": validation_accuracy,
         }
 
     training_started = monotonic() - elapsed_before_resume
@@ -1237,8 +1273,13 @@ def main() -> None:
     def save_snapshot(epoch: int, step: int, progress: dict | None) -> None:
         nonlocal next_checkpoint_at
         path = _save_periodic_checkpoint(args.output, {
-            **checkpoint_payload(epoch, step, None if progress is not None else latest_validation["loss"]),
-            "resume_format": 1,
+            **checkpoint_payload(
+                epoch,
+                step,
+                None if progress is not None else latest_validation["loss"],
+                None if progress is not None else latest_validation["accuracy"],
+            ),
+            "resume_format": 2,
             "corpus_digest": corpus_digest,
             "device_type": device.type,
             "epoch_progress": progress,
@@ -1249,6 +1290,7 @@ def main() -> None:
             "torch_rng": torch.get_rng_state(),
             "gpu_rng": torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
             "best_epoch": best_epoch,
+            "best_validation_accuracy": best_validation_accuracy,
             "best_validation_loss": best_validation_loss,
             "best_diagnostics": best_diagnostics,
             "latest_validation": latest_validation,
@@ -1308,6 +1350,7 @@ def main() -> None:
             scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
                 optimizer, mode="min", factor=0.5, patience=2,
             )
+            best_validation_accuracy = -1.0
             best_validation_loss = float("inf")
             best_epoch = 0
             stale_epochs = 0
@@ -1390,6 +1433,7 @@ def main() -> None:
         latest_validation = {
             "epoch": epoch,
             "loss": validation_loss,
+            "accuracy": validation_accuracy,
             "by_target_vocabulary": diagnostics["by_target_vocabulary"],
             "by_target_category": diagnostics["by_target_category"],
             "by_workload": diagnostics["by_workload"],
@@ -1412,16 +1456,24 @@ def main() -> None:
         with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
             csv.writer(metrics_file).writerow(metric_row)
         scheduler.step(validation_loss)
-        improved = (
-            best_epoch == 0
-            or validation_loss < best_validation_loss * (1.0 - args.min_improvement)
+        improved = _checkpoint_improved(
+            best_epoch,
+            best_validation_accuracy,
+            best_validation_loss,
+            validation_accuracy,
+            validation_loss,
+            args.min_improvement,
         )
         if improved:
+            best_validation_accuracy = validation_accuracy
             best_validation_loss = validation_loss
             best_epoch = epoch
             stale_epochs = 0
             best_diagnostics = diagnostics
-            torch.save(checkpoint_payload(epoch, step, validation_loss), args.output)
+            torch.save(
+                checkpoint_payload(epoch, step, validation_loss, validation_accuracy),
+                args.output,
+            )
         else:
             stale_epochs += 1
         write_diagnostics(epoch, step, "epoch_end")
@@ -1447,7 +1499,9 @@ def main() -> None:
                 json.dumps({
                     "epoch": epoch,
                     "validation_loss": validation_loss,
+                    "validation_accuracy": validation_accuracy,
                     "best_epoch": best_epoch,
+                    "best_validation_accuracy": best_validation_accuracy,
                     "best_validation_loss": best_validation_loss,
                     "checks_without_improvement": stale_epochs,
                     "min_improvement": args.min_improvement,
