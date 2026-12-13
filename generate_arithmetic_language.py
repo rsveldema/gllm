@@ -166,13 +166,18 @@ def main() -> None:
         )
         if template_index == 0 and percentage in {20, 25, 40, 50, 60, 75, 80}:
             value = denominator
+        # Spell the two operands independently.  Tying the value's spelling to
+        # the template would leave "Increase 240 by 25 percent." (digits value,
+        # word percentage) unseen, and the model would have to transfer digit
+        # copying across surface forms it never practiced.
+        value_as_word = (sample + template_index) % 2 == 1
+        percentage_as_word = "%" not in template and (sample + template_index) % 3 != 0
         displayed_value = (
-            str(value) if index % 2 == 0
-            else variants(value)[index % len(variants(value))]
+            variants(value)[index % len(variants(value))] if value_as_word else str(value)
         )
-        displayed_percentage = str(percentage) if "%" in template else (
-            str(percentage) if index % 3 == 0
-            else variants(percentage)[index % len(variants(percentage))]
+        displayed_percentage = (
+            variants(percentage)[index % len(variants(percentage))]
+            if percentage_as_word else str(percentage)
         )
         question = template.format(p=displayed_percentage, value=displayed_value)
         numeric_expression = expression.format(p=percentage, value=value)

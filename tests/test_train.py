@@ -13,6 +13,9 @@ from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
+    CONTEXT_INPUT_RELATION,
+    QUESTION_INPUT_RELATION,
+    ROTARY_RELATIONS,
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
     _answer_target_metadata,
@@ -86,6 +89,54 @@ class TrainingScriptTests(unittest.TestCase):
         }
 
         self.assertEqual(destinations, {answer, *graph.target_nodes})
+
+    def test_copy_edges_carry_source_token_positions(self) -> None:
+        context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(context, "What is 34 + 56?", "90"),
+        )
+        question = graph.labels.index("<QUESTION>")
+        answer = graph.labels.index("<ANSWER>")
+
+        payloads = {
+            relation: {source: weight for relation_name, source, _, weight in graph.edges
+                       if relation_name == relation}
+            for relation in (CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
+        }
+        emitted = {relation for relation, _, _, _ in graph.edges}
+        self.assertTrue(set(ROTARY_RELATIONS) <= emitted)
+        # Positions restart per field and are one-based, matching the answer
+        # history convention.
+        self.assertEqual(
+            sorted(payloads[CONTEXT_INPUT_RELATION].values()),
+            [float(index + 1) for index in range(question)],
+        )
+        self.assertEqual(
+            sorted(payloads[QUESTION_INPUT_RELATION].values()),
+            [float(index + 1) for index in range(answer - question)],
+        )
+        question_tokens = [
+            source for source in payloads[QUESTION_INPUT_RELATION]
+            if graph.labels[source].startswith(ANSWER_TOKEN_PREFIX)
+        ]
+        self.assertTrue(all(source > question for source in question_tokens))
+
+    def test_reversed_operands_produce_different_question_positions(self) -> None:
+        def digit_positions(question: str) -> dict[int, float]:
+            graph = _text_answer_graph("<test>", _qa_jsonl_record([], question, "0"))
+            return {
+                BYTE_TOKENIZER.token_id(graph.labels[source].removeprefix(ANSWER_TOKEN_PREFIX)): weight
+                for relation, source, _, weight in graph.edges
+                if relation == QUESTION_INPUT_RELATION
+                and graph.labels[source].startswith(ANSWER_TOKEN_PREFIX)
+            }
+
+        forward, reversed_ = digit_positions("What is 12 + 34?"), digit_positions("What is 34 + 12?")
+        # The same multiset of digit tokens must stay distinguishable, or the
+        # question collapses to an unordered bag and copied operands get shuffled.
+        self.assertEqual(set(forward), set(reversed_))
+        self.assertNotEqual(forward, reversed_)
 
     def test_batch_predictions_match_independent_graphs(self) -> None:
         parsed = [

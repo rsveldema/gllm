@@ -123,7 +123,13 @@ ANSWER_END = "<ANSWER_END>"
 TEXT_COMPLETION_WINDOW = 128
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v25"
+CONTEXT_INPUT_RELATION = "context_input"
+QUESTION_INPUT_RELATION = "question_input"
+# Relations whose edge payload is a source token position.  Their messages are
+# rotated by that position instead of scaled, so a prediction slot can tell two
+# source tokens apart.  Every other relation uses its payload as a scale.
+ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v26"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -351,13 +357,17 @@ def _text_answer_graph(
     # single boundary node makes exact copying (especially calculator operands)
     # needlessly lossy as an answer grows.
     input_targets = (boundary, *targets)
+    # The payload is the source node's one-based position inside its field.
+    # Averaging these edges without a position makes the question an unordered
+    # bag, so a prediction slot cannot tell "12 + 34" from "34 + 12" and
+    # corrupts copied operands.
     edges.extend(
-        ("context_input", index, target, 1.0)
+        (CONTEXT_INPUT_RELATION, index, target, float(index + 1))
         for index in range(question_start)
         for target in input_targets
     )
     edges.extend(
-        ("question_input", index, target, 1.0)
+        (QUESTION_INPUT_RELATION, index, target, float(index - question_start + 1))
         for index in range(question_start, question_end)
         for target in input_targets
     )
@@ -1027,7 +1037,7 @@ def main() -> None:
                 UNKNOWN_RELATION,
                 *sorted(
                     relation_names
-                    | {ANSWER_HISTORY_RELATION}
+                    | set(ROTARY_RELATIONS)
                 ),
             ])
         }
@@ -1048,7 +1058,7 @@ def main() -> None:
         num_relations=len(relation_to_id),
         num_layers=args.layers,
         dropout=args.dropout,
-        rotary_relation_id=relation_to_id[ANSWER_HISTORY_RELATION],
+        rotary_relation_ids=[relation_to_id[name] for name in ROTARY_RELATIONS],
     ).to(device)
     if base_checkpoint is not None:
         model.load_state_dict(base_checkpoint["model_state_dict"])

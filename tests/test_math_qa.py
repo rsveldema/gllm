@@ -96,6 +96,25 @@ class MathQuestionTests(unittest.TestCase):
         self.assertLess(min(values), 10)
         self.assertGreater(max(values), 900)
 
+    def test_percentage_curriculum_mixes_digit_and_word_operand_forms(self) -> None:
+        records = [
+            json.loads(line)
+            for line in (ROOT / "curriculum_qa" / "arithmetic_language.jsonl").read_text().splitlines()
+        ]
+        word = r"[A-Za-z][A-Za-z -]*"
+        forms = {
+            "digits percent sign": r"Increase \d+ by \d+%\.",
+            "digits word percent": r"Increase \d+ by " + word + r" percent\.",
+            "word value digits percent": r"Increase " + word + r" by \d+ percent\.",
+            "word value word percent": r"Increase " + word + r" by " + word + r" percent\.",
+            "word percent sign of digits": r"What is \d+% of " + word + r"\?",
+            "word percent of digits": r"What is " + word + r" percent of \d+\?",
+        }
+        questions = [record["question"] for record in records]
+        for name, pattern in forms.items():
+            matches = [question for question in questions if re.fullmatch(pattern, question)]
+            self.assertGreaterEqual(len(matches), 10, name)
+
     def test_arithmetic_examples_route_to_calculator_then_use_its_reply(self) -> None:
         names = (
             "arithmetic_addition.jsonl",

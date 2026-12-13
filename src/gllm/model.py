@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import torch
 from torch import Tensor, nn
@@ -20,11 +20,17 @@ def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
 
 
 class RelationalGraphLayer(nn.Module):
-    """Aggregates node features over fixed, labeled, directed edges."""
+    """Aggregates node features over fixed, labeled, directed edges.
+
+    Relations listed in ``rotary_relation_ids`` carry a positional payload in
+    their edge weight.  Their messages are rotated by that payload instead of
+    scaled, which lets a prediction slot tell two source tokens apart when
+    they would otherwise average into an unordered bag.
+    """
 
     def __init__(
         self, hidden_dim: int, num_relations: int, dropout: float = 0.1, *,
-        rotary_relation_id: int | None = None,
+        rotary_relation_ids: Iterable[int] = (),
     ) -> None:
         super().__init__()
         if hidden_dim <= 0:
@@ -33,7 +39,9 @@ class RelationalGraphLayer(nn.Module):
             raise ValueError("num_relations must be positive")
 
         self.num_relations = num_relations
-        self.rotary_relation_id = rotary_relation_id
+        self.rotary_relation_ids = frozenset(rotary_relation_ids)
+        if not all(0 <= relation_id < num_relations for relation_id in self.rotary_relation_ids):
+            raise ValueError("rotary relation ids must be in range")
         self.self_projection = nn.Linear(hidden_dim, hidden_dim)
         self.relation_weights = nn.Parameter(
             torch.empty(num_relations, hidden_dim, hidden_dim)
@@ -73,8 +81,8 @@ class RelationalGraphLayer(nn.Module):
                 if edge_weight_by_relation is None
                 else edge_weight_by_relation.get(relation_id)
             )
-            if relation_id == self.rotary_relation_id and edge_weights is None:
-                raise ValueError("rotary edges require token offsets")
+            if relation_id in self.rotary_relation_ids and edge_weights is None:
+                raise ValueError("rotary edges require positional payloads")
             if edge_weights is not None:
                 if edge_weights.ndim != 1 or edge_weights.shape[0] != source.shape[0]:
                     raise ValueError("edge weights must have shape [num_edges]")
@@ -86,8 +94,8 @@ class RelationalGraphLayer(nn.Module):
                     raise ValueError("edge weights and node features must be on the same device")
                 if not torch.isfinite(edge_weights).all() or (edge_weights < 0).any():
                     raise ValueError("edge weights must be finite and non-negative")
-                if relation_id == self.rotary_relation_id:
-                    # The history relation carries token distance in its edge payload.
+                if relation_id in self.rotary_relation_ids:
+                    # The payload is the source node's position, not a scale.
                     messages = _rotate_messages(messages, edge_weights)
                 else:
                     messages = messages * edge_weights.unsqueeze(-1)
@@ -113,7 +121,7 @@ class RelationalGraphPredictor(nn.Module):
         dropout: float = 0.1,
         qa_enabled: bool = False,
         *,
-        rotary_relation_id: int | None = None,
+        rotary_relation_ids: Iterable[int] = (),
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -122,8 +130,11 @@ class RelationalGraphPredictor(nn.Module):
             raise ValueError("num_layers must be positive")
 
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
+        # Materialize once so a one-shot iterable is not consumed by the first layer.
+        rotary_ids = frozenset(rotary_relation_ids)
         self.layers = nn.ModuleList(
-            RelationalGraphLayer(hidden_dim, num_relations, dropout, rotary_relation_id=rotary_relation_id)
+            RelationalGraphLayer(hidden_dim, num_relations, dropout,
+                                 rotary_relation_ids=rotary_ids)
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
