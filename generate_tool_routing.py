@@ -35,11 +35,12 @@ from collections import Counter
 from pathlib import Path
 
 SEED = 20261213
-# The focused tool corpus contains 2,233 records without expansion. These
-# counts bring it to roughly 10x that size while keeping every generated value
-# out of the held-out scorer questions.
-RECORDS_PER_INVENTED_TOOL = 100
-RECORDS_PER_REAL_TOOL = 30
+# These are per-epoch generation controls, not final per-tool totals. With the
+# anchors below, 10 means three paired variants per invented tool and two per
+# real tool in each of the ten epochs. This preserves broad routing and copying
+# coverage without letting synthetic records dominate the focused corpus.
+RECORDS_PER_INVENTED_TOOL = 10
+RECORDS_PER_REAL_TOOL = 10
 ANCHOR_RECORDS_PER_INVENTED_TOOL = 4
 ANCHOR_RECORDS_PER_REAL_TOOL = 6
 EPOCHS = 10

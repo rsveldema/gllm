@@ -44,8 +44,8 @@ def expand(source: Path, destination: Path) -> None:
 if __name__ == "__main__":
     for split in ("train", "validation"):
         expand(
-            Path(f"expert_qa/logic_reachability_{split}.jsonl"),
-            Path(f"expert_qa/logic_balanced_{split}.jsonl"),
+            Path(f"curriculum_qa/logic_reachability_{split}.jsonl"),
+            Path(f"curriculum_qa/logic_balanced_{split}.jsonl"),
         )
     expand(
         Path("tests/score_logic_reachability.jsonl"),

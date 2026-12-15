@@ -14,7 +14,6 @@ ANSWER_CANDIDATE = "qa_answer_candidate"
 LOGIC_IMPLICATION = "qa_logic_implication"
 LOGIC_SUPPORTED = "qa_logic_supported"
 OPENMP_ELIGIBLE = "qa_openmp_eligible"
-PHYSICS_SUPPORTED = "qa_physics_supported"
 OPENMP_DIRECTIVE = "#pragma omp parallel for"
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 _ELEMENTWISE_LOOP = re.compile(
@@ -116,106 +115,10 @@ def _logic_question(query: Tree, context: Tree, answer_slot: Tree) -> Tree:
     return combined
 
 
-def _physics_question(query: Tree, context: Tree, answer_slot: Tree) -> Tree:
-    attributes = query.meta.attributes
-    choices = (attributes["physics_first_choice"], attributes["physics_second_choice"])
-    choice_names = tuple(str(choice).casefold() for choice in choices)
-    if choice_names[0] == choice_names[1]:
-        raise ValueError("provide two distinct physics answer choices")
-
-    evidence: list[tuple[Tree | Token, str]] = []
-    if "physics_measure" in attributes:
-        measure = str(attributes["physics_measure"]).casefold()
-        for sample in context.find_data("physics_sample"):
-            for relation in getattr(sample.meta, "relations", ()):
-                if (
-                    relation.name == "physics_unit_of"
-                    and str(relation.target).casefold() == measure
-                ):
-                    evidence.append((relation.source, str(relation.source).casefold()))
-    else:
-        if "physics_times_left" in attributes:
-            requested_operator = "times"
-            requested_left = attributes["physics_times_left"]
-        else:
-            requested_operator = "divided"
-            requested_left = attributes["physics_divided_left"]
-        requested_operands = (
-            str(requested_left).casefold(),
-            str(attributes["physics_right"]).casefold(),
-        )
-        for sample in context.find_data("physics_sample"):
-            for relation in getattr(sample.meta, "relations", ()):
-                if relation.name != "physics_formula" or not isinstance(relation.target, Tree):
-                    continue
-                expression = relation.target
-                operator = next(
-                    (
-                        child for child in expression.children
-                        if isinstance(child, Tree)
-                        and child.data in {"physics_times", "physics_divided"}
-                    ),
-                    None,
-                )
-                if operator is None:
-                    continue
-                operator_name = "times" if operator.data == "physics_times" else "divided"
-                if operator_name != requested_operator:
-                    continue
-                operator_edges = getattr(expression.meta, "relations", ())
-                if operator_name == "times":
-                    actual_operands = sorted(
-                        str(edge.target).casefold()
-                        for edge in operator_edges
-                        if edge.name == "operand"
-                    )
-                    wanted_operands = sorted(requested_operands)
-                    matches = actual_operands == wanted_operands
-                else:
-                    actual_operands = tuple(
-                        next(
-                            (
-                                str(edge.target).casefold()
-                                for edge in operator_edges
-                                if edge.name == name
-                            ),
-                            None,
-                        )
-                        for name in ("lhs", "rhs")
-                    )
-                    matches = actual_operands == requested_operands
-                if matches:
-                    evidence.append((relation.source, str(relation.source).casefold()))
-
-    supported = [
-        choices[index]
-        for index, name in enumerate(choice_names)
-        if any(value == name for _, value in evidence)
-    ]
-    if len(supported) != 1:
-        raise ValueError("exactly one answer choice must match the physics context")
-
-    edges = [RelationEdge(ANSWER_CANDIDATE, answer_slot, choice) for choice in choices]
-    edges.extend(
-        RelationEdge(PHYSICS_SUPPORTED, source, choices[index])
-        for source, value in evidence
-        for index, name in enumerate(choice_names)
-        if value == name
-    )
-    combined = Tree("qa_physics_sample", [query, context, answer_slot])
-    combined.meta.relations = tuple(edges)
-    return combined
-
-
 def ground_question(query: Tree, context: Tree) -> Tree:
     answer_slot = Tree("qa_answer_slot", [])
     if "logic_premise" in query.meta.attributes:
         return _logic_question(query, context, answer_slot)
-    if any(
-        name in query.meta.attributes
-        for name in ("physics_measure", "physics_times_left", "physics_divided_left")
-    ):
-        return _physics_question(query, context, answer_slot)
     if "requested_function" in query.meta.attributes:
         return _openmp_question(query, context, answer_slot)
     intent = query.meta.attributes["intent"]

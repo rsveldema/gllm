@@ -27,6 +27,7 @@ from torch.nn import functional as F
 from gllm import ParseError, RelationalGraphPredictor, Symbol
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options, logic_graph
+from gllm.physics_graph import PHYSICS_LABELS, PHYSICS_RELATIONS, physics_graph
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -252,7 +253,7 @@ def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
     tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
     target_weights: list[float] | None = None,
-    target_categories: list[str] | None = None,
+    target_categories: list[str] | None = None, required_grammar: str = "general",
 ) -> ParsedGraph:
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
@@ -366,6 +367,26 @@ def _text_answer_graph(
             answer = fields["answer"].strip()
             if answer in options:
                 candidate_target = options.index(answer)
+    physics_premises = []
+    for entry in fields["context"]:
+        if entry["type"] == "text":
+            physics_premises.append(entry["text"])
+        elif entry["type"] == "tool_reply":
+            reply = parse_tool_reply(entry["text"])
+            if reply.return_code == 0 and reply.stdout.strip():
+                physics_premises.append(reply.stdout.strip())
+    physics = physics_graph(physics_premises, question, tokenizer)
+    if required_grammar == "physics" and physics is None:
+        raise ParseError("required physics grammar did not parse the context and question")
+    if physics is not None:
+        physics_labels, physics_edges, physics_root = physics
+        offset = len(labels)
+        labels.extend(physics_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in physics_edges
+        )
+        question_syntax.append(offset + physics_root)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
@@ -482,6 +503,7 @@ class CompletionExample:
     question: str
     answer: str
     epoch: int
+    required_grammar: str = "general"
     code_hint: str | None = None
 
     def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
@@ -500,6 +522,7 @@ class CompletionExample:
                     target_categories=[
                         *categories[:-1][start:start + TEXT_COMPLETION_WINDOW], categories[-1],
                     ],
+                    required_grammar=self.required_grammar,
                 )
                 for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW)
             ]
@@ -507,7 +530,10 @@ class CompletionExample:
             raise ParseError(f"{self.source}: {exc}") from exc
 
 
-def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> list[list[CompletionExample]]:
+def _qa_example_groups(
+    paths: list[Path], *, show_progress: bool = False,
+    required_grammars: dict[Path, str] | None = None,
+) -> list[list[CompletionExample]]:
     groups: dict[tuple[str, str], list[CompletionExample]] = {}
     for path in paths:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -534,7 +560,10 @@ def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> lis
                     key = ("context", json.dumps(base_context, sort_keys=True))
                 _validate_answer(question, answer)
                 groups.setdefault(key, []).append(
-                    CompletionExample(source, context, question, answer, record["epoch"])
+                    CompletionExample(
+                        source, context, question, answer, record["epoch"],
+                        (required_grammars or {}).get(path.resolve(), "general"),
+                    )
                 )
             except ValueError as exc:
                 raise ValueError(f"{source}: {exc}") from exc
@@ -932,7 +961,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float, default=0.1)
-    parser.add_argument("--learning-rate", type=float, default=1e-3)
+    parser.add_argument("--learning-rate", type=float)
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
     parser.add_argument("--min-improvement", type=float, default=0.005)
     parser.add_argument("--seed", type=int, default=42)
@@ -984,6 +1013,15 @@ def _arguments() -> argparse.Namespace:
     args.checkpoint_activations_to_cpu = config["checkpoint_activations_to_cpu"]
     if type(args.checkpoint_activations_to_cpu) is not bool:
         parser.error(f"{config_path}: checkpoint_activations_to_cpu must be a boolean")
+    learning_rate = config.get("learning_rate")
+    if (
+        type(learning_rate) not in (int, float)
+        or not math.isfinite(learning_rate)
+        or learning_rate <= 0
+    ):
+        parser.error(f"{config_path}: learning_rate must be a finite positive number")
+    if args.learning_rate is None:
+        args.learning_rate = float(learning_rate)
     for key in ("layers", "relation_bases", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
         value = config.get(key)
         if type(value) is not int or value <= 0:
@@ -999,19 +1037,20 @@ def _arguments() -> argparse.Namespace:
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
         not isinstance(source, dict)
-        or source.keys() != {"path", "priority", "split"}
+        or source.keys() != {"path", "priority", "split", "grammar"}
         or not isinstance(source["path"], str)
         or not source["path"].strip()
         or type(source["priority"]) is not int
         or source["split"] not in {"random", "train", "validation"}
+        or source["grammar"] not in {"general", "physics"}
         for source in data
     ):
         parser.error(
-            f"{config_path}: data must be a non-empty list of path/priority/split objects"
+            f"{config_path}: data must be a non-empty list of path/priority/split/grammar objects"
         )
     args.data = [project_dir / source["path"] for source in data]
     args.data_settings = tuple(
-        ((project_dir / source["path"]).resolve(), source["priority"], source["split"])
+        ((project_dir / source["path"]).resolve(), source["priority"], source["split"], source["grammar"])
         for source in data
     )
     extensions = config.get("data_extensions", [])
@@ -1086,21 +1125,22 @@ def main() -> None:
     jsonl_paths = [source.path for source in sources]
     def data_setting(path: Path) -> tuple[int, str]:
         matches = [
-            (len(root.parts), priority, split)
-            for root, priority, split in args.data_settings
+            (len(root.parts), priority, split, grammar)
+            for root, priority, split, grammar in args.data_settings
             if path == root or path.is_relative_to(root)
         ]
         if not matches:
             raise ValueError(f"no data settings configured for {path}")
-        _, priority, split = max(matches)
+        _, priority, split, _ = max(matches)
         return priority, split
 
     train_only_paths = [path for path in jsonl_paths if data_setting(path)[1] == "train"]
     validation_only_paths = [path for path in jsonl_paths if data_setting(path)[1] == "validation"]
     regular_paths = [path for path in jsonl_paths if data_setting(path)[1] == "random"]
-    regular_groups = _qa_example_groups(regular_paths, show_progress=True)
-    train_only_groups = _qa_example_groups(train_only_paths, show_progress=True)
-    validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True)
+    required_grammars = {root: grammar for root, _, _, grammar in args.data_settings}
+    regular_groups = _qa_example_groups(regular_paths, show_progress=True, required_grammars=required_grammars)
+    train_only_groups = _qa_example_groups(train_only_paths, show_progress=True, required_grammars=required_grammars)
+    validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True, required_grammars=required_grammars)
     qa_groups = [*regular_groups, *train_only_groups, *validation_only_groups]
     invalid_epochs = sorted({
         example.epoch
@@ -1126,6 +1166,7 @@ def main() -> None:
                     _text_answer_graph(
                         example.source, _qa_jsonl_record(example.context, example.question, ""),
                         complete_answer=False,
+                        required_grammar=example.required_grammar,
                     )
                 except ParseError as exc:
                     raise ParseError(f"{example.source}: {exc}") from exc
@@ -1194,6 +1235,7 @@ def main() -> None:
         graph_labels = {label for graph in train_graphs for label in graph.labels}
         labels = sorted(
             graph_labels
+            | set(PHYSICS_LABELS)
             | {
                 f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
                 for token in range(len(tokenizer.pieces))
@@ -1212,6 +1254,7 @@ def main() -> None:
                 UNKNOWN_RELATION,
                 *sorted(
                     relation_names
+                    | set(PHYSICS_RELATIONS)
                     | set(ROTARY_RELATIONS)
                 ),
             ])
@@ -1430,7 +1473,7 @@ def main() -> None:
         source = Path(item[1].source.rsplit(":", 1)[0])
         matches = [
             (len(root.parts), priority)
-            for root, priority, _ in args.data_settings
+            for root, priority, _, _ in args.data_settings
             if source == root or source.is_relative_to(root)
         ]
         if not matches:

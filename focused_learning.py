@@ -46,6 +46,30 @@ def select_topic(topics: list[dict[str, Any]], requested: str) -> tuple[int, dic
     return matches[0]
 
 
+def merge_data_sources(
+    groups: list[list[dict[str, Any]]], manifest_dir: Path,
+) -> list[dict[str, Any]]:
+    """Combine base replay and expert sources without training a path twice."""
+    merged: dict[Path, dict[str, Any]] = {}
+    for group in groups:
+        for source in group:
+            path = _path(source["path"], manifest_dir).resolve()
+            setting = {
+                "path": source["path"], "priority": source["priority"],
+                "split": source["split"], "grammar": source["grammar"],
+            }
+            if path in merged:
+                previous = merged[path]
+                if previous["split"] != setting["split"]:
+                    raise ValueError(
+                        f"conflicting data splits for {path}: "
+                        f"{previous['split']} and {setting['split']}"
+                    )
+                continue
+            merged[path] = setting
+    return list(merged.values())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Fine-tune topics independently from one base, then merge them with MergeKit."
@@ -72,6 +96,27 @@ def main() -> None:
     minimum_topics = 1 if args.expert else 2
     if not isinstance(topics, list) or len(topics) < minimum_topics:
         raise ValueError(f"manifest topics must contain at least {minimum_topics} entries")
+    base_stages = manifest.get("base_stages", [])
+    base_replay_priority = manifest.get("base_replay_priority")
+    if type(base_replay_priority) is not int:
+        raise ValueError("manifest base_replay_priority must be an integer")
+    base_data = merge_data_sources([stage["data"] for stage in base_stages], manifest_dir)
+    base_by_path = {_path(source["path"], manifest_dir).resolve(): source for source in base_data}
+
+    def topic_data(topic: dict[str, Any]) -> list[dict[str, Any]]:
+        replay_priority = topic.get("base_replay_priority", base_replay_priority)
+        if type(replay_priority) is not int:
+            raise ValueError(f"topic {topic['name']!r} base_replay_priority must be an integer")
+        replay = topic.get("base_replay")
+        if not isinstance(replay, list) or any(not isinstance(path, str) for path in replay):
+            raise ValueError(f"topic {topic['name']!r} base_replay must be a list of paths")
+        selected = []
+        for value in replay:
+            path = _path(value, manifest_dir).resolve()
+            if path not in base_by_path:
+                raise ValueError(f"topic {topic['name']!r} replays non-base data {path}")
+            selected.append({**base_by_path[path], "priority": replay_priority})
+        return merge_data_sources([selected, topic["data"]], manifest_dir)
 
     config_dir = merged_output.parent / ".focused-configs"
     outputs = [_path(topic["output"], manifest_dir).resolve() for topic in topics]
@@ -87,6 +132,7 @@ def main() -> None:
                     "path": str(_path(source["path"], manifest_dir)),
                     "priority": source["priority"],
                     "split": source["split"],
+                    "grammar": source["grammar"],
                 }
                 for source in data
             ],
@@ -109,18 +155,36 @@ def main() -> None:
         settings = manifest.get("training", {})
         # The config name matches the full run's 1-based "topic-N" naming so a
         # single-expert run reuses the same generated config file.
-        train(f"topic-{index + 1}", topic["data"], outputs[index], {**settings, **topic.get("training", {})}, base)
+        train(f"topic-{index + 1}", topic_data(topic), outputs[index], {**settings, **topic.get("training", {})}, base)
         print(f"expert checkpoint: {outputs[index]}")
         return
 
     if not args.skip_training:
         settings = manifest.get("training", {})
-        if "base_training" in manifest:
-            base_training = manifest["base_training"]
-            train("base", base_training["data"], base, {**settings, **base_training["training"]}, None)
+        if base_stages:
+            if not isinstance(base_stages, list):
+                raise ValueError("manifest base_stages must be a list")
+            previous: Path | None = None
+            for index, stage in enumerate(base_stages, 1):
+                if not isinstance(stage, dict) or not stage.get("name"):
+                    raise ValueError(f"base stage {index} must have a name")
+                if not isinstance(stage.get("output"), str) or not stage["output"].strip():
+                    raise ValueError(f"base stage {index} must have an output checkpoint path")
+                output = _path(stage["output"], manifest_dir)
+                if index == len(base_stages) and output.resolve() != base.resolve():
+                    raise ValueError("the final base stage output must equal base_checkpoint")
+                print(f"base stage {index}/{len(base_stages)}: {stage['name']}", flush=True)
+                train(
+                    f"base-{_expert_key(str(stage['name']))}",
+                    stage["data"],
+                    output,
+                    {**settings, **stage.get("training", {})},
+                    previous,
+                )
+                previous = output
         for index, (topic, output) in enumerate(zip(topics, outputs, strict=True), 1):
             print(f"topic {index}: {topic['name']}", flush=True)
-            train(f"topic-{index}", topic["data"], output, {**settings, **topic.get("training", {})}, base)
+            train(f"topic-{index}", topic_data(topic), output, {**settings, **topic.get("training", {})}, base)
 
     merge = manifest.get("merge", {})
     merge_checkpoints(

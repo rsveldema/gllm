@@ -8,11 +8,13 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import torch
 
 import generate_tool_routing
 from gllm.logic_graph import LOGIC_RELATIONS
+from gllm.physics_graph import PHYSICS_RELATIONS
 
 from train import (
     ANSWER_END,
@@ -27,6 +29,7 @@ from train import (
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
     _answer_target_metadata,
+    _arguments,
     _checkpoint_improved,
     _qa_training_groups,
     _split_graphs,
@@ -45,6 +48,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_initial_learning_rate_comes_from_config_unless_cli_overrides_it(self) -> None:
+        cases = (
+            (["train.py", "--check-data"], 0.001),
+            ([
+                "train.py", "--config", str(ROOT / "configs/train-focused-logic.json"),
+                "--check-data",
+            ], 0.0001),
+            ([
+                "train.py", "--config", str(ROOT / "configs/train-focused-logic.json"),
+                "--learning-rate", "0.0002", "--check-data",
+            ], 0.0002),
+        )
+        for arguments, expected in cases:
+            with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                self.assertEqual(_arguments().learning_rate, expected)
+
     def test_tool_call_loss_weights_prioritize_argument_content(self) -> None:
         answer = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'
         weights, categories = _answer_target_metadata(answer, BYTE_TOKENIZER)
@@ -228,7 +247,7 @@ class TrainingScriptTests(unittest.TestCase):
                     self.assertEqual(graph.labels[end], ANSWER_END)
                     self.assertTrue(all(
                         source < target or (
-                            relation in LOGIC_RELATIONS
+                            relation in LOGIC_RELATIONS | PHYSICS_RELATIONS
                             and max(source, target) < graph.target_nodes[0]
                         )
                         for relation, source, target, _ in graph.edges
@@ -407,7 +426,10 @@ class TrainingScriptTests(unittest.TestCase):
                 "omitted_log": str(omitted_log),
                 "hidden_dim": 16,
                 "layers": 2,
-                "data": [{"path": str(qa_examples), "priority": 0, "split": "random"}],
+                "data": [{
+                    "path": str(qa_examples), "priority": 0,
+                    "split": "random", "grammar": "general",
+                }],
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
             command = [

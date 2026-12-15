@@ -1,62 +1,73 @@
 {
   "base_checkpoint": null,
+  "learning_rate": 0.0001,
   "data": [
     {
       "path": "curriculum_qa/code.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/code_answers.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/code_generation.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/code_revisions.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/code_translation.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/openmp.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/coding_practice.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/coding_basics.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/coding_dynamic_programming.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/coding_python_arithmetic.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     }
   ],
   "output": "checkpoints/focused-coding.pt",
   "omitted_log": "checkpoints/focused-coding-omitted.log",
   "epochs": 10,
   "batch_size": 4,
-  "patience": null,
+  "patience": 3,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",

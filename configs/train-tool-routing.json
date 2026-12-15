@@ -1,20 +1,24 @@
 {
   "checkpoint_interval_seconds": 300,
+  "learning_rate": 0.0001,
   "data": [
     {
       "path": "curriculum_qa/tool_routing.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_nl2bash.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_linux_readonly.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     }
   ],
   "output": "checkpoints/tool-routing.pt",
@@ -23,5 +27,5 @@
   "layers": 8,
   "hidden_dim": 96,
   "epochs": 100,
-  "patience": 20
+  "patience": 3
 }

@@ -5,22 +5,47 @@ cd "$(dirname "$0")"
 status=0
 
 usage() {
-  printf 'usage: %s [--latest]\n' "$(basename "$0")"
+  printf 'usage: %s [--latest] [--expert <name>]\n' "$(basename "$0")"
   printf '\nScore the focused expert checkpoints in checkpoints/.\n'
+  printf '\n  --expert NAME  Score only one expert: math, agents, logic, or coding.\n'
   printf '\n  --latest   Score the newest training snapshot (focused-<expert>.pt.resume-<timestamp>.pt)\n'
   printf '             instead of the best-validation checkpoint (focused-<expert>.pt).\n'
   printf '  -h, --help Show this message.\n'
 }
 
 latest=0
+selected_expert=""
 while (( $# > 0 )); do
   case "$1" in
     --latest) latest=1 ;;
+    --expert)
+      if (( $# < 2 )) || [[ "$2" == -* ]]; then
+        printf '%s\n' '--expert requires a name' >&2
+        usage >&2
+        exit 2
+      fi
+      selected_expert="$2"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
   shift
 done
+
+if [[ -n "$selected_expert" ]]; then
+  case "$selected_expert" in
+    math|agents|logic|coding) ;;
+    *)
+      printf 'unknown expert: %s (choose math, agents, logic, or coding)\n' "$selected_expert" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+selected() {
+  [[ -z "$selected_expert" || "$selected_expert" == "$1" ]]
+}
 
 # Resume snapshots carry a fixed-width UTC timestamp, so the last glob match is
 # the newest one, matching the resume selection in train.py.
@@ -58,9 +83,18 @@ score_expert() {
     --score-log="checkpoints/score-$expert.trace.jsonl" "$@" || status=1
 }
 
-score_expert math -k test_checkpoint_answer --questions tests/score_questions.jsonl --count 14
-score_expert tools -k test_checkpoint_tool_call
-score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 5
-score_expert coding -k test_checkpoint_answer --questions tests/score_coding.jsonl --count 10
-score_expert physics -k test_checkpoint_answer --questions tests/score_physics.jsonl --count 5
+# The math checkpoint contains both mathematics and physics.
+if selected math; then
+  score_expert math -k test_checkpoint_answer --questions tests/score_questions.jsonl --count 14
+  score_expert math -k test_checkpoint_answer --questions tests/score_physics.jsonl --count 6
+fi
+if selected agents; then
+  score_expert agents -k test_checkpoint_tool_call
+fi
+if selected logic; then
+  score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 6
+fi
+if selected coding; then
+  score_expert coding -k test_checkpoint_answer --questions tests/score_coding.jsonl --count 10
+fi
 exit "$status"

@@ -9,8 +9,8 @@ import focused_learning
 
 
 TOPICS = [
-    {"name": "tool use", "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random"}], "output": "../checkpoints/focused-tools.pt"},
-    {"name": "math", "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random"}], "output": "../checkpoints/focused-math.pt"},
+    {"name": "tool use", "base_replay": ["../curriculum_qa/tool_routing.jsonl"], "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-tools.pt"},
+    {"name": "math", "base_replay_priority": 0, "base_replay": ["../curriculum_qa/math.jsonl"], "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-math.pt"},
 ]
 
 
@@ -34,10 +34,30 @@ class ExpertTrainingTests(TestCase):
     def manifest(self, root: Path) -> Path:
         (root / "checkpoints").mkdir()
         manifest = {
-            "base_checkpoint": "../checkpoints/focused-base.pt",
+            "base_checkpoint": "../checkpoints/focused-base-basic-prose.pt",
             "merged_output": "../checkpoints/focused_merged.pt",
-            "training": {"epochs": 6, "batch_size": 4},
-            "base_training": {"data": [{"path": "../curriculum_qa/math.jsonl", "priority": 0, "split": "random"}], "training": {"epochs": 6}},
+            "base_replay_priority": 20,
+            "training": {"epochs": 6, "batch_size": 4, "learning_rate": 0.0001, "patience": 3},
+            "base_stages": [
+                {
+                    "name": "prerequisites",
+                    "output": "../checkpoints/focused-base-prerequisites.pt",
+                    "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random", "grammar": "general"}],
+                    "training": {"epochs": 2, "learning_rate": 0.001, "patience": None},
+                },
+                {
+                    "name": "basic math",
+                    "output": "../checkpoints/focused-base-basic-math.pt",
+                    "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random", "grammar": "general"}],
+                    "training": {"epochs": 3, "learning_rate": 0.001, "patience": None},
+                },
+                {
+                    "name": "basic prose",
+                    "output": "../checkpoints/focused-base-basic-prose.pt",
+                    "data": [{"path": "../curriculum_qa/greetings.jsonl", "priority": 0, "split": "random", "grammar": "general"}],
+                    "training": {"epochs": 4, "learning_rate": 0.001, "patience": None},
+                },
+            ],
             "topics": TOPICS,
             "merge": {"method": "ties", "parameters": {"weight": [1.0, 1.0]}},
         }
@@ -50,7 +70,7 @@ class ExpertTrainingTests(TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             manifest_path = self.manifest(root)
-            base = root / "checkpoints/focused-base.pt"
+            base = root / "checkpoints/focused-base-basic-prose.pt"
             base.write_bytes(b"checkpoint")
             runs: list[dict] = []
 
@@ -68,13 +88,18 @@ class ExpertTrainingTests(TestCase):
             merge.assert_not_called()
             self.assertEqual(len(runs), 1)
             self.assertEqual(runs[0]["base_checkpoint"], str(base.resolve()))
-            self.assertEqual(runs[0]["data"], [{
-                "path": str((root / "curriculum_qa/math.jsonl").resolve()),
-                "priority": 10,
-                "split": "random",
-            }])
+            self.assertEqual(runs[0]["data"], [
+                {
+                    "path": str((root / "curriculum_qa/math.jsonl").resolve()),
+                    "priority": 0,
+                    "split": "random",
+                    "grammar": "general",
+                },
+            ])
             self.assertEqual(runs[0]["output"], str(root / "checkpoints/focused-math.pt"))
             self.assertEqual(runs[0]["epochs"], 6)
+            self.assertEqual(runs[0]["learning_rate"], 0.0001)
+            self.assertEqual(runs[0]["patience"], 3)
 
     def test_expert_requires_the_base_checkpoint(self) -> None:
         with TemporaryDirectory() as directory:
@@ -90,14 +115,14 @@ class ExpertTrainingTests(TestCase):
             run.assert_not_called()
             merge.assert_not_called()
 
-    def test_full_run_still_trains_the_base_and_merges(self) -> None:
+    def test_full_run_trains_ordered_base_stages_then_experts_and_merges(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
             manifest_path = self.manifest(root)
-            outputs: list[str] = []
+            runs: list[dict] = []
 
             def record_run(command, **kwargs):
-                outputs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8"))["output"])
+                runs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
                 return None
 
             with (
@@ -107,8 +132,23 @@ class ExpertTrainingTests(TestCase):
             ):
                 focused_learning.main()
 
-            self.assertEqual(len(outputs), 3)
-            self.assertEqual([str(path) for path in merge.call_args.args[1]], outputs[1:])
+            self.assertEqual(len(runs), 5)
+            base = root / "checkpoints/focused-base-basic-prose.pt"
+            stage_1 = root / "checkpoints/focused-base-prerequisites.pt"
+            stage_2 = root / "checkpoints/focused-base-basic-math.pt"
+            self.assertEqual(
+                [(run["output"], run["base_checkpoint"], run["epochs"], run["learning_rate"]) for run in runs[:3]],
+                [
+                    (str(stage_1), None, 2, 0.001),
+                    (str(stage_2), str(stage_1), 3, 0.001),
+                    (str(base), str(stage_2), 4, 0.001),
+                ],
+            )
+            self.assertTrue(all(run["base_checkpoint"] == str(base) for run in runs[3:]))
+            self.assertTrue(all(run["learning_rate"] == 0.0001 for run in runs[3:]))
+            self.assertTrue(all(run["patience"] == 3 for run in runs[3:]))
+            self.assertTrue(all(run["patience"] is None for run in runs[:3]))
+            self.assertEqual([str(path) for path in merge.call_args.args[1]], [run["output"] for run in runs[3:]])
 
     def test_expert_conflicts_with_skip_training(self) -> None:
         with TemporaryDirectory() as directory:

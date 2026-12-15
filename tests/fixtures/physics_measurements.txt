@@ -1,0 +1,3 @@
+distance is 42
+elapsed time is 7
+speed equals distance divided by elapsed time.

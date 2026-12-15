@@ -3,3 +3,4 @@
 {"question":"An object has a mass of 3 kilograms. What is its mass in grams? Reply with just the number.","answer":"3000","context":[]}
 {"question":"A bicycle speeds up from 2 to 14 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.","answer":"3","context":[]}
 {"question":"Which SI base unit measures time, second or meter? Reply with just the unit name.","answer":"second","context":[]}
+{"question":"Read tests/fixtures/physics_measurements.txt and determine speed.","answer":"6","context":[]}

@@ -60,7 +60,7 @@ class LogicQuestionTests(unittest.TestCase):
         path = GRAMMARS.parent / "tests" / "score_logic.jsonl"
         for line, relation in zip(path.read_text().splitlines(), [
             "logic_candidate", "logic_candidate", "logic_quantified_subject",
-            "logic_quantified_subject", "logic_order_before",
+            "logic_quantified_subject", "logic_order_before", "logic_conjunction",
         ], strict=True):
             row = json.loads(line)
             graph = _text_answer_graph("logic", _qa_jsonl_record(
@@ -68,3 +68,15 @@ class LogicQuestionTests(unittest.TestCase):
             ))
             with self.subTest(question=row["question"]):
                 self.assertIn(relation, {edge[0] for edge in graph.edges})
+
+    def test_real_world_boolean_score_requires_multihop_agents(self) -> None:
+        row = json.loads((GRAMMARS.parent / "tests" / "score_logic.jsonl").read_text().splitlines()[-1])
+        graph = _text_answer_graph("logic", _qa_jsonl_record(
+            row["context"], row["question"], row["answer"],
+        ))
+        relations = [name for name, *_ in graph.edges]
+        self.assertEqual(row["fork_depth"], 2)
+        self.assertTrue({
+            "logic_conjunction", "logic_disjunction", "logic_negation",
+        }.issubset(relations))
+        self.assertEqual(relations.count("logic_consequent"), 3)

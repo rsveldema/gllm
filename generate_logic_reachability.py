@@ -39,8 +39,8 @@ def expand(source: Path, destination: Path, seed: int) -> None:
 if __name__ == "__main__":
     for seed, split in enumerate(("train", "validation"), 20261215):
         expand(
-            Path(f"expert_qa/logic_one_hop_{split}.jsonl"),
-            Path(f"expert_qa/logic_reachability_{split}.jsonl"),
+            Path(f"curriculum_qa/logic_one_hop_{split}.jsonl"),
+            Path(f"curriculum_qa/logic_reachability_{split}.jsonl"),
             seed,
         )
     expand(

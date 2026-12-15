@@ -22,8 +22,8 @@ def main() -> None:
         )
     rng.shuffle(triples)
     splits = (
-        ("expert_qa/logic_one_hop_train.jsonl", triples[:160], False),
-        ("expert_qa/logic_one_hop_validation.jsonl", triples[160:184], False),
+        ("curriculum_qa/logic_one_hop_train.jsonl", triples[:160], False),
+        ("curriculum_qa/logic_one_hop_validation.jsonl", triples[160:184], False),
         ("tests/score_logic_one_hop.jsonl", triples[184:196], True),
     )
     for path, pairs, scoring in splits:

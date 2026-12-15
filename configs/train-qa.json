@@ -1,15 +1,18 @@
 {
   "checkpoint_interval_seconds": 300,
+  "learning_rate": 0.001,
   "data": [
     {
       "path": "curriculum_qa/logic_fork_validation.jsonl",
       "priority": 0,
-      "split": "validation"
+      "split": "validation",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     }
   ]
 }

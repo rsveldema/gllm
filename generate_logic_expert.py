@@ -5,7 +5,9 @@ import random
 from pathlib import Path
 
 
-OUTPUT = Path(__file__).resolve().parent / "expert_qa" / "logic_reasoning.jsonl"
+ROOT = Path(__file__).resolve().parent
+TRAIN_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_train.jsonl"
+VALIDATION_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_validation.jsonl"
 
 
 def record(context, question, answer):
@@ -121,15 +123,22 @@ def fork_episode(index, names):
 def generate():
     rng = random.Random(20261214)
     subjects = "Aster Birch Cedar Dahlia Elm Fern Hazel Iris Juniper Linden Maple Oak Pine Rowan Willow Yew".split()
+    check_groups = []
     for index in range(90):
         names = [f"{name}-{index + 1}" for name in rng.sample(subjects, 3)]
-        yield from logic_checks(index, names)
+        check_groups.append(list(logic_checks(index, names)))
+    fork_groups = []
     for index in range(140):
         names = [f"{name}-{index + 101}" for name in rng.sample(subjects, 3)]
-        yield from fork_episode(index, names)
+        fork_groups.append(fork_episode(index, names))
+    return (
+        [row for group in [*check_groups[:72], *fork_groups[:112]] for row in group],
+        [row for group in [*check_groups[72:], *fork_groups[112:]] for row in group],
+    )
 
 
 if __name__ == "__main__":
-    with OUTPUT.open("w", encoding="utf-8") as stream:
-        for row in generate():
-            print(json.dumps(row, separators=(",", ":")), file=stream)
+    for output, rows in zip((TRAIN_OUTPUT, VALIDATION_OUTPUT), generate(), strict=True):
+        with output.open("w", encoding="utf-8") as stream:
+            for row in rows:
+                print(json.dumps(row, separators=(",", ":")), file=stream)

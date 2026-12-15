@@ -9,7 +9,13 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.widgets import Button
 
-from visualize import find_expert_metrics, plot_expert_metrics, plot_metrics, read_metrics
+from visualize import (
+    find_expert_metrics,
+    plot_expert_metrics,
+    plot_metrics,
+    read_completed_metrics,
+    read_metrics,
+)
 
 
 class VisualizeTests(unittest.TestCase):
@@ -30,11 +36,22 @@ class VisualizeTests(unittest.TestCase):
             root = Path(directory)
             self.write_metrics(root / "focused-tools.metrics.csv", 1)
             self.write_metrics(root / "focused-math.metrics.csv", 2)
-            self.write_metrics(root / "focused-base.metrics.csv", 3)
+            self.write_metrics(root / "focused-base-basic-prose.metrics.csv", 3)
+            self.write_metrics(root / "focused-base-tool-backed-mathematics.metrics.csv", 4)
+            self.write_metrics(root / "focused-base-logic-dispatch-tools.metrics.csv", 5)
             self.write_metrics(root / "curriculum.metrics.csv", 4)
 
             paths = find_expert_metrics(root)
-            self.assertEqual(list(paths), ["math", "tools"])
+            self.assertEqual(
+                list(paths),
+                [
+                    "base · basic prose",
+                    "base · logic dispatch tools",
+                    "base · tool backed mathematics",
+                    "math",
+                    "tools",
+                ],
+            )
             output = root / "experts.png"
             plot_expert_metrics(
                 {name: read_metrics(path) for name, path in paths.items()},
@@ -47,8 +64,20 @@ class VisualizeTests(unittest.TestCase):
 
     def test_all_experts_requires_at_least_one_expert_log(self) -> None:
         with TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "no focused expert metrics"):
+            with self.assertRaisesRegex(ValueError, "no focused training metrics"):
                 find_expert_metrics(Path(directory))
+
+    def test_all_experts_skips_logs_without_completed_epochs(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_metrics(root / "focused-base-basic-prose.metrics.csv", 1)
+            empty = root / "focused-agents.metrics.csv"
+            empty.write_text(",".join(self.columns) + "\n", encoding="utf-8")
+
+            rows, paths = read_completed_metrics(find_expert_metrics(root))
+
+            self.assertEqual(list(rows), ["base · basic prose"])
+            self.assertEqual(list(paths), ["base · basic prose"])
 
     def test_all_experts_reload_button_refreshes_every_log(self) -> None:
         with TemporaryDirectory() as directory:

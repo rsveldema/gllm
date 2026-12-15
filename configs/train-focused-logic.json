@@ -5,8 +5,9 @@
   "relation_bases": 8,
   "checkpoint_activations_to_cpu": true,
   "epochs": 10,
-  "batch_size": 16,
-  "patience": null,
+  "batch_size": 4,
+  "patience": 3,
+  "learning_rate": 0.0001,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",
@@ -20,67 +21,98 @@
     {
       "path": "curriculum_qa/logic.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_conditionals.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_quantifiers.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_constraints.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/logic_boolean_multihop_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/logic_boolean_multihop_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_ruletaker_depth1.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_ruletaker_depth2.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_ruletaker_depth3.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_folio_1.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_folio_2.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
-      "path": "expert_qa/logic_reasoning.jsonl",
+      "path": "curriculum_qa/logic_reasoning_train.jsonl",
       "priority": 0,
-      "split": "train"
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/logic_reasoning_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_fork_train.jsonl",
       "priority": 0,
-      "split": "train"
+      "split": "train",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_fork_validation.jsonl",
       "priority": 0,
-      "split": "validation"
+      "split": "validation",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/logic_practice.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     }
   ]
 }

@@ -30,14 +30,26 @@ SERIES_COLORS = {"Training": "#116a75", "Validation": "#8542ba", "QA": "#8542ba"
 
 def find_expert_metrics(directory: Path) -> dict[str, Path]:
     paths = sorted(directory.glob("focused-*.metrics.csv"))
-    result = {}
+    result: dict[str, Path] = {}
     for path in paths:
         name = path.name.removeprefix("focused-").removesuffix(".metrics.csv")
-        if name != "base":
-            result[name] = path
+        if name.startswith("base-"):
+            label = f"base · {name.removeprefix('base-').replace('-', ' ')}"
+        elif name == "base":
+            label = "base"
+        else:
+            label = name
+        result[label] = path
     if not result:
-        raise ValueError(f"no focused expert metrics found in {directory}")
-    return result
+        raise ValueError(f"no focused training metrics found in {directory}")
+
+    def order(item: tuple[str, Path]) -> tuple[int, str]:
+        label, _ = item
+        if label.startswith("base · ") or label == "base":
+            return (0, label)
+        return (1, label)
+
+    return dict(sorted(result.items(), key=order))
 
 def read_metrics(path: Path) -> list[dict[str, float | None]]:
     keys = ("epoch", "elapsed_seconds", *(key for chart in CHARTS for key in chart["series"]))
@@ -58,6 +70,24 @@ def read_metrics(path: Path) -> list[dict[str, float | None]]:
     if not rows:
         raise ValueError("the metrics log has no completed epochs yet")
     return rows
+
+
+def read_completed_metrics(
+    paths: dict[str, Path],
+) -> tuple[dict[str, list[dict[str, float | None]]], dict[str, Path]]:
+    completed = {}
+    completed_paths = {}
+    for name, path in paths.items():
+        try:
+            completed[name] = read_metrics(path)
+        except ValueError as exc:
+            if str(exc) != "the metrics log has no completed epochs yet":
+                raise
+            continue
+        completed_paths[name] = path
+    if not completed:
+        raise ValueError("no focused training logs have completed an epoch yet")
+    return completed, completed_paths
 
 
 def plot_metrics(
@@ -252,7 +282,7 @@ def main() -> None:
     arguments.add_argument("metrics", nargs="?", type=Path)
     arguments.add_argument(
         "--all-experts", action="store_true",
-        help="load focused-*.metrics.csv files from METRICS directory (default: checkpoints)",
+        help="load base and expert focused-*.metrics.csv files from METRICS directory (default: checkpoints)",
     )
     arguments.add_argument("--output", type=Path, help="export the plot to a file instead of opening a window")
     arguments.add_argument(
@@ -271,12 +301,13 @@ def main() -> None:
             paths = find_expert_metrics(directory)
             if output is not None and output.resolve() in {path.resolve() for path in paths.values()}:
                 raise ValueError("the plot destination must differ from the input logs")
+            completed, completed_paths = read_completed_metrics(paths)
             plot_expert_metrics(
-                {name: read_metrics(path) for name, path in paths.items()},
+                completed,
                 args.x_axis,
                 output,
-                "Focused expert training metrics",
-                reload_paths=paths,
+                "Focused base and expert training metrics",
+                reload_paths=completed_paths,
             )
         else:
             metrics = args.metrics or Path("checkpoints/curriculum.metrics.csv")

@@ -101,8 +101,8 @@ def main():
     predictor.model.to(device)
     predictor.model.requires_grad_(False)
     datasets = {
-        "train": ROOT / "expert_qa/logic_balanced_train.jsonl",
-        "validation": ROOT / "expert_qa/logic_balanced_validation.jsonl",
+        "train": ROOT / "curriculum_qa/logic_balanced_train.jsonl",
+        "validation": ROOT / "curriculum_qa/logic_balanced_validation.jsonl",
         "held_out": ROOT / "tests/score_logic_balanced.jsonl",
     }
     splits = {name: extract(predictor, path, device) for name, path in datasets.items()}

@@ -1,0 +1,403 @@
+{"context": [], "question": "A cart travels 6 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart of mass 3 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "6", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 3 kilograms. What is its mass in grams? Reply with just the number.", "answer": "3000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 3 to 9 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 12 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "4", "epoch": 0}
+{"context": [], "question": "A train of mass 4 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "12", "epoch": 0}
+{"context": [], "question": "A train has a mass of 4 kilograms. What is its mass in grams? Reply with just the number.", "answer": "4000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 4 to 13 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 20 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "5", "epoch": 0}
+{"context": [], "question": "A runner of mass 5 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "20", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 5 kilograms. What is its mass in grams? Reply with just the number.", "answer": "5000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 5 to 17 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 30 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "6", "epoch": 0}
+{"context": [], "question": "A sled of mass 6 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "30", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 6 kilograms. What is its mass in grams? Reply with just the number.", "answer": "6000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 6 to 21 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 42 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "7", "epoch": 0}
+{"context": [], "question": "A drone of mass 7 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "42", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 7 kilograms. What is its mass in grams? Reply with just the number.", "answer": "7000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 7 to 25 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 56 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "8", "epoch": 0}
+{"context": [], "question": "A cart of mass 8 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "56", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 8 kilograms. What is its mass in grams? Reply with just the number.", "answer": "8000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 8 to 29 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 72 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "9", "epoch": 0}
+{"context": [], "question": "A train of mass 9 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "72", "epoch": 0}
+{"context": [], "question": "A train has a mass of 9 kilograms. What is its mass in grams? Reply with just the number.", "answer": "9000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 9 to 33 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 90 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "10", "epoch": 0}
+{"context": [], "question": "A runner of mass 10 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "90", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 10 kilograms. What is its mass in grams? Reply with just the number.", "answer": "10000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 10 to 37 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 22 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "11", "epoch": 0}
+{"context": [], "question": "A sled of mass 11 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "22", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 11 kilograms. What is its mass in grams? Reply with just the number.", "answer": "11000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 11 to 17 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 36 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "12", "epoch": 0}
+{"context": [], "question": "A drone of mass 12 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "36", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 12 kilograms. What is its mass in grams? Reply with just the number.", "answer": "12000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 12 to 21 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 52 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "13", "epoch": 0}
+{"context": [], "question": "A cart of mass 13 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "52", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 13 kilograms. What is its mass in grams? Reply with just the number.", "answer": "13000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 13 to 25 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 70 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "14", "epoch": 0}
+{"context": [], "question": "A train of mass 14 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "70", "epoch": 0}
+{"context": [], "question": "A train has a mass of 14 kilograms. What is its mass in grams? Reply with just the number.", "answer": "14000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 14 to 29 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 90 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "15", "epoch": 0}
+{"context": [], "question": "A runner of mass 15 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "90", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 15 kilograms. What is its mass in grams? Reply with just the number.", "answer": "15000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 15 to 33 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 112 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "16", "epoch": 0}
+{"context": [], "question": "A sled of mass 16 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "112", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 16 kilograms. What is its mass in grams? Reply with just the number.", "answer": "16000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 16 to 37 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 136 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "17", "epoch": 0}
+{"context": [], "question": "A drone of mass 17 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "136", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 17 kilograms. What is its mass in grams? Reply with just the number.", "answer": "17000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 17 to 41 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 162 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "18", "epoch": 0}
+{"context": [], "question": "A cart of mass 18 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "162", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 18 kilograms. What is its mass in grams? Reply with just the number.", "answer": "18000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 18 to 45 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 38 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "19", "epoch": 0}
+{"context": [], "question": "A train of mass 19 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "38", "epoch": 0}
+{"context": [], "question": "A train has a mass of 19 kilograms. What is its mass in grams? Reply with just the number.", "answer": "19000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 19 to 25 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 60 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "20", "epoch": 0}
+{"context": [], "question": "A runner of mass 20 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "60", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 20 kilograms. What is its mass in grams? Reply with just the number.", "answer": "20000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 20 to 29 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 84 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "21", "epoch": 0}
+{"context": [], "question": "A sled of mass 21 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "84", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 21 kilograms. What is its mass in grams? Reply with just the number.", "answer": "21000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 21 to 33 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 110 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "22", "epoch": 0}
+{"context": [], "question": "A drone of mass 22 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "110", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 22 kilograms. What is its mass in grams? Reply with just the number.", "answer": "22000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 22 to 37 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 138 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "23", "epoch": 0}
+{"context": [], "question": "A cart of mass 23 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "138", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 23 kilograms. What is its mass in grams? Reply with just the number.", "answer": "23000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 23 to 41 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 168 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "24", "epoch": 0}
+{"context": [], "question": "A train of mass 24 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "168", "epoch": 0}
+{"context": [], "question": "A train has a mass of 24 kilograms. What is its mass in grams? Reply with just the number.", "answer": "24000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 24 to 45 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 200 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "25", "epoch": 0}
+{"context": [], "question": "A runner of mass 25 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "200", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 25 kilograms. What is its mass in grams? Reply with just the number.", "answer": "25000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 25 to 49 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 234 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "26", "epoch": 0}
+{"context": [], "question": "A sled of mass 26 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "234", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 26 kilograms. What is its mass in grams? Reply with just the number.", "answer": "26000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 26 to 53 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 54 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "27", "epoch": 0}
+{"context": [], "question": "A drone of mass 27 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "54", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 27 kilograms. What is its mass in grams? Reply with just the number.", "answer": "27000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 27 to 33 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 84 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "28", "epoch": 0}
+{"context": [], "question": "A cart of mass 28 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "84", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 28 kilograms. What is its mass in grams? Reply with just the number.", "answer": "28000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 28 to 37 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 116 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "29", "epoch": 0}
+{"context": [], "question": "A train of mass 29 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "116", "epoch": 0}
+{"context": [], "question": "A train has a mass of 29 kilograms. What is its mass in grams? Reply with just the number.", "answer": "29000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 29 to 41 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 150 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "30", "epoch": 0}
+{"context": [], "question": "A runner of mass 30 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "150", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 30 kilograms. What is its mass in grams? Reply with just the number.", "answer": "30000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 30 to 45 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 186 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "31", "epoch": 0}
+{"context": [], "question": "A sled of mass 31 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "186", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 31 kilograms. What is its mass in grams? Reply with just the number.", "answer": "31000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 31 to 49 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 224 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "32", "epoch": 0}
+{"context": [], "question": "A drone of mass 32 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "224", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 32 kilograms. What is its mass in grams? Reply with just the number.", "answer": "32000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 32 to 53 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 264 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "33", "epoch": 0}
+{"context": [], "question": "A cart of mass 33 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "264", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 33 kilograms. What is its mass in grams? Reply with just the number.", "answer": "33000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 33 to 57 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 306 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "34", "epoch": 0}
+{"context": [], "question": "A train of mass 34 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "306", "epoch": 0}
+{"context": [], "question": "A train has a mass of 34 kilograms. What is its mass in grams? Reply with just the number.", "answer": "34000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 34 to 61 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 70 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "35", "epoch": 0}
+{"context": [], "question": "A runner of mass 35 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "70", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 35 kilograms. What is its mass in grams? Reply with just the number.", "answer": "35000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 35 to 41 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 108 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "36", "epoch": 0}
+{"context": [], "question": "A sled of mass 36 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "108", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 36 kilograms. What is its mass in grams? Reply with just the number.", "answer": "36000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 36 to 45 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 148 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "37", "epoch": 0}
+{"context": [], "question": "A drone of mass 37 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "148", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 37 kilograms. What is its mass in grams? Reply with just the number.", "answer": "37000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 37 to 49 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 190 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "38", "epoch": 0}
+{"context": [], "question": "A cart of mass 38 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "190", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 38 kilograms. What is its mass in grams? Reply with just the number.", "answer": "38000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 38 to 53 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 234 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "39", "epoch": 0}
+{"context": [], "question": "A train of mass 39 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "234", "epoch": 0}
+{"context": [], "question": "A train has a mass of 39 kilograms. What is its mass in grams? Reply with just the number.", "answer": "39000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 39 to 57 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 280 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "40", "epoch": 0}
+{"context": [], "question": "A runner of mass 40 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "280", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 40 kilograms. What is its mass in grams? Reply with just the number.", "answer": "40000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 40 to 61 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 328 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "41", "epoch": 0}
+{"context": [], "question": "A sled of mass 41 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "328", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 41 kilograms. What is its mass in grams? Reply with just the number.", "answer": "41000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 41 to 65 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 378 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "42", "epoch": 0}
+{"context": [], "question": "A drone of mass 42 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "378", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 42 kilograms. What is its mass in grams? Reply with just the number.", "answer": "42000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 42 to 69 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 86 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "43", "epoch": 0}
+{"context": [], "question": "A cart of mass 43 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "86", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 43 kilograms. What is its mass in grams? Reply with just the number.", "answer": "43000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 43 to 49 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 132 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "44", "epoch": 0}
+{"context": [], "question": "A train of mass 44 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "132", "epoch": 0}
+{"context": [], "question": "A train has a mass of 44 kilograms. What is its mass in grams? Reply with just the number.", "answer": "44000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 44 to 53 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 180 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "45", "epoch": 0}
+{"context": [], "question": "A runner of mass 45 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "180", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 45 kilograms. What is its mass in grams? Reply with just the number.", "answer": "45000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 45 to 57 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 230 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "46", "epoch": 0}
+{"context": [], "question": "A sled of mass 46 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "230", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 46 kilograms. What is its mass in grams? Reply with just the number.", "answer": "46000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 46 to 61 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 282 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "47", "epoch": 0}
+{"context": [], "question": "A drone of mass 47 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "282", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 47 kilograms. What is its mass in grams? Reply with just the number.", "answer": "47000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 47 to 65 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 336 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "48", "epoch": 0}
+{"context": [], "question": "A cart of mass 48 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "336", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 48 kilograms. What is its mass in grams? Reply with just the number.", "answer": "48000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 48 to 69 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 392 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "49", "epoch": 0}
+{"context": [], "question": "A train of mass 49 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "392", "epoch": 0}
+{"context": [], "question": "A train has a mass of 49 kilograms. What is its mass in grams? Reply with just the number.", "answer": "49000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 49 to 73 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 450 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "50", "epoch": 0}
+{"context": [], "question": "A runner of mass 50 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "450", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 50 kilograms. What is its mass in grams? Reply with just the number.", "answer": "50000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 50 to 77 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 102 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "51", "epoch": 0}
+{"context": [], "question": "A sled of mass 51 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "102", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 51 kilograms. What is its mass in grams? Reply with just the number.", "answer": "51000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 51 to 57 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 156 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "52", "epoch": 0}
+{"context": [], "question": "A drone of mass 52 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "156", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 52 kilograms. What is its mass in grams? Reply with just the number.", "answer": "52000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 52 to 61 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 212 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "53", "epoch": 0}
+{"context": [], "question": "A cart of mass 53 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "212", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 53 kilograms. What is its mass in grams? Reply with just the number.", "answer": "53000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 53 to 65 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 270 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "54", "epoch": 0}
+{"context": [], "question": "A train of mass 54 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "270", "epoch": 0}
+{"context": [], "question": "A train has a mass of 54 kilograms. What is its mass in grams? Reply with just the number.", "answer": "54000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 54 to 69 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 330 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "55", "epoch": 0}
+{"context": [], "question": "A runner of mass 55 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "330", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 55 kilograms. What is its mass in grams? Reply with just the number.", "answer": "55000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 55 to 73 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 392 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "56", "epoch": 0}
+{"context": [], "question": "A sled of mass 56 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "392", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 56 kilograms. What is its mass in grams? Reply with just the number.", "answer": "56000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 56 to 77 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 456 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "57", "epoch": 0}
+{"context": [], "question": "A drone of mass 57 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "456", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 57 kilograms. What is its mass in grams? Reply with just the number.", "answer": "57000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 57 to 81 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 522 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "58", "epoch": 0}
+{"context": [], "question": "A cart of mass 58 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "522", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 58 kilograms. What is its mass in grams? Reply with just the number.", "answer": "58000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 58 to 85 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 118 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "59", "epoch": 0}
+{"context": [], "question": "A train of mass 59 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "118", "epoch": 0}
+{"context": [], "question": "A train has a mass of 59 kilograms. What is its mass in grams? Reply with just the number.", "answer": "59000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 59 to 65 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 180 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "60", "epoch": 0}
+{"context": [], "question": "A runner of mass 60 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "180", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 60 kilograms. What is its mass in grams? Reply with just the number.", "answer": "60000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 60 to 69 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 244 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "61", "epoch": 0}
+{"context": [], "question": "A sled of mass 61 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "244", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 61 kilograms. What is its mass in grams? Reply with just the number.", "answer": "61000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 61 to 73 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 310 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "62", "epoch": 0}
+{"context": [], "question": "A drone of mass 62 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "310", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 62 kilograms. What is its mass in grams? Reply with just the number.", "answer": "62000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 62 to 77 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 378 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "63", "epoch": 0}
+{"context": [], "question": "A cart of mass 63 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "378", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 63 kilograms. What is its mass in grams? Reply with just the number.", "answer": "63000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 63 to 81 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 448 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "64", "epoch": 0}
+{"context": [], "question": "A train of mass 64 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "448", "epoch": 0}
+{"context": [], "question": "A train has a mass of 64 kilograms. What is its mass in grams? Reply with just the number.", "answer": "64000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 64 to 85 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 520 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "65", "epoch": 0}
+{"context": [], "question": "A runner of mass 65 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "520", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 65 kilograms. What is its mass in grams? Reply with just the number.", "answer": "65000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 65 to 89 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 594 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "66", "epoch": 0}
+{"context": [], "question": "A sled of mass 66 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "594", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 66 kilograms. What is its mass in grams? Reply with just the number.", "answer": "66000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 66 to 93 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 134 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "67", "epoch": 0}
+{"context": [], "question": "A drone of mass 67 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "134", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 67 kilograms. What is its mass in grams? Reply with just the number.", "answer": "67000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 67 to 73 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 204 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "68", "epoch": 0}
+{"context": [], "question": "A cart of mass 68 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "204", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 68 kilograms. What is its mass in grams? Reply with just the number.", "answer": "68000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 68 to 77 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 276 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "69", "epoch": 0}
+{"context": [], "question": "A train of mass 69 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "276", "epoch": 0}
+{"context": [], "question": "A train has a mass of 69 kilograms. What is its mass in grams? Reply with just the number.", "answer": "69000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 69 to 81 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 350 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "70", "epoch": 0}
+{"context": [], "question": "A runner of mass 70 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "350", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 70 kilograms. What is its mass in grams? Reply with just the number.", "answer": "70000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 70 to 85 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 426 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "71", "epoch": 0}
+{"context": [], "question": "A sled of mass 71 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "426", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 71 kilograms. What is its mass in grams? Reply with just the number.", "answer": "71000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 71 to 89 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 504 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "72", "epoch": 0}
+{"context": [], "question": "A drone of mass 72 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "504", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 72 kilograms. What is its mass in grams? Reply with just the number.", "answer": "72000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 72 to 93 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 584 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "73", "epoch": 0}
+{"context": [], "question": "A cart of mass 73 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "584", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 73 kilograms. What is its mass in grams? Reply with just the number.", "answer": "73000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 73 to 97 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 666 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "74", "epoch": 0}
+{"context": [], "question": "A train of mass 74 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "666", "epoch": 0}
+{"context": [], "question": "A train has a mass of 74 kilograms. What is its mass in grams? Reply with just the number.", "answer": "74000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 74 to 101 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 150 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "75", "epoch": 0}
+{"context": [], "question": "A runner of mass 75 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "150", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 75 kilograms. What is its mass in grams? Reply with just the number.", "answer": "75000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 75 to 81 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 228 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "76", "epoch": 0}
+{"context": [], "question": "A sled of mass 76 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "228", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 76 kilograms. What is its mass in grams? Reply with just the number.", "answer": "76000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 76 to 85 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 308 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "77", "epoch": 0}
+{"context": [], "question": "A drone of mass 77 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "308", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 77 kilograms. What is its mass in grams? Reply with just the number.", "answer": "77000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 77 to 89 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 390 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "78", "epoch": 0}
+{"context": [], "question": "A cart of mass 78 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "390", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 78 kilograms. What is its mass in grams? Reply with just the number.", "answer": "78000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 78 to 93 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 474 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "79", "epoch": 0}
+{"context": [], "question": "A train of mass 79 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "474", "epoch": 0}
+{"context": [], "question": "A train has a mass of 79 kilograms. What is its mass in grams? Reply with just the number.", "answer": "79000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 79 to 97 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 560 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "80", "epoch": 0}
+{"context": [], "question": "A runner of mass 80 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "560", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 80 kilograms. What is its mass in grams? Reply with just the number.", "answer": "80000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 80 to 101 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 648 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "81", "epoch": 0}
+{"context": [], "question": "A sled of mass 81 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "648", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 81 kilograms. What is its mass in grams? Reply with just the number.", "answer": "81000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 81 to 105 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 738 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "82", "epoch": 0}
+{"context": [], "question": "A drone of mass 82 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "738", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 82 kilograms. What is its mass in grams? Reply with just the number.", "answer": "82000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 82 to 109 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 166 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "83", "epoch": 0}
+{"context": [], "question": "A cart of mass 83 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "166", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 83 kilograms. What is its mass in grams? Reply with just the number.", "answer": "83000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 83 to 89 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 252 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "84", "epoch": 0}
+{"context": [], "question": "A train of mass 84 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "252", "epoch": 0}
+{"context": [], "question": "A train has a mass of 84 kilograms. What is its mass in grams? Reply with just the number.", "answer": "84000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 84 to 93 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 340 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "85", "epoch": 0}
+{"context": [], "question": "A runner of mass 85 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "340", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 85 kilograms. What is its mass in grams? Reply with just the number.", "answer": "85000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 85 to 97 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 430 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "86", "epoch": 0}
+{"context": [], "question": "A sled of mass 86 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "430", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 86 kilograms. What is its mass in grams? Reply with just the number.", "answer": "86000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 86 to 101 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 522 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "87", "epoch": 0}
+{"context": [], "question": "A drone of mass 87 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "522", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 87 kilograms. What is its mass in grams? Reply with just the number.", "answer": "87000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 87 to 105 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 616 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "88", "epoch": 0}
+{"context": [], "question": "A cart of mass 88 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "616", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 88 kilograms. What is its mass in grams? Reply with just the number.", "answer": "88000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 88 to 109 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 712 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "89", "epoch": 0}
+{"context": [], "question": "A train of mass 89 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "712", "epoch": 0}
+{"context": [], "question": "A train has a mass of 89 kilograms. What is its mass in grams? Reply with just the number.", "answer": "89000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 89 to 113 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 810 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "90", "epoch": 0}
+{"context": [], "question": "A runner of mass 90 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "810", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 90 kilograms. What is its mass in grams? Reply with just the number.", "answer": "90000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 90 to 117 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 182 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "91", "epoch": 0}
+{"context": [], "question": "A sled of mass 91 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "182", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 91 kilograms. What is its mass in grams? Reply with just the number.", "answer": "91000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 91 to 97 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 276 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "92", "epoch": 0}
+{"context": [], "question": "A drone of mass 92 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "276", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 92 kilograms. What is its mass in grams? Reply with just the number.", "answer": "92000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 92 to 101 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 372 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "93", "epoch": 0}
+{"context": [], "question": "A cart of mass 93 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "372", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 93 kilograms. What is its mass in grams? Reply with just the number.", "answer": "93000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 93 to 105 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 470 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "94", "epoch": 0}
+{"context": [], "question": "A train of mass 94 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "470", "epoch": 0}
+{"context": [], "question": "A train has a mass of 94 kilograms. What is its mass in grams? Reply with just the number.", "answer": "94000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 94 to 109 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 570 meters in 6 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "95", "epoch": 0}
+{"context": [], "question": "A runner of mass 95 kilograms accelerates at 6 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "570", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 95 kilograms. What is its mass in grams? Reply with just the number.", "answer": "95000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 95 to 113 meters per second over 6 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 672 meters in 7 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "96", "epoch": 0}
+{"context": [], "question": "A sled of mass 96 kilograms accelerates at 7 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "672", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 96 kilograms. What is its mass in grams? Reply with just the number.", "answer": "96000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 96 to 117 meters per second over 7 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 776 meters in 8 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "97", "epoch": 0}
+{"context": [], "question": "A drone of mass 97 kilograms accelerates at 8 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "776", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 97 kilograms. What is its mass in grams? Reply with just the number.", "answer": "97000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 97 to 121 meters per second over 8 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A cart travels 882 meters in 9 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "98", "epoch": 0}
+{"context": [], "question": "A cart of mass 98 kilograms accelerates at 9 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "882", "epoch": 0}
+{"context": [], "question": "A cart has a mass of 98 kilograms. What is its mass in grams? Reply with just the number.", "answer": "98000", "epoch": 0}
+{"context": [], "question": "A cart speeds up from 98 to 125 meters per second over 9 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A train travels 198 meters in 2 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "99", "epoch": 0}
+{"context": [], "question": "A train of mass 99 kilograms accelerates at 2 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "198", "epoch": 0}
+{"context": [], "question": "A train has a mass of 99 kilograms. What is its mass in grams? Reply with just the number.", "answer": "99000", "epoch": 0}
+{"context": [], "question": "A train speeds up from 99 to 105 meters per second over 2 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A runner travels 300 meters in 3 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "100", "epoch": 0}
+{"context": [], "question": "A runner of mass 100 kilograms accelerates at 3 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "300", "epoch": 0}
+{"context": [], "question": "A runner has a mass of 100 kilograms. What is its mass in grams? Reply with just the number.", "answer": "100000", "epoch": 0}
+{"context": [], "question": "A runner speeds up from 100 to 109 meters per second over 3 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A sled travels 404 meters in 4 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "101", "epoch": 0}
+{"context": [], "question": "A sled of mass 101 kilograms accelerates at 4 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "404", "epoch": 0}
+{"context": [], "question": "A sled has a mass of 101 kilograms. What is its mass in grams? Reply with just the number.", "answer": "101000", "epoch": 0}
+{"context": [], "question": "A sled speeds up from 101 to 113 meters per second over 4 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "A drone travels 510 meters in 5 seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", "answer": "102", "epoch": 0}
+{"context": [], "question": "A drone of mass 102 kilograms accelerates at 5 meters per second squared. What is the net force in newtons? Reply with just the number.", "answer": "510", "epoch": 0}
+{"context": [], "question": "A drone has a mass of 102 kilograms. What is its mass in grams? Reply with just the number.", "answer": "102000", "epoch": 0}
+{"context": [], "question": "A drone speeds up from 102 to 117 meters per second over 5 seconds. What is its average acceleration in meters per second squared? Reply with just the number.", "answer": "3", "epoch": 0}
+{"context": [], "question": "Which SI base unit measures time, second or kilogram? Reply with just the unit name.", "answer": "second", "epoch": 0}
+{"context": [], "question": "Which SI base unit measures mass, kilogram or second? Reply with just the unit name.", "answer": "kilogram", "epoch": 0}
+{"context": [], "question": "Which SI base unit measures length, meter or kilogram? Reply with just the unit name.", "answer": "meter", "epoch": 0}

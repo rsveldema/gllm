@@ -4,7 +4,8 @@
   "omitted_log": "checkpoints/focused-tools-omitted.log",
   "epochs": 10,
   "batch_size": 16,
-  "patience": null,
+  "learning_rate": 0.0001,
+  "patience": 3,
   "checkpoint_interval_seconds": 300,
   "device": "cuda",
   "precision": "float32",
@@ -18,162 +19,194 @@
     {
       "path": "curriculum_qa/tool_routing.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_nl2bash.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_linux_readonly.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_generalization.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_routing_synthetic.jsonl",
       "priority": 0,
-      "split": "train"
+      "split": "train",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_history.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
-      "path": "expert_qa/tool_sequences.jsonl",
+      "path": "curriculum_qa/tool_sequences.jsonl",
       "priority": 0,
-      "split": "train"
+      "split": "train",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_python.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_ruby.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_bash.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_compilation.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_curl.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_wget.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_hf_nl2bash_1.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_hf_nl2bash_2.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_hf_nl2bash_regex.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_text.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_compare.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_archive.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_files.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_shell.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_unix_system.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_basics.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_text.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_shell.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_system.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_compare.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_archive.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_build.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_network.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tool_reply_workspace.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/tools_practice.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
     }
   ]
 }

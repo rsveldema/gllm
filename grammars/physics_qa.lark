@@ -1,0 +1,47 @@
+start: formula | question | document | file_question | speed_story | force_story | conversion_story | acceleration_story | unit_story | knowledge_context | knowledge_question
+
+formula: measure "equals" measure operator measure "."?
+question: "Given" binding "and" binding "," "what" "is" measure "?"
+file_question: "Read" FILE "and" "determine" measure "."
+document: binding NEWLINE binding NEWLINE formula
+speed_story: article WORD "travels" NUMBER DISTANCE_UNIT "in" NUMBER TIME_UNIT "at" "a" "constant" "speed" "." "What" "is" "its" "speed" "in" "meters" "per" "second" "?" reply_number?
+force_story: article WORD "of" "mass" NUMBER MASS_UNIT "accelerates" "at" NUMBER "meters" "per" "second" "squared" "." "What" "is" "the" "net" "force" "in" "newtons" "?" reply_number?
+conversion_story: article WORD "has" "a" "mass" "of" NUMBER "kilograms" "." "What" "is" "its" "mass" "in" "grams" "?" reply_number?
+acceleration_story: article WORD "speeds" "up" "from" NUMBER "to" NUMBER "meters" "per" "second" "over" NUMBER TIME_UNIT "." "What" "is" "its" "average" "acceleration" "in" "meters" "per" "second" "squared" "?" reply_number?
+unit_story: "Which" "SI" "base" "unit" "measures" UNIT_KIND "," UNIT_NAME "or" UNIT_NAME "?" reply_unit?
+knowledge_context: "Mass-energy equivalence states that energy equals mass times the speed of light squared." -> mass_energy_context
+                 | "For an isolated system, total energy is conserved: its total amount remains constant although energy can change form." -> conservation_context
+                 | "Newton's second law states that force equals mass times acceleration." -> force_context
+                 | "Linear momentum equals mass times velocity." -> momentum_context
+                 | "Kinetic energy equals one half times mass times velocity squared." -> kinetic_context
+                 | "Gravitational potential energy near Earth's surface equals mass times gravitational acceleration times height." -> potential_context
+                 | "Planck's relation states that photon energy equals Planck's constant times frequency." -> planck_context
+knowledge_question: knowledge_prefix? WHICH "formula expresses mass-energy equivalence?" -> mass_energy_question
+                  | knowledge_prefix? WHAT "remains constant in an isolated system?" -> conservation_question
+                  | knowledge_prefix? WHICH "formula is Newton's second law?" -> force_question
+                  | knowledge_prefix? WHICH "formula defines linear momentum?" -> momentum_question
+                  | knowledge_prefix? WHICH "formula defines kinetic energy?" -> kinetic_question
+                  | knowledge_prefix? WHICH "formula gives near-surface gravitational potential energy?" -> potential_question
+                  | knowledge_prefix? WHICH "formula is Planck's relation?" -> planck_question
+knowledge_prefix: "According to the statement,"
+WHICH: /[Ww]hich/
+WHAT: /[Ww]hat/
+article: "A" | "An" | "The"
+reply_number: "Reply" "with" "just" "the" "number" "."
+reply_unit: "Reply" "with" "just" "the" "unit" "name" "."
+binding: measure "is" NUMBER
+operator: "times"      -> times
+        | "divided" "by" -> divided
+
+measure: WORD (WORD)*
+WORD: /[A-Za-z]+/
+NUMBER: /-?[0-9]+(?:\.[0-9]+)?/
+FILE: /[A-Za-z0-9_.\/-]+/
+DISTANCE_UNIT: /meters?|kilometers?/
+TIME_UNIT: /seconds?|minutes?|hours?/
+MASS_UNIT: /kilograms?|grams?/
+UNIT_KIND: /time|mass|length/
+UNIT_NAME: /second|meter|kilogram/
+%import common.NEWLINE
+%import common.WS
+%ignore WS

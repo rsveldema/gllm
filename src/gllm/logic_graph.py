@@ -14,6 +14,7 @@ LOGIC_RELATIONS = frozenset({
     "logic_consequent", "logic_assumption", "logic_candidate",
     "logic_query_claim", "logic_quantified_subject", "logic_quantified_predicate",
     "logic_order_before", "logic_order_after", "logic_constraint",
+    "logic_conjunction", "logic_disjunction", "logic_negation",
 })
 _CLAIM_QUERY = re.compile(
     r"^(?:does this statement follow from the facts and rules|"
@@ -23,6 +24,10 @@ _CLAIM_QUERY = re.compile(
 _SENTENCES = re.compile(r"[.!?](?=\s|$)|\n+")
 _QUANTIFIED_BODY = re.compile(r"(.+?)\s+((?:does not|is not|are not|is|are|has|have|needs?)\s+.+)", re.I)
 _CONJUNCTION = re.compile(r"\s+and\s+", re.I)
+_DISJUNCTION = re.compile(r"\s+or\s+", re.I)
+_INTERNAL_NEGATION = re.compile(
+    r"^(.+?)\s+(is|are|does|do|has|have)\s+not\s+(.+)$", re.I,
+)
 _SHARED_PREDICATE = re.compile(r"(.+?)\s+are\s+(.+)$", re.I)
 
 
@@ -42,6 +47,7 @@ def _parse(text: str) -> Tree | None:
 
 def _canonical(text: str) -> str:
     text = " ".join(text.lower().strip(" ,.!?").split())
+    text = re.sub(r"^it\s+(?:holds|is true)\s+that\s+", "", text)
     return text.removesuffix(" holds")
 
 
@@ -91,11 +97,33 @@ def logic_graph(
                 edge("lexeme", len(labels) - 1, index)
         return propositions[key]
 
-    def implication(antecedents: list[str], consequent: str) -> int:
+    def condition(text: str) -> int:
+        expression = _canonical(text)
+        alternatives = _DISJUNCTION.split(expression)
+        if len(alternatives) > 1:
+            operator = node("condition:or")
+            for alternative in alternatives:
+                edge("disjunction", condition(alternative), operator)
+            return operator
+        requirements = _CONJUNCTION.split(expression)
+        if len(requirements) > 1:
+            operator = node("condition:and")
+            for requirement in requirements:
+                edge("conjunction", condition(requirement), operator)
+            return operator
+        if negated := _INTERNAL_NEGATION.fullmatch(expression):
+            expression = f"not {negated[1]} {negated[2]} {negated[3]}"
+        if expression.startswith("not "):
+            positive = proposition(expression.removeprefix("not "))
+            negative = proposition(expression)
+            edge("negation", positive, negative)
+            return negative
+        return proposition(expression)
+
+    def implication(antecedent: str, consequent: str) -> int:
         rule = node("rule")
-        for antecedent in antecedents:
-            edge("antecedent", proposition(antecedent), rule)
-        edge("consequent", rule, proposition(consequent))
+        edge("antecedent", condition(antecedent), rule)
+        edge("consequent", rule, condition(consequent))
         return rule
 
     root = node(f"query:{'claim' if claim else query_kind}")
@@ -107,14 +135,14 @@ def logic_graph(
             if len(antecedents) > 1 and (shared := _SHARED_PREDICATE.fullmatch(antecedents[-1])):
                 subjects = [*antecedents[:-1], shared[1]]
                 antecedents = [f"{subject} is {shared[2]}" for subject in subjects]
-            result = implication(antecedents, parts[1])
+            result = implication(" and ".join(antecedents), parts[1])
         elif kind == "equivalence":
-            result = implication([parts[1]], parts[0])
-            edge("premise", implication([parts[0]], parts[1]), root)
+            result = implication(parts[1], parts[0])
+            edge("premise", implication(parts[0], parts[1]), root)
         elif kind == "necessary":
-            result = implication([parts[0]], parts[1])
+            result = implication(parts[0], parts[1])
         elif kind == "whenever":
-            result = implication([parts[1]], parts[0])
+            result = implication(parts[1], parts[0])
         elif kind == "quantified":
             quantifier, body = parts
             result = node(f"quantifier:{quantifier.lower()}")
@@ -145,9 +173,13 @@ def logic_graph(
         edge("assumption", node("assumption"), proposition(assumption))
         for candidate in candidates:
             edge("candidate", proposition(candidate), root)
+    elif query_kind == "given_polar":
+        assumption, subject, predicate = map(str, query.children)
+        edge("assumption", condition(assumption), root)
+        edge("query_claim", condition(f"{subject} is {predicate}"), root)
     elif query_kind == "polar":
         subject, predicate = map(str, query.children)
-        edge("query_claim", proposition(f"{subject} is {predicate}"), root)
+        edge("query_claim", condition(f"{subject} is {predicate}"), root)
     else:
         edge("query_claim", proposition(question), root)
     return labels, edges, root

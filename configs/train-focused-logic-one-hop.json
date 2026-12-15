@@ -6,7 +6,8 @@
   "checkpoint_activations_to_cpu": true,
   "epochs": 20,
   "batch_size": 16,
-  "patience": null,
+  "learning_rate": 0.0001,
+  "patience": 3,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",
@@ -15,7 +16,7 @@
   "skip_unparseable": true,
   "data_extensions": [".jsonl"],
   "data": [
-    {"path": "expert_qa/logic_one_hop_train.jsonl", "priority": 0, "split": "train"},
-    {"path": "expert_qa/logic_one_hop_validation.jsonl", "priority": 0, "split": "validation"}
+    {"path": "curriculum_qa/logic_one_hop_train.jsonl", "priority": 0, "split": "train"},
+    {"path": "curriculum_qa/logic_one_hop_validation.jsonl", "priority": 0, "split": "validation"}
   ]
 }

@@ -7,6 +7,7 @@
   "epochs": 40,
   "patience": 3,
   "batch_size": 4,
+  "learning_rate": 0.001,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float16",
@@ -17,12 +18,20 @@
     {
       "path": "curriculum_qa/logic_fork_validation.jsonl",
       "priority": 0,
-      "split": "validation"
+      "split": "validation",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa",
       "priority": 0,
-      "split": "random"
+      "split": "random",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/tool_routing_synthetic.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
     }
   ],
   "data_extensions": [

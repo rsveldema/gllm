@@ -5,7 +5,7 @@ project_dir="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
   printf 'usage: %s [manifest] [focused_learning.py options]\n' "$(basename "$0")"
-  printf '\nFine-tune each expert from one base checkpoint, then merge them.\n'
+  printf '\nTrain the ordered shared-base curriculum, fine-tune each expert, then merge them.\n'
   printf '\n  --expert NAME   Train only this expert and skip the merge. NAME is the manifest\n'
   printf '                    topic name or its checkpoint name, so "math" and\n'
   printf '                    "focused-math.pt" both select the math expert. The existing\n'

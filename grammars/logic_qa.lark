@@ -1,7 +1,7 @@
 // Controlled language used by logic QA premises and questions.
 // CLAUSE preserves wording within a proposition, including its polarity.
 ?start: choice | narrative_choice | conditional | equivalence | necessary | whenever | quantified | ordering
-      | cardinality | polar | ordering_query | fact
+      | cardinality | given_polar | polar | ordering_query | fact
 
 choice: "which follows from"i NAME "," NAME "or"i NAME
 narrative_choice: ASSUMED_FACT "." QUESTION_STEM "?" OPTION "or"i CLAUSE
@@ -15,6 +15,7 @@ quantified: QUANTIFIER CLAUSE
 ordering: LEFT_ORDER ORDER_REL CLAUSE
 cardinality: CARDINALITY CLAUSE
 polar: "is"i SUBJECT PROPERTY
+given_polar: "given"i GIVEN_FACT "," "is"i SUBJECT PROPERTY
 ordering_query: "who"i ("arrived"i | "was"i) RANK [CLAUSE]
 fact: CLAUSE
 
@@ -32,6 +33,7 @@ LEFT_ORDER: /.+?(?=\s+(?:arrived|checked in|finished|came)\s+(?:before|after)\s)
 SUBJECT: /.+?(?=\s+(?:not\s+)?[\w-]+$)/i
 PROPERTY: /(?:not\s+)?[\w-]+/i
 ASSUMED_FACT: /[^.?]+(?=\.\s*(?:what|when|who|which)\b)/i
+GIVEN_FACT: /[^,?]+/
 QUESTION_STEM: /(?:what|when|who|which)\b[^?]+/i
 OPTION: /.+?(?=\s+or\s)/i
 CLAUSE: /[\w][^\n]*/

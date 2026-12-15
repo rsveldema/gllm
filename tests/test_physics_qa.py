@@ -1,62 +1,97 @@
 import unittest
+import json
 from pathlib import Path
 
-from gllm import GrammarParser
-from gllm.qa import ANSWER_CANDIDATE, PHYSICS_SUPPORTED, question_tree
+from gllm.bpe import ByteBPE
+from gllm.physics_graph import physics_graph
+from gllm.tool_call import parse_tool_call, parse_tool_reply
 from train import _qa_training_groups
+from train import _qa_jsonl_record, _text_answer_graph
+from gllm import ParseError
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class PhysicsQuestionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.contexts = GrammarParser.from_file(
-            [ROOT / "grammars" / "physics.bnf"],
-            start_symbol="physics_sample",
-        )
-        cls.questions = GrammarParser.from_file([ROOT / "grammars" / "code_question.bnf"])
-
-    def test_unit_and_formula_questions_are_grounded(self) -> None:
-        cases = (
-            (
-                "The kilogram is a unit of mass.",
-                "Which unit measures mass, kilogram or meter?",
-                "kilogram",
-            ),
-            (
-                "weight equals mass times gravitational acceleration.",
-                "Which quantity is mass times acceleration, weight or speed?",
-                "weight",
-            ),
-            (
-                "average speed equals distance divided by elapsed time.",
-                "Which quantity is distance divided by time, speed or acceleration?",
-                "speed",
-            ),
-        )
-        for context_text, question, answer in cases:
-            with self.subTest(question=question):
-                context = self.contexts.parse(context_text).to_annotated_tree(
-                    resolve_ambiguity=True
-                )
-                tree = question_tree(question, context, self.questions)
-                candidates = [
-                    edge.target for edge in tree.meta.relations
-                    if edge.name == ANSWER_CANDIDATE
-                ]
-                supported = [
-                    edge.target for edge in tree.meta.relations
-                    if edge.name == PHYSICS_SUPPORTED
-                ]
-                self.assertEqual([str(node) for node in supported], [answer])
-                self.assertIn(answer, [str(node) for node in candidates])
-
     def test_default_physics_examples_hold_out_entire_contexts(self) -> None:
         groups = _qa_training_groups([ROOT / "curriculum_qa" / "physics.jsonl"])
         self.assertEqual(len(groups), 11)
         self.assertEqual(sum(map(len, groups)), 12)
+
+    def test_numeric_formula_graph_exposes_roles_and_values(self) -> None:
+        context = "distance equals speed times time."
+        question = "Given speed is 7 and time is 5, what is distance?"
+        tokenizer = ByteBPE()
+        tokenizer.fit([context, question])
+        graph = physics_graph([context], question, tokenizer)
+        self.assertIsNotNone(graph)
+        _, edges, _ = graph
+        self.assertTrue({
+            "physics_lexeme", "physics_formula", "physics_lhs", "physics_operand",
+            "physics_binding", "physics_value", "physics_query", "physics_operator",
+        }.issubset({edge[0] for edge in edges}))
+
+    def test_scorer_narratives_build_physics_graphs(self) -> None:
+        questions = [
+            json.loads(line)["question"]
+            for line in (ROOT / "tests" / "score_physics.jsonl").read_text().splitlines()
+        ][:5]
+        for question in questions:
+            with self.subTest(question=question):
+                tokenizer = ByteBPE()
+                tokenizer.fit([question])
+                graph = physics_graph([], question, tokenizer)
+                self.assertIsNotNone(graph)
+                relations = {edge[0] for edge in graph[1]}
+                self.assertIn("physics_query", relations)
+                self.assertTrue(relations & {"physics_formula", "physics_unit"})
+
+    def test_narrative_corpus_has_disjoint_fixed_splits(self) -> None:
+        train_path = ROOT / "curriculum_qa" / "physics_narrative_train.jsonl"
+        validation_path = ROOT / "curriculum_qa" / "physics_narrative_validation.jsonl"
+        train = [json.loads(line) for line in train_path.read_text().splitlines()]
+        validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
+        self.assertEqual((len(train), len(validation)), (403, 83))
+        self.assertTrue(all(row["epoch"] == 0 for row in train))
+        self.assertTrue(all(row["epoch"] == -1 for row in validation))
+        self.assertFalse({row["question"] for row in train} & {row["question"] for row in validation})
+
+    def test_required_physics_grammar_rejects_prose_fallback(self) -> None:
+        record = _qa_jsonl_record([], "Describe a cart in ordinary prose.", "A cart.")
+        with self.assertRaisesRegex(ParseError, "required physics grammar"):
+            _text_answer_graph("physics.jsonl:1", record, required_grammar="physics")
+
+    def test_expert_physics_has_explicit_disjoint_holdout(self) -> None:
+        train = _qa_training_groups([ROOT / "curriculum_qa" / "physics_expert_train.jsonl"])
+        validation = _qa_training_groups([ROOT / "curriculum_qa" / "physics_expert_validation.jsonl"])
+        train_records = [example for group in train for example in group]
+        validation_records = [example for group in validation for example in group]
+        self.assertEqual((len(train_records), len(validation_records)), (507, 107))
+        self.assertTrue(all(example.epoch == 0 for example in train_records))
+        self.assertTrue(all(example.epoch == -1 for example in validation_records))
+
+    def test_measurement_files_are_read_then_reasoned_over(self) -> None:
+        path = ROOT / "curriculum_qa" / "physics_file_measurements_train.jsonl"
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(records), 200)
+        for request, conclusion in zip(records[::2], records[1::2]):
+            call = parse_tool_call(request["answer"])
+            reply = parse_tool_reply(conclusion["context"][0]["text"])
+            self.assertEqual(call.name, "cat")
+            self.assertEqual(request["question"], conclusion["question"])
+            self.assertIn(call.arguments["path"], request["question"])
+            self.assertTrue(reply.stdout)
+            self.assertEqual(request["epoch"], 0)
+            self.assertEqual(conclusion["epoch"], 0)
+
+        question = records[1]["question"]
+        document = parse_tool_reply(records[1]["context"][0]["text"]).stdout
+        tokenizer = ByteBPE()
+        tokenizer.fit([question, document])
+        graph = physics_graph([document], question, tokenizer)
+        self.assertIsNotNone(graph)
+        self.assertIn("physics_binding", {edge[0] for edge in graph[1]})
 
 
 if __name__ == "__main__":

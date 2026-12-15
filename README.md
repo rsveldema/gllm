@@ -209,9 +209,9 @@ GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gu
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
 headless machine, or `--x-axis elapsed_seconds` to plot against elapsed time.
 Use `python visualize.py --all-experts` to discover
-`checkpoints/focused-*.metrics.csv` and show one row of metric charts per
-expert. Pass another directory as the positional argument when the expert logs
-are elsewhere. The interactive dashboard reloads every expert log together
+`checkpoints/focused-*.metrics.csv` and show one row of metric charts for each
+content-named base stage and each expert. Pass another directory as
+the positional argument when the logs are elsewhere. The interactive dashboard reloads every log together
 when you click **Reload**. Use `--output checkpoints/experts.png` for a static
 dashboard image.
 For the starter examples, pass `checkpoints/english-demo.metrics.csv` instead.
@@ -363,9 +363,11 @@ case IDs, model input records and answer-prefix token IDs, each predicted
 token, raw completions, and CLI or tool results. The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
 
-Run `./score_experts.sh` to score the focused checkpoints per topic. Math has
+Run `./score_experts.sh` to score all focused checkpoints per topic, or use
+`./score_experts.sh --expert math` to score only one checkpoint. `--expert`
+can be combined with `--latest`. Math has
 ten direct-answer and five exact worked-addition cases, coding has ten cases,
-tool use has thirty-three, and logic and physics each have five exact-answer
+agent and tool orchestration has thirty-three, logic has six, and physics has five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing.
@@ -462,10 +464,26 @@ occur in this file.
 
 ### Physics curriculum
 
-Supervised questions in `curriculum_qa/physics.jsonl` ask about units and
-formula results, grounded in the physics statements used as context.
-The physics expert also uses `physics_mechanics.jsonl` for formulas and numeric
-applications, and `physics_predictions.jsonl` for five worked predictions in plain English.
+The combined mathematics and physics expert uses 507 explicit physics training
+examples and 107 fixed validation
+examples from `physics_expert_{train,validation}.jsonl`. The held-out numeric
+operands do not occur in training. A physics grammar graph identifies formula
+results, operands, operators, numeric bindings, and the requested quantity.
+The corpus covers kinematics, mechanics, mass-energy equivalence, conservation
+of energy, and Planck's relation.
+Narrative physics records additionally cover constant-speed division, numerical
+Newton's-second-law applications, kilogram-to-gram conversion, acceleration as
+velocity change over time, and SI base-unit selection. Their grammar productions
+create the same typed formula, binding, operation, and query relations as the
+controlled formula records.
+Training data sources declare either `"grammar": "general"` or
+`"grammar": "physics"`. A physics source that does not construct a specialized
+physics graph is rejected with its JSONL filename and line number; it cannot
+silently fall back to the general prose graph.
+It also contains paired file-tool examples: the model first requests a measurement
+file with `cat`, then the returned bindings and formula are parsed by the physics
+grammar graph before it produces a numerical conclusion. The held-out file cases
+use paths and measurements absent from training.
 
 ### Logic curriculum
 
@@ -543,7 +561,7 @@ The JSON Schemas in `schemas/` describe one record per line. Validate the
 curriculum and the scorer inputs with:
 
 ```bash
-uv run python validate_jsonl.py qa curriculum_qa/*.jsonl expert_qa/*.jsonl
+uv run python validate_jsonl.py qa curriculum_qa/*.jsonl
 uv run python validate_jsonl.py score tests/score_*.jsonl
 ```
 
@@ -576,11 +594,17 @@ A single fork can also be followed directly by a parent `<tool>…</tool>`
 request. This form implicitly joins the worker and the parent tool reply.
 The logic expert also uses `logic_fork_train.jsonl` for nested fork training
 and `logic_fork_validation.jsonl` for fixed, separate validation episodes.
-Its training-only expansion in `expert_qa/logic_reasoning.jsonl` contains
-630 worked logic checks and 140 seven-record nested fork episodes. Regenerate
-it with `python generate_logic_expert.py`.
+Its generated reasoning curriculum contains 630 worked logic checks and 140
+seven-record nested fork episodes. Whole families and episodes are assigned to
+`logic_reasoning_train.jsonl` (1,288 records) or the held-out
+`logic_reasoning_validation.jsonl` (322 records), never divided between them.
+Regenerate both with `python generate_logic_expert.py`.
 The fork scorer checks the final answer and requires a completed multi-worker
 join at both depths on held-out problems.
+The main logic expert score also includes a held-out warehouse evacuation
+scenario. It combines `not`, `and`, and `or`, requires three implication hops,
+and sets `fork_depth` to 2, so the trace must contain multi-worker joins at both
+the parent and nested worker levels before the exact conclusion is accepted.
 
 ```bash
 ./score.sh checkpoints/focused-logic-basis.pt --questions tests/score_logic_fork.jsonl --count 3 -k test_checkpoint_answer
@@ -603,6 +627,29 @@ Categorical syllogisms combine universal classifications with existential
 premises, such as “Every X is a Y. Some Z’s are X’s. Therefore Some Z’s are Y’s.”
 Implication chains connect successive premises and derive either an
 end-to-end conditional or a conclusion from a given fact.
+Natural two-hop chains accept arbitrary entity and property text, including
+multi-word states and an optional comma before `then`. Questions can introduce
+the starting fact directly, as in `Given Mira is striped, is Mira cleared?`.
+The graph canonicalizes wrappers such as `it holds that` so the wrapped
+consequent connects to an identically worded antecedent in the next rule.
+Conditions also have explicit Boolean graph structure. `not` binds most
+tightly, followed by `and`, then `or`; their nodes use `logic_negation`,
+`logic_conjunction`, and `logic_disjunction` relations instead of relying on
+particular entity or property words.
+The first shared-base stage includes five training-only records from
+`logic_boolean_basics_train.jsonl`: two isolated conjunctions, two isolated
+disjunctions, and one isolated negation. Composed Boolean chains remain in the
+larger two-hop curriculum.
+The advanced logic expert additionally trains on exactly 500 generated records
+from `logic_boolean_multihop_train.jsonl`. Every record combines all three
+Boolean operators across two to four implication hops; 125 queries are
+deliberately not entailed. A separate 100-record validation split uses disjoint
+entities, properties, and Boolean expression shapes. Regenerate both files with
+`python generate_logic_boolean_multihop.py`.
+Because these compositional graphs are substantially larger than the basic QA
+graphs, the MoE manifest trains the logic expert with batch size 4 and CPU-backed
+activation checkpointing. It fine-tunes at `1e-4` and stops after three validation
+checks without improvement. Other experts retain their own optimization settings.
 Propositional examples also represent conjunction (`and`), disjunction (`or`),
 exclusive disjunction (`xor`), and conditional implications.
 Non-contradiction and excluded middle examples cover a proposition and its
@@ -735,7 +782,10 @@ numbers, patterns, and prose so those shapes are reinforced without copying
 the held-out scoring questions.
 
 `generate_tool_routing.py` writes `curriculum_qa/tool_routing_synthetic.jsonl`,
-98,079 records over 117 tools, with fixed anchors and ten epoch-specific sets.
+7,073 records over 117 tools, with fixed anchors and ten epoch-specific sets.
+Because its tagged sets are introduced progressively, training configurations
+must assign this file to the `train` split; validation examples are fixed at
+epoch `-1`.
 Scoring compares the emitted request and never
 executes it, so the generator invents tool names freely: 97 names of one to ten
 letters, some hyphenated, each paired with freshly drawn argument lists and
@@ -786,18 +836,31 @@ run:
 
 ### Focused topic learning and merging
 
-`focused_learning.py` starts every topic from the same base checkpoint, trains one checkpoint per
-topic, and merges the resulting task vectors with MergeKit. It never trains topic B on top of topic
-A. The default launcher runs six base epochs on mixed QA, including single-digit addition and
-multi-digit addition and multiplication. This gives the shared vocabulary arithmetic graph labels
-before fine-tuning. The base run is followed by forty epochs
-per specialist in the order tool use, math, logic, coding, and physics. Every
-specialist trains solely on topic-specific JSONL QA records.
-The physics run also includes conversation, context recall, and reading comprehension, so the five
-specialists cover every JSONL dataset in `curriculum_qa/`. Each specialist also uses
-its own 50-example `*_practice.jsonl` file. The coding expert also uses
+`focused_learning.py` first trains the shared base as an ordered curriculum. The default manifest
+learns two-hop logic, basic fork/join dispatch, and basic tool calls first; continues that checkpoint
+on tool-backed basic mathematics; and finally continues it on basic prose, context recall, and
+reading. Every stage has an explicit, content-named output such as
+`focused-base-logic-dispatch-tools.pt` or `focused-base-basic-prose.pt`.
+Later base stages initialize from the preceding stage.
+
+Only after the final base stage does the workflow initialize independent experts from
+`focused-base-basic-prose.pt`. The default experts cover advanced agent/tool orchestration, combined higher
+mathematics and physics, higher logic, coding, and prose. Their task vectors are merged with MergeKit; no expert trains on
+top of another expert. Each topic's `base_replay` list selects only its relevant prerequisite data:
+logic replays basic two-hop and Boolean logic, agent orchestration replays dispatch and tools, math
+replays basic math while training on the physics corpus from its first phase, and the prose expert
+replays the prose prerequisites. Coding uses only its specialist data. Duplicate paths
+already present in an expert are trained only once, and conflicting split declarations are rejected.
+`base_replay_priority` keeps selected prerequisites active from the first expert curriculum phase;
+its setting wins when an expert repeats the same path. Each specialist also uses its own practice corpus. The coding expert uses
 `coding_python_arithmetic.jsonl` for arithmetic functions that print, log,
 append to a global list, or remove a value from it. To run the workflow:
+
+Base stages use an initial learning rate of `1e-3`. Experts inherit the lower
+`1e-4` rate from the manifest's shared training settings, limiting destructive
+changes to the shared graph representation and keeping merged task vectors smaller.
+Experts stop after three validation checks without sufficient improvement; base
+stages explicitly disable early stopping and complete their six curriculum epochs.
 
 ```bash
 uv sync
@@ -805,9 +868,13 @@ uv sync
 ./cli.sh checkpoints/focused_merged.pt
 ```
 
-The optional `base_training` section supplies the mixed corpus and base-specific training settings.
-Omit it to use an existing base checkpoint. The default merge is TIES with the original checkpoint as its base. The manifest's `training`
-object applies to every topic; a topic-specific `training` object overrides it. Paths in the
+The optional `base_stages` array supplies the ordered base curriculum. Each stage has a name, an
+explicit output checkpoint, data, and optional training overrides. The final stage output must equal
+`base_checkpoint`. Each topic must explicitly list the relevant stage paths under `base_replay`;
+an empty list disables replay for that expert. A replay path that is not part of a base stage is
+rejected. The default merge is
+TIES with the final base checkpoint as its base. The manifest's `training` object applies to every
+base stage and topic; stage- or topic-specific `training` objects override it. Paths in the
 manifest are relative to the manifest. Generated, fully resolved training configs are retained in
 `<merged output directory>/.focused-configs/` for reproducibility. To repeat only the merge after
 changing its method or parameters, use `--skip-training`.
@@ -816,12 +883,12 @@ To retrain one expert without touching the others, pass `--expert`:
 
 ```bash
 ./train_MoE.sh --expert math
-./train_MoE.sh configs/focused-learning.example.json --expert tools
+./train_MoE.sh configs/focused-learning.example.json --expert agents
 ```
 
 The name may be the manifest topic name or the checkpoint name, so `math`,
-`focused-math.pt`, and `focused-math` all select the math expert; `tools` works
-even though that topic is named "tool use". The run reuses the existing base
+`focused-math.pt`, and `focused-math` all select the math expert; `agents` selects
+the agent-and-tool orchestration expert. The run reuses the existing base
 checkpoint instead of retraining it, trains only that topic, and skips the merge,
 leaving `checkpoints/focused-<expert>.pt` for `./score_experts.sh`. It fails if
 the base checkpoint is missing; run the full workflow first. `--expert` cannot be
@@ -836,6 +903,9 @@ between training and validation.
 Set `batch_size` in the training config or pass `--batch-size` to `train.py`
 to control how many graphs share an optimizer step. Each epoch reports
 training graphs per second before validation.
+Every training config explicitly declares its initial `learning_rate`.
+`--learning-rate` overrides that value for a single run; otherwise the trainer
+uses the merged config value and records it in the checkpoint and metrics log.
 Training runs for the configured number of epochs by default and saves the
 best validation checkpoint. Set `"patience": null` in the training config to
 disable early stopping, or set it to a positive integer to stop after that

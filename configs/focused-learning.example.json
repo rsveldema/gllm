@@ -1,463 +1,623 @@
 {
-  "base_checkpoint": "../checkpoints/focused-base.pt",
+  "base_checkpoint": "../checkpoints/focused-base-basic-prose.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
+  "base_replay_priority": 100,
   "training": {
     "checkpoint_interval_seconds": 300,
     "epochs": 20,
     "batch_size": 16,
-    "patience": null,
+    "learning_rate": 0.0001,
+    "patience": 3,
     "device": "cuda",
-    "precision": "float32",
-    "hidden_dim": 768,
+    "precision": "float16",
+    "hidden_dim": 512,
     "layers": 12
   },
-  "base_training": {
-    "data": [
+  "base_stages": [
+    {
+      "name": "logic, dispatch, and tool prerequisites",
+      "output": "../checkpoints/focused-base-logic-dispatch-tools.pt",
+      "data": [
       {
-        "path": "../curriculum_qa/arithmetic_language.jsonl",
-        "priority": 100,
-        "split": "random"
+        "path": "../curriculum_qa/logic_two_hop_train.jsonl",
+        "priority": 0,
+        "split": "train",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/logic_two_hop_validation.jsonl",
+        "priority": 0,
+        "split": "validation",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/logic_fork_train.jsonl",
+        "priority": 0,
+        "split": "train",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/logic_fork_validation.jsonl",
+        "priority": 0,
+        "split": "validation",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/logic_boolean_basics_train.jsonl",
+        "priority": 0,
+        "split": "train",
+        "grammar": "general"
       },
       {
         "path": "../curriculum_qa/tool_routing.jsonl",
         "priority": 0,
-        "split": "random"
+        "split": "random",
+        "grammar": "general"
       },
+      {
+        "path": "../curriculum_qa/tool_reply_basics.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/tool_unix_files.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      }
+      ],
+      "training": {
+        "epochs": 6,
+        "learning_rate": 0.001,
+        "patience": null
+      }
+    },
+    {
+      "name": "basic tool-backed mathematics",
+      "output": "../checkpoints/focused-base-tool-backed-mathematics.pt",
+      "data": [
       {
         "path": "../curriculum_qa/math.jsonl",
-        "priority": 60,
-        "split": "random"
-      },
-      {
-        "path": "../curriculum_qa/arithmetic_addition.jsonl",
-        "priority": 90,
-        "split": "random"
-      },
-      {
-        "path": "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
-        "priority": 80,
-        "split": "random"
-      },
-      {
-        "path": "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
-        "priority": 70,
-        "split": "random"
-      },
-      {
-        "path": "../curriculum_qa/logic.jsonl",
         "priority": 0,
-        "split": "random"
+        "split": "random",
+        "grammar": "general"
       },
       {
-        "path": "../curriculum_qa/code.jsonl",
+        "path": "../curriculum_qa/arithmetic_language.jsonl",
         "priority": 0,
-        "split": "random"
-      },
-      {
-        "path": "../curriculum_qa/physics.jsonl",
-        "priority": 0,
-        "split": "random"
+        "split": "random",
+        "grammar": "general"
       }
-    ],
-    "training": {
-      "epochs": 6
+      ],
+      "training": {
+        "epochs": 6,
+        "learning_rate": 0.001,
+        "patience": null
+      }
+    },
+    {
+      "name": "basic prose",
+      "output": "../checkpoints/focused-base-basic-prose.pt",
+      "data": [
+      {
+        "path": "../curriculum_qa/greetings.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/history.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/context_recall.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/squad_reading.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      }
+      ],
+      "training": {
+        "epochs": 6,
+        "learning_rate": 0.001,
+        "patience": null
+      }
     }
-  },
+  ],
   "topics": [
     {
-      "name": "tool use",
+      "name": "agent and tool orchestration",
+      "base_replay": [
+        "../curriculum_qa/logic_fork_train.jsonl",
+        "../curriculum_qa/logic_fork_validation.jsonl",
+        "../curriculum_qa/tool_routing.jsonl",
+        "../curriculum_qa/tool_reply_basics.jsonl"
+      ],
       "data": [
         {
           "path": "../curriculum_qa/tool_routing.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_routing_nl2bash.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_routing_linux_readonly.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_routing_generalization.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_routing_synthetic.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "train",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_history.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
-          "path": "../expert_qa/tool_sequences.jsonl",
+          "path": "../curriculum_qa/tool_sequences.jsonl",
           "priority": 0,
-          "split": "train"
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_python.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_ruby.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_bash.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_compilation.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_curl.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_wget.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_hf_nl2bash_1.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_hf_nl2bash_2.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_hf_nl2bash_regex.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_text.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_compare.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_archive.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_files.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_shell.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_unix_system.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_basics.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_text.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_shell.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_system.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_compare.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_archive.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_build.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_network.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tool_reply_workspace.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/tools_practice.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         }
       ],
-      "output": "../checkpoints/focused-tools.pt"
+      "output": "../checkpoints/focused-agents.pt"
     },
     {
       "name": "math",
+      "base_replay": [
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl",
+        "../curriculum_qa/tool_unix_files.jsonl",
+        "../curriculum_qa/tool_reply_basics.jsonl"
+      ],
       "data": [
-        {
-          "path": "../curriculum_qa/arithmetic_language.jsonl",
-          "priority": 100,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/math.jsonl",
-          "priority": 60,
-          "split": "random"
-        },
         {
           "path": "../curriculum_qa/arithmetic_addition.jsonl",
           "priority": 90,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
           "priority": 80,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/arithmetic_addition_generalization.jsonl",
           "priority": 80,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
           "priority": 70,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/circle_formulas.jsonl",
           "priority": 50,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/math_gsm8k.jsonl",
           "priority": 40,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/math_practice.jsonl",
           "priority": 30,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/physics_expert_train.jsonl",
+          "priority": 100,
+          "split": "train",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_expert_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_file_measurements_train.jsonl",
+          "priority": 100,
+          "split": "train",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_file_measurements_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_narrative_train.jsonl",
+          "priority": 100,
+          "split": "train",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_narrative_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
         }
       ],
       "output": "../checkpoints/focused-math.pt"
     },
     {
       "name": "logic",
+      "base_replay": [
+        "../curriculum_qa/logic_two_hop_train.jsonl",
+        "../curriculum_qa/logic_two_hop_validation.jsonl",
+        "../curriculum_qa/logic_boolean_basics_train.jsonl"
+      ],
       "data": [
         {
           "path": "../curriculum_qa/logic.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_conditionals.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_quantifiers.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_constraints.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_boolean_multihop_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_boolean_multihop_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_ruletaker_depth1.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_ruletaker_depth2.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_ruletaker_depth3.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_folio_1.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_folio_2.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
-          "path": "../expert_qa/logic_reasoning.jsonl",
+          "path": "../curriculum_qa/logic_reasoning_train.jsonl",
           "priority": 0,
-          "split": "train"
+          "split": "train",
+          "grammar": "general"
         },
         {
-          "path": "../curriculum_qa/logic_fork_train.jsonl",
+          "path": "../curriculum_qa/logic_reasoning_validation.jsonl",
           "priority": 0,
-          "split": "train"
-        },
-        {
-          "path": "../curriculum_qa/logic_fork_validation.jsonl",
-          "priority": 0,
-          "split": "validation"
+          "split": "validation",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/logic_practice.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         }
       ],
-      "output": "../checkpoints/focused-logic.pt"
+      "output": "../checkpoints/focused-logic.pt",
+      "training": {
+        "batch_size": 4,
+        "checkpoint_activations_to_cpu": true,
+        "learning_rate": 0.0001,
+        "patience": 3
+      }
     },
     {
       "name": "coding",
+      "base_replay": [],
       "data": [
         {
           "path": "../curriculum_qa/code.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/code_answers.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/code_generation.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/code_revisions.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/code_translation.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/openmp.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/coding_practice.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/coding_basics.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/coding_dynamic_programming.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         },
         {
           "path": "../curriculum_qa/coding_python_arithmetic.jsonl",
           "priority": 0,
-          "split": "random"
+          "split": "random",
+          "grammar": "general"
         }
       ],
       "output": "../checkpoints/focused-coding.pt"
     },
     {
-      "name": "physics",
-      "data": [
-        {
-          "path": "../curriculum_qa/physics.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/context_recall.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/greeting_history.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/greetings.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/history.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/squad_reading.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/physics_practice.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/physics_mechanics.jsonl",
-          "priority": 0,
-          "split": "random"
-        },
-        {
-          "path": "../curriculum_qa/physics_predictions.jsonl",
-          "priority": 0,
-          "split": "random"
-        }
+      "name": "prose",
+      "base_replay_priority": 0,
+      "base_replay": [
+        "../curriculum_qa/greetings.jsonl",
+        "../curriculum_qa/history.jsonl",
+        "../curriculum_qa/context_recall.jsonl",
+        "../curriculum_qa/squad_reading.jsonl"
       ],
-      "output": "../checkpoints/focused-physics.pt"
+      "data": [],
+      "output": "../checkpoints/focused-prose.pt"
     }
   ],
   "merge": {
