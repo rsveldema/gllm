@@ -33,7 +33,18 @@ as `/pattern/`; whitespace is ignored between matched tokens.
 
 The English grammar first tries the starter rules. Its technical prose rules
 accept open-class terms in noun phrases and use explicit rules for predicates,
-clause attachments, and punctuation. The C++ grammar
+clause attachments, and punctuation. Before parsing, the text is patched:
+clock abbreviations (`6 p.m.`) become `6 PM` so their periods never act as
+sentence boundaries, and common misspellings are corrected from the from-to
+table in `grammars/typo_fixes.csv` (`teh` → `the`) so they need no grammar
+rules of their own. Fallback coverage keeps everyday prose parseable when it
+contains prepositions missing from the explicit inventory, or greeting prefixes (`Hello, how can I
+help you?`); a finite-verb-shaped content word between a subject and a
+determiner-marked object acts as an unknown transitive predicate so agent and
+patient relations still form. Arithmetic belongs to the math grammar, which
+must stay in charge of equation tokenization. A span that still fails to
+parse degrades to its largest parseable comma-separated fragments under a
+`degraded_sentence` node instead of losing all structure. The C++ grammar
 covers common declarations, templates, control flow, and expressions used in
 the algorithm examples. It recognizes comments at declaration and statement
 boundaries and supports common preprocessor directives. Recognized `/* ... */`
@@ -248,7 +259,15 @@ answer prefixes and completed fragments during generation. Tree-sitter parses
 JSON, prose, mathematical expressions, and code. For English spans that match
 `grammars/simple_english.bnf`, the model also receives parts of speech, phrase
 nodes, the exact production used at each node, and the grammar's annotated
-relations. Other valid Markdown spans keep their Tree-sitter structure. A complete
+relations. Other valid Markdown spans keep their Tree-sitter structure. Text
+records without a logic or physics subgraph also receive the cross-sentence
+prose entity graph (`src/gllm/prose_graph.py`): one node per context entity
+mention, `prose_coreference` edges from the nearest preceding mention to each
+pronoun, `prose_bridge` edges from context mentions to the question terms
+that repeat them, and `prose_query` edges into a shared query root, so a
+question term has a message-passing path to the context sentences that
+mention it. It stays absent when the question shares no entity with the
+context. A complete
 context entry, question, or answer that cannot be parsed raises an error.
 While an answer is still being generated, only successfully parsed portions
 contribute syntax features.

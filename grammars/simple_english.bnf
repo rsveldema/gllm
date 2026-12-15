@@ -401,7 +401,7 @@ technical_vp ::= predicate:technical_vp "," linker:technical_link next:technical
 
 technical_copula ::= "am" | "is" | "are" | "be" | "was" | "were" | "being" | "been"
 technical_modal ::= /(?i:(?:can|could|may|might|must|shall|should|will|would|cannot|do|does|did|has|have|had))\b/
-technical_determiner ::= /(?i:(?:a|an|the|this|that|these|those|some|any|each|every|few|many|most|another|both|either|one|two|three|zero|no|all|my|your|his|her|its|their|our|other|several|more|much|enough))\b/ | /[0-9]+\b/
+technical_determiner ::= /(?i:(?:a|an|the|this|that|these|those|some|any|each|every|few|many|most|another|both|either|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zero|no|all|my|your|his|her|its|their|our|other|several|more|much|enough))\b/ | /[0-9]+\b/
 technical_preposition ::= /(?i:(?:at|from|into|in|on|of|for|by|with|without|within|through|about|over|before|after|behind|beside|between|under|across|outside|during|toward|inside|throughout|as))\b/ | "to" | "according to" | "instead of" | "out of"
 technical_link ::= /(?i:(?:and|or|but|so))\b/
 technical_subordinator ::= /(?i:(?:although|because|unless|when|while|before|after|where|as|so|if|until))\b/ | "even while"
@@ -521,3 +521,31 @@ technical_np ::= antecedent:technical_np preposition:technical_preposition marke
 technical_np ::= determiner:technical_determiner title:technical_title { head=title.head; edge(determiner, title.head, determiner.head) }
 technical_title ::= "The" title:technical_np { head=title.head }
 technical_clause ::= subject:technical_np "," predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head) }
+
+# Fallback coverage for everyday prose the rules above miss. These keep a span
+# parseable (so its relations survive) when it contains prepositions missing
+# from the explicit inventory or greeting prefixes. Clock abbreviations
+# ("6 p.m.") are patched to "6 PM" before parsing, so they need no rule here.
+technical_word ::= /(?:Dr|Mr|Mrs|Ms|St|vs)\./
+technical_preposition ::= "near" | "nearby" | "against" | "beneath" | "along" | "upon" | "onto" | "opposite" | "amid"
+technical_verb ::= "measure" | "measures" | "measured"
+technical_participle_phrase ::= verb:technical_gerund adjunct:technical_pp { head=verb.head; edge(target, verb.head, adjunct.object); edge(preposition, adjunct.object, adjunct.head) }
+technical_sentence ::= greeting:technical_greeting end_mark { head=greeting.head }
+technical_sentence ::= greeting:technical_greeting "?" { head=greeting.head }
+technical_sentence ::= greeting:technical_greeting "," question:technical_question "?" { head=question.head; edge(discourse, question.head, greeting.head) }
+technical_sentence ::= greeting:technical_greeting "," clause:technical_clause end_mark { head=clause.head; edge(discourse, clause.head, greeting.head) }
+technical_greeting ::= "Hello" | "hello" | "Hi" | "hi" | "Hey" | "hey" | "Welcome" | "Goodbye"
+technical_greeting ::= "Good" "morning" | "Good" "afternoon" | "Good" "evening"
+technical_sentence ::= adjunct:technical_pp end_mark { head=adjunct.object }
+# Wh-word fragments left by abbreviation splits, e.g. "Who at 3 p.m."
+# (the split consumes the period, so no end_mark remains).
+technical_sentence ::= subject:technical_wh adjunct:technical_pp end_mark { head=subject.head }
+technical_sentence ::= subject:technical_wh adjunct:technical_pp { head=subject.head }
+# Unknown transitive verbs: a finite-verb-shaped content word followed by a
+# determiner-marked object acts as the predicate so agent/patient relations
+# still form for verbs missing from the explicit inventory.
+technical_clause ::= subject:technical_np verb:technical_finite_verb object:technical_determined_np { head=verb.head; edge(agent, verb.head, subject.head); edge(patient, verb.head, object.head) }
+technical_finite_verb ::= /(?i:(?![a-z]*(?:ion|tions|ings|ness|ment)\b)[a-z]+(?:ed|s))\b/
+technical_sentence ::= verb:technical_word "that" clause:technical_clause end_mark { head=clause.head; edge(complement, verb.head, clause.head) }
+technical_finite_verb ::= /(?i:(?![a-z]*(?:ion|tions|ings|ness|ment)\b)[a-z]+(?:ed|s))\b/
+

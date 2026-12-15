@@ -28,6 +28,7 @@ from gllm import ParseError, RelationalGraphPredictor, Symbol
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.physics_graph import PHYSICS_LABELS, PHYSICS_RELATIONS, physics_graph
+from gllm.prose_graph import PROSE_LABELS, PROSE_RELATIONS, prose_graph
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -168,7 +169,7 @@ ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_IN
 # Rotary payloads share one number line per record so rotations from different
 # relations cannot alias onto each other: the answer history keeps 1..width, the
 # question tokens continue after it, and the context tokens continue after those.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v34"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v35"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -387,6 +388,24 @@ def _text_answer_graph(
             for relation, source, target, weight in physics_edges
         )
         question_syntax.append(offset + physics_root)
+    prose = None
+    if logic is None and physics is None:
+        prose_premises = []
+        for entry in fields["context"]:
+            if entry["type"] == "text":
+                prose_premises.append(entry["text"])
+            elif entry["type"] == "exchange":
+                prose_premises.extend((entry["question"], entry["answer"]))
+        prose = prose_graph(prose_premises, question, tokenizer)
+    if prose is not None:
+        prose_labels, prose_edges, prose_root = prose
+        offset = len(labels)
+        labels.extend(prose_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in prose_edges
+        )
+        question_syntax.append(offset + prose_root)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
@@ -481,9 +500,18 @@ def _text_answer_graph(
         for target in input_targets
     )
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
+    # Diagnostics aggregate target losses by node kind and by the relations
+    # reaching each node, so derive them from the graph instead of constants.
+    incoming: list[list[str]] = [[] for _ in labels]
+    for name, _source, target, _weight in edges:
+        bucket = incoming[target]
+        if name not in bucket:
+            bucket.append(name)
+    parent_rules = tuple(label.split(":", 1)[0] if ":" in label else label for label in labels)
     return ParsedGraph(
-        source, fields["epoch"], tuple(labels), ("jsonl_answer",) * len(labels),
-        (("next_sibling",),) * len(labels), tuple(edges), tuple(targets),
+        source, fields["epoch"], tuple(labels), parent_rules,
+        tuple(tuple(relation) for relation in incoming),
+        tuple(edges), tuple(targets),
         tuple(target_weights), tuple(target_categories),
         candidate_nodes, candidate_target,
     )
@@ -1236,6 +1264,7 @@ def main() -> None:
         labels = sorted(
             graph_labels
             | set(PHYSICS_LABELS)
+            | set(PROSE_LABELS)
             | {
                 f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
                 for token in range(len(tokenizer.pieces))
@@ -1255,6 +1284,7 @@ def main() -> None:
                 *sorted(
                     relation_names
                     | set(PHYSICS_RELATIONS)
+                    | set(PROSE_RELATIONS)
                     | set(ROTARY_RELATIONS)
                 ),
             ])
