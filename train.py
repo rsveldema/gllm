@@ -29,6 +29,7 @@ from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.physics_graph import PHYSICS_LABELS, PHYSICS_RELATIONS, physics_graph
 from gllm.prose_graph import PROSE_LABELS, PROSE_RELATIONS, prose_graph
+from gllm.output_frontier import OutputFrontier
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -169,7 +170,7 @@ ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_IN
 # Rotary payloads share one number line per record so rotations from different
 # relations cannot alias onto each other: the answer history keeps 1..width, the
 # question tokens continue after it, and the context tokens continue after those.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v35"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v36"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -421,6 +422,40 @@ def _text_answer_graph(
     pending: list[int] = []
     syntax_roots: list[int] = []
     language = code_hint or answer_language(fields["question"], "")
+    frontier = OutputFrontier(language)
+    frontier_sources: list[int] = []
+    line_break_node = boundary
+    pending_piece: bytes | None = None
+    pending_node = boundary
+
+    def advance_frontier() -> None:
+        # The scanner sees exactly the text visible to the next prediction,
+        # so training (gold prefix) and inference (generated prefix) derive
+        # identical frontier state from identical inputs.
+        nonlocal pending_piece, pending_node, line_break_node
+        if pending_piece is None:
+            return
+        frontier.set_language(language)
+        frontier.feed_bytes(pending_piece)
+        del frontier_sources[len(frontier.stack):]
+        frontier_sources.extend(
+            pending_node for _ in range(len(frontier.stack) - len(frontier_sources))
+        )
+        if b"\n" in pending_piece:
+            line_break_node = pending_node
+        pending_piece = None
+
+    def add_frontier_edges(target: int) -> None:
+        depth = len(frontier.stack)
+        # Payload 1 is the innermost open entry; outer entries scale down so
+        # the innermost construct dominates the message it contributes.
+        for index, (kind, source) in enumerate(zip(frontier.stack, frontier_sources)):
+            edges.append((f"frontier_{kind}", source, target, 1.0 / (depth - index)))
+        if frontier.tracks_indent:
+            edges.append((
+                "frontier_indent", line_break_node, target, 1.0 / (1 + frontier.indent_level),
+            ))
+
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
     if target_weights is None or target_categories is None:
         if answer_tokens is None:
@@ -432,14 +467,18 @@ def _text_answer_graph(
         raise ValueError("target metadata must include every answer token and the end target")
     for position, token in enumerate(tokens):
         label = f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+        piece = tokenizer.pieces[token]
+        advance_frontier()
         target = prediction_slot()
+        add_frontier_edges(target)
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
         labels.extend((label, label))
         visible_tokens.append(target + 1)
         pending.append(token)
+        pending_piece = piece
+        pending_node = target + 1
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
-        piece = tokenizer.pieces[token]
         unit_ended = b"\n" in piece or piece in {b".", b"!", b"?", b";", b"}"} or len(pending) >= 16
         if unit_ended or (position < 8 and not piece.isspace()):
             try:
@@ -459,7 +498,9 @@ def _text_answer_graph(
                 syntax_roots = [append_syntax(tree) for tree in trees]
             if unit_ended:
                 pending.clear()
+    advance_frontier()
     end_target = prediction_slot()
+    add_frontier_edges(end_target)
     edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
     labels.append(ANSWER_END)
 

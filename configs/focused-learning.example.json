@@ -97,7 +97,7 @@
       }
     },
     {
-      "name": "basic prose",
+      "name": "basic prose and coding",
       "output": "../checkpoints/focused-base-basic-prose.pt",
       "data": [
       {
@@ -123,6 +123,12 @@
         "priority": 0,
         "split": "random",
         "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/coding_functions.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
       }
       ],
       "training": {
@@ -139,7 +145,8 @@
         "../curriculum_qa/logic_fork_train.jsonl",
         "../curriculum_qa/logic_fork_validation.jsonl",
         "../curriculum_qa/tool_routing.jsonl",
-        "../curriculum_qa/tool_reply_basics.jsonl"
+        "../curriculum_qa/tool_reply_basics.jsonl",
+        "../curriculum_qa/math.jsonl"
       ],
       "data": [
         {
@@ -355,7 +362,8 @@
         "../curriculum_qa/math.jsonl",
         "../curriculum_qa/arithmetic_language.jsonl",
         "../curriculum_qa/tool_unix_files.jsonl",
-        "../curriculum_qa/tool_reply_basics.jsonl"
+        "../curriculum_qa/tool_reply_basics.jsonl",
+        "../curriculum_qa/coding_functions.jsonl"
       ],
       "data": [
         {
@@ -444,7 +452,9 @@
       "base_replay": [
         "../curriculum_qa/logic_two_hop_train.jsonl",
         "../curriculum_qa/logic_two_hop_validation.jsonl",
-        "../curriculum_qa/logic_boolean_basics_train.jsonl"
+        "../curriculum_qa/logic_boolean_basics_train.jsonl",
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl"
       ],
       "data": [
         {
@@ -542,7 +552,11 @@
     },
     {
       "name": "coding",
-      "base_replay": [],
+      "base_replay": [
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl",
+        "../curriculum_qa/coding_functions.jsonl"
+      ],
       "data": [
         {
           "path": "../curriculum_qa/code.jsonl",
@@ -614,7 +628,8 @@
         "../curriculum_qa/greetings.jsonl",
         "../curriculum_qa/history.jsonl",
         "../curriculum_qa/context_recall.jsonl",
-        "../curriculum_qa/squad_reading.jsonl"
+        "../curriculum_qa/squad_reading.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl"
       ],
       "data": [],
       "output": "../checkpoints/focused-prose.pt"
