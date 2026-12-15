@@ -355,7 +355,10 @@ class MathQuestionTests(unittest.TestCase):
     def test_training_keeps_labeled_answers_without_calculating_them(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "math.jsonl"
-            path.write_text('{"context":[],"question":"What is 2 + 3?","answer":"6"}\n', encoding="utf-8")
+            path.write_text(
+                '{"context":[],"question":"What is 2 + 3?","answer":"6","epoch":-1}\n',
+                encoding="utf-8",
+            )
             [[graph]] = _qa_training_groups([path])
             self.assertEqual(
                 [graph.labels[index] for index in graph.target_nodes],

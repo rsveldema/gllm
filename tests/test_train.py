@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import torch
 
 import generate_tool_routing
+from gllm.logic_graph import LOGIC_RELATIONS
 
 from train import (
     ANSWER_END,
@@ -214,7 +215,10 @@ class TrainingScriptTests(unittest.TestCase):
                 records = [json.loads(line) for line in path.read_text().splitlines()]
                 groups = _qa_training_groups([path])
                 self.assertTrue(groups)
-                self.assertTrue(all(set(record) == {"context", "question", "answer"} for record in records))
+                self.assertTrue(all(
+                    set(record) == {"context", "question", "answer", "epoch"}
+                    for record in records
+                ))
                 for graph in (graph for group in groups for graph in group):
                     *targets, end = graph.target_nodes
                     self.assertTrue(all(
@@ -223,7 +227,10 @@ class TrainingScriptTests(unittest.TestCase):
                     ))
                     self.assertEqual(graph.labels[end], ANSWER_END)
                     self.assertTrue(all(
-                        source < target
+                        source < target or (
+                            relation in LOGIC_RELATIONS
+                            and max(source, target) < graph.target_nodes[0]
+                        )
                         for relation, source, target, _ in graph.edges
                     ))
 
@@ -233,10 +240,72 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertEqual(records, generate_tool_routing.generate())
 
         answers = [json.loads(record["answer"][len("<tool>"):-len("</tool>")]) for record in records]
+        rotating = [
+            (record, answer) for record, answer in zip(records, answers)
+            if record["epoch"] >= 0
+        ]
+        self.assertEqual(len(rotating) % 2, 0)
+        swaps = 0
+        for (original, left), (variant, right) in zip(rotating[::2], rotating[1::2]):
+            self.assertEqual(original["epoch"], variant["epoch"])
+            self.assertEqual(left["name"], right["name"])
+            self.assertEqual(left["arguments"].keys(), right["arguments"].keys())
+            changes = []
+            for key, old in left["arguments"].items():
+                new = right["arguments"][key]
+                if isinstance(old, list):
+                    self.assertEqual(len(old), len(new))
+                    changes.extend((a, b) for a, b in zip(old, new) if a != b)
+                elif old != new:
+                    changes.append((old, new))
+            if len(changes) == 2:
+                self.assertEqual(changes[0], changes[1][::-1])
+                self.assertIn(
+                    generate_tool_routing.Generator.parameter_phrase(
+                        right["arguments"]["args"],
+                    ),
+                    variant["question"],
+                )
+                swaps += 1
+                continue
+            self.assertEqual(len(changes), 1)
+            old, new = changes[0]
+            self.assertIn(str(old), original["question"])
+            self.assertIn(str(new), variant["question"])
+        self.assertGreater(swaps, 0)
         per_tool = Counter(answer["name"] for answer in answers)
         self.assertGreaterEqual(len(per_tool), 100)
-        self.assertGreaterEqual(min(per_tool.values()), generate_tool_routing.RECORDS_PER_INVENTED_TOOL)
-        self.assertLessEqual(max(per_tool.values()), generate_tool_routing.RECORDS_PER_REAL_TOOL)
+        invented_counts = {
+            name: count for name, count in per_tool.items()
+            if name not in generate_tool_routing.BODIES
+        }
+        real_counts = {
+            name: count for name, count in per_tool.items()
+            if name in generate_tool_routing.BODIES
+        }
+        self.assertEqual(
+            set(invented_counts.values()),
+            {
+                generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
+                + generate_tool_routing.EPOCHS * (
+                    generate_tool_routing.RECORDS_PER_INVENTED_TOOL
+                    - generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
+                )
+            },
+        )
+        self.assertEqual(set(real_counts), set(generate_tool_routing.BODIES))
+        self.assertTrue(all(
+            record["epoch"] == -1
+            for record, answer in zip(records, answers) if answer["name"] == "ulimit"
+        ))
+        self.assertLessEqual(
+            max(real_counts.values()),
+            generate_tool_routing.ANCHOR_RECORDS_PER_REAL_TOOL
+            + generate_tool_routing.EPOCHS * (
+                generate_tool_routing.RECORDS_PER_REAL_TOOL
+                - generate_tool_routing.ANCHOR_RECORDS_PER_REAL_TOOL
+            ),
+        )
 
         invented = [
             (record, answer)
@@ -260,6 +329,21 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertTrue(scored_invented)
         self.assertTrue(scored_invented <= set(per_tool))
         self.assertFalse(any(record["question"] in scorer_source for record in records))
+
+        argument_lists = Counter(
+            (answer["name"], json.dumps(answer["arguments"], sort_keys=True))
+            for answer in answers
+            if answer["name"] not in generate_tool_routing.BODIES
+        )
+        for name in scored_invented:
+            distinct = sum(tool == name for tool, _ in argument_lists)
+            self.assertGreaterEqual(
+                distinct,
+                generate_tool_routing.EPOCHS * (
+                    generate_tool_routing.RECORDS_PER_INVENTED_TOOL
+                    - generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
+                ) + 1,
+            )
 
     def test_coding_score_separates_reproduction_and_unseen_basics(self) -> None:
         scorer = [
@@ -308,10 +392,10 @@ class TrainingScriptTests(unittest.TestCase):
             omitted_log = Path(directory) / "omitted.log"
             qa_examples = Path(directory) / "qa.jsonl"
             qa_examples.write_text(
-                '{"context":[],"question":"What is 2 + 3?","answer":"5"}\n'
-                '{"context":[],"question":"What is 3 + 3?","answer":"6"}\n'
-                '{"context":[],"question":"What is 4 + 3?","answer":"7"}\n'
-                '{"context":[],"question":"What is 5 + 3?","answer":"8"}\n',
+                '{"context":[],"question":"What is 2 + 3?","answer":"5","epoch":-1}\n'
+                '{"context":[],"question":"What is 3 + 3?","answer":"6","epoch":-1}\n'
+                '{"context":[],"question":"What is 4 + 3?","answer":"7","epoch":-1}\n'
+                '{"context":[],"question":"What is 5 + 3?","answer":"8","epoch":-1}\n',
                 encoding="utf-8",
             )
             config = Path(directory) / "train.json"
@@ -424,7 +508,7 @@ class TrainingScriptTests(unittest.TestCase):
 
             qa_examples.write_text(
                 qa_examples.read_text(encoding="utf-8")
-                + '{"context":[],"question":"Broken?","answer":"@@@ %%%"}\n',
+                + '{"context":[],"question":"Broken?","answer":"@@@ %%%","epoch":-1}\n',
                 encoding="utf-8",
             )
             rejected = subprocess.run(

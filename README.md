@@ -113,8 +113,9 @@ Edges are directed from source to destination. Pass them as a mapping from
 integer relation IDs to `torch.long` tensors shaped `[2, num_edges]`. Messages
 flow from each source node to its destination. For a masked-node objective,
 use a designated mask token in `node_ids` and compute cross-entropy only at the
-masked node positions. The QA trainer uses forward-only edges so
-answer tokens can inform later predictions.
+masked node positions. Answer-side edges flow forward so an answer token can
+inform later predictions. The logic subgraph can contain directed cycles
+within the inputs, with no edges from answer tokens into that subgraph.
 
 An edge's fourth value is its payload. For most relations it scales the
 message. Relations registered as rotary instead rotate the message by that
@@ -469,6 +470,121 @@ applications, and `physics_predictions.jsonl` for five worked predictions in pla
 ### Logic curriculum
 
 Logic training uses the supervised records in `curriculum_qa/logic*.jsonl`.
+The separate `grammars/logic_qa.lark` grammar adds a logic subgraph alongside
+the prose graph in training and inference. Repeated propositions share a
+node. Directed relations distinguish facts, rule antecedents and
+consequents, question assumptions, and candidate conclusions. The grammar
+also marks quantifiers, ordering, and cardinality constraints. It represents
+the supplied premises and queries, leaving entailment to the model.
+For an isolated one-hop diagnostic, use `configs/train-focused-logic-one-hop.json`.
+Each adjacent pair changes only the consequent of one implication, so the
+same question must elicit different answers. Generate the fixed splits with
+`python generate_logic_one_hop.py`. The held-out
+`tests/score_logic_one_hop.jsonl` contains 12 pairs and uses exact letter
+matching. Count a pair as correct only when both cases pass.
+The two-hop follow-up in `configs/train-focused-logic-two-hop.json` inserts
+an intermediate proposition and presents each chain in both premise orders.
+Generate it with `python generate_logic_two_hop.py`. Each four-row group in
+`tests/score_logic_two_hop.jsonl` contains both conclusions in both orders.
+The reachability experiment keeps both candidate-concluding rules in every
+case and changes which branch the assumption connects to. Generate its fixed
+splits with `python generate_logic_reachability.py`. Each four-row group
+in `tests/score_logic_reachability.jsonl` tests both connections in both orders.
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-reachability.json
+./score.sh checkpoints/focused-logic-reachability.pt --questions tests/score_logic_reachability.jsonl --count 48 -k test_checkpoint_answer
+```
+
+The balanced variant gives each candidate a two-hop chain. Swapping the
+two entry edges changes the answer while preserving symbol frequencies.
+Regenerate the splits with `python generate_logic_balanced.py`.
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-balanced.json
+./score.sh checkpoints/focused-logic-balanced.pt --questions tests/score_logic_balanced.jsonl --count 48 -k test_checkpoint_answer
+```
+
+Run `uv run python probe_logic_candidates.py` to fit a linear and a small
+nonlinear readout over the frozen balanced checkpoint's candidate nodes.
+The probe selects its epoch on validation and reports exact answers and
+complete groups on the held-out split without using the answer decoder.
+
+The joint experiment in `configs/train-focused-logic-candidate.json` trains
+the graph encoder, candidate head, and token decoder together. The head
+scores grammar-identified candidate nodes and supplies a weighted summary
+to the answer slots. Exact candidate answers provide an auxiliary training
+label. The model still generates the answer with its token decoder.
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-candidate.json
+./score.sh checkpoints/focused-logic-candidate.pt --questions tests/score_logic_balanced.jsonl --count 48 -k test_checkpoint_answer
+```
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-two-hop.json
+./score.sh checkpoints/focused-logic-two-hop.pt --questions tests/score_logic_two_hop.jsonl --count 48 -k test_checkpoint_answer
+```
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-one-hop.json
+./score.sh checkpoints/focused-logic-one-hop.pt --questions tests/score_logic_one_hop.jsonl --count 24 -k test_checkpoint_answer
+```
+The standalone focused logic config runs the 12-layer graph stack once and
+writes `checkpoints/focused-logic-basis.pt`. Each layer learns eight shared
+basis matrices. Each relation learns its own coefficients for combining them
+into the transformation used by its edges. Set `relation_bases` to vary the
+size of the bank while keeping the grammar and data fixed.
+The standalone config enables `checkpoint_activations_to_cpu`. During CUDA
+training it keeps per-layer checkpoints in pinned system RAM and recomputes
+layer intermediates during backpropagation.
+
+The JSON Schemas in `schemas/` describe one record per line. Validate the
+curriculum and the scorer inputs with:
+
+```bash
+uv run python validate_jsonl.py qa curriculum_qa/*.jsonl expert_qa/*.jsonl
+uv run python validate_jsonl.py score tests/score_*.jsonl
+```
+
+The checker reports the file and line for invalid records and checks embedded
+fork QA payloads as well. Use the trainer's `--check-data` for grammar and
+training-configuration checks.
+Scorer records use the same typed context array as training records, such as
+`[{"type":"text","text":"If A holds then B holds."}]` or `[]`.
+The scorer passes this array to the CLI through `--typed-context`.
+
+The model can delegate independent deductions with a response such as
+`<fork>{"context":[],"question":"Does X follow?","answer":"","epoch":-1}</fork><join>`.
+Each fork contains a QA record with an empty answer. Its context entries
+are appended to the parent's context for that worker. The CLI pushes up to
+four questions onto a per-turn
+stack. The tokenizer reserves one token each for `<fork>`, `</fork>`, and
+`<join>`.
+At the join, the CLI processes the questions last-in, first-out with the
+same checkpoint and original context. After all questions have text answers,
+the CLI adds their question–answer exchanges in plan order and asks the model
+to answer the original question. A worker can fork its own questions, which
+must finish before it returns to its parent. Each question can open one fork
+round, with up to four levels and 32 forked questions per turn.
+`logic_practice.jsonl` includes examples for planning, answering worker
+questions, and combining their answers.
+Workers can also request tools through the same CLI policy as the parent.
+The archive and ferry episode in `logic_fork_train.jsonl` demonstrates
+two separate curl calls against mock evidence feeds and a joined verdict.
+A single fork can also be followed directly by a parent `<tool>…</tool>`
+request. This form implicitly joins the worker and the parent tool reply.
+The logic expert also uses `logic_fork_train.jsonl` for nested fork training
+and `logic_fork_validation.jsonl` for fixed, separate validation episodes.
+Its training-only expansion in `expert_qa/logic_reasoning.jsonl` contains
+630 worked logic checks and 140 seven-record nested fork episodes. Regenerate
+it with `python generate_logic_expert.py`.
+The fork scorer checks the final answer and requires a completed multi-worker
+join at both depths on held-out problems.
+
+```bash
+./score.sh checkpoints/focused-logic-basis.pt --questions tests/score_logic_fork.jsonl --count 3 -k test_checkpoint_answer
+```
 The focused logic run also uses `logic_conditionals.jsonl`, `logic_quantifiers.jsonl`, and
 `logic_constraints.jsonl` for implication, quantified inference, and reasoning about constraints.
 The three `logic_ruletaker_depth*.jsonl` files add 100 distinct theories from the
@@ -619,20 +735,21 @@ numbers, patterns, and prose so those shapes are reinforced without copying
 the held-out scoring questions.
 
 `generate_tool_routing.py` writes `curriculum_qa/tool_routing_synthetic.jsonl`,
-507 records over 117 tools. Scoring compares the emitted request and never
+98,079 records over 117 tools, with fixed anchors and ten epoch-specific sets.
+Scoring compares the emitted request and never
 executes it, so the generator invents tool names freely: 97 names of one to ten
-letters, some hyphenated, each paired with its own freshly drawn arguments and
-phrased four ways. Each invented call carries one to ten parameters in short
+letters, some hyphenated, each paired with freshly drawn argument lists and
+varied phrasings. Each invented call carries one to ten parameters in short
 flag (`-x`), flag-with-value (`-y dummy`, `-w 123`), long flag (`--foobar`,
 `--foobar value`), positional, POSIX absolute (`/foo/bar.txt`) and Windows
 (`c:\a\b.md`) shapes, and every parameter is quoted verbatim in the question so
-the answer is a copy task. The remaining 20 tools keep the schemas the CLI and
-scorer use, with fresh values and new phrasings, six per tool. The counts stay
-low on purpose: the synthetic corpus only has to reinforce the name-to-request
-mapping, and the hand-written files carry the phrasings the scorer tests. Because
-the hand-written corpus gave eight scored commands only six examples each, the
-model had memorised those sentences; the synthetic corpus supplies the repetition
-needed to learn the name, its spelling, and argument copying instead.
+the answer is a copy task. Each epoch-specific base example is followed by a
+variant that changes one argument or swaps two adjacent arguments in both the
+question and expected call.
+Fixed anchors stay active every epoch. The fixed `ulimit -n` examples stay
+unpaired because their prompts have no variable argument. The scorer includes
+held-out one-argument variants of five hand-written routing prompts, plus two
+Git status prompts that check whether the requested flag order is preserved.
 The same argv form replaced the fenced `bash` snippets in
 `curriculum_qa/tool_bash.jsonl`, `tool_curl.jsonl`, `tool_wget.jsonl`, and
 `tool_compilation.jsonl`. Shell syntax that has no single command, such as a

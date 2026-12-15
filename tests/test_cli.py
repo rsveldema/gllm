@@ -292,6 +292,107 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                     self.assertEqual(policy.denied, set(cli.DENIED_COMMANDS))
                 self.assertIn("denylist", stderr.getvalue())
 
+    def test_join_drains_fork_stack_and_preserves_plan_order(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        processed = []
+
+        def complete(context, question, prefix, limit):
+            if question == "Is X or Y true?":
+                if not context:
+                    return (
+                        f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>."
+                        f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>"
+                    )
+                self.assertEqual(processed, ["Check Y.", "Check X."])
+                self.assertEqual(context, [
+                    {"type": "exchange", "question": "Check X.", "answer": "X is true."},
+                    {"type": "exchange", "question": "Check Y.", "answer": "Y is false."},
+                ])
+                return "X is true and Y is false."
+            self.assertEqual(context, [])
+            processed.append(question)
+            return {"Check X.": "X is true.", "Check Y.": "Y is false."}[question]
+
+        with patch.object(predictor, "_generate_completion", side_effect=complete):
+            self.assertEqual(predictor.answer("Is X or Y true?"), "X is true and Y is false.")
+
+    def test_nested_fork_joins_before_resuming_parent_stack(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        extra_context = [{"type": "text", "text": "Z is given as true."}]
+        with patch.object(predictor, "_generate_completion", side_effect=[
+            f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>"
+            f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>",
+            f"<fork>{_qa_jsonl_record(extra_context, 'Check Z.', '')}</fork><join>",
+            "Z is true.",
+            "Y is true.",
+            "X is false.",
+            "Only Y is true.",
+        ]) as complete:
+            self.assertEqual(predictor.answer("Check both."), "Only Y is true.")
+        calls = [call.args for call in complete.call_args_list]
+        self.assertEqual([args[1] for args in calls], [
+            "Check both.", "Check Y.", "Check Z.", "Check Y.", "Check X.", "Check both.",
+        ])
+        self.assertEqual([entry["question"] for entry in calls[3][0]], ["Check Z."])
+        self.assertEqual(calls[2][0], extra_context)
+        self.assertEqual(calls[4][0], [])
+        self.assertEqual([entry["question"] for entry in calls[5][0]], ["Check X.", "Check Y."])
+
+    def test_fork_requires_a_qa_record_with_an_empty_answer(self) -> None:
+        for body in ("Check X.", _qa_jsonl_record([], "Check X.", "X is true.")):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                cli._fork_questions(f"<fork>{body}</fork><join>")
+
+    def test_fork_workers_fetch_separate_evidence_before_joining(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        path = Path(__file__).resolve().parents[1] / "curriculum_qa/logic_fork_train.jsonl"
+        rows = [
+            row for row in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+            if row["context"][0]["text"].startswith("Use two independent mock evidence feeds.")
+        ]
+        expected = iter(rows[index] for index in (0, 3, 4, 1, 2, 5))
+
+        def complete(context, question, prefix, limit):
+            row = next(expected)
+            self.assertEqual((context, question), (row["context"], row["question"]))
+            return row["answer"]
+
+        policy = cli.ToolPolicy()
+        with (
+            patch.object(predictor, "_generate_completion", side_effect=complete),
+            patch.object(policy, "authorize", return_value=True) as authorize,
+            patch("cli.run_workspace_tool", side_effect=[
+                ToolReply("ferry=cancelled", "", 0), ToolReply("archive=open", "", 0),
+            ]) as run,
+        ):
+            result = predictor.answer(rows[0]["question"], rows[0]["context"][0]["text"], policy=policy)
+        self.assertEqual(result, rows[-1]["answer"])
+        self.assertEqual(authorize.call_count, 2)
+        self.assertEqual([call.args[1]["args"][-1] for call in run.call_args_list], [
+            "https://evidence.example.org/ferry", "https://evidence.example.org/archive",
+        ])
+
+    def test_one_fork_and_parent_tool_implicitly_join(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        policy = cli.ToolPolicy()
+        plan = (
+            f"<fork>{_qa_jsonl_record([], 'Check archive.', '')}</fork>"
+            '<tool>{"name":"curl","arguments":{"args":["https://evidence.example.org/ferry"]}}</tool>'
+        )
+        reply = ToolReply("ferry=cancelled", "", 0)
+        with (
+            patch.object(predictor, "_generate_completion", side_effect=[plan, "Archive is open.", "Yes."]) as complete,
+            patch.object(policy, "authorize", return_value=True),
+            patch("cli.run_workspace_tool", return_value=reply) as run,
+        ):
+            self.assertEqual(predictor.answer("Check both.", policy=policy), "Yes.")
+        run.assert_called_once()
+        self.assertEqual(complete.call_args_list[1].args[:2], ([], "Check archive."))
+        self.assertEqual(complete.call_args_list[2].args[0], [
+            {"type": "exchange", "question": "Check archive.", "answer": "Archive is open."},
+            {"type": "tool_reply", "text": reply.envelope()},
+        ])
+
     def test_incomplete_model_tool_call_is_rejected(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with (
@@ -480,8 +581,9 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         predictor.tokenizer = BYTE_TOKENIZER
         predictor.relations = {UNKNOWN_RELATION: 0}
         predictor.model = Mock()
-        predictor.model.encode.return_value = torch.zeros(1, 1)
-        predictor.model.output_projection.return_value = torch.tensor([0., 0., 0., 1.])
+        predictor.model.answer_projection = None
+        predictor.model.encode.side_effect = lambda nodes, *_: torch.zeros(len(nodes), 1)
+        predictor.model.output_projection.return_value = torch.tensor([[0., 0., 0., 1.]])
         with self.assertRaisesRegex(ValueError, "answer: no prose grammar matched"):
             predictor._generate_completion([], "Answer this question.", "", 1)
 

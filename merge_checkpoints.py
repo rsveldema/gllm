@@ -43,7 +43,10 @@ def merge_checkpoints(
     for path, topic in zip(topic_paths, topics, strict=True):
         if any(topic.get(key) != base.get(key) for key in COMPATIBILITY_KEYS):
             raise ValueError(f"{path}: tokenizer, vocabulary, or relations differ from the base")
-        if any(topic["config"][key] != base["config"][key] for key in ("hidden_dim", "layers")):
+        if (
+            any(topic["config"][key] != base["config"][key] for key in ("hidden_dim", "layers", "relation_bases"))
+            or bool(topic["config"]["candidate_loss_weight"]) != bool(base["config"]["candidate_loss_weight"])
+        ):
             raise ValueError(f"{path}: model architecture differs from the base")
 
     try:

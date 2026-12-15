@@ -10,13 +10,14 @@ import pytest
 import torch
 
 import cli
+from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "cli.py"
 
 
-def load_questions(path: Path) -> list[tuple[str, str, str | None]]:
+def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int]]:
     questions = []
     with path.open(encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -26,17 +27,22 @@ def load_questions(path: Path) -> list[tuple[str, str, str | None]]:
                 record = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
-            if not isinstance(record, dict) or set(record) - {"question", "answer", "context"}:
-                raise ValueError(f"{path}:{line_number}: expected question, answer, and optional text context")
+            if not isinstance(record, dict) or set(record) - {"question", "answer", "context", "fork_depth"}:
+                raise ValueError(f"{path}:{line_number}: expected question, answer, context and optional fork_depth")
             question, answer = record.get("question"), record.get("answer")
             context = record.get("context")
             if not isinstance(question, str) or not question.strip():
                 raise ValueError(f"{path}:{line_number}: question must be a nonempty string")
             if not isinstance(answer, str) or not answer:
                 raise ValueError(f"{path}:{line_number}: answer must be a nonempty string")
-            if "context" in record and (not isinstance(context, str) or not context.strip()):
-                raise ValueError(f"{path}:{line_number}: context must be nonempty text")
-            questions.append((question, answer, context))
+            try:
+                _parse_qa_record(_qa_jsonl_record(context, question, answer))
+            except ValueError as exc:
+                raise ValueError(f"{path}:{line_number}: {exc}") from exc
+            fork_depth = record.get("fork_depth", 0)
+            if type(fork_depth) is not int or not 0 <= fork_depth <= cli.MAX_FORK_DEPTH:
+                raise ValueError(f"{path}:{line_number}: invalid fork_depth")
+            questions.append((question, answer, context, fork_depth))
     if not questions:
         raise ValueError(f"{path}: no scoring questions")
     return questions
@@ -60,22 +66,22 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         raise pytest.UsageError(f"requested {count} questions, but only {len(questions)} are available")
 
     metafunc.parametrize(
-        ("checkpoint", "question", "expected", "context"),
+        ("checkpoint", "question", "expected", "context", "fork_depth"),
         [
-            pytest.param(checkpoint, question, expected, context, id=f"{index}: {question}")
-            for index, (question, expected, context) in enumerate(questions[:count], 1)
+            pytest.param(checkpoint, question, expected, context, fork_depth, id=f"{index}: {question}")
+            for index, (question, expected, context, fork_depth) in enumerate(questions[:count], 1)
         ],
     )
 
 
 def test_checkpoint_answer(
-    checkpoint: Path, question: str, expected: str, context: str | None, tmp_path: Path, trace_case,
+    checkpoint: Path, question: str, expected: str, context: list[ContextEntry], fork_depth: int, tmp_path: Path, trace_case,
 ) -> None:
     command = [sys.executable, str(CLI), str(checkpoint), "--calculator-only", "--question", question]
-    if context is not None:
-        context_path = tmp_path / "context.txt"
-        context_path.write_text(context, encoding="utf-8")
-        command.extend(("--context", str(context_path)))
+    if context:
+        context_path = tmp_path / "context.json"
+        context_path.write_text(json.dumps(context), encoding="utf-8")
+        command.extend(("--typed-context", str(context_path)))
     result = subprocess.run(
         command,
         cwd=tmp_path,
@@ -92,6 +98,10 @@ def test_checkpoint_answer(
         question, events, stdout=result.stdout, stderr=result.stderr, returncode=result.returncode,
     )
     assert result.returncode == 0, f"CLI exited {result.returncode}: {result.stderr.strip()}"
+    if fork_depth:
+        joined = {event["depth"] for event in events
+                  if event["event"] == "fork.joined" and event["workers"] >= 2}
+        assert set(range(1, fork_depth + 1)) <= joined, f"missing multi-worker joins: observed depths {sorted(joined)}"
     assert result.stdout.strip() == expected
 
 
@@ -231,6 +241,21 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
                      {"path": "fixtures", "name": "response-??.json"}, id="novel-find"),
         pytest.param("novel", "Request git's short status while retaining branch information.", "git",
                      {"args": ["status", "--short", "--branch"]}, id="novel-git"),
+        # One-argument changes to the corresponding reproduction prompts.
+        pytest.param("novel", "Display the complete contents of RELEASE-HISTORY.md.", "cat",
+                     {"path": "RELEASE-HISTORY.md"}, id="contrast-cat-path"),
+        pytest.param("novel", "Extract column 9 from each whitespace-separated line in data/report.txt.",
+                     "awk", {"path": "data/report.txt", "field": 9}, id="contrast-awk-field"),
+        pytest.param("novel", "Search docs/guide.md for lines matching the regex NOTE|WARN.", "grep",
+                     {"path": "docs/guide.md", "pattern": "NOTE|WARN"}, id="contrast-grep-pattern"),
+        pytest.param("novel", "Find every manifest-*.yaml file beneath examples.", "find",
+                     {"path": "examples", "name": "manifest-*.yaml"}, id="contrast-find-glob"),
+        pytest.param("novel", "Compare image-a.bin with image-c.bin one byte at a time.", "cmp",
+                     {"args": ["image-a.bin", "image-c.bin"]}, id="contrast-cmp-operand"),
+        pytest.param("novel", "Ask git to run status with these flags in order: -s -b -v.",
+                     "git", {"args": ["status", "-s", "-b", "-v"]}, id="order-git-short-first"),
+        pytest.param("novel", "Ask git to run status with these flags in order: -b -s -v.",
+                     "git", {"args": ["status", "-b", "-s", "-v"]}, id="order-git-branch-first"),
         # Invented tools exist only in curriculum_qa/tool_routing_synthetic.jsonl.
         # Each one is trained with a single argument list in four phrasings; the
         # scored sentence is a fifth phrasing, so the case measures whether

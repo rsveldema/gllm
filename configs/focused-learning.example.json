@@ -2,12 +2,13 @@
   "base_checkpoint": "../checkpoints/focused-base.pt",
   "merged_output": "../checkpoints/focused_merged.pt",
   "training": {
+    "checkpoint_interval_seconds": 300,
     "epochs": 20,
     "batch_size": 16,
     "patience": null,
     "device": "cuda",
     "precision": "float32",
-    "hidden_dim": 512,
+    "hidden_dim": 768,
     "layers": 12
   },
   "base_training": {
@@ -95,6 +96,11 @@
           "path": "../curriculum_qa/tool_history.jsonl",
           "priority": 0,
           "split": "random"
+        },
+        {
+          "path": "../expert_qa/tool_sequences.jsonl",
+          "priority": 0,
+          "split": "train"
         },
         {
           "path": "../curriculum_qa/tool_python.jsonl",
@@ -322,6 +328,21 @@
           "path": "../curriculum_qa/logic_folio_2.jsonl",
           "priority": 0,
           "split": "random"
+        },
+        {
+          "path": "../expert_qa/logic_reasoning.jsonl",
+          "priority": 0,
+          "split": "train"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_train.jsonl",
+          "priority": 0,
+          "split": "train"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_validation.jsonl",
+          "priority": 0,
+          "split": "validation"
         },
         {
           "path": "../curriculum_qa/logic_practice.jsonl",

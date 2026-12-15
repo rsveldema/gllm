@@ -1,8 +1,10 @@
 import unittest
+import json
 from pathlib import Path
 
 from gllm import GrammarParser
 from gllm.qa import ANSWER_CANDIDATE, LOGIC_SUPPORTED, question_tree
+from train import _qa_jsonl_record, _text_answer_graph
 
 
 GRAMMARS = Path(__file__).resolve().parents[1] / "grammars"
@@ -27,3 +29,42 @@ class LogicQuestionTests(unittest.TestCase):
         for question in ("Which follows from P, Q or R?", "Which follows from R, P or Y?"):
             with self.subTest(question=question), self.assertRaisesRegex(ValueError, "exactly one"):
                 question_tree(question, self.context, self.questions)
+
+    def test_scored_implications_bind_shared_propositions_without_solving(self) -> None:
+        graph = _text_answer_graph("logic", _qa_jsonl_record(
+            [{"type": "text", "text": "If A holds then C holds. If C holds then F holds. If B holds then E holds."}],
+            "Which follows from A, E or F? Reply with just the letter.", "F",
+        ))
+        edges = graph.edges
+        consequents = {target for name, _, target, _ in edges if name == "logic_consequent"}
+        antecedents = {source for name, source, _, _ in edges if name == "logic_antecedent"}
+        self.assertEqual(len(consequents & antecedents), 1)
+        self.assertEqual(sum(name == "logic_candidate" for name, *_ in edges), 2)
+        self.assertEqual(sum(name == "logic_assumption" for name, *_ in edges), 1)
+        self.assertEqual(len(graph.candidate_nodes), 2)
+        self.assertEqual(graph.candidate_target, 1)
+        changed = _text_answer_graph("logic", _qa_jsonl_record(
+            [{"type": "text", "text": "If A holds then C holds. If C holds then F holds. If B holds then E holds."}],
+            "Which follows from A, E or F? Reply with just the letter.", "E",
+        ))
+        boundary = graph.target_nodes[0]
+        self.assertEqual(changed.candidate_nodes, graph.candidate_nodes)
+        self.assertEqual(changed.candidate_target, 0)
+        self.assertEqual(graph.labels[:boundary], changed.labels[:boundary])
+        self.assertEqual(
+            [edge for edge in edges if edge[2] < boundary],
+            [edge for edge in changed.edges if edge[2] < boundary],
+        )
+
+    def test_logic_scorer_families_add_semantic_edges(self) -> None:
+        path = GRAMMARS.parent / "tests" / "score_logic.jsonl"
+        for line, relation in zip(path.read_text().splitlines(), [
+            "logic_candidate", "logic_candidate", "logic_quantified_subject",
+            "logic_quantified_subject", "logic_order_before",
+        ], strict=True):
+            row = json.loads(line)
+            graph = _text_answer_graph("logic", _qa_jsonl_record(
+                row["context"], row["question"], row["answer"],
+            ))
+            with self.subTest(question=row["question"]):
+                self.assertIn(relation, {edge[0] for edge in graph.edges})

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gllm:schema:qa",
+  "title": "Curriculum QA record",
+  "$ref": "#/$defs/qa",
+  "properties": {
+    "answer": {"pattern": "\\S"}
+  },
+  "$defs": {
+    "qa": {
+      "type": "object",
+      "required": ["context", "question", "answer", "epoch"],
+      "additionalProperties": false,
+      "properties": {
+        "context": {"type": "array", "items": {"$ref": "#/$defs/contextEntry"}},
+        "question": {"type": "string", "pattern": "\\S"},
+        "answer": {"type": "string"},
+        "epoch": {"type": "integer", "minimum": -1}
+      }
+    },
+    "fork": {
+      "$ref": "#/$defs/qa",
+      "properties": {
+        "answer": {"const": ""},
+        "epoch": {"const": -1}
+      }
+    },
+    "contextEntry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {"enum": ["text", "code", "json", "tool_reply"]},
+            "text": {"type": "string"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "question", "answer"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "exchange"},
+            "question": {"type": "string"},
+            "answer": {"type": "string"}
+          }
+        }
+      ]
+    }
+  }
+}

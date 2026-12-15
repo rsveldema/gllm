@@ -12,6 +12,7 @@ import torch
 
 from gllm import RelationalGraphPredictor
 from gllm.bpe import ByteBPE
+from gllm.logic_graph import logic_choice_options
 from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
@@ -24,16 +25,22 @@ from train import (
     TEXT_COMPLETION_WINDOW,
     TRAINING_FORMAT,
     _qa_jsonl_record,
+    _decode_qa,
+    _parse_qa_record,
     _tensorize_graphs,
     _text_answer_graph,
     _validate_answer,
 )
 
-
 # Generation budget for one answer. Tool-call answers with 10 parameters run to
 # ~170 BPE tokens under a 221-merge vocabulary, so 128 truncated them mid-argument.
 MAX_GENERATED_TOKENS = 256
 MAX_TOOL_ROUNDS = 3
+MAX_FORKS = 4
+MAX_FORK_DEPTH = 4
+MAX_FORK_QUESTIONS = 32
+_FORK_BLOCK = re.compile(r"<fork>(.*?)</fork>", re.DOTALL)
+_FORK_TAG = re.compile(r"</?fork>|<join>")
 
 # Tools whose successful reply already is the answer to the question. The CLI
 # returns that reply instead of asking the model to restate it, because a second
@@ -216,6 +223,37 @@ def _generated_tool_block(answer: str) -> str | None:
 
 
 
+def _fork_questions(answer: str) -> list[tuple[list[ContextEntry], str]]:
+    if not _FORK_TAG.search(answer):
+        return []
+    plan, join, trailing = answer.strip().partition("<join>")
+    parent_tool = None
+    if not join:
+        parent_tool = _generated_tool_block(plan)
+        if parent_tool and plan.endswith(parent_tool):
+            plan = plan.removesuffix(parent_tool)
+        else:
+            parent_tool = None
+    blocks = list(_FORK_BLOCK.finditer(plan))
+    questions = [block[1].strip() for block in blocks]
+    if (
+        (not join and not parent_tool) or trailing.strip()
+        or not 1 <= len(questions) <= MAX_FORKS
+        or (parent_tool is not None and len(questions) != 1)
+        or _FORK_BLOCK.sub("", plan).strip(" .\t\r\n")
+        or any(not question or _FORK_TAG.search(question) for question in questions)
+        or "<tool>" in plan or "</tool>" in plan
+    ):
+        raise ValueError(f"expected 1 to {MAX_FORKS} fork blocks followed by <join>, or one fork followed by a tool call")
+    requests = []
+    for payload in questions:
+        record = _parse_qa_record(payload)
+        if record["answer"] != "" or record["epoch"] != -1:
+            raise ValueError("fork QA records require an empty answer and epoch -1")
+        requests.append((record["context"], record["question"]))
+    return requests
+
+
 class NextWordPredictor:
     def __init__(self, checkpoint_path: Path) -> None:
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
@@ -231,7 +269,9 @@ class NextWordPredictor:
             num_relations=len(self.relations),
             num_layers=config["layers"],
             dropout=config["dropout"],
+            qa_enabled=bool(config["candidate_loss_weight"]),
             rotary_relation_ids=[self.relations[name] for name in ROTARY_RELATIONS],
+            relation_bases=config["relation_bases"],
         )
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.eval()
@@ -247,28 +287,73 @@ class NextWordPredictor:
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
         turn_context = list(context)
-        answer = self._generate_completion(list(turn_context), question, "", MAX_GENERATED_TOKENS)
-        for _ in range(MAX_TOOL_ROUNDS):
-            block = _generated_tool_block(answer)
-            if block is None:
-                return answer
+        remaining_forks = MAX_FORK_QUESTIONS
+
+        def request(block: str) -> tuple[str, ToolReply | None]:
             call = parse_tool_call(block)
             if not policy.authorize(call.name, call.arguments):
-                # Requests the CLI must not run are reported back verbatim so
-                # the caller can see exactly what the model asked for.
                 _trace("tool.requested", name=call.name, arguments=call.arguments)
-                return block
-            reply = _workspace_request(call.name, call.arguments, Path(__file__).resolve().parent)
-            # Replace the generated request with its result before continuing.
-            # Raw tool calls are output actions, not conversation history.
-            turn_context.append({"type": "tool_reply", "text": reply.envelope()})
-            # A calculator reply is already the exact answer. Retyping it through a
-            # second model pass only risks changing the digits, so it ends the turn.
-            if (terminal := _terminal_answer(call.name, reply)) is not None:
-                _trace("tool.terminal", name=call.name, answer=terminal)
-                return terminal
-            answer = self._generate_completion(list(turn_context), question, "", MAX_GENERATED_TOKENS)
-        raise ValueError(f"model kept requesting tools after {MAX_TOOL_ROUNDS} rounds")
+                return call.name, None
+            return call.name, _workspace_request(call.name, call.arguments, Path(__file__).resolve().parent)
+
+        def complete(qa_context: list[ContextEntry], prompt: str, depth: int) -> str:
+            nonlocal remaining_forks
+            result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+            tool_rounds = 0
+            if pending := _fork_questions(result):
+                if depth >= MAX_FORK_DEPTH or len(pending) > remaining_forks:
+                    raise ValueError("fork plan exceeds the turn's depth or question limit")
+                remaining_forks -= len(pending)
+                parent_reply = None
+                if block := _generated_tool_block(result):
+                    name, parent_reply = request(block)
+                    if parent_reply is None:
+                        if depth:
+                            raise ValueError(f"fork worker tool request was denied: {name}")
+                        return block
+                    tool_rounds += 1
+                children: list[ContextEntry] = []
+                while pending:
+                    extra_context, subquestion = pending.pop()
+                    subanswer = complete([*qa_context, *extra_context], subquestion, depth + 1)
+                    children.append({"type": "exchange", "question": subquestion, "answer": subanswer})
+                _trace("fork.joined", depth=depth + 1, workers=len(children), question=prompt)
+                qa_context = [*qa_context, *reversed(children)]
+                if parent_reply is not None:
+                    qa_context.append({"type": "tool_reply", "text": parent_reply.envelope()})
+                result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+                if _fork_questions(result):
+                    raise ValueError("model requested a second fork plan after joining")
+            else:
+                qa_context = list(qa_context)
+
+            while True:
+                if _fork_questions(result):
+                    raise ValueError("fork plans must appear in the initial response")
+                block = _generated_tool_block(result)
+                if block is None:
+                    if depth and not result.strip():
+                        raise ValueError("fork worker returned an empty answer")
+                    return result
+                if tool_rounds >= MAX_TOOL_ROUNDS:
+                    raise ValueError(f"model kept requesting tools after {MAX_TOOL_ROUNDS} rounds")
+                tool_rounds += 1
+                name, reply = request(block)
+                if reply is None:
+                    if depth:
+                        raise ValueError(f"fork worker tool request was denied: {name}")
+                    return block
+                # Replace the generated request with its result before continuing.
+                # Raw tool calls are output actions, not conversation history.
+                qa_context.append({"type": "tool_reply", "text": reply.envelope()})
+                # A calculator reply is already the exact result. Retyping it through a
+                # second model pass only risks changing the digits, so it ends the turn.
+                if (terminal := _terminal_answer(name, reply)) is not None:
+                    _trace("tool.terminal", name=name, answer=terminal)
+                    return terminal
+                result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+
+        return complete(turn_context, question, 0)
 
     @torch.inference_mode()
     def _generate_completion(self, context: list[ContextEntry], question: str, prefix: str, limit: int) -> str:
@@ -307,7 +392,12 @@ class NextWordPredictor:
             features = self.model.encode(
                 inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
             )
-            scores = self.model.output_projection(features[-1])[label_ids]
+            logits, candidates, _ = _decode_qa(
+                self.model, features, torch.tensor(graph.target_nodes[-1:]), [inputs], last_only=True,
+            )
+            if step == 1 and candidates is not None:
+                _trace("logic.candidates", options=logic_choice_options(question), scores=candidates[0].tolist())
+            scores = logits[0, label_ids]
             tails = [
                 (b"" if not utf8_tail else None) if token is None
                 else self.tokenizer.utf8_tail(utf8_tail, token)
@@ -338,7 +428,9 @@ class NextWordPredictor:
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
     arguments.add_argument("checkpoint", type=Path)
-    arguments.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
+    context_options = arguments.add_mutually_exclusive_group()
+    context_options.add_argument("--context", type=Path, help="C++ source or implication premises for question answering.")
+    context_options.add_argument("--typed-context", type=Path, help="JSON array of QA context entries for --question.")
     arguments.add_argument("--no-execute", action="store_true",
                            help="Report model tool requests without running any program.")
     arguments.add_argument(
@@ -350,6 +442,8 @@ def main() -> None:
         "--question", help="Ask the model a question or request a tool."
     )
     args = arguments.parse_args()
+    if args.typed_context is not None and args.question is None:
+        arguments.error("--typed-context requires --question")
 
     torch.set_num_threads(1)
     try:
@@ -358,6 +452,7 @@ def main() -> None:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
     policy = ToolPolicy(execute=not args.no_execute, calculator_only=args.calculator_only)
     context = None
+    typed_context = None
     source_type = "text"
     if args.context is not None:
         if args.context.suffix.lower() == ".json":
@@ -369,9 +464,15 @@ def main() -> None:
                 context = context_file.read()
         except (OSError, ValueError) as exc:
             arguments.exit(1, f"Could not load context {args.context}: {exc}\n")
+    if args.typed_context is not None:
+        try:
+            entries = json.loads(args.typed_context.read_text(encoding="utf-8"))
+            typed_context = _parse_qa_record(_qa_jsonl_record(entries, args.question, ""))["context"]
+        except (OSError, ValueError) as exc:
+            arguments.exit(1, f"Could not load typed context {args.typed_context}: {exc}\n")
     if args.question is not None:
         try:
-            answer = predictor.answer(args.question, context, source_type=source_type, policy=policy)
+            answer = predictor.answer(args.question, context, source_type=source_type, history=typed_context, policy=policy)
             print(answer, end="" if answer.endswith("\n") else "\n")
         except ValueError as exc:
             arguments.exit(1, f"Could not answer question: {exc}\n")

@@ -28,6 +28,12 @@ TOOL_TEMPLATE_TOKENS = (
     ("gllm_json_key_context", b'"context"'),
 )
 _TOOL_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+FORK_TOKENS = (
+    ("gllm_fork_open", b"<fork>"),
+    ("gllm_fork_close", b"</fork>"),
+    ("gllm_join", b"<join>"),
+)
+_FORK_MARKER = re.compile(r"</?fork>|<join>")
 
 
 def _has_digit(word: tuple[int, ...]) -> bool:
@@ -67,9 +73,16 @@ class ByteBPE:
             piece.decode("ascii"): token
             for token, piece in enumerate(pieces[self.tool_template_token_start:], self.tool_template_token_start)
         }
+        self._fork_piece_ids = {
+            piece.decode("ascii"): token
+            for token, (_, piece) in enumerate(FORK_TOKENS, len(pieces))
+        }
+        pieces.extend(piece for _, piece in FORK_TOKENS)
         self._special_labels = {
             token: name
-            for token, (name, _) in enumerate(TOOL_TEMPLATE_TOKENS, self.tool_template_token_start)
+            for token, (name, _) in enumerate(
+                TOOL_TEMPLATE_TOKENS + FORK_TOKENS, self.tool_template_token_start,
+            )
         }
         self._special_token_ids = {name: token for token, name in self._special_labels.items()}
         self.pieces = tuple(pieces)
@@ -157,7 +170,21 @@ class ByteBPE:
         return result
 
     def encode(self, text: str) -> list[int]:
-        return self._encode_tool(text) if text.startswith("<tool>") else self._encode_plain(text)
+        if text.startswith("<tool>"):
+            return self._encode_tool(text)
+        if text.startswith("<fork>"):
+            before, close, after = text.rpartition("</fork>")
+            if close and after.lstrip().startswith("<tool>"):
+                whitespace = after[:len(after) - len(after.lstrip())]
+                return self.encode(before + close + whitespace) + self._encode_tool(after.lstrip())
+        result = []
+        start = 0
+        for marker in _FORK_MARKER.finditer(text):
+            result.extend(self._encode_plain(text[start:marker.start()]))
+            result.append(self._fork_piece_ids[marker[0]])
+            start = marker.end()
+        result.extend(self._encode_plain(text[start:]))
+        return result
 
     def token_label(self, token: int) -> str:
         return self._special_labels.get(token, str(token))

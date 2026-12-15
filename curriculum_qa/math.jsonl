@@ -1,42 +1,48 @@
-{"context":[],"question":"What is 2 + 3 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 + 3 * 4\"}}</tool>"}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>14</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 + 3 * 4?","answer":"14"}
-{"context":[],"question":"What is the quotient of 7 and 2?","answer":"7 / 2"}
-{"context":[],"question":"What is three quarters of 20?","answer":"15"}
-{"context":[],"question":"What is the remainder when 17 is divided by 5?","answer":"2"}
-{"context":[],"question":"Solve for x: 2x + 5 = 17?","answer":"x = 6"}
-{"context":[],"question":"Solve (x - 3) / 2 = 4?","answer":"x = 11"}
-{"context":[],"question":"Solve 3x + 1 = x + 8?","answer":"x = 7 / 2"}
-{"context":[],"question":"What is the area of a triangle with base 6 and height 4?","answer":"12"}
-{"context":[],"question":"What is the perimeter of a square with side 5?","answer":"20"}
-{"context":[],"question":"What is the circumference of a circle with radius 3?","answer":"6 * pi"}
-{"context":[],"question":"How many angles does a rectangle have?","answer":"4"}
-{"context":[],"question":"What is the sum of the interior angles of a triangle?","answer":"180 degrees"}
-{"context":[],"question":"Solve for x: x + 3 = 8?","answer":"x = 5"}
-{"context":[],"question":"Solve for x: x - 4 = 6?","answer":"x = 10"}
-{"context":[],"question":"Solve for x: 3 * x = 15?","answer":"x = 5"}
-{"context":[],"question":"Solve for x: x / 4 = 3?","answer":"x = 12"}
-{"context":[],"question":"Solve for x: x + 7 = 12?","answer":"x = 5"}
-{"context":[],"question":"What is 12 - 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 - 7\"}}</tool>"}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>5</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 - 7?","answer":"5"}
-{"context":[],"question":"Solve for x: 2 * x = 14?","answer":"x = 7"}
-{"context":[],"question":"What is 14 / 2?","answer":"7"}
-{"context":[],"question":"What is 2 * 4 + 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 * 4 + 1\"}}</tool>"}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 * 4 + 1?","answer":"9"}
-{"context":[],"question":"What is 3 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"3 * 3\"}}</tool>"}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 3 * 3?","answer":"9"}
-{"context":[],"question":"What is the difference between 12 and 7?","answer":"5"}
-{"context":[],"question":"What is the product of 3 and 5?","answer":"15"}
-{"context":[],"question":"How many sides does a triangle have?","answer":"3"}
-{"context":[],"question":"Count the sides of a triangle.","answer":"3"}
-{"context":[],"question":"How many sides does a square have?","answer":"4"}
-{"context":[],"question":"Count the sides of a rectangle.","answer":"4"}
-{"context":[],"question":"Multiply 2 by 3.","answer":"6"}
-{"context":[],"question":"What is the product of 2 and 3?","answer":"6"}
-{"context":[],"question":"What is the area of a rectangle with length 7 cm and width 4 cm?","answer":"28 cm²"}
-{"context":[],"question":"What is the area of a triangle with base 9 cm and height 6 cm?","answer":"27 cm²"}
-{"context":[],"question":"What is 4 squared?","answer":"16"}
-{"context":[],"question":"What is the square of 7?","answer":"49"}
-{"context":[],"question":"What is the square of negative 3?","answer":"9"}
-{"context":[],"question":"What is 4 cubed?","answer":"64"}
-{"context":[],"question":"What is the cube of 5?","answer":"125"}
-{"context":[],"question":"What is the cube of negative 2?","answer":"-8"}
+{"context":[],"question":"What is 2 + 3 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 + 3 * 4\"}}</tool>","epoch":-1}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>14</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 + 3 * 4?","answer":"14","epoch":-1}
+{"context":[],"question":"What is the quotient of 7 and 2?","answer":"7 / 2","epoch":-1}
+{"context":[],"question":"What is three quarters of 20?","answer":"15","epoch":-1}
+{"context":[],"question":"What is the remainder when 17 is divided by 5?","answer":"2","epoch":-1}
+{"context":[],"question":"Solve for x: 2x + 5 = 17?","answer":"x = 6","epoch":-1}
+{"context":[],"question":"Solve (x - 3) / 2 = 4?","answer":"x = 11","epoch":-1}
+{"context":[],"question":"Solve 3x + 1 = x + 8?","answer":"x = 7 / 2","epoch":-1}
+{"context":[],"question":"What is the area of a triangle with base 6 and height 4?","answer":"12","epoch":-1}
+{"context":[],"question":"What is the perimeter of a square with side 5?","answer":"20","epoch":-1}
+{"context":[],"question":"What is the circumference of a circle with radius 3?","answer":"6 * pi","epoch":-1}
+{"context":[],"question":"How many angles does a rectangle have?","answer":"4","epoch":-1}
+{"context":[],"question":"What is the sum of the interior angles of a triangle?","answer":"180 degrees","epoch":-1}
+{"context":[],"question":"Solve for x: x + 3 = 8?","answer":"x = 5","epoch":-1}
+{"context":[],"question":"Solve for x: x - 4 = 6?","answer":"x = 10","epoch":-1}
+{"context":[],"question":"Solve for x: 3 * x = 15?","answer":"x = 5","epoch":-1}
+{"context":[],"question":"Solve for x: x / 4 = 3?","answer":"x = 12","epoch":-1}
+{"context":[],"question":"Solve for x: x + 7 = 12?","answer":"x = 5","epoch":-1}
+{"context":[],"question":"What is 12 - 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 - 7\"}}</tool>","epoch":-1}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 - 7?","answer":"5","epoch":-1}
+{"context":[],"question":"Solve for x: 2 * x = 14?","answer":"x = 7","epoch":-1}
+{"context":[],"question":"What is 14 / 2?","answer":"7","epoch":-1}
+{"context":[],"question":"What is 2 * 4 + 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"2 * 4 + 1\"}}</tool>","epoch":-1}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 2 * 4 + 1?","answer":"9","epoch":-1}
+{"context":[],"question":"What is 3 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"3 * 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 3 * 3?","answer":"9","epoch":-1}
+{"context":[],"question":"What is the difference between 12 and 7?","answer":"5","epoch":-1}
+{"context":[],"question":"What is the product of 3 and 5?","answer":"15","epoch":-1}
+{"context":[],"question":"How many sides does a triangle have?","answer":"3","epoch":-1}
+{"context":[],"question":"Count the sides of a triangle.","answer":"3","epoch":-1}
+{"context":[],"question":"How many sides does a square have?","answer":"4","epoch":-1}
+{"context":[],"question":"Count the sides of a rectangle.","answer":"4","epoch":-1}
+{"context":[],"question":"Multiply 2 by 3.","answer":"6","epoch":-1}
+{"context":[],"question":"What is the product of 2 and 3?","answer":"6","epoch":-1}
+{"context":[],"question":"What is the area of a rectangle with length 7 cm and width 4 cm?","answer":"28 cm²","epoch":-1}
+{"context":[],"question":"What is the area of a triangle with base 9 cm and height 6 cm?","answer":"27 cm²","epoch":-1}
+{"context":[],"question":"What is 4 squared?","answer":"16","epoch":-1}
+{"context":[],"question":"What is the square of 7?","answer":"49","epoch":-1}
+{"context":[],"question":"What is the square of negative 3?","answer":"9","epoch":-1}
+{"context":[],"question":"What is 4 cubed?","answer":"64","epoch":-1}
+{"context":[{"type":"exchange","question":"git branch","answer":"* main\n  release"}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"exchange","question":"git diff --stat","answer":"src/main.cpp | 4 +++-\n1 file changed, 3 insertions, 1 deletion"}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"exchange","question":"Show notes.txt.","answer":"The meeting starts at noon."}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"exchange","question":"Does the project contain Rust code?","answer":"src/main.rs\nsrc/lib.rs"},{"type":"exchange","question":"What is 4 squared?","answer":"16"}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"exchange","question":"What is 4 cubed?","answer":"64"},{"type":"exchange","question":"git status --short","answer":" M README.md\n?? notes.txt"}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[{"type":"exchange","question":"How many sides does a triangle have?","answer":"3"},{"type":"exchange","question":"Which unit measures mass?","answer":"kilogram"}],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[],"question":"What is the cube of 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"5 ** 3\"}}</tool>","epoch":-1}
+{"context":[],"question":"What is the cube of negative 2?","answer":"-8","epoch":-1}

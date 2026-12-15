@@ -1,5 +1,21 @@
 {
   "base_checkpoint": null,
+  "output": "checkpoints/focused-logic-basis.pt",
+  "omitted_log": "checkpoints/focused-logic-basis-omitted.log",
+  "relation_bases": 8,
+  "checkpoint_activations_to_cpu": true,
+  "epochs": 10,
+  "batch_size": 16,
+  "patience": null,
+  "checkpoint_interval_seconds": 300,
+  "device": "auto",
+  "precision": "float32",
+  "hidden_dim": 512,
+  "layers": 24,
+  "skip_unparseable": true,
+  "data_extensions": [
+    ".jsonl"
+  ],
   "data": [
     {
       "path": "curriculum_qa/logic.jsonl",
@@ -47,23 +63,24 @@
       "split": "random"
     },
     {
+      "path": "expert_qa/logic_reasoning.jsonl",
+      "priority": 0,
+      "split": "train"
+    },
+    {
+      "path": "curriculum_qa/logic_fork_train.jsonl",
+      "priority": 0,
+      "split": "train"
+    },
+    {
+      "path": "curriculum_qa/logic_fork_validation.jsonl",
+      "priority": 0,
+      "split": "validation"
+    },
+    {
       "path": "curriculum_qa/logic_practice.jsonl",
       "priority": 0,
       "split": "random"
     }
-  ],
-  "output": "checkpoints/focused-logic.pt",
-  "omitted_log": "checkpoints/focused-logic-omitted.log",
-  "epochs": 10,
-  "batch_size": 4,
-  "patience": null,
-  "checkpoint_interval_seconds": 60,
-  "device": "auto",
-  "precision": "float32",
-  "hidden_dim": 512,
-  "layers": 8,
-  "skip_unparseable": true,
-  "data_extensions": [
-    ".jsonl"
   ]
 }

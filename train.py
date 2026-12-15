@@ -26,6 +26,7 @@ from torch.nn import functional as F
 
 from gllm import ParseError, RelationalGraphPredictor, Symbol
 from gllm.bpe import ByteBPE
+from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
 from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -132,6 +133,7 @@ def _perplexity(loss: float) -> float:
 @dataclass(frozen=True)
 class ParsedGraph:
     source: str
+    epoch: int
     labels: tuple[str, ...]
     parent_rules: tuple[str, ...]
     incident_relations: tuple[tuple[str, ...], ...]
@@ -139,6 +141,8 @@ class ParsedGraph:
     target_nodes: tuple[int, ...] = ()
     target_weights: tuple[float, ...] = ()
     target_categories: tuple[str, ...] = ()
+    candidate_nodes: tuple[int, ...] = ()
+    candidate_target: int = -1
 
 
 
@@ -163,7 +167,7 @@ ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_IN
 # Rotary payloads share one number line per record so rotations from different
 # relations cannot alias onto each other: the answer history keeps 1..width, the
 # question tokens continue after it, and the context tokens continue after those.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v27"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v34"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -173,21 +177,25 @@ CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
 
 
-def _qa_jsonl_record(context: list[ContextEntry], question: str, answer: str) -> str:
-    return json.dumps({"context": context, "question": question, "answer": answer})
+def _qa_jsonl_record(
+    context: list[ContextEntry], question: str, answer: str, epoch: int = -1,
+) -> str:
+    return json.dumps({"context": context, "question": question, "answer": answer, "epoch": epoch})
 
 
 def _parse_qa_record(record: str) -> dict[str, Any]:
     parse_tree(record, "json")
     fields = json.loads(record)
-    if not isinstance(fields, dict) or fields.keys() != {"context", "question", "answer"}:
-        raise ValueError("JSONL records require exactly context, question, and answer")
+    if not isinstance(fields, dict) or fields.keys() != {"context", "question", "answer", "epoch"}:
+        raise ValueError("JSONL records require exactly context, question, answer, and epoch")
     if not isinstance(fields["question"], str) or not fields["question"].strip():
         raise ValueError("question must be a nonempty string")
     if not isinstance(fields["answer"], str):
         raise ValueError("answer must be a string")
     if not isinstance(fields["context"], list):
         raise ValueError("context must be an array of typed entries")
+    if type(fields["epoch"]) is not int or fields["epoch"] < -1:
+        raise ValueError("epoch must be -1 or a nonnegative integer")
     for entry in fields["context"]:
         if not isinstance(entry, dict) or not all(isinstance(value, str) for value in entry.values()):
             raise ValueError("context entries must be objects with string fields")
@@ -336,6 +344,28 @@ def _text_answer_graph(
     labels.append("<QUESTION>")
     question = fields["question"]
     question_tokens, question_syntax = append_text("question", question)
+    logic = logic_graph(
+        [entry["text"] for entry in fields["context"] if entry["type"] == "text"],
+        question, tokenizer,
+    )
+    candidate_nodes = ()
+    candidate_target = -1
+    if logic is not None:
+        logic_labels, logic_edges, logic_root = logic
+        offset = len(labels)
+        labels.extend(logic_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in logic_edges
+        )
+        question_syntax.append(offset + logic_root)
+        candidate_nodes = tuple(offset + source for relation, source, _, _ in logic_edges
+                                if relation == "logic_candidate")
+        if candidate_nodes:
+            options = logic_choice_options(question)
+            answer = fields["answer"].strip()
+            if answer in options:
+                candidate_target = options.index(answer)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     targets = []
@@ -393,8 +423,8 @@ def _text_answer_graph(
     edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
     labels.append(ANSWER_END)
 
-    # Every prediction slot comes before its visible token. Forward-only
-    # edges let that token inform later predictions without leaking its label.
+    # Every prediction slot comes before its visible token. Answer edges flow
+    # forward, while the independent input-only logic subgraph can contain cycles.
     edges.extend(("next_sibling", index, index + 1, 1.0) for index in range(len(labels) - 1))
     # Keep the boundary summary, but also connect the source material directly
     # to every prediction.  Requiring a question token to travel through the
@@ -431,9 +461,10 @@ def _text_answer_graph(
     )
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
     return ParsedGraph(
-        source, tuple(labels), ("jsonl_answer",) * len(labels),
+        source, fields["epoch"], tuple(labels), ("jsonl_answer",) * len(labels),
         (("next_sibling",),) * len(labels), tuple(edges), tuple(targets),
         tuple(target_weights), tuple(target_categories),
+        candidate_nodes, candidate_target,
     )
 
 
@@ -450,13 +481,14 @@ class CompletionExample:
     context: list[ContextEntry]
     question: str
     answer: str
+    epoch: int
     code_hint: str | None = None
 
     def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
         weights, categories = _answer_target_metadata(self.answer, tokenizer)
-        record = _qa_jsonl_record(self.context, self.question, "")
+        record = _qa_jsonl_record(self.context, self.question, self.answer, self.epoch)
         try:
             return [
                 _text_answer_graph(
@@ -501,7 +533,9 @@ def _qa_example_groups(paths: list[Path], *, show_progress: bool = False) -> lis
                 else:
                     key = ("context", json.dumps(base_context, sort_keys=True))
                 _validate_answer(question, answer)
-                groups.setdefault(key, []).append(CompletionExample(source, context, question, answer))
+                groups.setdefault(key, []).append(
+                    CompletionExample(source, context, question, answer, record["epoch"])
+                )
             except ValueError as exc:
                 raise ValueError(f"{source}: {exc}") from exc
     return list(groups.values())
@@ -521,6 +555,7 @@ class InputFile:
 @dataclass(frozen=True)
 class TensorGraph:
     source: str
+    epoch: int
     node_ids: Tensor
     labels: tuple[str, ...]
     edge_index_by_relation: dict[int, Tensor]
@@ -530,6 +565,8 @@ class TensorGraph:
     target_nodes: tuple[int, ...] = ()
     target_weights: tuple[float, ...] = ()
     target_categories: tuple[str, ...] = ()
+    candidate_nodes: tuple[int, ...] = ()
+    candidate_target: int = -1
 
 
 
@@ -653,6 +690,7 @@ def _tensorize_graphs(
         result.append(
             TensorGraph(
                 graph.source,
+                graph.epoch,
                 torch.tensor(
                     [label_to_id.get(label, label_to_id[UNKNOWN_LABEL]) for label in graph.labels],
                     dtype=torch.long,
@@ -665,6 +703,8 @@ def _tensorize_graphs(
                 graph.target_nodes,
                 graph.target_weights,
                 graph.target_categories,
+                graph.candidate_nodes,
+                graph.candidate_target,
             )
         )
     return result
@@ -708,6 +748,33 @@ def _move_batch(
     )
 
 
+def _decode_qa(
+    model: RelationalGraphPredictor, features: Tensor, masked: Tensor,
+    graphs: Sequence[TensorGraph], *, last_only: bool = False,
+) -> tuple[Tensor, Tensor | None, Tensor | None]:
+    if model.answer_projection is None:
+        return model.output_projection(features[masked]), None, None
+    candidates, slots, groups, labels = [], [], [], []
+    node_offset = slot_offset = 0
+    for graph in graphs:
+        slot_count = 1 if last_only else len(graph.target_nodes)
+        if graph.candidate_nodes:
+            groups.extend([len(candidates)] * slot_count)
+            slots.extend(range(slot_offset, slot_offset + slot_count))
+            candidates.append([node + node_offset for node in graph.candidate_nodes])
+            labels.append(graph.candidate_target)
+        node_offset += graph.node_ids.numel()
+        slot_offset += slot_count
+    if not candidates:
+        return model.output_projection(features[masked]), None, None
+    device = features.device
+    logits, scores = model.decode_answers(
+        features, masked, torch.tensor(candidates, device=device),
+        torch.tensor(slots, device=device), torch.tensor(groups, device=device),
+    )
+    return logits, scores, torch.tensor(labels, device=device)
+
+
 def _evaluate(
     model: RelationalGraphPredictor,
     graphs: list[tuple[str, TensorGraph]],
@@ -727,6 +794,8 @@ def _evaluate(
     parent_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     relation_totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     high_loss_nodes: list[dict[str, Any]] = []
+    candidate_count = candidate_correct = 0
+    candidate_loss = 0.0
 
     with torch.no_grad():
         for workload, graph in graphs:
@@ -735,7 +804,12 @@ def _evaluate(
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
-                logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
+                features = model.encode(inputs, edge_index, edge_weights)
+                logits, scores, labels = _decode_qa(model, features, masked, [graph])
+            if scores is not None and graph.candidate_target >= 0:
+                candidate_count += 1
+                candidate_correct += int(scores.argmax(dim=-1).eq(labels).sum())
+                candidate_loss += F.cross_entropy(scores.float(), labels).item()
             logits = logits.float()
             targets = node_ids[masked]
             losses = F.cross_entropy(logits, targets, reduction="none")
@@ -798,6 +872,11 @@ def _evaluate(
         }
 
     diagnostics = {
+        "candidate_readout": {
+            "count": candidate_count,
+            "accuracy": candidate_correct / candidate_count if candidate_count else None,
+            "loss": candidate_loss / candidate_count if candidate_count else None,
+        },
         "by_workload": {
             name: {
                 "loss": total / weight if weight else None,
@@ -849,6 +928,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--epochs", type=_positive_int)
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
+    parser.add_argument("--relation-bases", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float, default=0.1)
@@ -894,7 +974,17 @@ def _arguments() -> argparse.Namespace:
     if patience is not None and (type(patience) is not int or patience <= 0):
         parser.error(f"{config_path}: patience must be null or a positive integer")
     args.patience = patience
-    for key in ("layers", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
+    args.candidate_loss_weight = config["candidate_loss_weight"]
+    if (
+        type(args.candidate_loss_weight) not in (int, float)
+        or not math.isfinite(args.candidate_loss_weight)
+        or args.candidate_loss_weight < 0
+    ):
+        parser.error(f"{config_path}: candidate_loss_weight must be a finite nonnegative number")
+    args.checkpoint_activations_to_cpu = config["checkpoint_activations_to_cpu"]
+    if type(args.checkpoint_activations_to_cpu) is not bool:
+        parser.error(f"{config_path}: checkpoint_activations_to_cpu must be a boolean")
+    for key in ("layers", "relation_bases", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
         value = config.get(key)
         if type(value) is not int or value <= 0:
             parser.error(f"{config_path}: {key} must be a positive integer")
@@ -1012,6 +1102,17 @@ def main() -> None:
     train_only_groups = _qa_example_groups(train_only_paths, show_progress=True)
     validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True)
     qa_groups = [*regular_groups, *train_only_groups, *validation_only_groups]
+    invalid_epochs = sorted({
+        example.epoch
+        for group in qa_groups
+        for example in group
+        if example.epoch >= args.epochs
+    })
+    if invalid_epochs:
+        raise ValueError(
+            f"QA epoch tags must be -1 or between 0 and {args.epochs - 1}; "
+            f"found {invalid_epochs[:5]}"
+        )
     corpus = sha256()
     corpus.update(b"qa")
     for group in qa_groups:
@@ -1044,6 +1145,17 @@ def main() -> None:
     validation_qa_groups.extend(validation_only_groups)
     if not train_qa_groups or not validation_qa_groups:
         raise ValueError("training and validation splits must both contain QA groups")
+    tagged_validation = [
+        example.source
+        for group in validation_qa_groups
+        for example in group
+        if example.epoch != -1
+    ]
+    if tagged_validation:
+        raise ValueError(
+            "validation examples must use epoch -1 so validation remains fixed; "
+            f"first tagged example: {tagged_validation[0]}"
+        )
     base_checkpoint = None
     if args.base_checkpoint is None:
         print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
@@ -1066,7 +1178,12 @@ def main() -> None:
         examples = [example for group in groups for example in group]
         return [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
 
-    train_qa_graphs = build_graphs(train_qa_groups, "Building training QA graphs")
+    initial_train_groups = [
+        [example for example in group if example.epoch in {-1, 0}]
+        for group in train_qa_groups
+    ]
+    initial_train_groups = [group for group in initial_train_groups if group]
+    train_qa_graphs = build_graphs(initial_train_groups, "Building epoch 0 training QA graphs")
     validation_qa_graphs = build_graphs(validation_qa_groups, "Building validation QA graphs")
     validation_graphs = validation_qa_graphs
     if not validation_graphs:
@@ -1103,10 +1220,13 @@ def main() -> None:
         label_to_id = base_checkpoint["vocabulary"]
         relation_to_id = base_checkpoint["relations"]
         base_config = base_checkpoint["config"]
+        if args.relation_bases != base_config["relation_bases"]:
+            raise ValueError("base checkpoint and training configuration must have the same relation_bases")
+        if bool(args.candidate_loss_weight) != bool(base_config["candidate_loss_weight"]):
+            raise ValueError("base checkpoint and training configuration must agree on enabling the candidate head")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
-    train_tensors = _tensorize_graphs(train_graphs, label_to_id, relation_to_id)
-    train_qa_tensors = [("qa", graph) for graph in train_tensors]
+    del train_qa_graphs, train_graphs
     validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
     validation_tensors = [("qa", graph) for graph in validation_graph_tensors]
 
@@ -1116,7 +1236,10 @@ def main() -> None:
         num_relations=len(relation_to_id),
         num_layers=args.layers,
         dropout=args.dropout,
+        qa_enabled=bool(args.candidate_loss_weight),
         rotary_relation_ids=[relation_to_id[name] for name in ROTARY_RELATIONS],
+        relation_bases=args.relation_bases,
+        checkpoint_activations_to_cpu=args.checkpoint_activations_to_cpu,
     ).to(device)
     if base_checkpoint is not None:
         model.load_state_dict(base_checkpoint["model_state_dict"])
@@ -1174,9 +1297,8 @@ def main() -> None:
                 temporary.unlink(missing_ok=True)
 
     print(
-        f"training {len(train_qa_tensors)} QA graphs, "
-        f"validating {len(validation_tensors)} QA graphs "
-        f"on {device} with {args.precision} precision; "
+        f"training on {device} with {args.precision} precision, "
+        f"validating {len(validation_tensors)} QA graphs; "
         f"vocab={len(label_to_id)}, relations={len(relation_to_id)}"
     )
     metrics_path = args.output.with_suffix(".metrics.csv")
@@ -1192,6 +1314,8 @@ def main() -> None:
             "checkpoint_interval_seconds": args.checkpoint_interval_seconds,
             "batch_size": args.batch_size,
             "dropout": args.dropout,
+            "relation_bases": args.relation_bases,
+            "candidate_loss_weight": args.candidate_loss_weight,
             "precision": args.precision,
             "learning_rate": args.learning_rate,
             "validation_fraction": args.validation_fraction,
@@ -1313,7 +1437,9 @@ def main() -> None:
             raise ValueError(f"no data priority configured for {source}")
         return max(matches)[1]
 
-    priority_levels = sorted({source_priority(item) for item in train_qa_tensors}, reverse=True)
+    priority_levels = sorted({
+        data_setting(path)[0] for path in [*regular_paths, *train_only_paths]
+    }, reverse=True)
 
     def stage_for_epoch(epoch: int) -> int:
         return min(
@@ -1326,6 +1452,18 @@ def main() -> None:
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
+        active_train_groups = [
+            [example for example in group if example.epoch in {-1, epoch - 1}]
+            for group in train_qa_groups
+        ]
+        active_train_groups = [group for group in active_train_groups if group]
+        active_train_graphs = build_graphs(
+            active_train_groups, f"Building epoch {epoch - 1} training QA graphs",
+        )
+        train_qa_tensors = [
+            ("qa", graph)
+            for graph in _tensorize_graphs(active_train_graphs, label_to_id, relation_to_id)
+        ]
         train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
         train_weight_sums = dict.fromkeys(WORKLOADS, 0.0)
         train_target_counts = dict.fromkeys(WORKLOADS, 0)
@@ -1361,22 +1499,30 @@ def main() -> None:
         shuffled_graphs = [
             item for item in train_qa_tensors if source_priority(item) >= minimum_priority
         ]
+        if not shuffled_graphs:
+            raise ValueError(f"epoch {epoch - 1} has no active training QA graphs")
+        print(f"epoch={epoch} training {len(shuffled_graphs)} QA graphs", flush=True)
         rng.shuffle(shuffled_graphs)
         batches = range(step * args.batch_size, len(shuffled_graphs), args.batch_size)
         for step, start in enumerate(batches, step + 1):
             batch = shuffled_graphs[start:start + args.batch_size]
-            node_ids, edge_index, edge_weights, masked = _move_batch([graph for _, graph in batch], device)
+            batch_graphs = [graph for _, graph in batch]
+            node_ids, edge_index, edge_weights, masked = _move_batch(batch_graphs, device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
-                logits = model.output_projection(model.encode(inputs, edge_index, edge_weights)[masked])
+                features = model.encode(inputs, edge_index, edge_weights)
+                logits, scores, candidate_labels = _decode_qa(model, features, masked, batch_graphs)
             losses = F.cross_entropy(logits.float(), node_ids[masked], reduction="none")
             target_weights = torch.tensor(
                 [weight for _, graph in batch for weight in graph.target_weights],
                 device=device,
             )
             loss = (losses * target_weights).sum() / target_weights.sum()
+            if scores is not None:
+                candidate_loss = F.cross_entropy(scores.float(), candidate_labels, ignore_index=-1, reduction="sum")
+                loss = loss + args.candidate_loss_weight * candidate_loss / candidate_labels.ge(0).sum().clamp_min(1)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -1437,6 +1583,7 @@ def main() -> None:
             "by_target_vocabulary": diagnostics["by_target_vocabulary"],
             "by_target_category": diagnostics["by_target_category"],
             "by_workload": diagnostics["by_workload"],
+            "candidate_readout": diagnostics["candidate_readout"],
         }
         finished = monotonic()
         train_perplexity = _perplexity(train_loss)

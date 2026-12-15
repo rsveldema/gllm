@@ -5,6 +5,29 @@ from train import ANSWER_HISTORY_RELATION, ANSWER_TOKEN_PREFIX, _qa_jsonl_record
 
 
 class ByteBPETests(unittest.TestCase):
+    def test_fork_and_join_markers_are_reserved_tokens(self) -> None:
+        payload = _qa_jsonl_record([], "Does X follow?", "")
+        plan = f"<fork>{payload}</fork><fork>{payload}</fork><join>"
+        for tokenizer in (ByteBPE(), ByteBPE.fit([plan, plan])):
+            expected = []
+            for tag, label in (
+                ("<fork>", "gllm_fork_open"),
+                ("</fork>", "gllm_fork_close"),
+                ("<join>", "gllm_join"),
+            ):
+                token = tokenizer.token_id(label)
+                self.assertEqual(tokenizer.encode(tag), [token])
+                self.assertEqual(tokenizer.token_label(token), label)
+                expected.append(token)
+            tokens = tokenizer.encode(plan)
+            self.assertEqual([token for token in tokens if token in expected], expected[:2] * 2 + expected[2:])
+            self.assertEqual(tokenizer.decode(tokens), plan)
+            tool = '<tool>{"name":"calculate","arguments":{"expression":"2 + 3"}}</tool>'
+            mixed = f"<fork>{payload}</fork>{tool}"
+            mixed_tokens = tokenizer.encode(mixed)
+            self.assertEqual(mixed_tokens[-len(tokenizer.encode(tool)):], tokenizer.encode(tool))
+            self.assertEqual(tokenizer.decode(mixed_tokens), mixed)
+
     def test_utf8_tail_accepts_split_characters_and_rejects_bad_continuations(self) -> None:
         tokenizer = ByteBPE()
         lead, continuation = tokenizer.encode("é")

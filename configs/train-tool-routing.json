@@ -1,4 +1,5 @@
 {
+  "checkpoint_interval_seconds": 300,
   "data": [
     {
       "path": "curriculum_qa/tool_routing.jsonl",

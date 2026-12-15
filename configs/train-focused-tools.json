@@ -1,5 +1,19 @@
 {
   "base_checkpoint": null,
+  "output": "checkpoints/focused-tools.pt",
+  "omitted_log": "checkpoints/focused-tools-omitted.log",
+  "epochs": 10,
+  "batch_size": 16,
+  "patience": null,
+  "checkpoint_interval_seconds": 300,
+  "device": "cuda",
+  "precision": "float32",
+  "hidden_dim": 768,
+  "layers": 12,
+  "skip_unparseable": true,
+  "data_extensions": [
+    ".jsonl"
+  ],
   "data": [
     {
       "path": "curriculum_qa/tool_routing.jsonl",
@@ -24,12 +38,17 @@
     {
       "path": "curriculum_qa/tool_routing_synthetic.jsonl",
       "priority": 0,
-      "split": "random"
+      "split": "train"
     },
     {
       "path": "curriculum_qa/tool_history.jsonl",
       "priority": 0,
       "split": "random"
+    },
+    {
+      "path": "expert_qa/tool_sequences.jsonl",
+      "priority": 0,
+      "split": "train"
     },
     {
       "path": "curriculum_qa/tool_python.jsonl",
@@ -156,19 +175,5 @@
       "priority": 0,
       "split": "random"
     }
-  ],
-  "output": "checkpoints/focused-tools.pt",
-  "omitted_log": "checkpoints/focused-tools-omitted.log",
-  "epochs": 10,
-  "batch_size": 4,
-  "patience": null,
-  "checkpoint_interval_seconds": 60,
-  "device": "auto",
-  "precision": "float32",
-  "hidden_dim": 512,
-  "layers": 8,
-  "skip_unparseable": true,
-  "data_extensions": [
-    ".jsonl"
   ]
 }

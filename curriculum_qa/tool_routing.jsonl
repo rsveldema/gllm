@@ -1,36 +1,36 @@
-{"context":[],"question":"git status","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"git status --short","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
-{"context":[],"question":"Show git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"What is the git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"Show the working tree status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"Show git status in short format.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
-{"context":[],"question":"What is the short git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>"}
-{"context":[],"question":"Does this project use PyTorch?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"PyTorch\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"Does this project use Tree-sitter?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"Tree-sitter\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"Does the project contain Java code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"Does this project contain Python code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"Does the project contain Rust code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rs\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"Is this a Git repository?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"show me foo.txt","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"foo.txt\"}}</tool>"}
-{"context":[],"question":"is there a file that contains foo","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"foo\",\"path\":\".\"}}</tool>"}
-{"context":[],"question":"replace foo with bar in foo.txt","answer":"<tool>{\"name\":\"sed\",\"arguments\":{\"path\":\"foo.txt\",\"old\":\"foo\",\"new\":\"bar\"}}</tool>"}
-{"context":[],"question":"show me the second column of foo.txt","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"foo.txt\",\"field\":2}}</tool>"}
-{"context":[],"question":"git status foo.txt","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"foo.txt\"]}}</tool>"}
-{"context":[],"question":"git log","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>"}
-{"context":[],"question":"Show the full git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"Show git status without abbreviations.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"What is the current working tree status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"Show the ordinary git status for this repository.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>"}
-{"context":[],"question":"git status -s","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"-s\"]}}</tool>"}
-{"context":[],"question":"git status --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--branch\"]}}</tool>"}
-{"context":[],"question":"git status --short --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
-{"context":[],"question":"Show git status in short format with branch information.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>"}
-{"context":[],"question":"git status --porcelain","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain\"]}}</tool>"}
-{"context":[],"question":"Show the working tree status in Git porcelain format version 1.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain=v1\"]}}</tool>"}
-{"context":[],"question":"git status -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\"]}}</tool>"}
-{"context":[],"question":"git status --short -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--\",\"README.md\"]}}</tool>"}
-{"context":[],"question":"git status -- README.md cli.py","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\",\"cli.py\"]}}</tool>"}
-{"context":[],"question":"git diff","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>"}
-{"context":[],"question":"git diff --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--stat\"]}}</tool>"}
-{"context":[],"question":"git diff --cached --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--cached\",\"--stat\"]}}</tool>"}
-{"context":[],"question":"git branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\"]}}</tool>"}
+{"context":[],"question":"git status","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status --short","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"What is the git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show the working tree status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show git status in short format.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>","epoch":-1}
+{"context":[],"question":"What is the short git status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Does this project use PyTorch?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"PyTorch\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"Does this project use Tree-sitter?","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"Tree-sitter\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"Does the project contain Java code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.java\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"Does this project contain Python code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.py\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"Does the project contain Rust code?","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"name\":\"*.rs\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"Is this a Git repository?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"show me foo.txt","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"foo.txt\"}}</tool>","epoch":-1}
+{"context":[],"question":"is there a file that contains foo","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"pattern\":\"foo\",\"path\":\".\"}}</tool>","epoch":-1}
+{"context":[],"question":"replace foo with bar in foo.txt","answer":"<tool>{\"name\":\"sed\",\"arguments\":{\"path\":\"foo.txt\",\"old\":\"foo\",\"new\":\"bar\"}}</tool>","epoch":-1}
+{"context":[],"question":"show me the second column of foo.txt","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"foo.txt\",\"field\":2}}</tool>","epoch":-1}
+{"context":[],"question":"git status foo.txt","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"foo.txt\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git log","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show the full git status.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show git status without abbreviations.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"What is the current working tree status?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show the ordinary git status for this repository.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status -s","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"-s\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--branch\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status --short --branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show git status in short format with branch information.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--branch\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status --porcelain","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain\"]}}</tool>","epoch":-1}
+{"context":[],"question":"Show the working tree status in Git porcelain format version 1.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain=v1\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status --short -- README.md","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--short\",\"--\",\"README.md\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git status -- README.md cli.py","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--\",\"README.md\",\"cli.py\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git diff","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git diff --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--stat\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git diff --cached --stat","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--cached\",\"--stat\"]}}</tool>","epoch":-1}
+{"context":[],"question":"git branch","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\"]}}</tool>","epoch":-1}

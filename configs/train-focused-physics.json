@@ -52,7 +52,7 @@
   "epochs": 10,
   "batch_size": 4,
   "patience": null,
-  "checkpoint_interval_seconds": 60,
+  "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",
   "hidden_dim": 512,

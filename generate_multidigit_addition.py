@@ -26,13 +26,14 @@ def calculator_pair(question: str, left: int, right: int) -> list[dict]:
     )
     reply = f"<reply><stdout>{left + right}</stdout><stderr></stderr><code>0</code></reply>"
     return [
-        {"context": [], "question": question, "answer": call},
+        {"context": [], "question": question, "answer": call, "epoch": -1},
         {
             "context": [
                 {"type": "tool_reply", "text": reply},
             ],
             "question": question,
             "answer": str(left + right),
+            "epoch": -1,
         },
     ]
 

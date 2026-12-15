@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Checkpoint scoring record",
+  "type": "object",
+  "required": ["question", "answer", "context"],
+  "additionalProperties": false,
+  "properties": {
+    "question": {"type": "string", "pattern": "\\S"},
+    "answer": {"type": "string", "minLength": 1},
+    "context": {"$ref": "urn:gllm:schema:qa#/$defs/qa/properties/context"},
+    "fork_depth": {"type": "integer", "minimum": 0, "maximum": 4}
+  }
+}

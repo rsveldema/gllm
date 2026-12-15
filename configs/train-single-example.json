@@ -1,4 +1,5 @@
 {
+  "checkpoint_interval_seconds": 300,
   "skip_unparseable": false,
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",

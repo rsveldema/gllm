@@ -39,7 +39,7 @@ def variants(value: int) -> tuple[str, ...]:
 
 
 def record(question: str, answer: str, context: list[dict[str, str]] | None = None) -> dict:
-    return {"context": context or [], "question": question, "answer": answer}
+    return {"context": context or [], "question": question, "answer": answer, "epoch": -1}
 
 
 def calculator_pair(question: str, expression: str, result: int) -> list[dict]:

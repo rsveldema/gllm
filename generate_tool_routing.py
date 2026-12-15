@@ -35,10 +35,14 @@ from collections import Counter
 from pathlib import Path
 
 SEED = 20261213
-# Kept deliberately low: the synthetic corpus must not swamp the hand-written
-# routing files, which carry the phrasings the scorer actually tests.
-RECORDS_PER_INVENTED_TOOL = 4
-RECORDS_PER_REAL_TOOL = 6
+# The focused tool corpus contains 2,233 records without expansion. These
+# counts bring it to roughly 10x that size while keeping every generated value
+# out of the held-out scorer questions.
+RECORDS_PER_INVENTED_TOOL = 100
+RECORDS_PER_REAL_TOOL = 30
+ANCHOR_RECORDS_PER_INVENTED_TOOL = 4
+ANCHOR_RECORDS_PER_REAL_TOOL = 6
+EPOCHS = 10
 MIN_PARAMETERS = 1
 MAX_PARAMETERS = 10
 
@@ -94,6 +98,13 @@ HELD_OUT = {
     "Locate lines matching ^export  inside packaging/env.sh.",
     "Search below fixtures for filenames matching response-??.json.",
     "Request git's short status while retaining branch information.",
+    "Ask git to run status with these flags in order: -s -b -v.",
+    "Ask git to run status with these flags in order: -b -s -v.",
+    "Display the complete contents of RELEASE-HISTORY.md.",
+    "Extract column 9 from each whitespace-separated line in data/report.txt.",
+    "Search docs/guide.md for lines matching the regex NOTE|WARN.",
+    "Find every manifest-*.yaml file beneath examples.",
+    "Compare image-a.bin with image-c.bin one byte at a time.",
     "Route this to checksum: it needs quotes-5.ini, --user and bundles/scores-5.toml.",
     "Answer with q, handing it -h, --before step, -p path, --task, c:\\src\\app\\migration-4.py, "
     "build/telemetry-4.md, 4754 and d:\\env\\reports\\agent-4.md.",
@@ -548,7 +559,16 @@ class Generator:
             if value not in self.used_values:
                 self.used_values.add(value)
                 return value
-        raise RuntimeError(f"vocabulary exhausted for pool headed by {pool[0]!r}")
+        # Large corpora intentionally revisit semantic categories while still
+        # requiring the model to copy a distinct surface value. A suffix keeps
+        # the value unambiguous without imposing a finite vocabulary ceiling.
+        round_ = 2
+        while True:
+            value = f"{self.rng.choice(pool)}-{round_}"
+            if value not in self.used_values:
+                self.used_values.add(value)
+                return value
+            round_ += 1
 
     def _stem(self) -> str:
         index = self.path_index
@@ -563,7 +583,8 @@ class Generator:
             if str(value) not in self.used_values:
                 self.used_values.add(str(value))
                 return value
-        raise RuntimeError("number vocabulary exhausted")
+        # Small semantic ranges such as field numbers are intentionally reused.
+        return self.rng.randint(lo, hi)
 
     # --- values -------------------------------------------------------------
 
@@ -595,11 +616,16 @@ class Generator:
         return self._fresh_name(PATTERNS)
 
     def glob(self) -> str:
-        while True:
+        for _ in range(200):
             candidate = f"{self.rng.choice(GLOB_STEMS)}{self.rng.choice(GLOB_TAILS)}"
             if candidate not in self.used_values:
                 self.used_values.add(candidate)
                 return candidate
+        stem = f"{self.rng.choice(GLOB_STEMS)}-{self.path_index}"
+        self.path_index += 1
+        candidate = f"{stem}{self.rng.choice(GLOB_TAILS)}"
+        self.used_values.add(candidate)
+        return candidate
 
     def program(self) -> str:
         return self._fresh_name(PROGRAMS)
@@ -639,7 +665,8 @@ class Generator:
                 values.append(str(self._fresh_number(1, 9999)))
         return values
 
-    def parameter_phrase(self, values: list[str]) -> str:
+    @staticmethod
+    def parameter_phrase(values: list[str]) -> str:
         if len(values) == 1:
             return f"the {values[0]} parameter"
         if len(values) == 2:
@@ -656,11 +683,11 @@ def _fill(template: str, values: dict[str, str]) -> str:
     return template.format(**values)
 
 
-def real_records(gen: Generator, add) -> None:
+def real_records(gen: Generator, add, records_per_tool: int, epoch: int) -> None:
     """Records for the tools the CLI implements and the scorer expects."""
     rng = gen.rng
     for tool, templates in BODIES.items():
-        for _ in range(RECORDS_PER_REAL_TOOL):
+        for _ in range(records_per_tool):
             values: dict[str, str] = {}
             arguments: dict[str, object] = {}
             if tool in {"list_directory"}:
@@ -774,10 +801,10 @@ def real_records(gen: Generator, add) -> None:
             else:  # pragma: no cover - BODIES and the branches stay in step
                 raise RuntimeError(f"no recipe for {tool}")
             body = _fill(rng.choice(templates), values)
-            add(f"{body}.", call(tool, arguments))
+            add(f"{body}.", call(tool, arguments), epoch)
 
 
-def invented_records(gen: Generator, add) -> None:
+def invented_anchor_records(gen: Generator, add) -> None:
     """Records for invented names: the name is the only routing signal."""
     rng = gen.rng
     names = [name for name in INVENTED_NAMES if name not in RESERVED_NAMES]
@@ -789,14 +816,39 @@ def invented_records(gen: Generator, add) -> None:
         answer = call(tool, arguments)
         params = gen.parameter_phrase(values)
         combos = set()
-        while len(combos) < RECORDS_PER_INVENTED_TOOL:
+        while len(combos) < ANCHOR_RECORDS_PER_INVENTED_TOOL:
             lead = rng.choice(NAMED_LEAD_INS)
             body = _fill(rng.choice(NAMED_BODIES), {"params": params, "resource": rng.choice(RESOURCES)})
             question = lead.format(tool=tool, body=body)
             if question in combos:
                 continue
             combos.add(question)
-            add(question, answer)
+            add(question, answer, -1)
+
+
+def invented_expansion_records(
+    gen: Generator,
+    add,
+    used_argument_lists: dict[str, set[str]],
+    epoch: int,
+) -> None:
+    """Add independent argument lists instead of repeating one memorised call."""
+    rng = gen.rng
+    for tool in (name for name in INVENTED_NAMES if name not in RESERVED_NAMES):
+        added = 0
+        while added < (RECORDS_PER_INVENTED_TOOL - ANCHOR_RECORDS_PER_INVENTED_TOOL) // 2:
+            values = gen.parameters(rng.randint(MIN_PARAMETERS, MAX_PARAMETERS))
+            signature = json.dumps(values, separators=(",", ":"))
+            if signature in used_argument_lists.setdefault(tool, set()):
+                continue
+            params = gen.parameter_phrase(values)
+            body = _fill(
+                rng.choice(NAMED_BODIES),
+                {"params": params, "resource": rng.choice(RESOURCES)},
+            )
+            question = rng.choice(NAMED_LEAD_INS).format(tool=tool, body=body)
+            if add(question, call(tool, {"args": values}), epoch):
+                added += 1
 
 
 def generate() -> list[dict[str, object]]:
@@ -804,8 +856,9 @@ def generate() -> list[dict[str, object]]:
     gen = Generator(rng)
     records: list[dict[str, object]] = []
     seen: set[tuple[str, str]] = set()
+    questions: set[str] = set()
 
-    def add(question: str, answer: str) -> None:
+    def add(question: str, answer: str, epoch: int) -> None:
         question = " ".join(question.split())
         key = (question, answer)
         if key in seen:
@@ -813,10 +866,106 @@ def generate() -> list[dict[str, object]]:
         if question in HELD_OUT:
             raise RuntimeError(f"generated a held-out scorer question: {question}")
         seen.add(key)
-        records.append({"context": [], "question": question, "answer": answer})
+        questions.add(question)
+        records.append({
+            "context": [], "question": question, "answer": answer, "epoch": epoch,
+        })
 
-    real_records(gen, add)
-    invented_records(gen, add)
+    def add_pair(question: str, answer: str, epoch: int) -> bool:
+        question = " ".join(question.split())
+        if question in questions or question in HELD_OUT:
+            return False
+        payload = json.loads(answer[len("<tool>"):-len("</tool>")])
+        arguments = payload["arguments"]
+        if payload["name"] not in BODIES and (len(records) // 2) % 5 == 0:
+            values = arguments["args"]
+            used = used_argument_lists[payload["name"]]
+            for index in range(len(values) - 1):
+                first, second = values[index:index + 2]
+                if first == second:
+                    continue
+                swapped = [*values[:index], second, first, *values[index + 2:]]
+                signature = json.dumps(swapped, separators=(",", ":"))
+                if signature in used:
+                    continue
+                phrase = gen.parameter_phrase(values)
+                if question.count(phrase) != 1:
+                    continue
+                variant = question.replace(phrase, gen.parameter_phrase(swapped), 1)
+                if variant in questions or variant in HELD_OUT:
+                    continue
+                used.update((signature, json.dumps(values, separators=(",", ":"))))
+                add(question, answer, epoch)
+                add(variant, call(payload["name"], {"args": swapped}), epoch)
+                return True
+        for key, value in arguments.items():
+            values = value if isinstance(value, list) else [value]
+            for index, old in enumerate(values):
+                if not str(old) or (payload["name"] in BODIES and str(old).startswith("-")):
+                    continue
+                pattern = re.compile(r"(?<![\w/\\.-])" + re.escape(str(old)) + r"(?![\w/\\-])")
+                if len(pattern.findall(question)) != 1 or values.count(old) != 1:
+                    continue
+                for offset in range(1, 100):
+                    if isinstance(old, int):
+                        new = (old - 1 + offset) % 12 + 1
+                    elif old.isdecimal():
+                        new = str(int(old) + offset)
+                    elif old.startswith("-"):
+                        if old.startswith("--"):
+                            flag, space, operand = old.partition(" ")
+                            new = f"{flag}-{offset}{space}{operand}"
+                        else:
+                            new = "-" + chr(97 + (ord(old[1]) - 97 + offset) % 26) + old[2:]
+                    else:
+                        stem, dot, extension = old.rpartition(".")
+                        new = f"{stem}-{epoch + 2 + offset}.{extension}" if stem else f"{old}-{epoch + 2 + offset}"
+                    variant = pattern.sub(lambda _: str(new), question)
+                    if variant == question or variant in questions or variant in HELD_OUT:
+                        continue
+                    changed = dict(arguments)
+                    if isinstance(value, list):
+                        changed[key] = [*values[:index], new, *values[index + 1:]]
+                    else:
+                        changed[key] = new
+                    if payload["name"] not in BODIES:
+                        signatures = {
+                            json.dumps(args["args"], separators=(",", ":"))
+                            for args in (arguments, changed)
+                        }
+                        used = used_argument_lists[payload["name"]]
+                        if signatures & used:
+                            continue
+                        used.update(signatures)
+                    add(question, answer, epoch)
+                    add(variant, call(payload["name"], changed), epoch)
+                    return True
+        return False
+
+    # Preserve the original deterministic examples. Besides providing stable
+    # regression anchors, these include the argument lists used by the scorer's
+    # held-out invented-tool paraphrases.
+    real_records(gen, add, ANCHOR_RECORDS_PER_REAL_TOOL, -1)
+    invented_anchor_records(gen, add)
+    used_argument_lists: dict[str, set[str]] = {}
+    for record in records:
+        payload = json.loads(str(record["answer"])[len("<tool>"):-len("</tool>")])
+        if payload["name"] not in BODIES:
+            used_argument_lists.setdefault(payload["name"], set()).add(
+                json.dumps(payload["arguments"]["args"], separators=(",", ":"))
+            )
+
+    # Expansion uses an independent stream, so increasing its size later does
+    # not perturb the stable anchors above.
+    for epoch in range(EPOCHS):
+        expansion = Generator(random.Random(SEED + epoch + 1))
+        real_records(
+            expansion,
+            add_pair,
+            (RECORDS_PER_REAL_TOOL - ANCHOR_RECORDS_PER_REAL_TOOL) // 2,
+            epoch,
+        )
+        invented_expansion_records(expansion, add_pair, used_argument_lists, epoch)
     return records
 
 
@@ -826,6 +975,9 @@ def validate(records: list[dict[str, object]]) -> None:
     if duplicates:
         raise RuntimeError(f"duplicate questions: {duplicates[:3]}")
     for record in records:
+        epoch = record["epoch"]
+        if type(epoch) is not int or epoch < -1 or epoch >= EPOCHS:
+            raise RuntimeError(f"invalid epoch: {epoch!r}")
         question = str(record["question"])
         answer = str(record["answer"])
         payload = json.loads(answer[len("<tool>"):-len("</tool>")])

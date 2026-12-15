@@ -1,8 +1,11 @@
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
+from math import sqrt
 
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 
 def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
@@ -31,24 +34,28 @@ class RelationalGraphLayer(nn.Module):
     def __init__(
         self, hidden_dim: int, num_relations: int, dropout: float = 0.1, *,
         rotary_relation_ids: Iterable[int] = (),
+        relation_bases: int = 8,
     ) -> None:
         super().__init__()
         if hidden_dim <= 0:
             raise ValueError("hidden_dim must be positive")
         if num_relations <= 0:
             raise ValueError("num_relations must be positive")
+        if type(relation_bases) is not int or relation_bases < 1:
+            raise ValueError("relation_bases must be a positive integer")
 
         self.num_relations = num_relations
         self.rotary_relation_ids = frozenset(rotary_relation_ids)
         if not all(0 <= relation_id < num_relations for relation_id in self.rotary_relation_ids):
             raise ValueError("rotary relation ids must be in range")
         self.self_projection = nn.Linear(hidden_dim, hidden_dim)
-        self.relation_weights = nn.Parameter(
-            torch.empty(num_relations, hidden_dim, hidden_dim)
-        )
+        self.basis_weights = nn.Parameter(torch.empty(relation_bases, hidden_dim, hidden_dim))
+        self.relation_coefficients = nn.Parameter(torch.empty(num_relations, relation_bases))
         self.normalization = nn.LayerNorm(hidden_dim)
         self.dropout = nn.Dropout(dropout)
-        nn.init.xavier_uniform_(self.relation_weights)
+        for basis in self.basis_weights:
+            nn.init.xavier_uniform_(basis)
+        nn.init.normal_(self.relation_coefficients, std=1 / sqrt(relation_bases))
 
     def forward(
         self,
@@ -60,10 +67,11 @@ class RelationalGraphLayer(nn.Module):
             raise ValueError("node_features must have shape [num_nodes, hidden_dim]")
 
         num_nodes, hidden_dim = node_features.shape
-        if hidden_dim != self.relation_weights.shape[1]:
+        if hidden_dim != self.basis_weights.shape[1]:
             raise ValueError("node_features has the wrong hidden dimension")
 
         aggregated = torch.zeros_like(node_features)
+        bases = self.basis_weights.flatten(1)
         for relation_id, edge_index in edge_index_by_relation.items():
             if not 0 <= relation_id < self.num_relations:
                 raise ValueError(f"relation id {relation_id} is out of range")
@@ -75,7 +83,8 @@ class RelationalGraphLayer(nn.Module):
                 raise ValueError("edge indices and node features must be on the same device")
 
             source, destination = edge_index
-            messages = (node_features[source] @ self.relation_weights[relation_id]).to(node_features.dtype)
+            weight = (self.relation_coefficients[relation_id] @ bases).reshape(hidden_dim, hidden_dim)
+            messages = (node_features[source] @ weight).to(node_features.dtype)
             edge_weights = (
                 None
                 if edge_weight_by_relation is None
@@ -122,23 +131,27 @@ class RelationalGraphPredictor(nn.Module):
         qa_enabled: bool = False,
         *,
         rotary_relation_ids: Iterable[int] = (),
+        relation_bases: int = 8,
+        checkpoint_activations_to_cpu: bool = False,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
             raise ValueError("vocab_size must be positive")
         if num_layers <= 0:
             raise ValueError("num_layers must be positive")
+        self.checkpoint_activations_to_cpu = checkpoint_activations_to_cpu
 
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
         # Materialize once so a one-shot iterable is not consumed by the first layer.
         rotary_ids = frozenset(rotary_relation_ids)
         self.layers = nn.ModuleList(
             RelationalGraphLayer(hidden_dim, num_relations, dropout,
-                                 rotary_relation_ids=rotary_ids)
+                                 rotary_relation_ids=rotary_ids, relation_bases=relation_bases)
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
         self.answer_projection = nn.Linear(hidden_dim, 1) if qa_enabled else None
+        self.candidate_feedback = nn.Linear(hidden_dim, hidden_dim, bias=False) if qa_enabled else None
 
     def encode(
         self,
@@ -150,8 +163,20 @@ class RelationalGraphPredictor(nn.Module):
             raise ValueError("node_ids must have shape [num_nodes]")
 
         features = self.node_embedding(node_ids)
+        checkpoint_layers = self.checkpoint_activations_to_cpu and self.training and torch.is_grad_enabled()
         for layer in self.layers:
-            features = layer(features, edge_index_by_relation, edge_weight_by_relation)
+            if checkpoint_layers:
+                offload = (
+                    torch.autograd.graph.save_on_cpu(pin_memory=True)
+                    if features.is_cuda else nullcontext()
+                )
+                with offload:
+                    features = checkpoint(
+                        layer, features, edge_index_by_relation, edge_weight_by_relation,
+                        use_reentrant=False,
+                    )
+            else:
+                features = layer(features, edge_index_by_relation, edge_weight_by_relation)
         return features
 
     def forward(
@@ -162,14 +187,23 @@ class RelationalGraphPredictor(nn.Module):
     ) -> Tensor:
         return self.output_projection(self.encode(node_ids, edge_index_by_relation, edge_weight_by_relation))
 
-    def answer_scores(
+    def decode_answers(
         self,
-        node_ids: Tensor,
-        edge_index_by_relation: Mapping[int, Tensor],
-        edge_weight_by_relation: Mapping[int, Tensor],
-        candidates: Tensor,
-    ) -> Tensor:
-        if self.answer_projection is None:
-            raise ValueError("the model has no question-answering head")
-        features = self.encode(node_ids, edge_index_by_relation, edge_weight_by_relation)
-        return self.answer_projection(features[candidates]).squeeze(-1)
+        features: Tensor,
+        prediction_nodes: Tensor,
+        candidate_nodes: Tensor | None = None,
+        candidate_slots: Tensor | None = None,
+        candidate_groups: Tensor | None = None,
+    ) -> tuple[Tensor, Tensor | None]:
+        predictions = features[prediction_nodes]
+        scores = None
+        if self.answer_projection is not None and candidate_nodes is not None:
+            candidate_states = features[candidate_nodes]
+            scores = self.answer_projection(candidate_states).squeeze(-1)
+            probabilities = scores.float().softmax(dim=-1).to(candidate_states.dtype)
+            summary = (candidate_states * probabilities.unsqueeze(-1)).sum(dim=1)
+            assert self.candidate_feedback is not None
+            assert candidate_slots is not None and candidate_groups is not None
+            feedback = self.candidate_feedback(summary).to(predictions.dtype)
+            predictions = predictions.index_add(0, candidate_slots, feedback[candidate_groups])
+        return self.output_projection(predictions), scores

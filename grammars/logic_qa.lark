@@ -1,0 +1,40 @@
+// Controlled language used by logic QA premises and questions.
+// CLAUSE preserves wording within a proposition, including its polarity.
+?start: choice | narrative_choice | conditional | equivalence | necessary | whenever | quantified | ordering
+      | cardinality | polar | ordering_query | fact
+
+choice: "which follows from"i NAME "," NAME "or"i NAME
+narrative_choice: ASSUMED_FACT "." QUESTION_STEM "?" OPTION "or"i CLAUSE
+conditional: "if"i ANTECEDENT "then"i CLAUSE
+           | "if"i COMMA_ANTECEDENT "," CLAUSE
+           | ("when"i | "whenever"i) COMMA_ANTECEDENT "," CLAUSE
+equivalence: LEFT_EQ ("exactly when"i | "if and only if"i) CLAUSE
+necessary: LEFT_NECESSARY "only when"i CLAUSE
+whenever: LEFT_WHENEVER "whenever"i CLAUSE
+quantified: QUANTIFIER CLAUSE
+ordering: LEFT_ORDER ORDER_REL CLAUSE
+cardinality: CARDINALITY CLAUSE
+polar: "is"i SUBJECT PROPERTY
+ordering_query: "who"i ("arrived"i | "was"i) RANK [CLAUSE]
+fact: CLAUSE
+
+QUANTIFIER.3: /(?:every|all|each|some|no|everyone|anyone|any|everything|nothing)\b/i
+CARDINALITY.3: /(?:exactly one|at least one|at most one)\b/i
+ORDER_REL.3: /(?:arrived|checked in|finished|came)\s+(?:before|after)\b/i
+RANK.3: /(?:first|second|third|last)\b/i
+NAME: /[\w-]+/
+ANTECEDENT: /.+?(?=,?\s+then\s)/i ","?
+COMMA_ANTECEDENT: /[^,]+/
+LEFT_EQ: /.+?(?=\s+(?:exactly when|if and only if)\s)/i
+LEFT_NECESSARY: /.+?(?=\s+only when\s)/i
+LEFT_WHENEVER: /.+?(?=\s+whenever\s)/i
+LEFT_ORDER: /.+?(?=\s+(?:arrived|checked in|finished|came)\s+(?:before|after)\s)/i
+SUBJECT: /.+?(?=\s+(?:not\s+)?[\w-]+$)/i
+PROPERTY: /(?:not\s+)?[\w-]+/i
+ASSUMED_FACT: /[^.?]+(?=\.\s*(?:what|when|who|which)\b)/i
+QUESTION_STEM: /(?:what|when|who|which)\b[^?]+/i
+OPTION: /.+?(?=\s+or\s)/i
+CLAUSE: /[\w][^\n]*/
+
+%import common.WS_INLINE
+%ignore WS_INLINE
