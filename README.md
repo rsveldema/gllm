@@ -262,12 +262,14 @@ nodes, the exact production used at each node, and the grammar's annotated
 relations. Other valid Markdown spans keep their Tree-sitter structure. Text
 records without a logic or physics subgraph also receive the cross-sentence
 prose entity graph (`src/gllm/prose_graph.py`): one node per context entity
-mention, `prose_coreference` edges from the nearest preceding mention to each
-pronoun, `prose_bridge` edges from context mentions to the question terms
-that repeat them, and `prose_query` edges into a shared query root, so a
-question term has a message-passing path to the context sentences that
-mention it. It stays absent when the question shares no entity with the
-context. A complete
+mention, sentence nodes that collect the sentence's lexical tokens,
+`prose_sentence` edges that send that content to each mention,
+`prose_coreference` edges from the nearest preceding mention to each pronoun,
+`prose_bridge` edges from every matching context occurrence to the question
+term, and `prose_query` edges into a shared query root. Thus the query receives
+the predicates and answer-bearing words from each relevant sentence rather
+than only a generic entity-match signal. It stays absent when the question
+shares no entity with the context. A complete
 context entry, question, or answer that cannot be parsed raises an error.
 While an answer is still being generated, only successfully parsed portions
 contribute syntax features.
@@ -598,7 +600,7 @@ are appended to the parent's context for that worker. The CLI pushes up to
 four questions onto a per-turn
 stack. The tokenizer reserves one token each for `<fork>`, `</fork>`, and
 `<join>`.
-At the join, the CLI processes the questions last-in, first-out with the
+At the join, the CLI processes independent questions concurrently with the
 same checkpoint and original context. After all questions have text answers,
 the CLI adds their question–answer exchanges in plan order and asks the model
 to answer the original question. A worker can fork its own questions, which
@@ -711,6 +713,18 @@ whitespace-delimited field from each line.
 A `sed` call takes a workspace file `path`, an `old` string, and a `new`
 string. It replaces all literal matches in the UTF-8 file. For example, ask
 “replace foo with bar in foo.txt.”
+The read-only `wikipedia` tool takes a natural-language `query`, searches the
+English Wikipedia API, and returns the leading page's title, URL, and a bounded
+plain-text introduction. It runs without a permission prompt, like the
+read-only `calculate` tool. The read-only `local_database` tool searches
+bounded UTF-8 records under `knowledge/` and returns a nonzero reply with
+`<stderr>not found</stderr>` when no record matches. The agent/tool expert uses fork/join episodes in
+`curriculum_qa/knowledge_fork_qa.jsonl`: one worker routes the factual question
+to Wikipedia while a second worker independently queries the local database.
+Each worker receives its tool reply before summarizing its evidence. The parent
+joins their findings and answers only from supported
+evidence. A failed search is reported and prompts clarification rather than an
+invented fact.
 Both search tools skip `.git`, `.venv`, `__pycache__`, `.pytest_cache`, and
 `checkpoints`, and return at most 100 results. `grep` reports when it skips
 non-UTF-8 files.

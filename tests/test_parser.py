@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +17,35 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_knowledge_fork_questions_and_context_use_full_english_grammar(self) -> None:
+        path = ROOT / "curriculum_qa" / "knowledge_fork_qa.jsonl"
+
+        def assert_full_parse(text: str, line_number: int, field: str) -> None:
+            with self.subTest(line=line_number, field=field):
+                trees = english_syntax(text)
+                self.assertTrue(trees, text)
+                self.assertNotIn("degraded_sentence", {
+                    getattr(tree, "data", None) for tree in trees
+                }, text)
+
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            record = json.loads(line)
+            assert_full_parse(record["question"], line_number, "question")
+            for index, entry in enumerate(record["context"]):
+                if entry["type"] == "text":
+                    assert_full_parse(entry["text"], line_number, f"context[{index}].text")
+                elif entry["type"] == "exchange":
+                    assert_full_parse(
+                        entry["question"], line_number, f"context[{index}].question",
+                    )
+                    assert_full_parse(
+                        entry["answer"], line_number, f"context[{index}].answer",
+                    )
+            for index, payload in enumerate(re.findall(r"<fork>(.*?)</fork>", record["answer"])):
+                assert_full_parse(
+                    json.loads(payload)["question"], line_number, f"fork[{index}].question",
+                )
+
     def test_squad_passages_questions_and_answers_use_english_grammar(self) -> None:
         path = ROOT / "curriculum_qa" / "squad_reading.jsonl"
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):

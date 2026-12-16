@@ -59,6 +59,12 @@
       "grammar": "general"
     },
     {
+      "path": "curriculum_qa/knowledge_fork_qa.jsonl",
+      "priority": 0,
+      "split": "random",
+      "grammar": "general"
+    },
+    {
       "path": "curriculum_qa/tool_python.jsonl",
       "priority": 0,
       "split": "random",

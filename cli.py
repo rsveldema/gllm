@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import logging
 import re
 import sys
+import threading
 from pathlib import Path
 from pickle import UnpicklingError
 
@@ -169,29 +171,31 @@ class ToolPolicy:
         self.denied = set(denied)
         self.calculator_only = calculator_only
         self._prompt = prompt
+        self._lock = threading.Lock()
 
     def authorize(self, name: str, arguments: dict) -> bool:
-        if not self.execute:
-            return False
-        if name == "calculate":
+        with self._lock:
+            if not self.execute:
+                return False
+            if name in {"calculate", "wikipedia", "local_database"}:
+                return True
+            if self.calculator_only:
+                return False
+            argv = _requested_argv(name, arguments)
+            if _is_denied(argv, self.denylist | self.denied):
+                return False
+            if name in self.whitelist:
+                return True
+            approved = self._prompt(name, arguments)
+            if approved is None:
+                return False
+            if not approved:
+                self.denylist.add(argv)
+                _save_denylist(self.denylist_path, self.denylist)
+                return False
+            self.whitelist.add(name)
+            _save_whitelist(self.whitelist_path, self.whitelist)
             return True
-        if self.calculator_only:
-            return False
-        argv = _requested_argv(name, arguments)
-        if _is_denied(argv, self.denylist | self.denied):
-            return False
-        if name in self.whitelist:
-            return True
-        approved = self._prompt(name, arguments)
-        if approved is None:
-            return False
-        if not approved:
-            self.denylist.add(argv)
-            _save_denylist(self.denylist_path, self.denylist)
-            return False
-        self.whitelist.add(name)
-        _save_whitelist(self.whitelist_path, self.whitelist)
-        return True
 
 
 def _workspace_request(name: str, arguments: dict, workspace: Path) -> ToolReply:
@@ -288,6 +292,7 @@ class NextWordPredictor:
         context.extend(history or [])
         turn_context = list(context)
         remaining_forks = MAX_FORK_QUESTIONS
+        fork_lock = threading.Lock()
 
         def request(block: str) -> tuple[str, ToolReply | None]:
             call = parse_tool_call(block)
@@ -301,9 +306,10 @@ class NextWordPredictor:
             result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
             tool_rounds = 0
             if pending := _fork_questions(result):
-                if depth >= MAX_FORK_DEPTH or len(pending) > remaining_forks:
-                    raise ValueError("fork plan exceeds the turn's depth or question limit")
-                remaining_forks -= len(pending)
+                with fork_lock:
+                    if depth >= MAX_FORK_DEPTH or len(pending) > remaining_forks:
+                        raise ValueError("fork plan exceeds the turn's depth or question limit")
+                    remaining_forks -= len(pending)
                 parent_reply = None
                 if block := _generated_tool_block(result):
                     name, parent_reply = request(block)
@@ -312,13 +318,15 @@ class NextWordPredictor:
                             raise ValueError(f"fork worker tool request was denied: {name}")
                         return block
                     tool_rounds += 1
-                children: list[ContextEntry] = []
-                while pending:
-                    extra_context, subquestion = pending.pop()
+                def run_child(item: tuple[list[ContextEntry], str]) -> ContextEntry:
+                    extra_context, subquestion = item
                     subanswer = complete([*qa_context, *extra_context], subquestion, depth + 1)
-                    children.append({"type": "exchange", "question": subquestion, "answer": subanswer})
+                    return {"type": "exchange", "question": subquestion, "answer": subanswer}
+
+                with concurrent.futures.ThreadPoolExecutor(max_workers=len(pending)) as executor:
+                    children = list(executor.map(run_child, pending))
                 _trace("fork.joined", depth=depth + 1, workers=len(children), question=prompt)
-                qa_context = [*qa_context, *reversed(children)]
+                qa_context = [*qa_context, *children]
                 if parent_reply is not None:
                     qa_context.append({"type": "tool_reply", "text": parent_reply.envelope()})
                 result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)

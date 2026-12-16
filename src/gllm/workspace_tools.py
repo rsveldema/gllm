@@ -8,9 +8,13 @@ import os
 import re
 import subprocess
 import sys
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
 
 from gllm.tool_call import ToolReply
 
@@ -25,7 +29,14 @@ MAX_FILE_CHARS = 1_000_000
 PYTHON_TIMEOUT_SECONDS = 30
 GIT_TIMEOUT_SECONDS = 30
 COMMAND_TIMEOUT_SECONDS = 30
+WIKIPEDIA_TIMEOUT_SECONDS = 15
+MAX_WIKIPEDIA_EXTRACT_CHARS = 8_000
 _PROGRAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_WORD_QUERY = re.compile(r"[A-Za-z0-9]+")
+_QUERY_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
+    "to", "was", "what", "when", "where", "which", "who", "why",
+})
 
 
 def _raise_walk_error(error: OSError) -> None:
@@ -39,6 +50,12 @@ def run_workspace_tool(
     if name == "calculate":
         _validate_arguments(arguments, {"expression"})
         return _text_reply(_calculate(_string_argument(arguments, "expression")))
+    if name == "wikipedia":
+        _validate_arguments(arguments, {"query"})
+        return _wikipedia(_string_argument(arguments, "query"))
+    if name == "local_database":
+        _validate_arguments(arguments, {"query"})
+        return _local_database(workspace, _string_argument(arguments, "query"))
     if name == "awk":
         _validate_arguments(arguments, {"path", "field"})
         path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
@@ -151,6 +168,84 @@ def _calculate(expression: str) -> str:
         return result
 
     return str(evaluate(tree.body))
+
+
+def _wikipedia(query: str) -> ToolReply:
+    """Return the leading English Wikipedia result as bounded plain text."""
+    if len(query) > 300:
+        raise ValueError("wikipedia query exceeds 300 characters")
+    parameters = urlencode({
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": query,
+        "gsrlimit": 1,
+        "prop": "extracts",
+        "exintro": 1,
+        "explaintext": 1,
+        "redirects": 1,
+        "format": "json",
+        "formatversion": 2,
+    })
+    request = Request(
+        f"https://en.wikipedia.org/w/api.php?{parameters}",
+        headers={"User-Agent": "gllm/1.0 (bounded factual QA lookup)"},
+    )
+    try:
+        with urlopen(request, timeout=WIKIPEDIA_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read(MAX_OUTPUT_CHARS + 1))
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return ToolReply("", f"Wikipedia lookup failed: {exc}", 1)
+    pages = payload.get("query", {}).get("pages", []) if isinstance(payload, dict) else []
+    if not pages:
+        return ToolReply("", f"Wikipedia has no result for: {query}", 1)
+    page = pages[0]
+    title = page.get("title")
+    extract = page.get("extract")
+    if not isinstance(title, str) or not isinstance(extract, str) or not extract.strip():
+        return ToolReply("", f"Wikipedia returned no readable extract for: {query}", 1)
+    extract = extract.strip()
+    if len(extract) > MAX_WIKIPEDIA_EXTRACT_CHARS:
+        extract = extract[:MAX_WIKIPEDIA_EXTRACT_CHARS].rsplit(" ", 1)[0] + "…"
+    url = f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}"
+    return _text_reply(f"Title: {title}\nURL: {url}\nExtract: {extract}")
+
+
+def _local_database(workspace: Path, query: str) -> ToolReply:
+    """Search bounded UTF-8 records under the workspace's knowledge directory."""
+    if len(query) > 300:
+        raise ValueError("local_database query exceeds 300 characters")
+    root = workspace / "knowledge"
+    if not root.is_dir():
+        return ToolReply("", "not found", 1)
+    terms = {
+        word.lower() for word in _WORD_QUERY.findall(query)
+        if word.lower() not in _QUERY_STOPWORDS
+    }
+    if not terms:
+        return ToolReply("", "not found", 1)
+    matches: list[tuple[int, str]] = []
+    visited = 0
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        visited += 1
+        if visited > MAX_SEARCH_FILES:
+            break
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        for line_number, line in enumerate(text.splitlines(), 1):
+            lowered = line.lower()
+            score = sum(term in lowered for term in terms)
+            if score:
+                excerpt = line if len(line) <= 1000 else line[:997] + "..."
+                relative = path.relative_to(workspace).as_posix()
+                matches.append((score, f"{relative}:{line_number}:{excerpt}"))
+    if not matches:
+        return ToolReply("", "not found", 1)
+    matches.sort(key=lambda item: (-item[0], item[1]))
+    return _text_reply("\n".join(text for _, text in matches[:20]))
 
 
 def _run_command(workspace: Path, name: str, arguments: dict[str, object]) -> ToolReply:

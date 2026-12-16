@@ -35,13 +35,34 @@ class ProseGraphTests(unittest.TestCase):
             self.assertLess(source, target)
             self.assertEqual(labels[target], "prose:pronoun")
 
-    def test_repeated_names_share_one_mention_node(self) -> None:
-        single = prose_graph(["Mary met John."], "Who is Mary?", BYTE_TOKENIZER)
-        repeated = prose_graph(
-            ["Mary met John.", "Mary met John."], "Who is Mary?", BYTE_TOKENIZER,
+    def test_repeated_names_keep_each_sentence_occurrence(self) -> None:
+        labels, edges, _root = prose_graph(
+            ["Mary met John.", "Mary reads a book."], "Who is Mary?", BYTE_TOKENIZER,
         )
-        # Saying every name twice must not duplicate mention or lexeme nodes.
-        self.assertEqual(len(single[0]), len(repeated[0]))
+        bridges = [(s, t) for name, s, t, _w in edges if name == "prose_bridge"]
+        self.assertEqual(len(bridges), 2)
+        self.assertTrue(all(labels[source] == "prose:mention" for source, _ in bridges))
+
+    def test_context_words_have_a_forward_path_to_the_query(self) -> None:
+        labels, edges, root = prose_graph(
+            ["The Amazon River empties into the Atlantic Ocean."],
+            "Where does the Amazon River empty?", BYTE_TOKENIZER,
+        )
+        incoming: dict[int, list[int]] = {}
+        for _name, source, target, _weight in edges:
+            incoming.setdefault(target, []).append(source)
+        reachable = {root}
+        pending = [root]
+        while pending:
+            for source in incoming.get(pending.pop(), ()):
+                if source not in reachable:
+                    reachable.add(source)
+                    pending.append(source)
+        atlantic_tokens = {
+            f"answer_token:{BYTE_TOKENIZER.token_label(token)}"
+            for token in BYTE_TOKENIZER.encode("Atlantic")
+        }
+        self.assertTrue(atlantic_tokens & {labels[index] for index in reachable})
 
     def test_bridge_edges_connect_context_mentions_to_question_terms(self) -> None:
         labels, edges, root = prose_graph(
@@ -89,6 +110,37 @@ class ProseGraphWiringTests(unittest.TestCase):
         for name, source, target, _weight in graph.edges:
             if name in PROSE_RELATIONS:
                 self.assertLess(source, target)
+
+    def test_successful_tool_reply_is_grounded_as_prose(self) -> None:
+        record = _qa_jsonl_record(
+            [{
+                "type": "tool_reply",
+                "text": (
+                    "<reply><stdout>Title: Tungsten\nExtract: Tungsten has symbol W and "
+                    "atomic number 74.</stdout><stderr></stderr><code>0</code></reply>"
+                ),
+            }],
+            "What is the symbol for tungsten?",
+            "W.",
+        )
+        graph = _text_answer_graph("prose", record)
+        self.assertIn("prose:query", graph.labels)
+        self.assertTrue(any(name == "prose_bridge" for name, *_ in graph.edges))
+
+    def test_failed_tool_reply_is_not_grounded_as_prose(self) -> None:
+        record = _qa_jsonl_record(
+            [{
+                "type": "tool_reply",
+                "text": (
+                    "<reply><stdout></stdout><stderr>Wikipedia has no result for xyz.</stderr>"
+                    "<code>1</code></reply>"
+                ),
+            }],
+            "What is xyz?",
+            "Please clarify xyz.",
+        )
+        graph = _text_answer_graph("prose", record)
+        self.assertNotIn("prose:query", graph.labels)
 
     def test_degraded_answer_text_still_carries_syntax_relations(self) -> None:
         # An answer fragment the grammar cannot fully parse must not lose the

@@ -3,9 +3,9 @@
 The per-sentence grammar relations in ``simple_english.bnf`` stay inside one
 sentence, so questions whose answer requires linking a question term to a
 context entity — or a pronoun to its antecedent — have no message-passing
-path. This module adds that path: one node per entity mention, coreference
-edges from each antecedent mention to the pronouns that follow it, and bridge
-edges from context mentions to the question terms that repeat them.
+path. This module adds that path. Sentence nodes collect their lexical content,
+feed each entity occurrence, and bridge matching occurrences to question
+terms. Coreference edges also connect antecedents to later pronouns.
 """
 
 from __future__ import annotations
@@ -16,9 +16,12 @@ from .bpe import ByteBPE
 
 
 PROSE_RELATIONS = frozenset({
-    "prose_lexeme", "prose_coreference", "prose_query", "prose_bridge",
+    "prose_lexeme", "prose_sentence", "prose_coreference", "prose_query",
+    "prose_bridge",
 })
-PROSE_LABELS = frozenset({"prose:mention", "prose:pronoun", "prose:query"})
+PROSE_LABELS = frozenset({
+    "prose:mention", "prose:pronoun", "prose:sentence", "prose:query",
+})
 
 _WORD = re.compile(r"[A-Za-z][A-Za-z'-]*|\d+(?:[.:]\d+)?")
 _PRONOUNS = frozenset({
@@ -40,6 +43,7 @@ _STOPWORDS = frozenset({
     "could", "may", "might", "must", "shall", "get", "got", "make", "makes", "made",
 })
 _NON_ENTITY = re.compile(r"complete the (?:code|json)|<tool>|</reply>", re.IGNORECASE)
+_SENTENCE = re.compile(r"[^.!?]+(?:[.!?]+|$)")
 
 
 def _words(text: str) -> list[str]:
@@ -89,21 +93,23 @@ def prose_graph(
 ) -> tuple[list[str], list[tuple[str, int, int, float]], int] | None:
     """Build the cross-sentence entity graph, or None when it has no bridges.
 
-    Context mentions are the antecedents: repeated names share one node,
-    pronouns receive a coreference edge from the nearest preceding mention,
-    and each question term
-    gets its own node with a bridge edge from the context mention it repeats.
+    Context mentions are the antecedents: each occurrence receives its full
+    sentence as well as its own lexemes, pronouns receive a coreference edge
+    from the nearest preceding mention, and each question term gets its own
+    node with bridge edges from every context occurrence it repeats.
     Returns None for records that are not prose QA — tool envelopes, code
     completion, or questions sharing no entity with the context — so grounded
     domains keep their purpose-built subgraphs.
     """
     if _NON_ENTITY.search(question):
         return None
-    context_mentions = [
-        (kind, key)
+    context_sentences = [
+        sentence.group().strip()
         for text in premises
-        for kind, key in _mentions(text)
+        for sentence in _SENTENCE.finditer(text)
+        if sentence.group().strip()
     ]
+    context_mentions = [mention for text in context_sentences for mention in _mentions(text)]
     question_mentions = _mentions(question)
     if not context_mentions or not question_mentions:
         return None
@@ -118,50 +124,47 @@ def prose_graph(
     def edge(name: str, source: int, target: int, weight: float = 1.0) -> None:
         edges.append((f"prose_{name}", source, target, weight))
 
-    def lexemes(index: int, key: str) -> None:
-        # The prose graph is not exempt from the forward-edge invariant, so
-        # the mention node (created first) sources the lexeme edges.
-        start = len(labels)
-        for word in key.split():
-            for token in tokenizer.encode(word):
-                labels.append(f"answer_token:{tokenizer.token_label(token)}")
-        edges.extend(("prose_lexeme", index, position, 1.0) for position in range(start, len(labels)))
+    def lexicalized_node(label: str, text: str) -> int:
+        """Create a node that receives the lexical content preceding it."""
+        sources = []
+        for token in tokenizer.encode(text):
+            sources.append(node(f"answer_token:{tokenizer.token_label(token)}"))
+        result = node(label)
+        edges.extend(("prose_lexeme", source, result, 1.0) for source in sources)
+        return result
 
-    context_nodes: dict[str, int] = {}
+    context_nodes: dict[str, list[int]] = {}
     last_mention: int | None = None
-    last_key: str | None = None
-    for kind, key in context_mentions:
-        if kind == "pronoun":
-            if last_mention is not None:
-                pronoun = node("prose:pronoun")
-                lexemes(pronoun, key)
-                edge("coreference", last_mention, pronoun, 0.8)
-            continue
-        if key not in context_nodes:
-            context_nodes[key] = node("prose:mention")
-            lexemes(context_nodes[key], key)
-        if key != last_key:
-            last_mention = context_nodes[key]
-            last_key = key
+    for text in context_sentences:
+        sentence = lexicalized_node("prose:sentence", text)
+        for kind, key in _mentions(text):
+            mention = lexicalized_node(
+                "prose:pronoun" if kind == "pronoun" else "prose:mention", key,
+            )
+            edge("sentence", sentence, mention)
+            if kind == "pronoun":
+                if last_mention is not None:
+                    edge("coreference", last_mention, mention, 0.8)
+            else:
+                context_nodes.setdefault(key, []).append(mention)
+                last_mention = mention
 
     question_nodes: dict[str, int] = {}
     for kind, key in question_mentions:
         if kind == "pronoun":
             if last_mention is not None:
-                pronoun = node("prose:pronoun")
-                lexemes(pronoun, key)
+                pronoun = lexicalized_node("prose:pronoun", key)
                 edge("coreference", last_mention, pronoun, 0.8)
             continue
         if key not in question_nodes:
-            question_nodes[key] = node("prose:mention")
-            lexemes(question_nodes[key], key)
+            question_nodes[key] = lexicalized_node("prose:mention", key)
 
     root = node("prose:query")
     bridged = 0
     for key, question_node in question_nodes.items():
         edge("query", question_node, root)
-        if key in context_nodes:
-            edge("bridge", context_nodes[key], question_node)
+        for context_node in context_nodes.get(key, ()):
+            edge("bridge", context_node, question_node)
             bridged += 1
     if not bridged:
         return None

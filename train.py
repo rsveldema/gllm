@@ -397,6 +397,10 @@ def _text_answer_graph(
                 prose_premises.append(entry["text"])
             elif entry["type"] == "exchange":
                 prose_premises.extend((entry["question"], entry["answer"]))
+            elif entry["type"] == "tool_reply":
+                reply = parse_tool_reply(entry["text"])
+                if reply.return_code == 0 and reply.stdout.strip():
+                    prose_premises.append(reply.stdout.strip())
         prose = prose_graph(prose_premises, question, tokenizer)
     if prose is not None:
         prose_labels, prose_edges, prose_root = prose

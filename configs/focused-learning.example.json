@@ -107,6 +107,12 @@
         "grammar": "general"
       },
       {
+        "path": "../curriculum_qa/greeting_history.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
         "path": "../curriculum_qa/history.jsonl",
         "priority": 0,
         "split": "random",
@@ -120,6 +126,24 @@
       },
       {
         "path": "../curriculum_qa/squad_reading.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/prose_reading_1.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/prose_reading_2.jsonl",
+        "priority": 0,
+        "split": "random",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/conversation_basics.jsonl",
         "priority": 0,
         "split": "random",
         "grammar": "general"
@@ -189,6 +213,12 @@
           "path": "../curriculum_qa/tool_sequences.jsonl",
           "priority": 0,
           "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/knowledge_fork_qa.jsonl",
+          "priority": 0,
+          "split": "random",
           "grammar": "general"
         },
         {
@@ -626,10 +656,13 @@
       "base_replay_priority": 0,
       "base_replay": [
         "../curriculum_qa/greetings.jsonl",
+        "../curriculum_qa/greeting_history.jsonl",
         "../curriculum_qa/history.jsonl",
         "../curriculum_qa/context_recall.jsonl",
         "../curriculum_qa/squad_reading.jsonl",
-        "../curriculum_qa/arithmetic_language.jsonl"
+        "../curriculum_qa/prose_reading_1.jsonl",
+        "../curriculum_qa/prose_reading_2.jsonl",
+        "../curriculum_qa/conversation_basics.jsonl"
       ],
       "data": [],
       "output": "../checkpoints/focused-prose.pt"
@@ -643,7 +676,7 @@
         1.0,
         1.0,
         1.0,
-        1.0
+        1.5
       ],
       "density": 0.5,
       "normalize": true

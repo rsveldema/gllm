@@ -303,7 +303,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                         f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>."
                         f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>"
                     )
-                self.assertEqual(processed, ["Check Y.", "Check X."])
+                self.assertEqual(set(processed), {"Check X.", "Check Y."})
                 self.assertEqual(context, [
                     {"type": "exchange", "question": "Check X.", "answer": "X is true."},
                     {"type": "exchange", "question": "Check Y.", "answer": "Y is false."},
@@ -319,24 +319,34 @@ class AutoregressiveGenerationTests(unittest.TestCase):
     def test_nested_fork_joins_before_resuming_parent_stack(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         extra_context = [{"type": "text", "text": "Z is given as true."}]
-        with patch.object(predictor, "_generate_completion", side_effect=[
-            f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>"
-            f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>",
-            f"<fork>{_qa_jsonl_record(extra_context, 'Check Z.', '')}</fork><join>",
-            "Z is true.",
-            "Y is true.",
-            "X is false.",
-            "Only Y is true.",
-        ]) as complete:
+        calls = []
+
+        def generate(context, question, prefix, limit):
+            calls.append((list(context), question))
+            if question == "Check both.":
+                if context:
+                    return "Only Y is true."
+                return (
+                    f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>"
+                    f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>"
+                )
+            if question == "Check X.":
+                return "X is false."
+            if question == "Check Y.":
+                if context:
+                    return "Y is true."
+                return f"<fork>{_qa_jsonl_record(extra_context, 'Check Z.', '')}</fork><join>"
+            if question == "Check Z.":
+                return "Z is true."
+            self.fail(question)
+
+        with patch.object(predictor, "_generate_completion", side_effect=generate):
             self.assertEqual(predictor.answer("Check both."), "Only Y is true.")
-        calls = [call.args for call in complete.call_args_list]
-        self.assertEqual([args[1] for args in calls], [
-            "Check both.", "Check Y.", "Check Z.", "Check Y.", "Check X.", "Check both.",
-        ])
-        self.assertEqual([entry["question"] for entry in calls[3][0]], ["Check Z."])
-        self.assertEqual(calls[2][0], extra_context)
-        self.assertEqual(calls[4][0], [])
-        self.assertEqual([entry["question"] for entry in calls[5][0]], ["Check X.", "Check Y."])
+        y_join = next(context for context, question in calls if question == "Check Y." and context)
+        self.assertEqual([entry["question"] for entry in y_join], ["Check Z."])
+        self.assertIn((extra_context, "Check Z."), calls)
+        parent_join = next(context for context, question in calls if question == "Check both." and context)
+        self.assertEqual([entry["question"] for entry in parent_join], ["Check X.", "Check Y."])
 
     def test_fork_requires_a_qa_record_with_an_empty_answer(self) -> None:
         for body in ("Check X.", _qa_jsonl_record([], "Check X.", "X is true.")):
@@ -350,27 +360,36 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             row for row in map(json.loads, path.read_text(encoding="utf-8").splitlines())
             if row["context"][0]["text"].startswith("Use two independent mock evidence feeds.")
         ]
-        expected = iter(rows[index] for index in (0, 3, 4, 1, 2, 5))
-
         def complete(context, question, prefix, limit):
-            row = next(expected)
-            self.assertEqual((context, question), (row["context"], row["question"]))
+            if question == rows[0]["question"]:
+                row = rows[0] if len(context) == 1 else rows[5]
+            elif question == rows[1]["question"]:
+                row = rows[1] if len(context) == 1 else rows[2]
+            elif question == rows[3]["question"]:
+                row = rows[3] if len(context) == 1 else rows[4]
+            else:
+                self.fail(question)
+            self.assertEqual(context, row["context"])
             return row["answer"]
+
+        def run_tool(name, arguments, workspace):
+            url = arguments["args"][-1]
+            return ToolReply(
+                "archive=open" if url.endswith("/archive") else "ferry=cancelled", "", 0,
+            )
 
         policy = cli.ToolPolicy()
         with (
             patch.object(predictor, "_generate_completion", side_effect=complete),
             patch.object(policy, "authorize", return_value=True) as authorize,
-            patch("cli.run_workspace_tool", side_effect=[
-                ToolReply("ferry=cancelled", "", 0), ToolReply("archive=open", "", 0),
-            ]) as run,
+            patch("cli.run_workspace_tool", side_effect=run_tool) as run,
         ):
             result = predictor.answer(rows[0]["question"], rows[0]["context"][0]["text"], policy=policy)
         self.assertEqual(result, rows[-1]["answer"])
         self.assertEqual(authorize.call_count, 2)
-        self.assertEqual([call.args[1]["args"][-1] for call in run.call_args_list], [
+        self.assertEqual({call.args[1]["args"][-1] for call in run.call_args_list}, {
             "https://evidence.example.org/ferry", "https://evidence.example.org/archive",
-        ])
+        })
 
     def test_one_fork_and_parent_tool_implicitly_join(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)

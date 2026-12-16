@@ -300,12 +300,14 @@ pronoun ::= "this"
 technical_sentence ::= technical_clause { head=technical_clause.head }
 technical_sentence ::= technical_clause end_mark { head=technical_clause.head }
 technical_sentence ::= technical_question "?" { head=technical_question.head }
+technical_sentence ::= instruction:technical_retrieval_instruction ":" question:technical_question "?" { head=question.head; edge(purpose, instruction.head, question.head) }
 technical_sentence ::= first:technical_np "," "&" second:technical_nominal { head=first.head; edge(conjunction, first.head, second.head) }
 technical_sentence ::= first:technical_nominal linker:technical_link second:technical_nominal end_mark { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
 technical_sentence ::= "To" purpose:technical_vp "," main:technical_clause end_mark { head=main.head; edge(purpose, main.head, purpose.head) }
 technical_sentence ::= first:technical_nominal "&" second:technical_nominal { head=first.head; edge(conjunction, first.head, second.head) }
 technical_sentence ::= modifier:technical_adverb "like" example:technical_np "?" { head=example.head; edge(modifier, example.head, modifier.head) }
 technical_sentence ::= first:technical_clause "," linker:technical_link second:technical_clause end_mark { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+technical_sentence ::= first:technical_clause ";" second:technical_clause end_mark { head=first.head; edge(conjunction, first.head, second.head) }
 technical_sentence ::= prefix:technical_subordinator dependent:technical_clause "," main:technical_clause end_mark { head=main.head; edge(subordinate, main.head, dependent.head); edge(connective, dependent.head, prefix.head) }
 technical_sentence ::= first:technical_question "," linker:technical_link second:technical_question "?" { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
 technical_sentence ::= title:technical_np "&" content:technical_clause end_mark { head=content.head; edge(topic, content.head, title.head) }
@@ -317,6 +319,8 @@ end_mark ::= "." | "!"
 technical_clause ::= subject:technical_np predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head) }
 technical_clause ::= modifier:technical_adverb clause:technical_clause { head=clause.head; edge(modifier, clause.head, modifier.head) }
 technical_clause ::= marker:technical_adverb verb:technical_copula subject:technical_np { head=verb.head; edge(agent, verb.head, subject.head); edge(modifier, verb.head, marker.head) }
+technical_retrieval_instruction ::= /(?i:use [a-z][a-z-]* to research this question)/
+technical_retrieval_instruction ::= /(?i:query the local database independently for (?:historical )?evidence answering)/
 technical_question ::= auxiliary:technical_modal subject:technical_np predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head) }
 technical_question ::= query:technical_wh auxiliary:technical_modal subject:technical_np predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head) }
 technical_np ::= technical_nominal { head=technical_nominal.head }
@@ -410,6 +414,7 @@ technical_wh ::= "how" | "where" | "which" | "what" | "why"
 technical_adverb ::= /(?i:(?:[a-z][a-z-]+ly|not|never|also|often|just|very|even|already|normally|usually|sometimes|too|next|first|only|no longer|back|early|later|here|solely|well|again|down|forward))\b/
 technical_gerund ::= /(?i:[a-z][a-z-]+ing)\b/
 technical_participle ::= /(?i:(?:[a-z][a-z-]+ed|built|caught|held|known|lost|made|read|run|seen|set|shown|stored|taken|taught|typed|used|written|overwritten|overridden))\b/
+technical_participle ::= "found"
 technical_focus ::= "either" | "both"
 technical_word ::= "Is"
 technical_word ::= /(?:[A-Za-z][A-Za-z0-9+-]*(?:\/[A-Za-z][A-Za-z0-9+-]*)+\.?|(?:C\+\+(?:[0-9]+)?)(?![A-Za-z0-9+])|(?:[A-Za-z]+)'s\b)/
@@ -445,6 +450,7 @@ technical_verb ::= /(?i:(?:encodes|encode|copying|consists|consist|design|design
 technical_verb ::= "references" | "reference" | "take" | "takes"
 technical_link ::= "rather than"
 technical_verb ::= "conflict" | "conflicts" | "reads"
+technical_verb ::= "returned"
 
 technical_word ::= /[0-9]+-?[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?![A-Za-z0-9-])/
 technical_verb ::= /(?i:(?:activate|activates|arrive|arrives|block|blocks|boot|boots|cache|caches|conceal|conceals))\b/

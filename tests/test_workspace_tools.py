@@ -1,4 +1,5 @@
 import json
+import io
 import subprocess
 import tempfile
 import unittest
@@ -42,6 +43,58 @@ class WorkspaceToolTests(unittest.TestCase):
         for expression in ("open('secret')", "1.5 + 2", "1 / 0", "2 ** 1001"):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 run_workspace_tool("calculate", {"expression": expression}, self.workspace)
+
+    def test_wikipedia_returns_a_bounded_plain_text_extract_without_permission(self) -> None:
+        response = {
+            "query": {"pages": [{
+                "title": "Photosynthesis",
+                "extract": "Photosynthesis converts light energy into chemical energy.",
+            }]},
+        }
+        stream = io.BytesIO(json.dumps(response).encode())
+        policy = cli.ToolPolicy(
+            whitelist_path=self.workspace / "missing.json",
+            prompt=lambda *_: self.fail("wikipedia requested permission"),
+        )
+        with patch("gllm.workspace_tools.urlopen", return_value=stream) as fetch:
+            result = run_workspace_tool("wikipedia", {"query": "photosynthesis"}, self.workspace)
+        self.assertTrue(policy.authorize("wikipedia", {"query": "photosynthesis"}))
+        self.assertEqual(result.return_code, 0)
+        self.assertIn("Title: Photosynthesis", result.stdout)
+        self.assertIn("Extract: Photosynthesis converts", result.stdout)
+        self.assertEqual(fetch.call_args.kwargs["timeout"], 15)
+
+    def test_wikipedia_reports_no_search_result(self) -> None:
+        stream = io.BytesIO(b"{}")
+        with patch("gllm.workspace_tools.urlopen", return_value=stream):
+            result = run_workspace_tool("wikipedia", {"query": "missing topic"}, self.workspace)
+        self.assertEqual(result.return_code, 1)
+        self.assertIn("no result", result.stderr)
+
+    def test_local_database_searches_knowledge_records_without_permission(self) -> None:
+        knowledge = self.workspace / "knowledge"
+        knowledge.mkdir()
+        (knowledge / "people.txt").write_text(
+            "Abraham Lincoln was born on February 12, 1809.\n", encoding="utf-8",
+        )
+        policy = cli.ToolPolicy(
+            whitelist_path=self.workspace / "missing.json",
+            prompt=lambda *_: self.fail("local database requested permission"),
+        )
+        result = run_workspace_tool(
+            "local_database", {"query": "Abraham Lincoln birthday"}, self.workspace,
+        )
+        self.assertTrue(policy.authorize(
+            "local_database", {"query": "Abraham Lincoln birthday"},
+        ))
+        self.assertEqual(result.return_code, 0)
+        self.assertIn("February 12, 1809", result.stdout)
+
+    def test_local_database_returns_not_found_reply(self) -> None:
+        result = run_workspace_tool(
+            "local_database", {"query": "abc of xyz"}, self.workspace,
+        )
+        self.assertEqual(result, ToolReply("", "not found", 1))
 
     def test_awk_prints_selected_field(self) -> None:
         (self.workspace / "foo.txt").write_text("a\tfirst\nb second\nc", encoding="utf-8")
