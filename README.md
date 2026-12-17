@@ -25,7 +25,7 @@ forest = parser.parse("n + n * n")
 tree = forest.to_ambiguous_tree()
 ```
 
-The parser uses a Bison-generated GLR binary and retains ambiguity in a packed parse forest.
+The parser uses a generated C++ Earley binary and retains ambiguity in a packed parse forest.
 `forest.root` is the packed forest; `to_ambiguous_tree()` expands it into a
 tree containing `_ambig` nodes, which can be much larger for highly ambiguous
 inputs. Grammars support quoted literal terminals and regex terminals written
@@ -37,14 +37,14 @@ clause attachments, and punctuation. Before parsing, the text is patched:
 clock abbreviations (`6 p.m.`) become `6 PM` so their periods never act as
 sentence boundaries, and common misspellings are corrected from the from-to
 table in `grammars/typo_fixes.csv` (`teh` → `the`) so they need no grammar
-rules of their own. Fallback coverage keeps everyday prose parseable when it
+rules of their own. Explicit coverage keeps everyday prose parseable when it
 contains prepositions missing from the explicit inventory, or greeting prefixes (`Hello, how can I
 help you?`); a finite-verb-shaped content word between a subject and a
 determiner-marked object acts as an unknown transitive predicate so agent and
 patient relations still form. Arithmetic belongs to the math grammar, which
-must stay in charge of equation tokenization. A span that still fails to
-parse degrades to its largest parseable comma-separated fragments under a
-`degraded_sentence` node instead of losing all structure. The C++ grammar
+must stay in charge of equation tokenization. A prose span that does not match
+the English grammar is rejected; training data must extend the grammar rather
+than silently degrading to raw text. The C++ grammar
 covers common declarations, templates, control flow, and expressions used in
 the algorithm examples. It recognizes comments at declaration and statement
 boundaries and supports common preprocessor directives. Recognized `/* ... */`
@@ -105,19 +105,19 @@ json_parser = GrammarParser.from_file("grammars/json.bnf")
 json_parser.parse('{"name": "GLLM", "values": [1, true, null]}')
 ```
 
-GNU Make, Bison, and a C++17 compiler (`g++`) are required to build the parser
+GNU Make and a C++17 compiler (`g++`) are required to build the parser
 binaries. On first use the trainer writes the resolved BNF input as `grammar.json`
-and generates a Makefile under `build/bison/<hash>/`. Make creates a local
-`build/` directory and builds `grammar.y`, `grammar.cpp`, and `parser` in
+and generates a Makefile under `build/rearley/<hash>/`. Make creates a local
+`build/` directory and builds `grammar.cpp` and `parser` in
 dependency order. The repository's entire `build/` tree is ignored by Git.
-To prebuild the parsers, run `python -m gllm.generate_bison`. Python consumes a
+To prebuild the parsers, run `python -m gllm.generate_rearley`. Python consumes a
 JSON forest from each process and attaches the grammar attributes and relations.
 
 ## Graph model
 
-Run `python benchmarks/english_bison.py --samples 48` to compare the production
-Bison backend with a benchmark-only Lark reference on addition and multiplication
-prose. The benchmark includes lexical matching, JSON transfer for Bison, and
+Run `python benchmarks/english_rearley.py --samples 48` to compare the production
+generated Earley backend with a benchmark-only Lark reference on addition and multiplication
+prose. The benchmark includes lexical matching, process transfer for Rearley, and
 grammar annotation. It also reports recognition and production-tree agreement.
 
 Edges are directed from source to destination. Pass them as a mapping from
@@ -271,6 +271,11 @@ the predicates and answer-bearing words from each relevant sentence rather
 than only a generic entity-match signal. It stays absent when the question
 shares no entity with the context. A complete
 context entry, question, or answer that cannot be parsed raises an error.
+The standalone basic-prose configuration also uses the generated
+`prose_grounding_{train,validation}.jsonl` corpus. Validation entities and
+labels do not occur in training, so it tests whether the prose graph retrieves
+unseen values through its relations instead of memorizing passages. Regenerate
+the fixed 3,000/450 record splits with `python generate_prose_grounding.py`.
 While an answer is still being generated, only successfully parsed portions
 contribute syntax features.
 In an interactive session, each completed question and answer is included
@@ -589,6 +594,10 @@ uv run python validate_jsonl.py score tests/score_*.jsonl
 The checker reports the file and line for invalid records and checks embedded
 fork QA payloads as well. Use the trainer's `--check-data` for grammar and
 training-configuration checks.
+Before graph construction, training also verifies once that every token used by
+a validation answer occurs as a target in at least one training answer. This
+prevents permanently untrained output rows from flattening validation loss;
+the check is not repeated during epochs.
 Scorer records use the same typed context array as training records, such as
 `[{"type":"text","text":"If A holds then B holds."}]` or `[]`.
 The scorer passes this array to the CLI through `--typed-context`.

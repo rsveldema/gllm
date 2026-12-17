@@ -1,0 +1,61 @@
+# Minimal slice of simple_english.bnf covering the prose_reading_1 water
+# cycle context paragraph (lowercased, as the prose patcher normalizes it):
+#   "the water cycle describes how water moves continuously between oceans,
+#    air, and land. the sun evaporates water, which rises, cools, and
+#    condenses into clouds. precipitation in the form of rain or snow returns
+#    water to the surface, where it flows back toward the sea or soaks into
+#    the ground. the cycle has no beginning or end."
+# Rules are copied from simple_english.bnf; glue rules and lexicon entries
+# that sm lacks are marked "extension".
+text ::= sentence
+text ::= text sentence
+
+sentence ::= clause "." { head=clause.head }
+
+clause ::= subject:noun_phrase predicate:verb_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=predicate.object; target=predicate.target; edge(agent, predicate.head, subject.head) }
+
+noun_phrase ::= noun_atom { head=noun_atom.head }
+noun_phrase ::= first:noun_atom linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_phrase ::= first:noun_atom "," rest:noun_list { head=first.head; edge(conjunction, first.head, rest.head) }
+noun_list ::= first:noun_atom "," linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_list ::= first:noun_atom "," rest:noun_list { head=first.head; edge(conjunction, first.head, rest.head) }
+
+noun_atom ::= noun_atom_base { head=noun_atom_base.head }
+noun_atom ::= antecedent:noun_atom modifier:preposition_phrase { head=antecedent.head; edge(modifier, antecedent.head, modifier.object); edge(preposition, modifier.object, modifier.head) }
+noun_atom ::= antecedent:noun_atom subject_relative predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, antecedent.head) }
+# extension: comma before a relative clause, "water, which rises"
+noun_atom ::= antecedent:noun_atom "," subject_relative predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, antecedent.head) }
+noun_atom ::= antecedent:noun_atom "where" relative:clause { head=antecedent.head; edge(relative_clause, antecedent.head, relative.head); edge(location, relative.head, antecedent.head) }
+# extension: comma before the where-relative, "to the surface, where it flows"
+noun_atom ::= antecedent:noun_atom "," "where" relative:clause { head=antecedent.head; edge(relative_clause, antecedent.head, relative.head); edge(location, relative.head, antecedent.head) }
+
+noun_atom_base ::= noun { head=noun.head }
+noun_atom_base ::= pronoun { head=pronoun.head }
+noun_atom_base ::= determiner noun { head=noun.head; edge(determiner, noun.head, determiner.head) }
+noun_atom_base ::= modifier:noun head_noun:noun { head=head_noun.head; edge(modifier, head_noun.head, modifier.head) }
+noun_atom_base ::= determiner modifier:noun head_noun:noun { head=head_noun.head; edge(determiner, head_noun.head, determiner.head); edge(modifier, head_noun.head, modifier.head) }
+
+preposition_phrase ::= preposition object:noun_phrase { head=preposition.head; object=object.head }
+
+verb_phrase ::= verb:transitive_verb object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+verb_phrase ::= verb:intransitive_verb { head=verb.head; object=verb.head; target=verb.head }
+verb_phrase ::= verb:transitive_verb complement:embedded_clause { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
+verb_phrase ::= predicate:verb_phrase modifier:adverb { head=predicate.head; object=predicate.object; target=predicate.target; edge(manner, predicate.head, modifier.head) }
+verb_phrase ::= predicate:verb_phrase target:preposition_phrase { head=predicate.head; object=predicate.object; target=target.object; edge(target, predicate.head, target.object); edge(preposition, target.object, target.head) }
+verb_phrase ::= verb:verb_phrase linker:coordinator alternative:verb_phrase { head=verb.head; object=verb.object; target=verb.target; edge(conjunction, verb.head, alternative.head); edge(connective, alternative.head, linker.head) }
+verb_phrase ::= start:verb_phrase "," rest:verb_list { head=start.head; object=start.object; target=start.target; edge(conjunction, start.head, rest.head) }
+verb_list ::= first:verb_phrase "," linker:coordinator last:verb_phrase { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+
+embedded_clause ::= query:embedded_question_word clause { head=clause.head; edge(query, clause.head, query.head) }
+
+subject_relative ::= "which"  # extension lexicon
+pronoun ::= "it"  # extension lexicon
+embedded_question_word ::= "how"  # extension lexicon
+
+determiner ::= "the" | "no"
+coordinator ::= "and" | "or"
+preposition ::= "between" | "to" | "toward" | "into" | "in" | "of"
+adverb ::= "continuously" | "back"
+noun ::= "water" | "cycle" | "oceans" | "air" | "land" | "sun" | "clouds" | "precipitation" | "form" | "rain" | "snow" | "surface" | "sea" | "ground" | "beginning" | "end"
+intransitive_verb ::= "moves" | "rises" | "cools" | "condenses" | "flows" | "soaks"  # extension lexicon
+transitive_verb ::= "describes" | "evaporates" | "returns" | "has"  # extension lexicon

@@ -1,0 +1,87 @@
+# Minimal slice of simple_english.bnf covering the prose_reading_1 fossil
+# context paragraph (lowercased, as the prose patcher normalizes it):
+#   "fossils are the preserved remains or traces of ancient life. most form
+#    when an organism is quickly buried in sediment, which hardens into rock
+#    around it. bones, shells, and leaves can all become fossils, and so can
+#    footprints or burrows. fossils give scientists direct evidence of life
+#    on earth millions of years ago."
+# Rules are copied from simple_english.bnf; glue rules and lexicon entries
+# that sm lacks are marked "extension".
+text ::= sentence
+text ::= text sentence
+
+sentence ::= clause "." { head=clause.head }
+sentence ::= main:clause "," tail:ellipsis_clause "." { head=main.head; edge(conjunction, main.head, tail.head) }
+
+clause ::= subject:noun_phrase predicate:passive_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=subject.head; target=predicate.head; edge(patient, predicate.head, subject.head) }
+clause ::= subject:noun_phrase predicate:verb_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=predicate.object; target=predicate.target; edge(agent, predicate.head, subject.head) }
+
+# extension: "and so can footprints or burrows" reuses sm's modal-ellipsis
+# verb phrase with a new surface subject
+ellipsis_clause ::= "and so" verb:modal_ellipsis subject:noun_phrase { head=subject.head; edge(agent, verb.head, subject.head) }
+
+noun_phrase ::= noun_atom { head=noun_atom.head }
+noun_phrase ::= first:noun_atom linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_phrase ::= first:noun_atom "," rest:noun_list { head=first.head; edge(conjunction, first.head, rest.head) }
+noun_list ::= first:noun_atom "," linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_list ::= first:noun_atom "," rest:noun_list { head=first.head; edge(conjunction, first.head, rest.head) }
+
+noun_atom ::= noun_atom_base { head=noun_atom_base.head }
+noun_atom ::= antecedent:noun_atom modifier:preposition_phrase { head=antecedent.head; edge(modifier, antecedent.head, modifier.object); edge(preposition, modifier.object, modifier.head) }
+noun_atom ::= antecedent:noun_atom subject_relative predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, antecedent.head) }
+# extension: comma before a relative clause, "in sediment, which hardens"
+noun_atom ::= antecedent:noun_atom "," subject_relative predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, antecedent.head) }
+# extension: "millions of years ago"
+noun_atom ::= antecedent:noun_atom modifier:time_span { head=antecedent.head; edge(modifier, antecedent.head, modifier.head) }
+
+noun_atom_base ::= noun { head=noun.head }
+noun_atom_base ::= pronoun { head=pronoun.head }
+noun_atom_base ::= pronoun_quantifier { head=pronoun_quantifier.head }
+noun_atom_base ::= determiner modifier:postmodifier noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(modifier, noun.head, modifier.head) }
+noun_atom_base ::= determiner noun { head=noun.head; edge(determiner, noun.head, determiner.head) }
+noun_atom_base ::= adjective_phrase noun { head=noun.head; edge(modifier, noun.head, adjective_phrase.head) }
+
+adjective_phrase ::= adjective { head=adjective.head }
+postmodifier ::= participle { head=participle.head }
+preposition_phrase ::= preposition object:noun_phrase { head=preposition.head; object=object.head }
+# extension: "millions of years ago"
+time_span ::= noun_phrase "ago" { head=noun_phrase.head }
+
+verb_phrase ::= verb:copula complement:noun_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
+verb_phrase ::= verb:intransitive_verb { head=verb.head; object=verb.head; target=verb.head }
+verb_phrase ::= verb:transitive_verb object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+# extension: "give scientists direct evidence"
+verb_phrase ::= verb:ditransitive_verb recipient:noun_phrase object:noun_phrase { head=verb.head; object=object.head; target=recipient.head; edge(patient, verb.head, object.head); edge(recipient, verb.head, recipient.head) }
+verb_phrase ::= auxiliary:auxiliary predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(auxiliary, predicate.head, auxiliary.head) }
+# extension: "can all become"
+verb_phrase ::= auxiliary:auxiliary extent:quantifier predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(auxiliary, predicate.head, auxiliary.head); edge(quantity, predicate.head, extent.head) }
+verb_phrase ::= verb:modal_ellipsis { head=verb.head; object=verb.head; target=verb.head }
+verb_phrase ::= predicate:verb_phrase target:preposition_phrase { head=predicate.head; object=predicate.object; target=target.object; edge(target, predicate.head, target.object); edge(preposition, target.object, target.head) }
+verb_phrase ::= predicate:verb_phrase linker:subordinator subordinate:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
+
+passive_phrase ::= auxiliary:copula verb:participle { head=verb.head; edge(auxiliary, verb.head, auxiliary.head) }
+# extension: "is quickly buried" (sm only fronts the adverb)
+passive_phrase ::= auxiliary:copula modifier:adverb verb:participle { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(manner, verb.head, modifier.head) }
+passive_phrase ::= modifier:adverb verb:passive_phrase { head=verb.head; edge(manner, verb.head, modifier.head) }
+# extension: "buried in sediment"
+passive_phrase ::= predicate:passive_phrase target:preposition_phrase { head=predicate.head; edge(target, predicate.head, target.object); edge(preposition, target.object, target.head) }
+
+subject_relative ::= "who" | "that" | "which"  # "which" is an extension
+
+pronoun ::= "it"
+pronoun_quantifier ::= "most"
+determiner ::= "the" | "an"
+quantifier ::= "all"  # extension
+coordinator ::= "and" | "or"
+subordinator ::= "when"
+auxiliary ::= "can"
+modal_ellipsis ::= "can"  # extension
+copula ::= "are" | "is"
+adverb ::= "quickly"
+adjective ::= "ancient" | "direct"
+participle ::= "preserved" | "buried"
+preposition ::= "of" | "in" | "into" | "on" | "around"
+noun ::= "fossils" | "remains" | "traces" | "life" | "organism" | "sediment" | "rock" | "bones" | "shells" | "leaves" | "footprints" | "burrows" | "scientists" | "evidence" | "earth" | "millions" | "years"
+intransitive_verb ::= "form" | "hardens"  # extension lexicon
+transitive_verb ::= "become"  # extension lexicon
+ditransitive_verb ::= "give"  # extension

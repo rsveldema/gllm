@@ -1,9 +1,10 @@
-"""Tests for the cross-sentence prose graph and the degraded-span fallback."""
+"""Tests for the cross-sentence prose graph and strict English parsing."""
 
 import json
 import unittest
 from pathlib import Path
 
+from gllm import ParseError
 from gllm.english_syntax import english_spans, english_syntax
 from gllm.prose_graph import PROSE_RELATIONS, prose_graph
 
@@ -165,23 +166,14 @@ class ProseGraphWiringTests(unittest.TestCase):
         self.assertFalse(any(label.startswith("prose:") for label in graph.labels))
 
 
-class DegradedSpanTests(unittest.TestCase):
-    def test_degraded_sentence_keeps_parseable_fragments_as_subtrees(self) -> None:
-        # The first fragment parses; the second is word salad the grammar does
-        # not cover, so it degrades to a raw token while the parseable
-        # fragment keeps its full syntax relations.
-        trees = english_syntax("Mary reads a book, the of and.")
-        self.assertEqual(len(trees), 1)
-        self.assertEqual(trees[0].data, "degraded_sentence")
-        self.assertTrue(any(getattr(child, "data", None) == "technical_sentence" for child in trees[0].children))
-        self.assertTrue(any(
-            not hasattr(child, "data") and child.type == "DEGRADED_TEXT" for child in trees[0].children
-        ))
+class StrictEnglishSpanTests(unittest.TestCase):
+    def test_unparseable_sentence_is_rejected_without_degraded_fragments(self) -> None:
+        with self.assertRaisesRegex(ParseError, "English prose does not match"):
+            english_syntax("Mary reads a book, the of and.")
 
-    def test_single_clause_with_no_parseable_fragment_yields_no_trees(self) -> None:
-        # With nothing to split on there is no fragment to keep, and the span
-        # contributes no relations rather than a bare token.
-        self.assertEqual(english_syntax("Mary flibbertigibbet the wibbly wobbly."), ())
+    def test_unparseable_single_clause_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ParseError, "English prose does not match"):
+            english_syntax("the of and.")
 
     def test_clock_abbreviations_are_patched_before_parsing(self) -> None:
         # The periods inside "3 p.m." must not act as sentence boundaries:
@@ -206,18 +198,137 @@ class DegradedSpanTests(unittest.TestCase):
         ))
         self.assertEqual(
             [tree.data for tree in english_syntax("Teh student reads taht book untill tommorow.")],
-            ["technical_sentence"],
+            ["sentence"],
         )
 
-    def test_typo_patching_preserves_capitalization(self) -> None:
-        self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[0], "The cat sat.")
-        self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[1], "THE dog ran.")
+    def test_contractions_and_informal_synonyms_are_normalized_from_csv(self) -> None:
+        self.assertEqual(
+            english_spans("Yeah, I'm ready and you're welcome."),
+            ("yes, i am ready and you are welcome.",),
+        )
+        self.assertEqual(
+            english_spans("No worries!"),
+            ("there is no problem!",),
+        )
 
-    def test_correctly_spelled_words_are_untouched(self) -> None:
-        self.assertEqual(english_spans("The cat sat until tomorrow."), ("The cat sat until tomorrow.",))
+    def test_calendar_months_share_the_noun_category(self) -> None:
+        months = (
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        )
+        for month in months:
+            with self.subTest(month=month):
+                self.assertEqual(
+                    [tree.data for tree in english_syntax(f"{month}.")],
+                    ["sentence"],
+                )
 
-    def test_fully_unparseable_text_returns_no_trees(self) -> None:
-        self.assertEqual(english_syntax(". , ; !"), ())
+    def test_verified_names_are_distinct_from_unknown_nouns(self) -> None:
+        known = english_syntax("Berlin.")[0]
+        known_place = english_syntax("Theresienwiese.")[0]
+        unknown = english_syntax("Quorvax.")[0]
+        self.assertTrue(list(known.find_data("known_noun")))
+        self.assertTrue(list(known_place.find_data("known_noun")))
+        self.assertFalse(list(known.find_data("unknown_noun")))
+        self.assertFalse(list(known_place.find_data("unknown_noun")))
+        self.assertTrue(list(unknown.find_data("unknown_noun")))
+        self.assertFalse(list(unknown.find_data("known_noun")))
+
+    def test_dual_use_words_have_a_shared_lexical_category(self) -> None:
+        noun_use = english_syntax("An adult.")[0]
+        modifier_use = english_syntax("An adult person.")[0]
+        for tree in (noun_use, modifier_use):
+            self.assertTrue(list(tree.find_data("adjective_or_noun")))
+            unknown_words = {
+                str(node.children[0]) for node in tree.find_data("unknown_noun")
+            }
+            self.assertNotIn("adult", unknown_words)
+
+    def test_verified_common_and_place_names_are_known_nouns(self) -> None:
+        words = (
+            "aurora", "arc", "bee", "bible", "body", "brain", "cable",
+            "canal", "carnival", "cell", "chest", "city", "cloud", "country",
+            "coin", "everest", "fish", "fist", "moon", "mouth", "nest", "nile",
+            "octopus", "sahara", "un", "vaccine", "weather",
+        )
+        for word in words:
+            with self.subTest(word=word):
+                tree = english_syntax(f"The {word}.")[0]
+                self.assertTrue(list(tree.find_data("known_noun")))
+                self.assertFalse(list(tree.find_data("unknown_noun")))
+
+    def test_geographic_names_have_specific_noun_categories(self) -> None:
+        cases = (
+            ("Amsterdam.", "city_name"),
+            ("Seatle.", "city_name"),
+            ("Nile.", "river_name"),
+            ("USA.", "country_name"),
+            ("Chechia.", "country_name"),
+        )
+        for text, category in cases:
+            with self.subTest(text=text):
+                tree = english_syntax(text)[0]
+                self.assertTrue(list(tree.find_data(category)))
+                self.assertFalse(list(tree.find_data("unknown_noun")))
+
+    def test_person_names_have_a_specific_noun_category(self) -> None:
+        names = (
+            "Mary", "James",       # existing and English
+            "Jürgen", "Hannah",   # German, including normalization
+            "Daan", "Femke",      # Dutch
+            "Björn", "Astrid",    # Swedish, including normalization
+        )
+        for name in names:
+            with self.subTest(name=name):
+                tree = english_syntax(f"{name}.")[0]
+                self.assertTrue(list(tree.find_data("person_name")))
+                self.assertFalse(list(tree.find_data("unknown_noun")))
+
+    def test_bridge_answer_preposition_fragments_parse(self) -> None:
+        trees = english_syntax("With any part of the body except the hands and arms.")
+        self.assertEqual([tree.data for tree in trees], ["sentence"])
+
+    def test_bridge_relational_constructions_parse(self) -> None:
+        examples = (
+            "The four most prestigious tournaments are called the Grand Slam events.",
+            "Some of them.",
+            "By pushing and pulling the bellows.",
+            "Saxophones come in several sizes, from soprano to bass.",
+            "It melts at a lower temperature.",
+            "When wind lifts its tilted surface.",
+            "In the leaves, inside chloroplasts.",
+            "Because it produces the glucose and oxygen that sustain most life on earth.",
+            "Because chlorophyll breaks down.",
+            "In autumn, as the daylight hours grow shorter.",
+            "Taking up water when conditions are warm enough.",
+            "It can take several days to mount a full response.",
+            "Because memory cells left from the first encounter speed up the response.",
+            "Because antibiotics act only on bacteria, and viruses are not bacteria.",
+            "Bacteria can evolve resistance, making infections harder to treat.",
+            "Only when a bacterial infection is likely.",
+            "Tasks such as movement, vision, or language.",
+            "What enters and leaves the cell.",
+            "Individuals with traits suited to their environment survive and reproduce, passing those traits on.",
+            "The queen, or queens.",
+            "They gather food, care for the young, and defend the nest.",
+        )
+        for example in examples:
+            with self.subTest(example=example):
+                self.assertEqual(
+                    [tree.data for tree in english_syntax(example)],
+                    ["sentence"],
+                )
+
+    def test_typo_patching_uses_canonical_lowercase(self) -> None:
+        self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[0], "the cat sat.")
+        self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[1], "the dog ran.")
+
+    def test_correctly_spelled_words_are_canonicalized(self) -> None:
+        self.assertEqual(english_spans("The cat sat until tomorrow."), ("the cat sat until tomorrow.",))
+
+    def test_fully_unparseable_text_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ParseError, "English prose does not match"):
+            english_syntax(". , ; !")
 
 
 if __name__ == "__main__":

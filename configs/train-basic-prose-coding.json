@@ -3,10 +3,10 @@
   "output": "checkpoints/focused-base-basic-prose.pt",
   "omitted_log": "checkpoints/focused-base-basic-prose-omitted.log",
   "checkpoint_interval_seconds": 300,
-  "epochs": 20,
+  "epochs": 12,
   "batch_size": 16,
-  "learning_rate": 0.001,
-  "patience": 5,
+  "learning_rate": 0.0003,
+  "patience": 3,
   "device": "cuda",
   "precision": "float16",
   "hidden_dim": 512,
@@ -15,43 +15,55 @@
     {
       "path": "curriculum_qa/greetings.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/greeting_history.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/history.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/context_recall.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/squad_reading.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/prose_reading_1.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
       "path": "curriculum_qa/prose_reading_2.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_grounding_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_grounding_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
       "grammar": "general"
     },
     {
@@ -67,21 +79,9 @@
       "grammar": "general"
     },
     {
-      "path": "curriculum_qa/conversation_basics.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/knowledge_fork_qa.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/coding_functions.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     }
   ]

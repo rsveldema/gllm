@@ -1,0 +1,12 @@
+# Minimal slice of simple_english.bnf: just enough of its question rules to
+# parse "what are fossils?" from prose_reading_1. Terminals are lowercase
+# because the prose patcher normalizes input before parsing.
+sentence ::= question "?"
+question ::= subject:interrogative predicate:verb_phrase
+interrogative ::= "what"
+verb_phrase ::= verb:copula complement:noun_phrase
+copula ::= "are"
+noun_phrase ::= noun_atom
+noun_atom ::= noun_atom_base
+noun_atom_base ::= noun
+noun ::= "fossils"

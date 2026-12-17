@@ -103,62 +103,80 @@
       {
         "path": "../curriculum_qa/greetings.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/greeting_history.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/history.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/context_recall.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/squad_reading.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/prose_reading_1.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/prose_reading_2.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
-        "path": "../curriculum_qa/conversation_basics.jsonl",
+        "path": "../curriculum_qa/prose_grounding_train.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/prose_grounding_validation.jsonl",
+        "priority": 0,
+        "split": "validation",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/prose_bridges_train.jsonl",
+        "priority": 0,
+        "split": "train",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/prose_bridges_validation.jsonl",
+        "priority": 0,
+        "split": "validation",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/coding_functions.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       }
       ],
       "training": {
-        "epochs": 6,
-        "learning_rate": 0.001,
-        "patience": null
+        "epochs": 12,
+        "learning_rate": 0.0003,
+        "patience": 3
       }
     }
   ],
@@ -662,7 +680,10 @@
         "../curriculum_qa/squad_reading.jsonl",
         "../curriculum_qa/prose_reading_1.jsonl",
         "../curriculum_qa/prose_reading_2.jsonl",
-        "../curriculum_qa/conversation_basics.jsonl"
+        "../curriculum_qa/prose_grounding_train.jsonl",
+        "../curriculum_qa/prose_grounding_validation.jsonl",
+        "../curriculum_qa/prose_bridges_train.jsonl",
+        "../curriculum_qa/prose_bridges_validation.jsonl"
       ],
       "data": [],
       "output": "../checkpoints/focused-prose.pt"

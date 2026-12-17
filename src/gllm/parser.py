@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from lark import Token, Tree
 
-from .bison_backend import BisonBackend, BisonForest
+from .rearley_backend import RearleyBackend, RearleyForest
 
 
 class GrammarError(ValueError):
@@ -90,9 +90,9 @@ def _node_text(node: Tree | Token) -> str:
 
 @dataclass(frozen=True)
 class ParseForest:
-    """A packed GLR parse forest; alternatives remain shared until expanded."""
+    """A packed Earley parse forest; alternatives remain shared until expanded."""
 
-    root: BisonForest
+    root: RearleyForest
     start_symbol: str
     source: str
     _comment_parser: GrammarParser | None = field(default=None, repr=False)
@@ -149,10 +149,14 @@ def _parse_block_comment(token: Token, parser: GrammarParser, resolve_ambiguity:
         text = chunk.strip()
         if not text:
             continue
+        # Comments are English prose: the grammar keeps only lowercase
+        # terminals, so lower the text the same way the prose patcher does.
+        # _lower_prose preserves offsets, which the rebasing below relies on.
+        from .english_syntax import _lower_prose
         start += len(chunk) - len(chunk.lstrip())
         absolute_start = token.start_pos + 2 + start
         try:
-            subtree = parser.parse(text).to_ambiguous_tree(resolve_ambiguity)
+            subtree = parser.parse(_lower_prose(text)).to_ambiguous_tree(resolve_ambiguity)
         except ParseError:
             parts.append(Token(
                 "COMMENT_TEXT", text,
@@ -661,20 +665,10 @@ class GrammarParser:
         grammar: Grammar,
         *,
         comment_parser: GrammarParser | None = None,
-        prose_parser: GrammarParser | None = None,
     ) -> None:
         self.grammar = grammar
         self._comment_parser = comment_parser
-        self._prose_parser = prose_parser
-        self._parser = BisonBackend(grammar)
-
-    @classmethod
-    def _technical_prose_parser(cls, grammar: Grammar | None) -> GrammarParser | None:
-        if grammar is not None and grammar.start_symbol == "sentence" and any(
-            rule.lhs == "technical_sentence" for rule in grammar.productions
-        ):
-            return cls(replace(grammar, start_symbol="technical_sentence"))
-        return None
+        self._parser = RearleyBackend(grammar)
 
     @classmethod
     def from_file(
@@ -690,11 +684,8 @@ class GrammarParser:
             comment_parser = None
             if any(rule.lhs == "block_comment" for rule in grammar.productions) and english_path.is_file():
                 english = load_bnf(english_path)
-                comment_parser = cls(english, prose_parser=cls._technical_prose_parser(english))
-            return cls(
-                grammar, comment_parser=comment_parser,
-                prose_parser=cls._technical_prose_parser(grammar),
-            )
+                comment_parser = cls(english)
+            return cls(grammar, comment_parser=comment_parser)
 
         grammars = [load_bnf(path) for path in files]
         definitions = [{rule.lhs for rule in grammar.productions} for grammar in grammars]
@@ -732,37 +723,20 @@ class GrammarParser:
         if not entry_rules:
             raise GrammarError(f"start symbol {start_symbol!r} has no production")
         english = next((grammar for grammar in grammars if grammar.start_symbol == "sentence"), None)
-        prose_parser = cls._technical_prose_parser(english)
         comment_parser = None
         if "block_comment" in counts and english is not None:
-            comment_parser = cls(english, prose_parser=prose_parser)
+            comment_parser = cls(english)
         combined = Grammar(tuple(entry_rules + productions), combined_start)
-        return cls(
-            combined, comment_parser=comment_parser,
-            prose_parser=prose_parser if start_symbol in (None, "sentence") else None,
-        )
+        return cls(combined, comment_parser=comment_parser)
 
     def parse(self, source: str) -> ParseForest:
-        try:
-            return self._parse(source)
-        except ParseError as primary_error:
-            if self._prose_parser is None:
-                raise
-            try:
-                forest = self._prose_parser._parse(source)
-            except ParseError as prose_error:
-                if prose_error.expected_at_eof:
-                    expected = tuple(dict.fromkeys(primary_error.expected_at_eof + prose_error.expected_at_eof))
-                    raise ParseError(str(prose_error), expected) from prose_error
-                raise primary_error from None
-            return replace(forest, start_symbol=self.grammar.start_symbol)
+        return self._parse(source)
 
     def prepare(self) -> Path:
-        """Compile this grammar and any associated prose or comment grammars."""
+        """Compile this grammar and any associated comment grammar."""
         binary = self._parser.build()
-        for parser in (self._comment_parser, self._prose_parser):
-            if parser is not None:
-                parser.prepare()
+        if self._comment_parser is not None:
+            self._comment_parser.prepare()
         return binary
 
     def parse_cpp_excerpt(self, source: str, *, language: str = "cpp") -> Tree:

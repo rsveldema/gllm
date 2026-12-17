@@ -762,6 +762,38 @@ def _split_graphs(
     return train, validation
 
 
+def _validate_validation_answer_vocabulary(
+    train_groups: list[list[CompletionExample]],
+    validation_groups: list[list[CompletionExample]],
+    tokenizer: ByteBPE,
+) -> None:
+    """Require every validation target token to occur in a training answer."""
+    training_tokens = {
+        token
+        for group in train_groups
+        for example in group
+        for token in tokenizer.encode(example.answer)
+    }
+    missing: dict[int, list[str]] = defaultdict(list)
+    for group in validation_groups:
+        for example in group:
+            for token in tokenizer.encode(example.answer):
+                if token not in training_tokens and len(missing[token]) < 3:
+                    missing[token].append(example.source)
+    if not missing:
+        return
+    details = []
+    for token, sources in sorted(missing.items()):
+        piece = tokenizer.pieces[token].decode("utf-8", errors="backslashreplace")
+        details.append(
+            f"{tokenizer.token_label(token)}={piece!r} at {', '.join(sources)}"
+        )
+    raise ValueError(
+        "validation answer tokens must also occur in training answers; missing: "
+        + "; ".join(details)
+    )
+
+
 def _tensorize_graphs(
     graphs: list[ParsedGraph],
     label_to_id: dict[str, int],
@@ -1286,6 +1318,9 @@ def main() -> None:
             f"Phase 1/2: reusing {len(tokenizer.merges)} BPE merges from {args.base_checkpoint}.",
             flush=True,
         )
+    _validate_validation_answer_vocabulary(
+        train_qa_groups, validation_qa_groups, tokenizer,
+    )
     print("Phase 2/2: building grammar graphs with the fitted tokenizer and training the model.", flush=True)
 
     def build_graphs(groups: list[list[CompletionExample]], label: str) -> list[ParsedGraph]:

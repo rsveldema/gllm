@@ -211,6 +211,11 @@ TRAIN_DATA = [
       ("What was the most famous ancient maze?", "The Cretan labyrinth."),
       ("Where did hedge mazes decorate gardens?", "In European gardens."),
       ("What is a maze with a single uninterrupted path called?", "A labyrinth.")]),
+    ("Ring toss is a target game played with small rings. Players throw each ring toward an upright peg. Throwing with a gentle arc improves control. A ring around the peg scores a point.",
+     [("What is ring toss?", "A target game."),
+      ("What do players throw?", "Small rings."),
+      ("What improves control?", "Throwing with a gentle arc."),
+      ("What scores a point?", "A ring around the peg.")]),
 ]
 
 VALIDATION_DATA = [
@@ -296,7 +301,7 @@ for data, records in ((TRAIN_DATA, records_train), (VALIDATION_DATA, records_val
                 "epoch": -1,
             })
 
-assert len(records_train) == 160, len(records_train)
+assert len(records_train) == 164, len(records_train)
 assert len(records_validation) == 48, len(records_validation)
 
 for records, name in ((records_train, "prose_bridges_train"), (records_validation, "prose_bridges_validation")):

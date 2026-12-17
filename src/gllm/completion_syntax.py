@@ -169,6 +169,38 @@ def _reply_trees(text: str) -> tuple[Tree, ...]:
     return (Tree("reply_envelope", sections),)
 
 
+_FORK_SEGMENT = re.compile(
+    r"<fork>(?P<payload>(?:(?!</?fork>|<join>).)*)</fork>|(?P<join><join>)",
+    re.DOTALL,
+)
+
+
+def _fork_trees(text: str) -> tuple[Tree, ...]:
+    """Parse a fork/join envelope: fork branches hold JSON plans, the tail is prose."""
+    branches: list[Tree] = []
+    position = 0
+    for match in _FORK_SEGMENT.finditer(text):
+        if match.start() != position:
+            raise ParseError(f"unexpected text between fork markers at offset {match.start()}")
+        if match["join"]:
+            tail = text[match.end():]
+            try:
+                tail_trees = list(syntax_trees(tail, language="prose")) if tail.strip() else []
+            except ParseError as exc:
+                raise ParseError(f"fork join tail: {exc}") from exc
+            return (Tree("fork_envelope", [*branches, Tree("fork_join", tail_trees)]),)
+        try:
+            payload = syntax_trees(match["payload"], language="json")
+        except ParseError as exc:
+            raise ParseError(f"fork branch: {exc}") from exc
+        branches.append(Tree("fork_branch", list(payload)))
+        position = match.end()
+    tail = text[position:]
+    if tail.lstrip().startswith("<tool>"):
+        return (Tree("fork_envelope", [*branches, *syntax_trees(tail)]),)
+    raise ParseError("fork envelope must end with <join> or a <tool> request")
+
+
 def code_language(text: str) -> str | None:
     if re.search(r"(?m)^\s*(?:async\s+def |def |from \S+ import |import \w+\s*$)", text):
         return "python"
@@ -179,6 +211,8 @@ def code_language(text: str) -> str | None:
     if re.match(r"#![^\n]*\b(?:bash|sh)\b", text):
         return "bash"
     if re.search(r"(?m:^\s*#include\b)|\b(?:return|int|void|const|struct)\b[^\n]*[;{}]", text):
+        return "cpp"
+    if re.search(r"\b(?:class|struct)\s+\w+\s*(?::[^;{]*)?\{", text):
         return "cpp"
     return None
 
@@ -241,6 +275,8 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
         return (_syntax_node(root, "json"),)
     if text.lstrip().startswith(TOOL_REPLY_START):
         return _reply_trees(text)
+    if text.lstrip().startswith("<fork>"):
+        return _fork_trees(text)
 
     if language == "code":
         preferred = code_language(text)
@@ -261,8 +297,53 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
                 pass
         if not any(character.isalnum() for character in text):
             raise ParseError(f"no prose grammar matched {text.strip()[:100]!r}")
-        language = "prose"
+        try:
+            return (_syntax_node(parse_tree(text, "prose"), "prose", text),)
+        except ParseError:
+            routed = _non_prose_trees(text)
+            if routed is not None:
+                return routed
+            raise
     return (_syntax_node(parse_tree(text, language), language, text),)
+
+
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_SHELL_FLAG = re.compile(r"(?<!\S)--?[\w][\w=-]*")
+_SYMBOLIC_EXPRESSION = re.compile(r"[\w\s.+*/=()\[\]^-]+")
+
+
+def _non_prose_trees(text: str) -> tuple[Tree, ...] | None:
+    """Route text that failed prose to code grammars when its shape is code.
+
+    Each route is itself strict: the target grammar must fully accept the
+    text, otherwise the original prose ParseError propagates.
+    """
+    stripped = text.strip()
+    preferred = code_language(stripped)
+    if preferred is not None:
+        try:
+            return syntax_trees(stripped, language=preferred)
+        except ParseError:
+            return None
+    if _IDENTIFIER.fullmatch(stripped):
+        try:
+            return syntax_trees(stripped, language="code")
+        except ParseError:
+            return None
+    if "\n" not in stripped and _SHELL_FLAG.search(stripped):
+        try:
+            return syntax_trees(stripped, language="bash")
+        except ParseError:
+            return None
+    if (
+        _SYMBOLIC_EXPRESSION.fullmatch(stripped)
+        and re.search(r"\s[=*/^]\s|\w\s*=\s*\w", stripped)
+    ):
+        try:
+            return syntax_trees(stripped, language="python")
+        except ParseError:
+            return None
+    return None
 
 
 def answer_language(question: str, answer: str) -> str | None:

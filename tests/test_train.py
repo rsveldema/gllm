@@ -8,11 +8,14 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import torch
 
 import generate_tool_routing
+import generate_prose_grounding
+from gllm.bpe import ByteBPE
 from gllm.logic_graph import LOGIC_RELATIONS
 from gllm.physics_graph import PHYSICS_RELATIONS
 
@@ -37,6 +40,7 @@ from train import (
     _qa_example_groups,
     _tensorize_graphs,
     _text_answer_graph,
+    _validate_validation_answer_vocabulary,
     _qa_jsonl_record,
     RelationalGraphPredictor,
     UNKNOWN_LABEL,
@@ -48,6 +52,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_validation_answer_tokens_must_be_training_targets(self) -> None:
+        tokenizer = ByteBPE.fit(["Amber.", "Blue."])
+        training = [[SimpleNamespace(answer="Amber.", source="train:1")]]
+        _validate_validation_answer_vocabulary(
+            training,
+            [[SimpleNamespace(answer="Amber.", source="validation:1")]],
+            tokenizer,
+        )
+        with self.assertRaisesRegex(
+            ValueError, r"validation answer tokens.*validation:2",
+        ):
+            _validate_validation_answer_vocabulary(
+                training,
+                [[SimpleNamespace(answer="Xylophone.", source="validation:2")]],
+                tokenizer,
+            )
+
+    def test_basic_prose_config_has_complete_validation_target_coverage(self) -> None:
+        config = json.loads(
+            (ROOT / "configs" / "train-basic-prose-coding.json").read_text(encoding="utf-8")
+        )
+        self.assertFalse(any(source["split"] == "random" for source in config["data"]))
+        groups = {
+            split: _qa_example_groups(sorted(
+                ROOT / source["path"]
+                for source in config["data"]
+                if source["split"] == split
+            ))
+            for split in ("train", "validation")
+        }
+        tokenizer = ByteBPE.fit(
+            example.answer for group in groups["train"] for example in group
+        )
+        self.assertEqual(len(tokenizer.merges), 512)
+        _validate_validation_answer_vocabulary(
+            groups["train"], groups["validation"], tokenizer,
+        )
+
     def test_initial_learning_rate_comes_from_config_unless_cli_overrides_it(self) -> None:
         cases = (
             (["train.py", "--check-data"], 0.001),
@@ -252,6 +294,38 @@ class TrainingScriptTests(unittest.TestCase):
                         )
                         for relation, source, target, _ in graph.edges
                     ))
+
+    def test_prose_grounding_corpus_is_reproducible_and_held_out(self) -> None:
+        train_path = ROOT / "curriculum_qa" / "prose_grounding_train.jsonl"
+        validation_path = ROOT / "curriculum_qa" / "prose_grounding_validation.jsonl"
+        train = [json.loads(line) for line in train_path.read_text(encoding="utf-8").splitlines()]
+        validation = [
+            json.loads(line) for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(
+            train,
+            generate_prose_grounding.records(
+                "train", generate_prose_grounding.TRAIN_PASSAGES, 0,
+            ),
+        )
+        self.assertEqual(
+            validation,
+            generate_prose_grounding.records(
+                "validation", generate_prose_grounding.VALIDATION_PASSAGES,
+                generate_prose_grounding.TRAIN_PASSAGES,
+            ),
+        )
+        self.assertEqual((len(train), len(validation)), (3000, 450))
+        train_text = "\n".join(
+            [record["question"] + record["answer"] for record in train]
+            + [entry["text"] for record in train for entry in record["context"]]
+        )
+        validation_identifiers = set(re.findall(r"(?:Vela|item)[0-9]{4}", "\n".join(
+            [record["question"] + record["answer"] for record in validation]
+            + [entry["text"] for record in validation for entry in record["context"]]
+        )))
+        self.assertTrue(validation_identifiers)
+        self.assertTrue(all(identifier not in train_text for identifier in validation_identifiers))
 
     def test_synthetic_tool_routing_corpus_is_reproducible_and_self_contained(self) -> None:
         path = ROOT / "curriculum_qa" / "tool_routing_synthetic.jsonl"

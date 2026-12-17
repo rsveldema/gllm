@@ -5,13 +5,23 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from lark import Token, Tree
+from lark import Tree
 
 from .parser import GrammarParser, ParseError
 
 
 _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
+_WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
+_NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
 _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
+# Regions inside a prose span that are not prose and must keep their case:
+# quoted strings, file paths, and glob patterns.
+_NON_PROSE_REGION = re.compile(
+    r'"[^"\n]+"'
+    r"|“[^”\n]+”"
+    r"|(?:[A-Za-z]:)?[\\/]?(?:[\w.-]+[\\/])+\w[\w.-]*"
+    r"|\*\.[A-Za-z][\w]*\??"
+)
 
 
 @lru_cache(maxsize=1)
@@ -41,6 +51,46 @@ def _typo_fixes() -> tuple[re.Pattern[str], dict[str, str]] | None:
     return pattern, fixes
 
 
+@lru_cache(maxsize=1)
+def _word_forms() -> tuple[tuple[re.Pattern[str], str], ...] | None:
+    """Load canonical word forms (case folds and synonym folds) for the patcher.
+
+    Each row maps one exact surface form to its canonical form, so case
+    variants and listed synonyms normalize before parsing and the grammar
+    keeps a single terminal per concept.
+    """
+    if not _WORD_FORMS_CSV.exists():
+        return None
+    forms: list[tuple[re.Pattern[str], str]] = []
+    with _WORD_FORMS_CSV.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            source = (row.get("from") or "").strip()
+            target = (row.get("to") or "").strip()
+            if source and target and source != target:
+                pattern = re.compile(r"(?<!\w)" + re.escape(source) + r"(?!\w)")
+                forms.append((pattern, target))
+    return tuple(forms) or None
+
+
+@lru_cache(maxsize=1)
+def _prose_normalizations() -> tuple[tuple[re.Pattern[str], str], ...] | None:
+    """Load contractions, informal phrases, and synonyms for pre-parse rewriting."""
+    if not _NORMALIZATIONS_CSV.exists():
+        return None
+    forms: list[tuple[re.Pattern[str], str]] = []
+    with _NORMALIZATIONS_CSV.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            source = (row.get("source") or "").strip().lower()
+            target = (row.get("replacement") or "").strip().lower()
+            if source and target and source != target:
+                forms.append((
+                    re.compile(r"(?<![a-z0-9])" + re.escape(source) + r"(?![a-z0-9])"),
+                    target,
+                ))
+    forms.sort(key=lambda item: len(item[0].pattern), reverse=True)
+    return tuple(forms) or None
+
+
 def _match_case(match: re.Match[str], replacement: str) -> str:
     word = match.group()
     if word.isupper():
@@ -50,7 +100,36 @@ def _match_case(match: re.Match[str], replacement: str) -> str:
     return replacement
 
 
+def _lower_prose(text: str) -> str:
+    """Lowercase a span while leaving non-prose regions (quotes, paths,
+    globs) verbatim, so their case survives into the parse."""
+    parts: list[str] = []
+    position = 0
+    for match in _NON_PROSE_REGION.finditer(text):
+        parts.append(text[position:match.start()].lower())
+        parts.append(match.group())
+        position = match.end()
+    parts.append(text[position:].lower())
+    return "".join(parts)
+
+
 def _patch_text(text: str) -> str:
+    # Case carries no meaning for the prose grammar, so lower everything
+    # except quoted strings, file paths, and globs: the grammar keeps only
+    # lowercase terminals and prose case can never cause a parse failure.
+    text = _lower_prose(
+        text.replace("’", "'").replace("“", "").replace("”", "").replace('"', "")
+    )
+    normalizations = _prose_normalizations()
+    if normalizations is not None:
+        for pattern, target in normalizations:
+            text = pattern.sub(target, text)
+    # Canonical word forms (synonym folds from word_forms.csv) come next so
+    # the grammar needs one terminal per concept.
+    forms = _word_forms()
+    if forms is not None:
+        for pattern, target in forms:
+            text = pattern.sub(target, text)
     # Typo fixes come from grammars/typo_fixes.csv so common misspellings parse
     # without adding their word forms to the grammar.
     fixes = _typo_fixes()
@@ -63,13 +142,13 @@ def _patch_text(text: str) -> str:
     # sentence grammar would otherwise treat as sentence boundaries, so patch
     # them to plain words before parsing.
     return _CLOCK_ABBREVIATION.sub(
-        lambda match: match.group(1).upper() + "M", text,
+        lambda match: match.group(1) + "m", text,
     )
 
 
 def english_spans(text: str) -> tuple[str, ...]:
     return tuple(filter(None, re.split(
-        r"(?<!\b[A-Z]\.[A-Z]\.)(?<=[.!?])[ \t]+|\n+", _patch_text(text).strip(),
+        r"(?<!\b[A-Za-z]\.[A-Za-z]\.)(?<=[.!?])[ \t]+|\n+", _patch_text(text).strip(),
     )))
 
 
@@ -79,33 +158,7 @@ def english_syntax(text: str) -> tuple[Tree, ...]:
     for span in english_spans(text):
         try:
             forest = _english_parser().parse(span)
-        except ParseError:
-            # Degrade to the largest parseable comma-separated fragments so a
-            # single exotic clause does not discard the span's relations. The
-            # enclosing Tree-sitter prose tree still represents this span.
-            degraded = _degraded_span(span)
-            if degraded is not None:
-                trees.append(degraded)
-            continue
+        except ParseError as exc:
+            raise ParseError(f"English prose does not match the grammar: {span!r}") from exc
         trees.append(forest.to_annotated_tree(resolve_ambiguity=True))
     return tuple(trees)
-
-
-_FRAGMENT_SPLIT = re.compile(r"[,;]|\band\b|\bbut\b|\bor\b")
-
-
-@lru_cache(maxsize=2048)
-def _degraded_span(span: str) -> Tree | None:
-    pieces = [piece for piece in _FRAGMENT_SPLIT.split(span) if piece.strip()]
-    children: list[Tree | Token] = []
-    for piece in pieces:
-        text = piece.strip(" ,;.")
-        if not text:
-            continue
-        try:
-            children.append(_english_parser().parse(text).to_annotated_tree(resolve_ambiguity=True))
-        except ParseError:
-            children.append(Token("DEGRADED_TEXT", piece.strip() or piece))
-    if not any(isinstance(child, Tree) for child in children):
-        return None
-    return Tree("degraded_sentence", children)

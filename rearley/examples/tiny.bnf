@@ -1,0 +1,10 @@
+# Minimal ambiguous arithmetic grammar used to smoke-test the rearley parser.
+# expression/term recursion is ambiguous, so sums and products fork the GLR
+# stack and pack the derivations into one forest.
+expression ::= expression "+" term
+expression ::= term
+term ::= term "*" factor
+term ::= factor
+factor ::= "(" expression ")"
+factor ::= number
+number ::= /[0-9]+/

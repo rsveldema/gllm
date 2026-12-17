@@ -1,0 +1,1 @@
+The internet grew out of ARPANET, a computer network created in the United States in 1969. ARPANET connected research institutions and pioneered a new way of sending data in packets. In 1989, Tim Berners-Lee invented the World Wide Web, making the network easy to navigate. The web turned the internet into a global platform for information, commerce, and communication.
