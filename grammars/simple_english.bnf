@@ -25,6 +25,8 @@ sentence ::= first:fronted_clause ";" second:fronted_clause "." { head=second.he
 sentence ::= left:clause ";" right:clause end_mark { head=right.head; edge(contrast, left.head, right.head); edge(connective, right.head, left.head) }
 # parenthesized clause in a comment: "(w4 converts to float, and float converts to long double)"
 sentence ::= "(" inner:clause ")" { head=inner.head }
+# noun phrase with a parenthesized comment: "the bear (hedgehogs and many bats also hibernate)."
+sentence ::= subject:noun_phrase "(" inner:clause ")" end_mark { head=subject.head; edge(discourse, subject.head, inner.head) }
 fronted_clause ::= linker:initial_subordinator subordinate:clause "," main:clause { head=main.head; edge(subordinate, main.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
 # locative inversion: "at its center is a nucleus of protons and neutrons"
 sentence ::= location:preposition_phrase verb:copula subject:noun_phrase "." { head=subject.head; edge(location, subject.head, location.object); edge(preposition, location.object, location.head) }
@@ -148,6 +150,8 @@ noun_atom_base ::= determiner modifier:postmodifier noun { head=noun.head; edge(
 noun_atom_base ::= determiner modifier:adverb participle noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(modifier, noun.head, participle.head); edge(manner, participle.head, modifier.head) }
 noun_atom_base ::= determiner extent:degree modifier:adverb participle noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(modifier, noun.head, participle.head); edge(manner, participle.head, modifier.head); edge(modifier, modifier.head, extent.head) }
 noun_atom_base ::= determiner modifier:adjective participle noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(modifier, noun.head, participle.head); edge(modifier, participle.head, modifier.head) }
+# reduced relative without a determiner: "chemical signals called pheromones"
+noun_atom_base ::= head:noun_atom_base participle complement:noun { head=head.head; edge(modifier, head.head, participle.head) }
 noun_atom_base ::= modifier:adverb participle noun { head=noun.head; edge(modifier, noun.head, participle.head); edge(manner, participle.head, modifier.head) }
 noun_atom_base ::= adjective_phrase modifier:noun head_noun:noun { head=head_noun.head; edge(modifier, head_noun.head, modifier.head); edge(modifier, head_noun.head, adjective_phrase.head) }
 noun_atom_base ::= modifier:postmodifier noun { head=noun.head; edge(modifier, noun.head, modifier.head) }
@@ -160,6 +164,8 @@ sentence ::= mentioned_word { head=mentioned_word.head }
 # Purpose-answer infinitives use an identifier predicate; unseen base-form
 # verbs do not require additions to a corpus-derived verb inventory.
 sentence ::= "to" verb:predicate_identifier object:noun_phrase "." { head=verb.head; edge(patient, verb.head, object.head) }
+# purpose fragment with a trailing subordinated clause: "to save energy when winter food is scarce."
+sentence ::= "to" verb:predicate_identifier object:noun_phrase linker:initial_subordinator subordinate:clause "." { head=verb.head; edge(patient, verb.head, object.head); edge(subordinate, verb.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
 sentence ::= "to" verb:predicate_identifier object:noun_phrase target:preposition_phrase "." { head=verb.head; edge(patient, verb.head, object.head); edge(target, verb.head, target.object); edge(preposition, target.object, target.head) }
 sentence ::= first:finite_predicate_identifier manner:adverb linker:coordinator second:finite_predicate_identifier object:noun_phrase "." { head=first.head; edge(manner, first.head, manner.head); edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head); edge(patient, second.head, object.head) }
 sentence ::= quality:comparative_identifier "than" count:number unit:noun "." { head=quality.head; edge(quantity, unit.head, count.head); edge(comparison, quality.head, unit.head) }
@@ -294,7 +300,7 @@ quantifier ::= "each" | "every"
 quantifier ::= "all"
 frequency_adverb ::= "usually" | "often" | "always" | "thus"
 degree ::= "very" | "more" | "less"
-location_adverb ::= "here" | "there" | "on" | "off" | "away"
+location_adverb ::= "here" | "there" | "on" | "off" | "away" | "indoors" | "outdoors"
 auxiliary ::= "will" | "can" | "may" | "should" | "must" | "could" | "would"
 do_auxiliary ::= "do" | "does" | "did"
 negation ::= "not"
@@ -323,6 +329,7 @@ known_noun ::= city_name { head=city_name.head }
 known_noun ::= river_name { head=river_name.head }
 known_noun ::= country_name { head=country_name.head }
 known_noun ::= person_name { head=person_name.head }
+known_noun ::= surname { head=surname.head }
 known_noun ::= "aurora" | "arc" | "bee" | "bible" | "body" | "brain" | "cable" | "canal" | "carnival"
 known_noun ::= "cell" | "chest" | "city" | "cloud" | "country" | "coin" | "everest" | "fish" | "fist"
 known_noun ::= "moon" | "mouth" | "nest" | "octopus" | "sahara" | "un" | "vaccine" | "weather"
@@ -338,19 +345,21 @@ person_name ::= "mary" | "john" | "alice" | "bob" | "alexander" | "hillary"
 # Popular English names.
 person_name ::= "james" | "robert" | "michael" | "david" | "richard" | "joseph" | "thomas" | "charles"
 person_name ::= "emma" | "olivia" | "sophia" | "emily" | "charlotte" | "amelia" | "jessica" | "sarah"
-person_name ::= "ronald" | "maria" | "jesus" | "jesu" | "bouda"
+person_name ::= "ronald" | "maria" | "jesus" | "jesu" | "bouda" | "lisa" | "willhelmina" | "paul"
 # Popular German names (diacritics are normalized by the prose patcher).
 person_name ::= "hans" | "klaus" | "wolfgang" | "friedrich" | "heinrich" | "jurgen" | "lukas" | "felix" | "maximilian"
-person_name ::= "anna" | "lena" | "hannah" | "lea" | "julia"
+person_name ::= "anna" | "lena" | "hannah" | "lea" | "julia" | "gerhard"
 # Popular Dutch names.
 person_name ::= "daan" | "sem" | "bram" | "thijs" | "jeroen" | "pieter" | "willem"
 person_name ::= "femke" | "lotte" | "sanne" | "anouk" | "lieke"
 # Popular Swedish names.
 person_name ::= "lars" | "erik" | "sven" | "anders" | "johan" | "nils" | "karl" | "bjorn"
 person_name ::= "astrid" | "ingrid" | "linnea" | "freja" | "elsa" | "maja"
+# Popular English and European surnames.
+surname ::= "veldema" | "braam" | "einstein" | "smith" | "jones" | "williams" | "taylor" | "meier" | "müller" | "schneider" | "fischer"
 adjective_or_noun ::= "acid" | "adult" | "base" | "black" | "capital"
 adjective_or_noun ::= "flower" | "penny" | "summit" | "summer" | "venus" | "winter"
-unknown_noun ::= /(?!(?i:james|robert|michael|david|richard|joseph|thomas|charles|emma|olivia|sophia|emily|charlotte|amelia|jessica|sarah|hans|klaus|wolfgang|friedrich|heinrich|jurgen|lukas|felix|maximilian|anna|lena|hannah|lea|julia|daan|sem|bram|thijs|jeroen|pieter|willem|femke|lotte|sanne|anouk|lieke|lars|erik|sven|anders|johan|nils|karl|bjorn|astrid|ingrid|linnea|freja|elsa|maja|amsterdam|bangkok|washington|seattle|grootebroek|hannover|enkhuizen|hoorn|maastricht|bielefeld|soest|koln|munich|rhein|donau|netherlands|germany|usa|china|vietnam|belgium|france|spain|portugal|russia|australia|austria|czechia|finland|sweden|norway|denmark|poland|ukraine|italy|greece|india|turkey|uae|aurora|arc|bee|bible|body|brain|cable|canal|carnival|cell|chest|city|cloud|country|coin|everest|fish|fist|moon|mouth|nest|nile|octopus|sahara|un|vaccine|weather|acid|adult|base|black|capital|flower|penny|summit|summer|venus|winter|mary|john|alice|bob|ronald|jitka|hillary|paris|london|berlin|tokyo|rome|beijing|delhi|cairo|theresienwiese|nepal|january|february|march|april|may|june|july|august|september|october|november|december|a|an|the|this|that|these|those|my|your|his|her|our|their|its|every|another|each|some|no|all|both|either|and|or|but|so|to|at|on|beside|under|above|through|in|during|inside|for|with|before|after|by|from|of|across|into|against|about|when|because|if|unless|until|while|where|which|who|whom|whose|what|why|how|i|you|he|she|it|we|they|him|me|us|them|am|is|are|be|was|were|been|being|do|does|did|have|has|had|can|could|may|might|must|shall|should|will|would|not)\b)[a-z][a-z0-9]*(?:[-'][a-z0-9]+)*(?![a-z0-9'-])/
+unknown_noun ::= /(?!(?i:veldema|braam|einstein|smith|jones|williams|taylor|meier|müller|schneider|fischer|james|robert|michael|david|richard|joseph|thomas|charles|emma|olivia|sophia|emily|charlotte|amelia|jessica|sarah|hans|klaus|wolfgang|friedrich|heinrich|jurgen|lukas|felix|maximilian|anna|lena|hannah|lea|julia|daan|sem|bram|thijs|jeroen|pieter|willem|femke|lotte|sanne|anouk|lieke|lars|erik|sven|anders|johan|nils|karl|bjorn|astrid|ingrid|linnea|freja|elsa|maja|amsterdam|bangkok|washington|seattle|grootebroek|hannover|enkhuizen|hoorn|maastricht|bielefeld|soest|koln|munich|rhein|donau|netherlands|germany|usa|china|vietnam|belgium|france|spain|portugal|russia|australia|austria|czechia|finland|sweden|norway|denmark|poland|ukraine|italy|greece|india|turkey|uae|aurora|arc|bee|bible|body|brain|cable|canal|carnival|cell|chest|city|cloud|country|coin|everest|fish|fist|moon|mouth|nest|nile|octopus|sahara|un|vaccine|weather|acid|adult|base|black|capital|flower|penny|summit|summer|venus|winter|mary|john|alice|bob|ronald|jitka|hillary|paris|london|berlin|tokyo|rome|beijing|delhi|cairo|theresienwiese|nepal|january|february|march|april|may|june|july|august|september|october|november|december|a|an|the|this|that|these|those|my|your|his|her|our|their|its|every|another|each|some|no|all|both|either|and|or|but|so|to|at|on|beside|under|above|through|in|during|inside|for|with|before|after|by|from|of|across|into|against|about|when|because|if|unless|until|while|where|which|who|whom|whose|what|why|how|i|you|he|she|it|we|they|him|me|us|them|am|is|are|be|was|were|been|being|do|does|did|have|has|had|can|could|may|might|must|shall|should|will|would|not)\b)[a-z][a-z0-9]*(?:[-'][a-z0-9]+)*'?(?![a-z0-9'-])/
 calendar_month ::= "january" | "february" | "march" | "april" | "may" | "june"
 calendar_month ::= "july" | "august" | "september" | "october" | "november" | "december"
 intransitive_verb ::= "join" | "joins" | "joined"
@@ -360,7 +369,7 @@ noun_atom ::= antecedent:noun_atom "," "such" "as" example:noun_atom { head=ante
 adjective ::= "big" | "small" | "blue" | "green" | "happy" | "quiet" | "quick" | "young" | "old" | "curious"
 adjective ::= adjective_or_noun { head=adjective_or_noun.head }
 adjective ::= "red" | "ready" | "large" | "first" | "second" | "full" | "empty" | "clean" | "short" | "careful"
-adjective ::= "bright" | "cold" | "warm" | "correct" | "last" | "small" | "clear" | "simple"
+adjective ::= "bright" | "cold" | "warm" | "correct" | "last" | "small" | "clear" | "simple" | "amber" | "bronze" | "indigo" | "silver" | "violet" | "shallow" | "deep" | "long-lasting"
 adjective ::= "present" | "continuous" | "past" | "completed" | "future" | "active" | "passive" | "careful" | "reliable" | "operational"
 adjective ::= "explicit"
 adjective ::= "ancient"
@@ -370,7 +379,7 @@ intransitive_verb ::= "bark" | "barks" | "barked" | "sits" | "waits" | "goes" | 
 intransitive_verb ::= "finishes" | "begin" | "begins" | "work" | "works" | "turn" | "wait" | "ends" | "call" | "changes"
 intransitive_verb ::= "check"
 intransitive_verb ::= "form" | "hardens"
-intransitive_verb ::= "moves" | "rises" | "cools" | "condenses" | "flows" | "soaks"
+intransitive_verb ::= "moves" | "rises" | "cools" | "condenses" | "flows" | "soaks" | "slows" | "hibernate" | "hibernates"
 intransitive_verb ::= "pull" | "rise" | "forms" | "collide" | "smiled" | "smiles"
 intransitive_verb ::= "melt"
 transitive_verb ::= "see" | "sees" | "saw" | "like" | "likes" | "liked" | "read" | "reads" | "reading" | "chase"
@@ -380,7 +389,7 @@ transitive_verb ::= "completed" | "bring" | "emphasizes" | "noticed" | "help" | 
 transitive_verb ::= "reduce" | "allow" | "supports"
 transitive_verb ::= "become"
 transitive_verb ::= "evaporates" | "returns" | "powers"
-transitive_verb ::= "release" | "feeds"
+transitive_verb ::= "release" | "feeds" | "lose" | "loses" | "grow" | "grows" | "catalog" | "catalogs" | "display" | "displays" | "inspect" | "inspects" | "protect" | "protects" | "repair" | "repairs" | "store" | "stores" | "study" | "studies" | "transport" | "transports"
 ditransitive_verb ::= "give" | "gives"
 copula ::= "remain" | "remains" | "be" | "being" | "am" | "is" | "are" | "was" | "were"
 adverb ::= "quickly" | "quietly" | "happily" | "slowly" | "today" | "yesterday" | "tomorrow" | "later" | "left" | "here"
@@ -434,6 +443,8 @@ adverb ::= "continuously"
 adverb ::= "apart"
 adverb ::= "downstream"
 subordinator ::= "while" | "unless" | "where"
+# purpose/result: "memory cells remain so that future encounters are fought off"
+subordinator ::= "so that"
 preposition ::= "between" | "toward" | "without" | "outside"
 preposition_phrase ::= relation:according "to" object:noun_phrase { head=relation.head; object=object.head }
 according ::= "according"
@@ -490,7 +501,7 @@ technical_sentence ::= main:technical_clause "," marker:technical_relative depen
 technical_sentence ::= main:technical_clause "," "for" "example" "," example:technical_np end_mark { head=main.head; edge(example, main.head, example.head) }
 technical_sentence ::= main:technical_clause "that" subject:technical_np { head=main.head; edge(complement, main.head, subject.head) }
 technical_sentence ::= technical_vp end_mark { head=technical_vp.head }
-end_mark ::= "." | "!"
+end_mark ::= "." | "!" | "?"
 technical_clause ::= subject:technical_np predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head) }
 technical_clause ::= subject:technical_np "," modifier:technical_pp "," predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head); edge(modifier, predicate.head, modifier.object) }
 technical_clause ::= subject:technical_np predicate:technical_vp "," marker:technical_relative relative_subject:technical_np relative_predicate:technical_vp { head=predicate.head; edge(agent, predicate.head, subject.head); edge(relative_clause, predicate.head, relative_predicate.head); edge(agent, relative_predicate.head, relative_subject.head); edge(connective, relative_predicate.head, marker.head) }
@@ -872,58 +883,34 @@ technical_vp ::= predicate:technical_vp modifier:technical_adverb linker:technic
 # nouns from the prose_reading corpus (959 words)
 
 # transitive verbs from the prose_reading corpus (287 words)
-transitive_verb ::= "acids" | "admired" | "adopted" | "advantages" | "allowed" | "altars" | "amphibians" | "antibodies" | "ants" | "appeared" | "appears" | "architects"
-transitive_verb ::= "artists" | "associated" | "athens" | "attempted" | "attracts" | "beats" | "beekeepers" | "began" | "berners" | "bicycles" | "binds" | "blended"
-transitive_verb ::= "blends" | "blues" | "bodied" | "breed" | "broke" | "broken" | "brought" | "built" | "calls" | "caravans" | "carried" | "cars"
-transitive_verb ::= "catches" | "celebrated" | "centimeters" | "charged" | "charges" | "charles" | "civilizations" | "climbers" | "collapsed" | "colored" | "colors" | "compacted"
-transitive_verb ::= "compared" | "confirmed" | "connected" | "conquered" | "conquests" | "considered" | "consumed" | "continents" | "converted" | "created" | "creates" | "crossed"
-transitive_verb ::= "crowned" | "cues" | "customers" | "dancers" | "days" | "deceased" | "decorated" | "defined" | "demonstrated" | "departed" | "depended" | "described"
-transitive_verb ::= "determines" | "developed" | "died" | "digested" | "discovered" | "dissolves" | "distances" | "divided" | "doctors" | "dominates" | "driven" | "drives"
-transitive_verb ::= "drummers" | "earthquakes" | "emerged" | "enclosed" | "envelopes" | "established" | "experiences" | "fairgrounds" | "fallen" | "families" | "fell" | "fixed"
-transitive_verb ::= "flourished" | "folded" | "formed" | "fought" | "frogs" | "gathered" | "gills" | "growers" | "grown" | "guaranteed" | "guests" | "happened"
-transitive_verb ::= "happens" | "harvested" | "headquarters" | "heats" | "held" | "helped" | "hives" | "homeowners" | "homes" | "hosts" | "hundred" | "hurricanes"
-transitive_verb ::= "improved" | "inactivated" | "includes" | "infections" | "influenced" | "inherited" | "inspired" | "installed" | "institutions" | "introduced" | "invented" | "involves"
-transitive_verb ::= "islands" | "isolated" | "issued" | "james" | "johannes" | "journeys" | "killed" | "kilometers" | "known" | "lasted" | "lasts" | "lay"
-transitive_verb ::= "lays" | "led" | "legs" | "librarians" | "libraries" | "lies" | "lines" | "links" | "lived" | "located" | "locked" | "los"
-transitive_verb ::= "lowered" | "lowers" | "made" | "marked" | "medicines" | "meets" | "mehmed" | "merchants" | "meters" | "minted" | "motorize" | "moved"
-transitive_verb ::= "networks" | "neurons" | "noise" | "observances" | "orbits" | "organelles" | "organized" | "originated" | "overwhelms" | "paid" | "panels" | "parisians"
-transitive_verb ::= "pathogens" | "paused" | "performed" | "pieces" | "pigments" | "pioneered" | "plants" | "polyps" | "positions" | "powdered" | "powered" | "printed"
-transitive_verb ::= "prized" | "produced" | "producers" | "proposed" | "proved" | "publicize" | "queens" | "raged" | "railroads" | "raises" | "reaches" | "receives"
-transitive_verb ::= "recipients" | "reefs" | "reflected" | "relatives" | "releases" | "renewed" | "repeated" | "replaced" | "required" | "revived" | "rings" | "romans"
-transitive_verb ::= "rooftops" | "rose" | "routes" | "ruled" | "sacred" | "sailed" | "seed" | "seeds" | "seen" | "sells" | "separated" | "served"
-transitive_verb ::= "services" | "settled" | "shed" | "size" | "sized" | "skeletons" | "skyscrapers" | "slashed" | "soils" | "spanned" | "specialize" | "specialized"
-transitive_verb ::= "speed" | "spells" | "spends" | "spoken" | "stamped" | "starts" | "stood" | "stopped" | "stormed" | "structures" | "substances" | "sugars"
-transitive_verb ::= "suited" | "supported" | "sustained" | "symbolize" | "taken" | "terns" | "thomas" | "threatened" | "tilted" | "times" | "tissues" | "took"
-transitive_verb ::= "traded" | "trains" | "transformed" | "trapped" | "traveled" | "triggers" | "turned" | "twisted" | "types" | "united" | "unprecedented" | "uses"
-transitive_verb ::= "utilities" | "valleys" | "valves" | "vendors" | "vessels" | "visitors" | "volcanoes" | "weeks" | "wheels" | "widths" | "winds"
-
-# intransitive verbs from the prose_reading corpus (307 words)
-intransitive_verb ::= "admired" | "adopted" | "allowed" | "altitudes" | "antibiotics" | "appeared" | "arachnids" | "arms" | "associated" | "athletes" | "attempted" | "bands"
-intransitive_verb ::= "bases" | "bears" | "began" | "bends" | "beverages" | "billions" | "blended" | "bodied" | "bonfires" | "boundaries" | "breed" | "broke"
-intransitive_verb ::= "broken" | "brought" | "buildings" | "built" | "candles" | "carried" | "celebrated" | "celebrations" | "cells" | "centuries" | "chains" | "charged"
-intransitive_verb ::= "chemicals" | "chloroplasts" | "cities" | "coffeehouses" | "coins" | "collapsed" | "colonies" | "colored" | "compacted" | "compared" | "conditions" | "confirmed" | "vary" | "varies"
-intransitive_verb ::= "connected" | "conquered" | "considered" | "consists" | "consumed" | "converted" | "costumes" | "countries" | "crafts" | "created" | "crops" | "crossed"
-intransitive_verb ::= "crowds" | "crowned" | "crystals" | "dates" | "decades" | "deceased" | "decorated" | "defined" | "demonstrated" | "departed" | "depended" | "descendants"
-intransitive_verb ::= "described" | "developed" | "died" | "digested" | "dinners" | "discovered" | "districts" | "divided" | "draglines" | "driven" | "droplets" | "eggs"
-intransitive_verb ::= "elevators" | "emerged" | "emissions" | "empties" | "enclosed" | "encounters" | "eruptions" | "escapes" | "established" | "exists" | "factories" | "fallen"
-intransitive_verb ::= "fell" | "fields" | "fixed" | "flourished" | "flowers" | "folded" | "formed" | "fought" | "friends" | "games" | "gas" | "gathered"
-intransitive_verb ::= "grounds" | "grown" | "guaranteed" | "happened" | "harvested" | "hedgehogs" | "held" | "helped" | "hibernators" | "honeybees" | "hormones" | "hours"
-intransitive_verb ::= "humans" | "hundred" | "hundreds" | "ideals" | "improved" | "improvements" | "inactivated" | "individuals" | "influenced" | "inherited" | "insects" | "inspired"
-intransitive_verb ::= "installed" | "introduced" | "invaders" | "invades" | "invented" | "isolated" | "issued" | "jobs" | "joins" | "killed" | "kinds" | "known"
-intransitive_verb ::= "lamps" | "landscapes" | "languages" | "lasted" | "lay" | "layers" | "led" | "letters" | "lights" | "lived" | "located" | "locked"
-intransitive_verb ::= "locks" | "lowered" | "lungs" | "machines" | "made" | "mammals" | "marigolds" | "marked" | "markets" | "mars" | "masses" | "materials"
-intransitive_verb ::= "meetings" | "mehmed" | "mills" | "mines" | "minted" | "mons" | "months" | "motorize" | "moved" | "muertos" | "muscles" | "nations"
-intransitive_verb ::= "news" | "noise" | "ofrendas" | "ones" | "operators" | "organisms" | "organized" | "organs" | "originated" | "packets" | "paid" | "pairs"
-intransitive_verb ::= "parades" | "particles" | "paused" | "performed" | "periods" | "pheromones" | "photographs" | "pioneered" | "places" | "platelets" | "politics" | "pollinators"
-intransitive_verb ::= "pools" | "powdered" | "powered" | "predators" | "prices" | "printed" | "prized" | "produced" | "products" | "proposed" | "proved" | "pulls"
-intransitive_verb ::= "purples" | "raged" | "railways" | "raindrops" | "reflected" | "religions" | "renewed" | "repeated" | "replaced" | "required" | "responds" | "revived"
-intransitive_verb ::= "rides" | "rose" | "ruled" | "rulers" | "sacred" | "sacs" | "sailed" | "says" | "seas" | "seed" | "seen" | "senders"
-intransitive_verb ::= "separated" | "served" | "settled" | "settlements" | "settlers" | "shed" | "shines" | "shoppers" | "signals" | "size" | "sized" | "slashed"
-intransitive_verb ::= "sources" | "spaces" | "spanned" | "specialize" | "specialized" | "speed" | "spiders" | "spoken" | "stamped" | "stamps" | "stations" | "sticks"
-intransitive_verb ::= "stood" | "stopped" | "stormed" | "styles" | "suited" | "supported" | "sustained" | "switchboards" | "tadpoles" | "tails" | "taken" | "technologies"
-intransitive_verb ::= "tens" | "tents" | "things" | "thousands" | "threatened" | "thunderstorms" | "tilted" | "took" | "traded" | "traditions" | "traits" | "transformed"
-intransitive_verb ::= "trapped" | "traveled" | "travelers" | "tribes" | "turned" | "twisted" | "united" | "unprecedented" | "vehicles" | "villages" | "viruses" | "visits"
-intransitive_verb ::= "voices" | "webs" | "whales" | "wings" | "wires" | "wonders" | "workers"
+transitive_verb ::= "admired" | "adopted" | "allowed" | "appeared" | "appears" | "associated" | "attempted" | "attracts" | "beats" | "began" | "binds" | "blended"
+transitive_verb ::= "blends" | "breed" | "broke" | "broken" | "brought" | "built" | "calls" | "carried" | "catches" | "celebrated" | "charged" | "charges"
+transitive_verb ::= "collapsed" | "colored" | "compacted" | "compared" | "confirmed" | "connected" | "conquered" | "considered" | "consumed" | "converted" | "created"
+transitive_verb ::= "creates" | "crossed" | "crowned" | "decorated" | "defined" | "demonstrated" | "departed" | "depended" | "described" | "determines" | "developed" | "died"
+transitive_verb ::= "digested" | "discovered" | "dissolves" | "divided" | "dominates" | "driven" | "drives" | "emerged" | "enclosed" | "established" | "fallen" | "fell"
+transitive_verb ::= "fixed" | "flourished" | "folded" | "formed" | "fought" | "gathered" | "grown" | "guaranteed" | "happened" | "happens" | "harvested" | "heats"
+transitive_verb ::= "held" | "helped" | "improved" | "inactivated" | "includes" | "influenced" | "inherited" | "inspired" | "installed" | "introduced" | "invented" | "involves"
+transitive_verb ::= "isolated" | "issued" | "killed" | "known" | "lasted" | "lasts" | "lay" | "lays" | "led" | "lies" | "lived" | "located"
+transitive_verb ::= "locked" | "lowered" | "lowers" | "made" | "marked" | "meets" | "minted" | "motorize" | "moved" | "orbits" | "organized" | "originated" | "overwhelms"
+transitive_verb ::= "paid" | "paused" | "performed" | "pioneered" | "powered" | "printed" | "produced" | "proposed" | "proved" | "publicize" | "raged" | "raises"
+transitive_verb ::= "reaches" | "receives" | "reflected" | "releases" | "renewed" | "repeated" | "replaced" | "required" | "revived" | "rose" | "ruled" | "sailed"
+transitive_verb ::= "seen" | "sells" | "separated" | "served" | "settled" | "shed" | "slashed" | "spanned" | "specialize" | "specialized" | "spends" | "spoken"
+transitive_verb ::= "stamped" | "starts" | "stood" | "stopped" | "stormed" | "suited" | "supported" | "sustained" | "symbolize" | "taken" | "threatened" | "tilted"
+transitive_verb ::= "took" | "traded" | "transformed" | "trapped" | "traveled" | "triggers" | "turned" | "twisted" | "united" | "uses"
+intransitive_verb ::= "admired" | "adopted" | "allowed" | "appeared" | "associated" | "attempted" | "began" | "bends" | "blended" | "breed" | "broke"
+intransitive_verb ::= "broken" | "brought" | "built" | "carried" | "celebrated" | "charged" | "collapsed" | "colored" | "compacted" | "compared" | "confirmed" | "connected"
+intransitive_verb ::= "conquered" | "considered" | "consists" | "consumed" | "converted" | "created" | "crossed" | "crowned" | "decorated" | "defined" | "demonstrated"
+intransitive_verb ::= "departed" | "depended" | "described" | "developed" | "died" | "digested" | "discovered" | "divided" | "driven" | "emerged" | "empties" | "enclosed"
+intransitive_verb ::= "escapes" | "established" | "exists" | "fallen" | "fell" | "fixed" | "flourished" | "folded" | "formed" | "fought" | "gathered" | "grown"
+intransitive_verb ::= "guaranteed" | "happened" | "harvested" | "held" | "helped" | "improved" | "inactivated" | "influenced" | "inherited" | "inspired" | "installed"
+intransitive_verb ::= "introduced" | "invades" | "invented" | "isolated" | "issued" | "joins" | "killed" | "known" | "lasted" | "lay" | "led" | "lived"
+intransitive_verb ::= "located" | "locked" | "lowered" | "made" | "marked" | "minted" | "motorize" | "moved" | "orbits" | "organized"
+intransitive_verb ::= "originated" | "paid" | "paused" | "performed" | "pioneered" | "powered" | "printed" | "produced" | "proposed" | "proved"
+intransitive_verb ::= "pulls" | "raged" | "reflected" | "renewed" | "repeated" | "replaced" | "required" | "responds" | "revived" | "rose" | "ruled"
+intransitive_verb ::= "sailed" | "says" | "seen" | "separated" | "served" | "settled" | "shed" | "shines" | "slashed"
+intransitive_verb ::= "spanned" | "specialize" | "specialized" | "spoken" | "stamped" | "stood" | "stopped" | "stormed"
+intransitive_verb ::= "suited" | "supported" | "sustained" | "taken" | "threatened" | "tilted" | "took" | "traded" | "transformed" | "trapped" | "traveled" | "turned"
+intransitive_verb ::= "twisted" | "united" | "varies" | "vary"
 
 # adjectives from the prose_reading corpus (289 words)
 adjective ::= "absolute" | "accumulate" | "adhesive" | "aftermath" | "alike" | "angry" | "ant" | "antarctic" | "antennae"
@@ -1025,6 +1012,8 @@ adjective ::= "wide"
 # digits (the prose patcher normalizes number words to digits)
 number ::= /[0-9]+/
 number ::= /[0-9]+\.[0-9]+/
+# comma-grouped thousands: "8,800 meters", "106,000 users"
+number ::= /[0-9]{1,3}(?:,[0-9]{3})+/
 # "how many growth rings form in one year?"
 question ::= "how" "many" subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head) }
 # triple noun compounds: "the adult human skeleton", "growth ring count"
@@ -1082,3 +1071,537 @@ noun_atom_base ::= modifier:noun_gerund head:noun { head=head.head; edge(compoun
 
 # corpus vocabulary: music, measurement, and prose entities
 adjective ::= "prestigious" | "constant"
+
+# === squad corpus additions ===
+# Parenthetical set-off content after a noun: "(hdi)", "(formerly americans for unfpa)",
+# "(kmt; nationalist party)", "(16 lb/cu ft)".
+parenthetical ::= aside:noun_atom { head=aside.head }
+parenthetical ::= aside:noun_phrase { head=aside.head }
+parenthetical ::= aside:adjective_phrase { head=aside.head }
+parenthetical ::= aside:preposition_phrase { head=aside.object }
+parenthetical ::= modifier:adverb aside:noun_atom { head=aside.head; edge(modifier, aside.head, modifier.head) }
+parenthetical ::= first:noun_atom ";" second:noun_atom { head=first.head; edge(conjunction, first.head, second.head) }
+# of-which relative fragment inside parentheses: "(half of which were performed ...)"
+parenthetical ::= subject:noun_phrase "of" "which" predicate:verb_phrase { head=subject.head; edge(relative_clause, subject.head, predicate.head); edge(agent, predicate.head, subject.head) }
+noun_atom ::= antecedent:noun_atom "(" aside:parenthetical ")" { head=antecedent.head; edge(discourse, antecedent.head, aside.head) }
+# Fronted prepositional phrase before a clause: "in 1682, william penn founded the city."
+sentence ::= context:preposition_phrase "," main:clause end_mark { head=main.head; edge(context, main.head, context.object); edge(preposition, context.object, context.head) }
+# same, without the comma: "according to heraldic sources 1,600 is a total estimated number"
+sentence ::= context:preposition_phrase main:clause end_mark { head=main.head; edge(context, main.head, context.object); edge(preposition, context.object, context.head) }
+# Title label before a statement: "sultanate of oman: muscat was the torch's only stop."
+sentence ::= label:noun_phrase ":" main:clause end_mark { head=main.head; edge(topic, main.head, label.head) }
+# Colon-introduced example list: "2 categories of repetitive dna in genome: tandem repeats and interspersed repeats"
+noun_atom ::= antecedent:noun_atom ":" example:noun_phrase { head=antecedent.head; edge(example, antecedent.head, example.head) }
+# Appositive after the predicate: "..., and tourism, the 2 largest economic sectors."
+verb_phrase ::= predicate:verb_phrase "," apposition:noun_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(apposition, predicate.head, apposition.head) }
+# Genitive relative clause: "forms of law, of which the most important is the constitution"
+noun_atom ::= antecedent:noun_atom "," linker:preposition "which" subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(preposition, subject.head, linker.head) }
+# Nominalized superlative subject: "the most important is the united states constitution"
+noun_atom_base ::= determiner extent:quantifier modifier:adjective { head=modifier.head; edge(determiner, modifier.head, determiner.head); edge(modifier, modifier.head, extent.head) }
+# Participial adjunct after a comma: "the plover, known locally as the wirebird"
+verb_phrase ::= predicate:verb_phrase "," adjunct:participle_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(modifier, predicate.head, adjunct.head) }
+participle_phrase ::= verb:participle "as" role:noun_phrase { head=verb.head; edge(complement, verb.head, role.head) }
+participle_phrase ::= verb:participle modifier:adverb "as" role:noun_phrase { head=verb.head; edge(manner, verb.head, modifier.head); edge(complement, verb.head, role.head) }
+# Comparative clause: "more similar to that used in england than it is to scotland"
+verb_phrase ::= predicate:verb_phrase "than" comparison:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(contrast, predicate.head, comparison.head) }
+# Bare possessive: "at st mary's"
+noun_atom_base ::= possessor:noun "'s" { head=possessor.head }
+# Compound bare possessive: "st mary's"
+noun_atom_base ::= first:noun second:noun "'s" { head=second.head; edge(possessor, second.head, first.head) }
+# List without a serial comma: "place names, words and fragments of sentences"
+noun_list ::= first:noun_atom linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+# Chained prepositional phrases after a predicate: "bred for millennia for various behaviors"
+pp_adjuncts ::= first:preposition_phrase rest:pp_adjuncts { head=first.head; object=first.object; edge(modifier, rest.head, first.object); edge(preposition, first.object, first.head) }
+pp_adjuncts ::= only:preposition_phrase { head=only.head; object=only.object }
+verb_phrase ::= predicate:verb_phrase adjuncts:pp_adjuncts { head=predicate.head; object=predicate.object; target=predicate.target; edge(target, predicate.head, adjuncts.object); edge(preposition, adjuncts.object, adjuncts.head) }
+# Perfect auxiliary with a full predicate: "has operated in the united kingdom"
+verb_phrase ::= verb:perfect_auxiliary predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(auxiliary, predicate.head, verb.head) }
+# Verb + "as" role without an object: "to serve as capital of the colony"
+verb_phrase ::= verb:transitive_verb "as" role:noun_phrase { head=verb.head; object=role.head; target=verb.head; edge(complement, verb.head, role.head) }
+# Tough-adjective extraposition: "it is common for different ages to have different patterns"
+verb_phrase ::= verb:copula quality:adjective_phrase "for" agent:noun_phrase "to" action:verb_phrase { head=verb.head; object=quality.head; target=action.head; edge(complement, verb.head, quality.head); edge(agent, action.head, agent.head) }
+# Subject with a set-off apposition: "russell, the paper's correspondent with the army, was influential"
+clause ::= subject:noun_phrase "," description:noun_phrase "," predicate:verb_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=predicate.object; target=predicate.target; edge(agent, predicate.head, subject.head); edge(apposition, subject.head, description.head) }
+# Adverb after a participle in a postmodifier: "systems used elsewhere"
+postmodifier ::= verb:participle modifier:adverb { head=verb.head; edge(manner, verb.head, modifier.head) }
+# Adverb + gerund as an adjective phrase: "3 naturally occurring isotopes"
+adjective_phrase ::= modifier:adverb quality:gerund_verb { head=quality.head; edge(modifier, quality.head, modifier.head) }
+# Adverb + participle as an adjective phrase: "internationally recognized"
+adjective_phrase ::= modifier:adverb quality:participle { head=quality.head; edge(modifier, quality.head, modifier.head) }
+# Example introduced by "like": "nonprofit organizations like friends of unfpa"
+noun_atom ::= antecedent:noun_atom "like" examples:noun_phrase { head=antecedent.head; edge(example, antecedent.head, examples.head) }
+# Dates: "april 14", "october 11", "november 1936"
+noun_atom_base ::= modifier:noun day:number { head=day.head; edge(modifier, day.head, modifier.head) }
+# With a determiner: "the year 2000"
+noun_atom_base ::= determiner modifier:noun day:number { head=day.head; edge(determiner, day.head, determiner.head); edge(modifier, day.head, modifier.head) }
+# Full date: "2 november 1936"
+noun_atom_base ::= day:number month:noun year:number { head=month.head; edge(quantity, month.head, day.head); edge(modifier, month.head, year.head) }
+# Comma year: "october 11, 2011"
+noun_atom_base ::= modifier:noun day:number "," year:number { head=year.head; edge(modifier, year.head, modifier.head); edge(quantity, year.head, day.head) }
+# Trailing time span: "from the 14th century onward"
+time_span ::= noun_phrase "onward" { head=noun_phrase.head }
+
+# === squad corpus lexicon additions ===
+preposition ::= "since" | "throughout" | "within"
+subordinator ::= "although" | "once"
+coordinator ::= "and/or" | "as well as"
+number ::= /[0-9]+(?:st|nd|rd|th)?/
+number ::= /[0-9]+(?:\/[0-9]+)+/
+noun ::= /[a-z]+(?:\/[a-z0-9]+)+/
+noun ::= /[0-9]+[a-z][a-z0-9]*/
+participle ::= "denoted" | "dated" | "bred" | "estimated" | "recognized"
+transitive_verb ::= "founded" | "announced" | "serve" | "serves" | "compensate" | "rank" | "represent" | "comprises"
+intransitive_verb ::= "ranges" | "range" | "operated" | "worked"
+quality_verb ::= "became"
+adjective ::= "best" | "influential" | "general" | "autonomous"
+adverb ::= "elsewhere"
+copula ::= "been"
+
+# Four-noun compound: "mercy college manhattan campus"
+noun_atom_base ::= first:noun second:noun third:noun head:noun { head=head.head; edge(compound_modifier, head.head, first.head); edge(compound_modifier, head.head, second.head); edge(compound_modifier, head.head, third.head) }
+# "at least 150 years"
+quantifier ::= "at least"
+noun_atom_base ::= extent:quantifier count:number head:noun { head=head.head; edge(quantity, head.head, count.head); edge(modifier, count.head, extent.head) }
+# Comma before a subordinated clause: "..., although the start is dated to 1936."
+verb_phrase ::= predicate:verb_phrase "," linker:subordinator subordinate:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
+# Fronted participial adjunct: "originally known as buckingham house, the building was ..."
+sentence ::= adjunct:participle_phrase "," main:clause end_mark { head=main.head; edge(modifier, main.head, adjunct.head) }
+# Adverb before a participial phrase: "originally known as buckingham house"
+participle_phrase ::= modifier:adverb verb:participle_phrase { head=verb.head; edge(manner, verb.head, modifier.head) }
+
+# === bridges patch batch 1 ===
+# pre-verbal manner adverb: "it normally has 6 strings"
+verb_phrase ::= modifier:adverb predicate:verb_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(manner, predicate.head, modifier.head) }
+# present-perfect with a direct object: "they have roamed the oceans"
+perfect_complement ::= verb:participle object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+# fronted preposition adjunct: "for millennia it served hunting and warfare"
+sentence ::= adjunct:preposition_phrase clause end_mark { head=clause.head; edge(modifier, clause.head, adjunct.object); edge(preposition, adjunct.object, adjunct.head) }
+# enumerating colon: "it uses 3 weapons: the foil, the epee, and the sabre"
+sentence ::= clause ":" enumeration:noun_phrase end_mark { head=clause.head; edge(complement, clause.head, enumeration.head) }
+# participle phrase as noun postmodifier: "a board game played on 64 squares"
+postmodifier ::= modifier:participle_phrase { head=modifier.head }
+# elliptical subordinate gerund: "while pressing keys and buttons"
+verb_phrase ::= predicate:verb_phrase linker:subordinator action:gerund_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, action.head); edge(connective, action.head, linker.head) }
+# elliptical subordinate participle: "when set on edge"
+verb_phrase ::= predicate:verb_phrase linker:subordinator state:participle_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, state.head); edge(connective, state.head, linker.head) }
+# result "so ... that": "pepper was so expensive that it was called black gold"
+verb_phrase ::= verb:copula "so" quality:adjective_phrase "that" consequence:clause { head=verb.head; object=quality.head; target=verb.head; edge(complement, verb.head, quality.head); edge(subordinate, verb.head, consequence.head) }
+# disjunctive numeral modifier: "2 or 3 points"
+noun_atom_base ::= lower:number "or" upper:number head:noun { head=head.head; edge(quantity, head.head, lower.head); edge(quantity, head.head, upper.head); edge(conjunction, lower.head, upper.head) }
+# digit partitive: "1 of the oldest"
+noun_atom_base ::= count:number "of" object:noun_phrase { head=object.head; edge(quantity, object.head, count.head) }
+# contrastive "not"-phrase after a comma: "fat in its hump, not water"
+noun_atom ::= antecedent:noun_atom "," marker:negation alternative:noun_atom { head=antecedent.head; edge(contrast, antecedent.head, alternative.head) }
+# focusing adverb before a preposition phrase: "at least to ancient babylon"
+preposition_phrase ::= marker:focus_adverb object:preposition_phrase { head=object.head; object=object.object; edge(modifier, object.head, marker.head) }
+focus_adverb ::= "at least"
+# lexicon: genuine verb forms missing from the reachable inventory
+transitive_verb ::= "holds" | "rests" | "draws" | "eats" | "sheds" | "buzz" | "sting" | "ferment" | "roast" | "fan" | "pluck" | "coat" | "featured" | "color" | "points" | "fed" | "fill" | "push" | "race" | "scores" | "recalls" | "hit" | "move"
+intransitive_verb ::= "improvise" | "flies" | "topple" | "turns" | "race" | "roam"
+copula ::= "became"
+participle ::= "set" | "roamed" | "prized" | "played" | "born"
+noun_gerund ::= "hunting"
+verb_particle ::= "back"
+preposition ::= "beneath" | "throughout"
+# adverb between the copula and a noun-phrase complement: "is technically a labyrinth"
+verb_phrase ::= verb:copula modifier:adverb complement:noun_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head); edge(manner, verb.head, modifier.head) }
+# object-gap relative clause: "a mineral that people have prized"
+noun_atom ::= antecedent:noun_atom subject_relative subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(patient, predicate.head, antecedent.head) }
+# lexicon: genuine closed-class and open-class forms missing from the reachable inventory
+quantifier ::= "both"
+subordinator ::= "until"
+preposition ::= "over"
+adjective ::= "expensive"
+transitive_verb ::= "combines" | "pull"
+
+# === pr2 patch batch 1: prose_reading_2 failure coverage ===
+
+# lexicon additions (genuine verb forms only)
+transitive_verb ::= "holds" | "generate" | "avoids" | "speak" | "stops" | "cut" | "became" | "lend" | "sell" | "prepaid" | "welcomes"
+intransitive_verb ::= "exist" | "breaks" | "began"
+ditransitive_verb ::= "saves" | "gave"
+resultative_verb ::= "made"
+participle ::= "failed"
+adjective ::= "indoor" | "open-air"
+adverb ::= "westward" | "nowhere else"
+focus_adverb ::= "especially"
+sentence_adverb ::= "today"
+pronoun ::= "himself"
+preposition ::= "off" | "within" | "until" | "instead of" | "out of"
+approximation_adverb ::= "about"
+
+# small helper nonterminals
+partitive_amount ::= count:number { head=count.head }
+partitive_amount ::= modifier:approximation_adverb count:number { head=count.head; edge(modifier, count.head, modifier.head) }
+fraction ::= "fifth" | "half" | "third" | "quarter"
+hyphen_compound ::= /[a-z]+-[a-z]+s\b/
+noun ::= hyphen_compound { head=hyphen_compound.head }
+
+# date phrases: "november 9", "november 9, 1989", "november 1 and 2"
+noun_atom_base ::= month:calendar_month day:number { head=month.head; edge(time, month.head, day.head) }
+noun_atom_base ::= month:calendar_month day:number "," year:number { head=month.head; edge(time, month.head, day.head); edge(time, month.head, year.head) }
+noun_atom_base ::= month:calendar_month first:number linker:coordinator second:number { head=month.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+
+# numeric partitives and fractions: "1 of the most prized goods", "about 1 fifth of the water"
+noun_atom_base ::= quantity:partitive_amount "of" object:noun_phrase { head=object.head; edge(quantity, object.head, quantity.head) }
+noun_atom_base ::= quantity:partitive_amount fraction "of" object:noun_phrase { head=object.head; edge(quantity, object.head, quantity.head) }
+noun_atom_base ::= quantity:partitive_amount modifier:adjective_phrase head:noun { head=head.head; edge(quantity, head.head, quantity.head); edge(modifier, head.head, modifier.head) }
+# number heads with a relative clause: "1 that would glow for a long time"
+noun_atom_base ::= count:number subject_relative predicate:verb_phrase { head=count.head; edge(relative_clause, count.head, predicate.head) }
+# "more than 8,800 meters"
+noun_phrase ::= extent:degree "than" object:noun_phrase { head=object.head; edge(comparison, object.head, extent.head) }
+
+# reduced-relative postmodifiers with trailing material
+postmodifier ::= verb:participle target:preposition_phrase { head=verb.head; object=verb.head; target=target.object; edge(target, verb.head, target.object); edge(preposition, target.object, target.head) }
+postmodifier ::= verb:participle modifier:adverb { head=verb.head; edge(manner, verb.head, modifier.head) }
+postmodifier ::= verb:participle modifier:adverb target:preposition_phrase { head=verb.head; edge(manner, verb.head, modifier.head); edge(target, verb.head, target.object); edge(preposition, target.object, target.head) }
+
+# noun-level apposition and parentheticals
+noun_atom ::= antecedent:noun_atom "," apposition:noun_atom { head=antecedent.head; edge(apposition, antecedent.head, apposition.head) }
+noun_atom ::= antecedent:noun_atom "," modifier:postmodifier "," { head=antecedent.head; edge(modifier, antecedent.head, modifier.head) }
+noun_atom ::= antecedent:noun_atom "," verb:participle object:noun_phrase { head=antecedent.head; edge(modifier, antecedent.head, verb.head); edge(patient, verb.head, object.head) }
+# parenthetical conjunct: "made safe elevators, and therefore tall buildings, possible"
+noun_atom ::= antecedent:noun_atom "," "and" "therefore" addition:noun_atom "," { head=antecedent.head; edge(conjunction, antecedent.head, addition.head) }
+
+# possessive with a long modifier stack: "the world's first adhesive postage stamp"
+noun_atom_base ::= determiner possessor:noun "'s" modifier:adjective_phrase second:noun head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(possessor, head.head, possessor.head); edge(modifier, head.head, modifier.head) }
+
+# verb-phrase extensions
+verb_phrase ::= predicate:verb_phrase modifier:adverb target:preposition_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(manner, predicate.head, modifier.head); edge(target, predicate.head, target.object); edge(preposition, target.object, target.head) }
+verb_phrase ::= verb:copula modifier:adverb complement:noun_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
+verb_phrase ::= verb:predicate_identifier "as" role:noun_phrase { head=verb.head; object=verb.head; target=verb.head; edge(complement, verb.head, role.head) }
+verb_phrase ::= verb:transitive_verb object:noun_phrase "from" action:gerund_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head); edge(complement, verb.head, action.head) }
+verb_phrase ::= predicate:verb_phrase adjunct:gerund_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(modifier, predicate.head, adjunct.head) }
+verb_phrase ::= predicate:verb_phrase "," adjunct:absolute_with { head=predicate.head; object=predicate.object; target=predicate.target; edge(accompaniment, predicate.head, adjunct.head) }
+
+# "with X as Y" and "with X available" absolute constructions
+absolute_with ::= "with" subject:noun_phrase "as" role:noun_phrase { head=subject.head; edge(complement, subject.head, role.head) }
+absolute_with ::= "with" subject:noun_phrase state:adjective_phrase { head=state.head; edge(patient, state.head, subject.head) }
+
+passive_phrase ::= auxiliary:copula verb:participle "as" role:noun_phrase { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(complement, verb.head, role.head) }
+
+# gerund extensions: "converting sunlight directly using photovoltaic cells"
+gerund_phrase ::= predicate:gerund_phrase modifier:adverb { head=predicate.head; edge(manner, predicate.head, modifier.head) }
+gerund_phrase ::= predicate:gerund_phrase adjunct:gerund_phrase { head=predicate.head; edge(modifier, predicate.head, adjunct.head) }
+
+# postpositive adjective complement: "free of charge"
+adjective_phrase ::= quality:adjective target:preposition_phrase { head=quality.head; edge(modifier, quality.head, target.object); edge(preposition, target.object, target.head) }
+
+# coordinated preposition phrases: "on rooftops and in large open fields"
+preposition_phrase ::= first:preposition_phrase linker:coordinator second:preposition_phrase { head=first.head; object=first.object; edge(conjunction, first.object, second.object); edge(connective, second.object, linker.head) }
+
+# embedded question-word clause without a subject: "in what is now spain"
+embedded_clause ::= query:embedded_question_word predicate:verb_phrase { head=predicate.head; edge(query, predicate.head, query.head) }
+preposition_phrase ::= preposition object:embedded_clause { head=preposition.head; object=object.head }
+
+# sentence-level patterns
+sentence ::= context:preposition_phrase "," main:clause end_mark { head=main.head; edge(modifier, main.head, context.object); edge(preposition, context.object, context.head) }
+sentence ::= context:preposition_phrase "," linker:initial_subordinator event:clause end_mark { head=event.head; edge(modifier, event.head, context.object); edge(preposition, context.object, context.head); edge(connective, event.head, linker.head) }
+sentence ::= main:clause "," apposition:noun_phrase end_mark { head=main.head; edge(apposition, main.head, apposition.head) }
+sentence ::= main:clause "," modifier:participle_phrase end_mark { head=main.head; edge(modifier, main.head, modifier.head) }
+sentence ::= main:clause "," modifier:adjective_phrase end_mark { head=main.head; edge(modifier, main.head, modifier.head) }
+sentence ::= subject:noun_phrase "," adjunct:preposition_phrase end_mark { head=subject.head; edge(location, subject.head, adjunct.object); edge(preposition, adjunct.object, adjunct.head) }
+sentence ::= subject:noun_phrase "," modifier:adjective_phrase end_mark { head=subject.head; edge(modifier, subject.head, modifier.head) }
+sentence ::= adjunct:absolute_with "," main:clause end_mark { head=main.head; edge(accompaniment, main.head, adjunct.head) }
+sentence ::= subject:noun_phrase "," adjunct:preposition_phrase "," predicate:verb_phrase end_mark { head=predicate.head; edge(agent, predicate.head, subject.head); edge(modifier, predicate.head, adjunct.object); edge(preposition, adjunct.object, adjunct.head) }
+
+# === pr2 patch batch 2 ===
+participle ::= "built"
+transitive_verb ::= "hosts"
+# four-noun compound: "dia de los muertos", "george stephenson's locomotive rocket"
+noun_atom_base ::= first:noun second:noun third:noun head:noun { head=head.head; edge(compound_modifier, head.head, first.head); edge(compound_modifier, head.head, second.head); edge(compound_modifier, head.head, third.head) }
+# possessive with a two-adjective, two-noun head: "the world's first adhesive postage stamp"
+noun_atom_base ::= determiner possessor:noun "'s" first:adjective second:adjective third:noun head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(possessor, head.head, possessor.head); edge(modifier, head.head, first.head); edge(modifier, head.head, second.head); edge(compound_modifier, head.head, third.head) }
+# appositive subject set off by paired commas: "dia de los muertos, the day of the dead, is a mexican holiday"
+sentence ::= subject:noun_phrase "," apposition:noun_phrase "," predicate:verb_phrase end_mark { head=predicate.head; edge(agent, predicate.head, subject.head); edge(apposition, subject.head, apposition.head) }
+# parenthetical participle postmodifier on the subject: "the rocket, built in 1829, proved the technology"
+sentence ::= subject:noun_phrase "," modifier:postmodifier "," predicate:verb_phrase end_mark { head=predicate.head; edge(agent, predicate.head, subject.head); edge(modifier, subject.head, modifier.head) }
+# trailing subordinate clause after a comma: "began in 1789, when angry parisians stormed the prison"
+verb_phrase ::= predicate:verb_phrase "," linker:subordinator subordinate:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
+# "N hundred" after number normalization: "six hundred years" -> "6 100 years"
+noun_atom_base ::= count:number "100" head:noun { head=head.head; edge(quantity, head.head, count.head) }
+# flat adjective-adjective-noun-noun head: "first adhesive postage stamp"
+noun_atom_base ::= first:adjective second:adjective third:noun head:noun { head=head.head; edge(modifier, head.head, first.head); edge(modifier, head.head, second.head); edge(compound_modifier, head.head, third.head) }
+# determiner + possessive noun + long flat stack: "the world's first adhesive postage stamp"
+noun_atom_base ::= determiner modifier:noun first:adjective second:adjective third:noun head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(modifier, head.head, modifier.head); edge(modifier, head.head, first.head); edge(modifier, head.head, second.head); edge(compound_modifier, head.head, third.head) }
+
+# === pr1 batch 1: prose_reading_1 failure coverage ===
+# prepositional relative clause with its own subject: "the process by which green plants make their own food"
+noun_atom ::= antecedent:noun_atom linker:preposition "which" relative:clause { head=antecedent.head; edge(relative_clause, antecedent.head, relative.head); edge(target, relative.head, antecedent.head); edge(preposition, antecedent.head, linker.head) }
+# object-gap relative clause with an overt subject: "intelligence, which it shows in problem-solving"
+noun_atom ::= antecedent:noun_atom subject_relative subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(patient, predicate.head, antecedent.head) }
+# comma variant of the object-gap relative: "intelligence, which it shows in escape behavior"
+noun_atom ::= antecedent:noun_atom "," subject_relative subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(patient, predicate.head, antecedent.head) }
+# zero relative with an auxiliary: "the minerals their roots cannot obtain from such soil"
+noun_atom ::= antecedent:noun_atom subject:noun_atom_base auxiliary:auxiliary predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(patient, predicate.head, antecedent.head) }
+# trailing subordinate clause after a comma: "the skull protects the brain, while the rib cage shields the heart"
+sentence ::= left:clause "," linker:subordinator right:clause end_mark { head=left.head; edge(subordinate, left.head, right.head); edge(connective, right.head, linker.head) }
+# fronted preposition-phrase context: "over long periods, this can lead to new species arising."
+sentence ::= context:preposition_phrase "," main:clause end_mark { head=main.head; edge(modifier, main.head, context.object); edge(preposition, context.object, context.head) }
+# trailing as-clause with a period: "this usually happens as warm, moist air rises and cools."
+sentence ::= main:clause "as" subordinate:clause end_mark { head=main.head; edge($subordinate.predicate, subordinate.object, main.target, 0.9); edge($subordinate.predicate, subordinate.object, main.subject, 0.1); edge(overlaps_in_time, main.head, subordinate.head) }
+# elaboration after a colon: "matter commonly exists in 3 states: solid, liquid, and gas."
+sentence ::= main:clause ":" elaboration:noun_phrase end_mark { head=main.head; edge(elaboration, main.head, elaboration.head) }
+# elaboration after a colon with full clauses: "...per year: wide rings form in good growing seasons and narrow rings in poor ones."
+sentence ::= main:clause ":" elaboration:clause end_mark { head=main.head; edge(elaboration, main.head, elaboration.head) }
+# trailing appositive noun phrase: "it is shaped like a double helix, a ladder twisted into a spiral."
+sentence ::= main:clause "," description:noun_phrase end_mark { head=main.head; edge(apposition, main.head, description.head) }
+# fronted subordinate clause without a comma: "because as it rises it cools, letting its water vapor condense."
+clause ::= linker:initial_subordinator subordinate:clause main:clause { head=main.head; edge(subordinate, main.head, subordinate.head); edge(connective, subordinate.head, linker.head) }
+# verbless gapping clause: "wide rings form in good growing seasons and narrow rings in poor ones"
+clause ::= subject:noun_phrase adjunct:preposition_phrase { head=subject.head; edge(location, subject.head, adjunct.object); edge(preposition, adjunct.object, adjunct.head) }
+# "both ... and" coordinated preposition phrases: "live both in water and on land"
+preposition_phrase ::= "both" first:preposition_phrase linker:coordinator second:preposition_phrase { head=first.head; object=first.object; edge(conjunction, first.object, second.object); edge(connective, second.object, linker.head) }
+# comma list of preposition phrases: "within a cloud, between clouds, or from cloud to ground"
+preposition_phrase ::= first:preposition_phrase "," rest:preposition_list { head=first.head; object=first.object; edge(conjunction, first.object, rest.object) }
+preposition_list ::= first:preposition_phrase "," linker:coordinator last:preposition_phrase { head=last.head; object=last.object; edge(conjunction, first.object, last.object); edge(connective, last.object, linker.head) }
+preposition_list ::= first:preposition_phrase "," rest:preposition_list { head=rest.head; object=rest.object; edge(conjunction, first.object, rest.object) }
+# approximation before a noun phrase: "about 119 kilometers per hour", "roughly 5 times"
+noun_phrase ::= marker:approximation_adverb atom:noun_phrase { head=atom.head; edge(modifier, atom.head, marker.head) }
+# frequency interval: "once every 27 days"
+noun_phrase ::= frequency:frequency_word interval:noun_phrase { head=interval.head; edge(frequency, interval.head, frequency.head) }
+frequency_word ::= "once" | "twice"
+# "more than 99 percent", "less than 10 hours"
+noun_phrase ::= extent:degree "than" atom:noun_phrase { head=atom.head; edge(comparison, atom.head, extent.head) }
+# comma-separated adjective list: "warm, clear, shallow water"
+adjective_phrase ::= first:adjective "," rest:adjective_list { head=first.head; edge(conjunction, first.head, rest.head) }
+adjective_list ::= first:adjective "," linker:coordinator last:adjective { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+adjective_list ::= first:adjective "," rest:adjective_list { head=first.head; edge(conjunction, first.head, rest.head) }
+# comparative with a than-standard: "wider than earth"
+adjective_phrase ::= quality:comparative_identifier "than" standard:noun_phrase { head=quality.head; edge(comparison, quality.head, standard.head) }
+# measured comparative: "roughly 5 times hotter"
+adjective_phrase ::= modifier:adverb extent:noun_phrase quality:comparative_identifier { head=quality.head; edge(modifier, quality.head, extent.head); edge(modifier, extent.head, modifier.head) }
+# participle postmodifier with a target: "pieces twisted into a spiral"
+postmodifier ::= verb:participle target:preposition_phrase { head=verb.head; edge(target, verb.head, target.object); edge(preposition, target.object, target.head) }
+# participle postmodifier with a manner adverb: "located slightly"
+postmodifier ::= modifier:adverb verb:participle { head=verb.head; edge(manner, verb.head, modifier.head) }
+# participle postmodifier with adverb and target: "located slightly to the left of the center"
+postmodifier ::= modifier:adverb verb:participle target:preposition_phrase { head=verb.head; edge(manner, verb.head, modifier.head); edge(target, verb.head, target.object); edge(preposition, target.object, target.head) }
+# participle postmodifier with a location particle: "part tilted away"
+postmodifier ::= verb:participle location:location_adverb { head=verb.head; edge(location, verb.head, location.head) }
+# comma-set-off participle postmodifier: "the largest volcano in the solar system, located on mars."
+noun_atom ::= antecedent:noun_atom "," modifier:postmodifier { head=antecedent.head; edge(modifier, antecedent.head, modifier.head) }
+# comma-set-off comparative aside: "a giant storm, wider than earth, that has raged for centuries."
+noun_atom ::= antecedent:noun_atom "," modifier:adjective_phrase "," { head=antecedent.head; edge(modifier, antecedent.head, modifier.head) }
+# appositive noun atom: "the same substance, water, in 3 states."
+noun_atom ::= antecedent:noun_atom "," modifier:noun_atom { head=antecedent.head; edge(apposition, antecedent.head, modifier.head) }
+# comma-set-off preposition-phrase modifier: "water, in 3 states"
+noun_atom ::= antecedent:noun_atom "," modifier:preposition_phrase { head=antecedent.head; edge(modifier, antecedent.head, modifier.object); edge(preposition, modifier.object, modifier.head) }
+# verb + object + particle: "digestion breaks food down into nutrients"
+verb_phrase ::= verb:predicate_identifier object:noun_phrase particle:verb_particle { head=verb.head; object=object.head; target=verb.head; edge(particle, verb.head, particle.head); edge(patient, verb.head, object.head) }
+# passive with a trailing particle: "pollen ... is carried along"
+passive_phrase ::= auxiliary:copula verb:participle particle:verb_particle { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(particle, verb.head, particle.head) }
+# passive with a frequency adverb: "mitochondria are often described as the powerhouses of the cell"
+passive_phrase ::= auxiliary:copula modifier:frequency_adverb verb:participle { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(frequency, verb.head, modifier.head) }
+# "reflects sunlight rather than making its own light"
+verb_phrase ::= predicate:verb_phrase "rather" "than" alternative:gerund_phrase { head=predicate.head; edge(contrast, predicate.head, alternative.head) }
+# object-control gerund: "letting its water vapor condense"
+gerund_phrase ::= verb:gerund_verb object:noun_phrase action:predicate_identifier { head=verb.head; edge(patient, verb.head, object.head); edge(complement, verb.head, action.head); edge(agent, action.head, object.head) }
+# "animal cells do not" — negated do-support with an elided predicate
+verb_phrase ::= verb:do_auxiliary marker:negation { head=verb.head; object=verb.head; target=verb.head; edge(negation, verb.head, marker.head) }
+# participle with a two-word complement: "tiny animals called coral polyps", "pieces called tectonic plates"
+noun_atom_base ::= head:noun_atom_base participle modifier:adjective word:noun { head=head.head; edge(modifier, head.head, participle.head); edge(compound_modifier, head.head, modifier.head) }
+# reciprocal "1 another" (the patcher normalizes "one" to a digit)
+noun_atom_base ::= count:number "another" { head=count.head }
+# "very slowly, under their own weight."
+sentence ::= modifier:comparison_adverb "," adjunct:preposition_phrase end_mark { head=adjunct.object; edge(manner, adjunct.object, modifier.head); edge(preposition, adjunct.object, adjunct.head) }
+
+# lexicon additions for pr1
+auxiliary ::= "cannot"
+intransitive_verb ::= "shorten" | "shortens" | "drop" | "drops" | "sticks" | "migrate" | "migrates"
+transitive_verb ::= "defends" | "trains" | "train" | "kill" | "stop" | "stops" | "save" | "saves" | "shield" | "shields" | "color" | "colors" | "reflect" | "reflects" | "filter" | "filters" | "power" | "obtain" | "obtains"
+resultative_verb ::= "keep" | "keeps"
+participle ::= "built" | "broken" | "twisted" | "tilted" | "sustained" | "raged"
+pronoun ::= "itself" | "both"
+adjective ::= "sterile" | "female" | "moderate" | "moist"
+adjective_or_noun ::= "solid" | "salt" | "viewer" | "left"
+preposition ::= "like" | "within" | "past" | "opposite" | "as" | "instead of" | "along with"
+verb_particle ::= "along"
+initial_subordinator ::= "once"
+approximation_adverb ::= "about" | "roughly" | "approximately"
+
+# === pr1 batch 2 ===
+# subject with a trailing comma before the predicate: "iron oxide, or rust, colors its dusty surface"
+clause ::= subject:noun_phrase "," predicate:verb_phrase { head=predicate.head; subject=subject.head; predicate=predicate.head; object=predicate.object; target=predicate.target; edge(agent, predicate.head, subject.head) }
+# clause-level fronted preposition phrase without a comma: "in many climates this produces 1 growth ring per year"
+clause ::= context:preposition_phrase main:clause { head=main.head; edge(modifier, main.head, context.object); edge(preposition, context.object, context.head) }
+# passive with frequency adverb and a noun-phrase complement: "mars ... is often called the red planet"
+passive_phrase ::= auxiliary:copula modifier:frequency_adverb verb:participle complement:noun_phrase { head=verb.head; object=complement.head; edge(auxiliary, verb.head, auxiliary.head); edge(frequency, verb.head, modifier.head); edge(complement, verb.head, complement.head) }
+
+# lexicon additions for pr1, batch 2
+transitive_verb ::= "supplement" | "supplements"
+initial_subordinator ::= "as"
+preposition ::= "over"
+transitive_verb ::= "forms"
+
+# === r2 squad additions, batch 1 ===
+# quantities must be noun_atoms so a parenthetical gloss can attach: "800 kg/m3 (50 lb/cu ft)"
+noun_atom_base ::= count:number head:noun { head=head.head; edge(quantity, head.head, count.head) }
+# attributive object pronoun in proper-noun compounds: "us sales", "us troops"
+noun_atom_base ::= modifier:pronoun head:noun { head=head.head; edge(compound_modifier, head.head, modifier.head) }
+# object + result complement with a gerund: "making it the third longest-running league"
+gerund_phrase ::= verb:gerund_verb object:noun_phrase result:noun_phrase { head=verb.head; edge(patient, verb.head, object.head); edge(result, object.head, result.head) }
+# trailing "as" role after a full predicate: "played a role in the revolution as a meeting place"
+verb_phrase ::= predicate:verb_phrase "as" role:noun_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(complement, predicate.head, role.head) }
+# lexicon
+transitive_verb ::= "had" | "covered" | "played" | "signed"
+transitive_verb ::= "constructed"
+adjective ::= "so-called"
+
+# === bridges patch round 2 ===
+# coordinated noun phrases with an inferential connective: "the length of the tubing and therefore the pitch"
+noun_phrase ::= first:noun_atom linker:coordinator marker:connective_adverb last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+connective_adverb ::= "therefore" | "thus"
+# determiner-marked duration after an object: "draws millions of coins a year"
+time_phrase ::= determiner time_noun { head=time_noun.head }
+# result clause after a copula + degree-marked adjective: "was so valuable that it served as money"
+# (generalizes the round-1 "so"-literal rule, which becomes redundant)
+verb_phrase ::= verb:copula complement:adjective_phrase "that" consequence:clause { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head); edge(subordinate, verb.head, consequence.head) }
+# same with an intervening adverb: "was once so valuable that it served as money"
+verb_phrase ::= verb:copula modifier:adverb complement:adjective_phrase "that" consequence:clause { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head); edge(manner, verb.head, modifier.head); edge(subordinate, verb.head, consequence.head) }
+# lexicon: genuine verb/adjective forms missing from the reachable inventory
+transitive_verb ::= "plays" | "commands" | "cuts" | "used"
+intransitive_verb ::= "spoils"
+adjective ::= "valuable"
+adverb ::= "once"
+degree ::= "so"
+
+# === pr2 round-2 patch batch ===
+
+# verbs for the new failure spans (genuine verb forms only)
+transitive_verb ::= "border" | "borders" | "raise" | "raised" | "value" | "values" | "decorate" | "decorates" | "decorated" | "bear" | "bears" | "spread"
+intransitive_verb ::= "spread" | "spreads"
+
+# participle/progressive postmodifiers that take a direct object: "fairgrounds called the theresienwiese", "merchants traveling the routes", "envelopes containing money"
+participle_phrase ::= verb:participle object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+participle_phrase ::= verb:progressive object:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+
+# resultative with a noun-phrase result: "make it a protected natural site"
+verb_phrase ::= verb:resultative_verb object:noun_phrase result:noun_phrase { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head); edge(result, object.head, result.head) }
+
+# === pr1 round 2 ===
+# count + noun as a noun atom so relatives and postmodifiers attach: "2 ventricles that pump it out"
+noun_atom_base ::= count:number head:noun { head=head.head; edge(quantity, head.head, count.head) }
+# bare zero-relative (contact clause): "the pressure we experience as air pressure"
+noun_atom ::= antecedent:noun_atom subject:noun_atom_base predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(patient, predicate.head, antecedent.head) }
+# three-way semicolon chain of clauses: "in a solid, ...; in a liquid ...; in a gas ..."
+sentence ::= first:clause ";" second:clause ";" third:clause end_mark { head=third.head; edge(contrast, first.head, second.head); edge(contrast, second.head, third.head); edge(connective, third.head, second.head) }
+# sentential relative commenting on the whole clause: "volcanic soil is often very fertile, which is why people farm near volcanoes"
+sentence ::= main:clause "," "which" "is" "why" reason:clause end_mark { head=main.head; edge(cause, reason.head, main.head) }
+# participle postmodifier with a determiner complement: "a calm zone called the eye"
+noun_atom_base ::= head:noun_atom_base participle determiner complement:noun { head=head.head; edge(modifier, head.head, participle.head) }
+# "so ... that" result clause with a lexical verb: "the planet spins so fast that a day lasts less than 10 hours"
+verb_phrase ::= predicate:verb_phrase "so" quality:adjective_phrase "that" consequence:clause { head=predicate.head; object=predicate.object; target=predicate.target; edge(complement, predicate.head, quality.head); edge(subordinate, predicate.head, consequence.head) }
+
+# lexicon additions for pr1 round 2
+transitive_verb ::= "continue" | "continues" | "patrol" | "patrols" | "controls"
+intransitive_verb ::= "enters" | "leaves"
+intransitive_verb ::= "spin" | "spins"
+
+# dotted abbreviations as nouns: "u.s. capital", "washington, d.c."
+noun ::= /(?:[a-z]\.){2,}/
+# digit-initial hyphenated measure compounds: "a 68-yard field"
+noun ::= /[0-9]+-[a-z][a-z0-9-]*(?![a-z0-9'-])/
+# relative clause with a parenthetical PP after "in which": "... a region of sea in which, according to legend, vessels have disappeared"
+noun_atom ::= antecedent:noun_atom linker:preposition "which" "," aside:preposition_phrase "," relative:clause { head=antecedent.head; edge(relative_clause, antecedent.head, relative.head); edge(target, relative.head, antecedent.head); edge(preposition, antecedent.head, linker.head); edge(modifier, relative.head, aside.head) }
+# passive with a trailing degree comparative: "future encounters are fought off much faster"
+passive_phrase ::= auxiliary:copula verb:participle particle:verb_particle modifier:adjective_phrase { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(particle, verb.head, particle.head); edge(manner, verb.head, modifier.head) }
+# parenthetical aside after the predicate: "it is played indoors (about half the distance of an nfl field)"
+verb_phrase ::= predicate:verb_phrase "(" aside:parenthetical ")" { head=predicate.head; object=predicate.object; target=predicate.target; edge(discourse, predicate.head, aside.head) }
+participle ::= "fought"
+# passive located by a place adverb: "it is played indoors"
+passive_phrase ::= auxiliary:copula verb:participle location:location_adverb { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(location, verb.head, location.head) }
+# bare copula predicate: "the cells remain", "it was"
+verb_phrase ::= verb:copula { head=verb.head; object=verb.head; target=verb.head }
+# approximation with a fraction quantifier: "(about half the distance of an nfl field)"
+parenthetical ::= "about" "half" aside:noun_phrase { head=aside.head; edge(quantity, aside.head, aside.head) }
+# lexicon: prose verb forms previously technical-only
+transitive_verb ::= "surpass" | "surpasses" | "surpassed"
+# function-call mention in prose: "a python function add(a, b)"
+noun_atom_base ::= head:noun call:function_call { head=head.head; edge(compound_modifier, head.head, call.head) }
+# determiner and compound-modifier variants: "the function add(a, b)", "a python function add(a, b)"
+noun_atom_base ::= determiner head:noun call:function_call { head=head.head; edge(determiner, head.head, determiner.head); edge(compound_modifier, head.head, call.head) }
+noun_atom_base ::= modifier:noun head_noun:noun call:function_call { head=head_noun.head; edge(compound_modifier, head_noun.head, modifier.head); edge(compound_modifier, head_noun.head, call.head) }
+noun_atom_base ::= determiner modifier:noun head_noun:noun call:function_call { head=head_noun.head; edge(determiner, head_noun.head, determiner.head); edge(compound_modifier, head_noun.head, modifier.head); edge(compound_modifier, head_noun.head, call.head) }
+# argument list as one token: per-argument tokens are unreliable because the
+# exact "a"/"the" determiner terminals shadow identifier scans in the parens
+function_call ::= name:identifier_word args:argument_list { head=name.head; edge(complement, name.head, args.head) }
+function_call ::= name:identifier_word { head=name.head }
+argument_list ::= /[(][^()]*[)]/
+identifier_word ::= /[a-z_][a-z0-9_]*/
+# a call mention is itself a noun atom: "count_vowels(text) returns an int"
+noun_atom_base ::= head:function_call { head=head.head }
+
+# === question forms for curriculum reading questions ===
+# bare interjection question: "hello?", "hi?"
+sentence ::= greeting:interjection "?" { head=greeting.head }
+# yes/no copula question with a nominal complement: "are whales fish?"
+question ::= verb:copula subject:noun_phrase complement:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head) }
+# symbolic arithmetic in questions: "what is x + y?", "what is 2 + 2?"
+question ::= query:question_determiner verb:copula subject:arithmetic_expression "?" { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head) }
+# word-operator arithmetic: "what is that result plus 1?"
+question ::= query:question_determiner verb:copula subject:noun_phrase linker:arithmetic_word tail:arithmetic_operand "?" { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(complement, subject.head, tail.head) }
+arithmetic_word ::= "plus" | "minus" | "times"
+arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
+arithmetic_expression ::= operand:arithmetic_operand { head=operand.head }
+arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand { head=next.head; edge(conjunction, next.head, operator.head) }
+arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand tail:arithmetic_expression_tail { head=next.head; edge(conjunction, tail.head, next.head); edge(conjunction, next.head, operator.head) }
+arithmetic_operator ::= "+" | "-" | "*" | "/" | "^"
+arithmetic_operand ::= number
+arithmetic_operand ::= /[A-Za-z][A-Za-z0-9_]{0,2}(?![A-Za-z0-9_-])/
+# question prepositional phrases: "in which country did gutenberg develop his printing press?"
+preposition_phrase ::= preposition query:question_determiner object:noun_phrase { head=preposition.head; object=object.head }
+# fronted question PP: "between which continents does the mediterranean sea lie?"
+question ::= adjunct:preposition_phrase auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, adjunct.head) }
+question ::= adjunct:preposition_phrase auxiliary:auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, adjunct.head) }
+# question adverb with a place/degree phrase: "where in a plant does photosynthesis mainly take place?"
+question ::= query:question_adverb modifier:preposition_phrase auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head) }
+# degree question with do-support: "how fast do tectonic plates generally move?", "how high does mount everest rise above sea level?"
+wh_degree ::= query:question_adverb quality:adjective { head=query.head; edge(modifier, query.head, quality.head) }
+wh_degree ::= query:question_adverb quality:adverb { head=query.head; edge(modifier, query.head, quality.head) }
+question ::= query:wh_degree auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head) }
+question ::= query:wh_degree auxiliary:auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head) }
+# degree question with a trailing location: "how long is a day on jupiter?"
+question ::= query:wh_degree verb:copula subject:noun_phrase location:preposition_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(location, verb.head, location.object) }
+question ::= query:wh_degree quality:adjective verb:copula subject:noun_phrase modifier:preposition_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(complement, verb.head, quality.head) }
+# coordinated question adverbs: "where and when did the industrial revolution begin?"
+question ::= first:question_adverb linker:coordinator second:question_adverb auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, first.head) }
+question ::= first:question_adverb linker:coordinator second:question_adverb verb:copula subject:noun_phrase state:participle { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, first.head) }
+# "for how long was the great pyramid the tallest human-made structure?"
+preposition_phrase ::= preposition object:wh_degree { head=preposition.head; object=object.head }
+question ::= adjunct:preposition_phrase verb:copula subject:noun_phrase complement:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head); edge(query, verb.head, adjunct.head) }
+# amount questions: "how much water can camels drink?", "how much of a person's dna does almost every cell contain?"
+question_amount ::= "how much" | "how many"
+noun_question ::= amount:question_amount object:noun_phrase { head=object.head; edge(quantity, object.head, amount.head) }
+noun_question ::= amount:question_amount "of" object:noun_phrase { head=object.head; edge(quantity, object.head, amount.head) }
+# delegate symbolic-arithmetic questions to the technical question grammar:
+# the prose LALR context cannot reduce the expression chain itself
+sentence ::= question:technical_question "?" { head=question.head }
+
+# === question and lexicon batch 2 ===
+# declarative clause with a question mark: "the pyramid was the tallest structure?"
+sentence ::= clause "?" { head=clause.head }
+# lexicon: bare and past forms missing from the curated lists
+transitive_verb ::= "drop" | "drops" | "dropped" | "weigh" | "weighs" | "weighed" | "surround" | "surrounded" | "cross" | "crosses" | "crossed"
+transitive_verb ::= "leave" | "leaves" | "hide" | "hides" | "name" | "names" | "named" | "matter" | "matters" | "mattered" | "achieve" | "achieves" | "achieved"
+transitive_verb ::= "estimate" | "estimates" | "estimated" | "descend" | "descends" | "descended" | "extend" | "extends" | "extended" | "study" | "studies" | "studied"
+intransitive_verb ::= "hid" | "appear" | "descend" | "extend"
+# question with a trailing PP: "which languages descend from latin?"
+question ::= query:noun_question predicate:verb_phrase modifier:preposition_phrase { head=predicate.head; edge(agent, predicate.head, query.head); edge(adjunct, predicate.head, modifier.object) }
+# adverb before the wh-word: "roughly when was the great pyramid built?"
+question ::= modifier:adverb inner:question { head=inner.head; edge(modifier, inner.head, modifier.head) }
+# "for how long was the great pyramid the tallest human-made structure?"
+question ::= "for" query:wh_degree verb:copula subject:noun_phrase complement:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head); edge(query, verb.head, query.head) }
+# coordinated question adverbs with a passive: "when and where was arpanet created?"
+question ::= first:question_adverb linker:coordinator second:question_adverb verb:copula subject:noun_phrase complement:participle { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, first.head) }
+preposition ::= "behind"
+# "what happens when an acid and a base mix?" — coordinated subject in the when-clause
+question ::= query:noun_question predicate:verb_phrase linker:subordinator event:clause { head=predicate.head; edge(agent, predicate.head, query.head); edge(subordinate, predicate.head, event.head); edge(connective, event.head, linker.head) }
+intransitive_verb ::= "happen" | "happens" | "happened"
+question ::= "what" predicate:intransitive_verb "when" event:clause "?" { head=predicate.head; edge(agent, predicate.head, predicate.head); edge(subordinate, predicate.head, event.head) }
+question ::= "for" "how" "long" verb:copula subject:noun_phrase complement:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head); edge(query, verb.head, verb.head) }
+intransitive_verb ::= "mix" | "mixes" | "mixed"
+# quoted mention as a noun atom: "the nickname 'land of fire and ice' refers to ..."
+noun ::= /'[^']+'/
+# "what does the nickname '...' refer to?" — stranded-particle mention question
+question ::= query:question_determiner auxiliary:do_auxiliary subject:noun_phrase "refer" "to" { head=subject.head; edge(auxiliary, subject.head, auxiliary.head); edge(query, subject.head, query.head); edge(topic, subject.head, subject.head) }
