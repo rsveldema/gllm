@@ -278,6 +278,7 @@ distance_phrase ::= degree number unit:noun location:location_adverb { head=unit
 preposition_phrase ::= preposition object:gerund_phrase { head=preposition.head; object=object.head }
 preposition_phrase ::= preposition object:noun_phrase { head=preposition.head; object=object.head }
 noun_atom_base ::= determiner count:number noun { head=noun.head; edge(determiner, noun.head, determiner.head); edge(quantity, noun.head, count.head) }
+noun_atom_base ::= determiner modifier:adjective_phrase count:number head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(modifier, head.head, modifier.head); edge(quantity, head.head, count.head) }
 noun_atom_base ::= modifier:approximation_adverb bound:approximate_bound count:number head:noun { head=head.head; edge(modifier, count.head, modifier.head); edge(bound, count.head, bound.head); edge(quantity, head.head, count.head) }
 noun_atom_base ::= modifier:approximation_adverb determiner head:noun { head=head.head; edge(modifier, head.head, modifier.head); edge(determiner, head.head, determiner.head) }
 noun_atom_base ::= bound:approximate_bound count:number scale:noun head:noun { head=head.head; edge(bound, count.head, bound.head); edge(quantity, head.head, count.head); edge(compound_modifier, head.head, scale.head) }
@@ -470,7 +471,8 @@ adjective ::= "multiple" | "shared" | "mutable" | "uncontrolled" | "finite" | "l
 adjective ::= "objective" | "low" | "high" | "technical" | "important" | "unresolved" | "enough"
 
 quality_verb ::= "means" | "mean" | "grow" | "grows" | "become" | "becomes"
-prefix_adverb ::= "previously" | "also" | "independently"
+prefix_adverb ::= "previously" | "also" | "independently" | "together"
+transitive_verb ::= "total" | "totals"
 determiner_prefix ::= "such"
 intransitive_verb ::= "walk" | "decided" | "execute"
 transitive_verb ::= "makes"
@@ -1052,6 +1054,15 @@ noun_atom_base ::= first:noun second:noun "'s" head:noun_atom_base { head=head.h
 # numbers as noun-phrase heads and compound modifiers: "x is 10", "for 1988",
 # "the 1988 cost-of-living budget", "no 1988 amsterdam budget record"
 noun_phrase ::= count:number { head=count.head }
+# Report/log series: "steps 10, 20, 30, and 40" and
+# "65 lines, 270 words, and 3072 bytes".
+number_list ::= first:number "," rest:number_list { head=first.head; edge(conjunction, first.head, rest.head) }
+number_list ::= first:number "," linker:coordinator last:number { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+measured_value ::= count:number unit:noun { head=unit.head; edge(quantity, unit.head, count.head) }
+measured_value_list ::= first:measured_value "," rest:measured_value_list { head=first.head; edge(conjunction, first.head, rest.head) }
+measured_value_list ::= first:measured_value "," linker:coordinator last:measured_value { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_phrase ::= label:noun values:number_list { head=label.head; edge(quantity, label.head, values.head) }
+noun_phrase ::= values:measured_value_list { head=values.head }
 noun_atom_base ::= count:number modifier:noun head:noun { head=head.head; edge(quantity, head.head, count.head); edge(compound_modifier, head.head, modifier.head) }
 noun_atom_base ::= determiner count:number modifier:noun head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, count.head); edge(compound_modifier, head.head, modifier.head) }
 noun_atom_base ::= determiner count:number first:noun second:noun head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, count.head); edge(compound_modifier, head.head, first.head); edge(compound_modifier, head.head, second.head) }

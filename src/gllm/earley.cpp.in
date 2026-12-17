@@ -11,6 +11,8 @@
 //                                      index into the original BNF production
 //                                      list, so Python can attach semantics)
 //   [2, a, b]                          ambiguity merge of two alternatives
+// Successful responses also contain `errors`, a list of [start, end] spans
+// for input tokens deleted during syntax-error recovery.
 //
 // Internally derivations use two shared node kinds so the forest stays the
 // size of the packed graph, not the number of parse trees:
@@ -113,6 +115,7 @@ class ParseEngine {
         int root = -1;
         int cursor = 0;   // 1-based furthest position for status 1
         std::vector<std::vector<int>> nodes;
+        std::vector<std::pair<int, int>> errors;
     };
 
     // LALR fast path with stack forking. A table cell may hold several
@@ -139,8 +142,9 @@ class ParseEngine {
         Result result;
         int root_e = -1;
         try {
-            result.status = lr_parse(length, root_e, result.cursor);
-        } catch (const std::exception&) {
+            result.status = lr_parse(length, root_e, result.cursor, result.errors);
+        } catch (const std::exception& exc) {
+            std::cerr << "rearley parse failed: " << exc.what() << '\n';
             result.status = 2;
         }
         if (result.status == 0) {
@@ -247,6 +251,22 @@ class ParseEngine {
                 }
             }
         }
+    }
+
+    // Delete the shortest lexical token at `level`.
+    int recovery_end(int level, int length) const {
+        if (level >= length) return -1;
+        if (scan_ends[level].empty()) return level + 1;
+        int next = length;
+        for (const auto& entry : scan_ends[level]) {
+            for (int end : entry.second) next = std::min(next, end);
+        }
+        return next > level ? next : level + 1;
+    }
+
+    static void add_error(std::vector<std::pair<int, int>>& errors, int start, int end) {
+        std::pair<int, int> span = {start, end};
+        if (std::find(errors.begin(), errors.end(), span) == errors.end()) errors.push_back(span);
     }
 
     int gss_get(int state, int pos) {
@@ -371,7 +391,8 @@ class ParseEngine {
     // E/B nodes throughout, so forking at a conflict reuses everything so
     // far. Returns 0 (root_e set), 1 (no parse; cursor set), throws on
     // budget.
-    int lr_parse(int length, int& root_e, int& cursor) {
+    int lr_parse(int length, int& root_e, int& cursor,
+                 std::vector<std::pair<int, int>>& errors) {
         // Stack entry: [state, derivation E id, start, end].
         std::vector<std::vector<int>> stack;
         int pos = 0;
@@ -388,6 +409,14 @@ class ParseEngine {
                 return status;
             }
             if (shifts.empty() && reduces.empty()) {
+                int next = recovery_end(pos, length);
+                if (next >= 0) {
+                    add_error(errors, pos, next);
+                    pos = next;
+                    max_reached = std::max(max_reached, pos);
+                    reduce_chain.clear();
+                    continue;
+                }
                 cursor = max_reached + 1;
                 return 1;
             }
@@ -430,6 +459,13 @@ class ParseEngine {
             int top_state = stack.empty() ? kLrStartState : stack.back()[0];
             int target = lr_goto(top_state, kProdLhs[prod]);
             if (target < 0) throw std::runtime_error("missing goto");
+            if (depth > 0) {
+                // A consuming stack reduction changes the viable history
+                // even though input position does not advance. A repeated
+                // (state, position) after it is therefore not an epsilon
+                // cycle; begin a new nullable-reduction chain.
+                reduce_chain.clear();
+            }
             if (!reduce_chain.insert(((long long)target << 32) | (unsigned int)pos).second) {
                 throw std::runtime_error("epsilon reduce cycle");
             }
@@ -513,6 +549,13 @@ int main() {
                 std::cout << value;
             }
             std::cout << ']';
+        }
+        std::cout << "],\"errors\":[";
+        bool first_error = true;
+        for (const auto& error : result.errors) {
+            if (!first_error) std::cout << ',';
+            first_error = false;
+            std::cout << '[' << error.first << ',' << error.second << ']';
         }
         std::cout << "]}\n" << std::flush;
     }

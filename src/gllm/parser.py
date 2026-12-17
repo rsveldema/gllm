@@ -97,6 +97,11 @@ class ParseForest:
     source: str
     _comment_parser: GrammarParser | None = field(default=None, repr=False)
 
+    @property
+    def errors(self) -> tuple[Token, ...]:
+        """Tokens deleted by generated-parser error recovery."""
+        return self.root.errors
+
     def to_ambiguous_tree(self, resolve_ambiguity: bool = False) -> Tree:
         """Expand the forest, optionally selecting one parse instead of `_ambig` nodes."""
         tree = self.root.tree(resolve_ambiguity)

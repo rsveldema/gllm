@@ -67,6 +67,7 @@ class GrammarParserTests(unittest.TestCase):
         examples = (
             '{}',
             '[]',
+            '[1,2,3]',
             'null',
             'true',
             '-12.5e+2',
@@ -152,6 +153,11 @@ class GrammarParserTests(unittest.TestCase):
 
         with self.assertRaises(ParseError):
             parser.parse("n +")
+
+        recovered = parser.parse("n + + n")
+        self.assertEqual([str(token) for token in recovered.errors], ["+"])
+        tree = recovered.to_annotated_tree(resolve_ambiguity=True)
+        self.assertEqual([str(token) for token in tree.meta.parse_errors], ["+"])
 
     def test_relations_require_an_unambiguous_parse_by_default(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "ambiguous_expression.bnf")

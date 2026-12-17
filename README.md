@@ -112,6 +112,11 @@ and generates a Makefile under `build/rearley/<hash>/`. Make creates a local
 dependency order. The repository's entire `build/` tree is ignored by Git.
 To prebuild the parsers, run `python -m gllm.generate_rearley`. Python consumes a
 JSON forest from each process and attaches the grammar attributes and relations.
+When no parse action accepts the next recognized token, the generated parser
+deletes that token and continues from the following lattice position. Recovered
+parses expose the deleted tokens as `ParseForest.errors` and as
+`tree.meta.parse_errors`; an incomplete parse at end of input still raises
+`ParseError`.
 
 ## Graph model
 

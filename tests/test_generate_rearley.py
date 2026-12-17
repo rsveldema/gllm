@@ -11,6 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GeneratedRearleyTests(unittest.TestCase):
+    def test_nonempty_reduction_repeat_is_not_an_epsilon_cycle(self) -> None:
+        grammar = load_bnf(ROOT / "grammars/json.bnf")
+        with TemporaryDirectory() as directory:
+            backend = RearleyBackend(grammar)
+            binary = backend.build(Path(directory))
+
+            records = backend.parse_batch(binary, ["[1,2,3]"])
+
+        self.assertEqual(records[0]["status"], 0)
+
     def test_binary_reuse_and_ambiguous_forest(self) -> None:
         grammar = load_bnf(ROOT / "grammars/ambiguous_expression.bnf")
         with TemporaryDirectory() as directory:
@@ -32,6 +42,13 @@ class GeneratedRearleyTests(unittest.TestCase):
             self.assertTrue(generated_cpp.is_file())
             records = backend.parse_batch(binary, ["n + n * n", "n +"])
             self.assertEqual([record["status"] for record in records], [0, 1])
+            recovered = backend.parse("n + + n")
+            self.assertEqual([str(token) for token in recovered.errors], ["+"])
+            tree = recovered.tree()
+            self.assertEqual([str(token) for token in tree.meta.parse_errors], ["+"])
+            self.assertEqual((tree.meta.parse_errors[0].start_pos,
+                              tree.meta.parse_errors[0].end_pos), (4, 5))
+
             _, spans, _ = backend.request("n + n * n")
             tree = backend.tree(records[0], "n + n * n", spans, resolve_ambiguity=False)
             self.assertEqual(tree.data, "_ambig")

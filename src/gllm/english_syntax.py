@@ -14,6 +14,17 @@ _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
 _WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
 _NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
 _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
+# Dotted identifiers without spaces ("cli.log", "pyproject.toml") are file
+# name mentions. The sentence grammar cannot parse a bare mid-sentence dot,
+# so the patcher quotes them and the quoted-mention noun rule accepts them.
+_FILE_NAME_MENTION = re.compile(
+    r"(?<![\w.'-\\/])(?:[\w.-]+/)*[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+"
+    r"(?:/[\w.-]+)*(?![\w'-])"
+)
+# A URL ("http://host.name.com/foo/bar") is a single mention; the sentence
+# grammar cannot parse its dots, slashes, and colons, so the patcher quotes
+# it like a file name. Trailing punctuation stays outside the quotes.
+_URL_MENTION = re.compile(r"(?<![\w.-])[A-Za-z][A-Za-z0-9+.-]*://\S+")
 # Regions inside a prose span that are not prose and must keep their case:
 # quoted strings, file paths, and glob patterns.
 _NON_PROSE_REGION = re.compile(
@@ -141,9 +152,21 @@ def _patch_text(text: str) -> str:
     # Clock abbreviations end in periods, which the span splitter and the
     # sentence grammar would otherwise treat as sentence boundaries, so patch
     # them to plain words before parsing.
-    return _CLOCK_ABBREVIATION.sub(
+    text = _CLOCK_ABBREVIATION.sub(
         lambda match: match.group(1) + "m", text,
     )
+    # Quote dotted file names last, so abbreviations ("p.m.") are already
+    # folded away and cannot be mistaken for file name mentions.
+    # URLs are quoted first, so the file-name pass never quotes the dotted
+    # host of an already-quoted URL.
+    text = _URL_MENTION.sub(_quote_mention, text)
+    return _FILE_NAME_MENTION.sub(r"'\g<0>'", text)
+
+
+def _quote_mention(match: re.Match[str]) -> str:
+    # Leave sentence punctuation and closing brackets outside the quotes.
+    mention = match.group().rstrip(".,;:!?'\"…)]}")
+    return f"'{mention}'" + match.group()[len(mention):]
 
 
 def english_spans(text: str) -> tuple[str, ...]:

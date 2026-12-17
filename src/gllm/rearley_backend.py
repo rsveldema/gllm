@@ -97,6 +97,19 @@ class RearleyForest:
     def tree(self, resolve_ambiguity: bool = False) -> Tree:
         return self.backend.tree(self.record, self.source, self.spans, resolve_ambiguity)
 
+    @property
+    def errors(self) -> tuple[Token, ...]:
+        """Tokens deleted while recovering from syntax errors."""
+        positions = self.record["positions"]
+        tokens = []
+        for start, end in self.record.get("errors", ()):
+            start_pos = positions[start]
+            text = self.source[start_pos:positions[end]].rstrip()
+            tokens.append(Token(
+                "PARSE_ERROR", text, start_pos=start_pos, end_pos=start_pos + len(text),
+            ))
+        return tuple(tokens)
+
 
 class RearleyBackend:
     """Parse with the generated Earley binary over the shared lattice protocol."""
@@ -243,6 +256,7 @@ class RearleyBackend:
         if not response:
             raise RuntimeError("rearley parser stopped without returning a result")
         record = json.loads(response)
+        record["positions"] = positions
         if record["status"] == 2:
             raise RuntimeError("rearley parser exceeded its node budget")
         if record["status"]:
@@ -300,4 +314,13 @@ class RearleyBackend:
         tree = build(record["root"])
         if not isinstance(tree, Tree):
             raise RuntimeError("rearley parser did not return a production tree")
+        positions = record.get("positions", ())
+        errors = []
+        for start, end in record.get("errors", ()):
+            start_pos = positions[start]
+            text = source[start_pos:positions[end]].rstrip()
+            errors.append(Token(
+                "PARSE_ERROR", text, start_pos=start_pos, end_pos=start_pos + len(text),
+            ))
+        tree.meta.parse_errors = tuple(errors)
         return tree

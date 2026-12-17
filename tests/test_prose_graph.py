@@ -319,6 +319,15 @@ class StrictEnglishSpanTests(unittest.TestCase):
                     ["sentence"],
                 )
 
+    def test_tool_reply_numeric_lists_parse(self) -> None:
+        examples = (
+            "The two files together total 65 lines, 270 words, and 3072 bytes.",
+            "The last four lines of cli.log are the log entries for steps 10, 20, 30, and 40, with losses 2.10, 1.94, 1.81, and 1.70.",
+        )
+        for example in examples:
+            with self.subTest(example=example):
+                self.assertEqual([tree.data for tree in english_syntax(example)], ["sentence"])
+
     def test_typo_patching_uses_canonical_lowercase(self) -> None:
         self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[0], "the cat sat.")
         self.assertEqual(english_spans("Teh cat sat. TEH dog ran.")[1], "the dog ran.")
