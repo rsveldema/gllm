@@ -97,22 +97,27 @@ def _word_forms() -> tuple[tuple[re.Pattern[str], str], ...] | None:
 
 
 @lru_cache(maxsize=1)
-def _prose_normalizations() -> tuple[tuple[re.Pattern[str], str], ...] | None:
+def _prose_normalizations() -> tuple[re.Pattern[str], dict[str, str]] | None:
     """Load contractions, informal phrases, and synonyms for pre-parse rewriting."""
     if not _NORMALIZATIONS_CSV.exists():
         return None
-    forms: list[tuple[re.Pattern[str], str]] = []
+    replacements: dict[str, str] = {}
     with _NORMALIZATIONS_CSV.open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             source = (row.get("source") or "").strip().lower()
-            target = (row.get("replacement") or "").strip().lower()
-            if source and target and source != target:
-                forms.append((
-                    re.compile(r"(?<![a-z0-9])" + re.escape(source) + r"(?![a-z0-9])"),
-                    target,
-                ))
-    forms.sort(key=lambda item: len(item[0].pattern), reverse=True)
-    return tuple(forms) or None
+            target = (row.get("replacement") or "").lower()
+            if source and target.strip() and source != target.strip():
+                replacements[source] = target
+    if not replacements:
+        return None
+    sources = sorted(replacements, key=len, reverse=True)
+    alternatives = []
+    for source in sources:
+        prefix = r"(?<![a-z0-9])" if source[0].isalnum() else ""
+        suffix = r"(?![a-z0-9])" if source[-1].isalnum() else ""
+        alternatives.append(prefix + re.escape(source) + suffix)
+    pattern = re.compile("|".join(f"(?:{alternative})" for alternative in alternatives))
+    return pattern, replacements
 
 
 def _match_case(match: re.Match[str], replacement: str) -> str:
@@ -147,8 +152,8 @@ def _patch_text(text: str) -> str:
     )
     normalizations = _prose_normalizations()
     if normalizations is not None:
-        for pattern, target in normalizations:
-            text = pattern.sub(target, text)
+        pattern, replacements = normalizations
+        text = pattern.sub(lambda match: replacements[match.group()], text)
     # Canonical word forms (synonym folds from word_forms.csv) come next so
     # the grammar needs one terminal per concept.
     forms = _word_forms()

@@ -179,10 +179,15 @@ are needed for the train and validation split.
 Training starts from scratch unless `base_checkpoint` names an existing model. When a base is
 used, its weights, BPE tokenizer, vocabulary, relations, width, and depth are reused exactly;
 new topic labels and relations map to the checkpoint's unknown entries. This keeps independently
-fine-tuned checkpoints tensor-compatible for merging. `configs/train-config.json` sets the default layer
-count, hidden features per node, and maximum epochs. The flags `--layers`,
-`--hidden-dim`, and `--epochs` override those values for a direct `train.py`
-invocation. Training uses 0.1 dropout by default, masks answer prediction slots,
+fine-tuned checkpoints tensor-compatible for merging. Checkpoints also record
+`trained_answer_tokens` so continued training can accept validation answer tokens
+already trained by the base model. Validation target tokens must occur in training
+answers or in that record; random-split validation groups with uncovered tokens
+move into training, while explicit validation sources are rejected. `configs/train-config.json` sets the default layer
+count, hidden features per node, maximum epochs, and `dropout` (0.1). Every
+graph layer applies dropout to its GELU update. The flags `--layers`,
+`--hidden-dim`, `--epochs`, and `--dropout` override those values for a direct
+`train.py` invocation. Training masks answer prediction slots,
 and stops after three
 validation checks without a 0.5% accuracy improvement. It selects the checkpoint
 to save on validation answer-token accuracy, with validation loss as the
@@ -565,9 +570,23 @@ scores grammar-identified candidate nodes and supplies a weighted summary
 to the answer slots. Exact candidate answers provide an auxiliary training
 label. The model still generates the answer with its token decoder.
 
+`candidate_objective` in the training config selects how the candidate head is
+trained. `cross_entropy` (the default) trains directly on the exact candidate
+label. `grpo` treats the candidates for one question as a group: each candidate
+gets an exact-match reward, the group mean and standard deviation define the
+advantage `(reward - group_mean) / group_std`, and the candidate head is updated
+with the policy-gradient loss `-advantage * log_probability`. Candidates scoring
+above the group average are reinforced while those below it are suppressed.
+GRPO requires a positive `candidate_loss_weight`.
+
 ```bash
 ./train_curriculum.sh --config configs/train-focused-logic-candidate.json
 ./score.sh checkpoints/focused-logic-candidate.pt --questions tests/score_logic_balanced.jsonl --count 48 -k test_checkpoint_answer
+```
+
+```bash
+./train_curriculum.sh --config configs/train-focused-logic-candidate-grpo.json
+./score.sh checkpoints/focused-logic-candidate-grpo.pt --questions tests/score_logic_balanced.jsonl --count 48 -k test_checkpoint_answer
 ```
 
 ```bash
@@ -954,7 +973,10 @@ inputs, and parameters under its `merge` metadata key. MergeKit combines model w
 merged checkpoint is not a resumable optimizer snapshot.
 
 The trainer validates each JSONL record before splitting grouped questions
-between training and validation.
+between training and validation. Validation answers may only use target tokens
+that occur in training answers (or in the base checkpoint's trained-token
+record), so every validation token receives training signal; random-split
+validation groups that violate this move into training.
 Set `batch_size` in the training config or pass `--batch-size` to `train.py`
 to control how many graphs share an optimizer step. Each epoch reports
 training graphs per second before validation.
@@ -975,6 +997,10 @@ cross-entropy, model parameters, and AdamW state use FP32. The trainer scales
 gradients and unscales them before clipping. Compare peak allocated GPU memory
 in the diagnostics JSON at the same width, depth, and batch size before
 increasing model size. FP32 is the default.
+
+The candidate head is disabled when `candidate_loss_weight` is zero. A positive
+weight enables it, and `candidate_objective` chooses its loss: `cross_entropy`
+or `grpo` (see the logic candidate experiment below).
 
 For a CPU-only setup, install PyTorch first, then the project before running
 the tests:

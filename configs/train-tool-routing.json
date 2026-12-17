@@ -1,6 +1,7 @@
 {
   "checkpoint_interval_seconds": 300,
   "learning_rate": 0.0001,
+  "dropout": 0.1,
   "data": [
     {
       "path": "curriculum_qa/tool_routing.jsonl",

@@ -1,6 +1,7 @@
 {
   "checkpoint_interval_seconds": 300,
   "learning_rate": 0.001,
+  "dropout": 0.1,
   "skip_unparseable": false,
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",

@@ -19,6 +19,7 @@ def _checkpoint(weight: float) -> dict:
         "vocabulary": {"<UNK>": 0, "<MASK>": 1},
         "relations": {"<UNK_RELATION>": 0},
         "config": {"hidden_dim": 2, "layers": 1, "relation_bases": 8, "candidate_loss_weight": 0.0},
+        "trained_answer_tokens": [int(weight)],
         "model_state_dict": {"weight": torch.tensor([weight])},
         "epoch": 1,
         "step": 1,
@@ -49,6 +50,7 @@ class MergeCheckpointTests(TestCase):
 
             result = torch.load(output, map_location="cpu", weights_only=True)
             self.assertEqual(result["model_state_dict"]["weight"].item(), 2.0)
+            self.assertEqual(result["trained_answer_tokens"], [0, 1, 3])
             self.assertEqual(result["merge"]["tool"], "mergekit")
             self.assertIsNone(result["validation_loss"])
             self.assertIsNone(result["validation_accuracy"])

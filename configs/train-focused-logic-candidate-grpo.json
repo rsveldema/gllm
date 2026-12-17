@@ -1,0 +1,25 @@
+{
+  "base_checkpoint": null,
+  "output": "checkpoints/focused-logic-candidate-grpo.pt",
+  "omitted_log": "checkpoints/focused-logic-candidate-grpo-omitted.log",
+  "relation_bases": 8,
+  "candidate_loss_weight": 1.0,
+  "candidate_objective": "grpo",
+  "checkpoint_activations_to_cpu": true,
+  "epochs": 8,
+  "batch_size": 16,
+  "learning_rate": 0.0001,
+  "dropout": 0.1,
+  "patience": 3,
+  "checkpoint_interval_seconds": 300,
+  "device": "auto",
+  "precision": "float32",
+  "hidden_dim": 512,
+  "layers": 12,
+  "skip_unparseable": true,
+  "data_extensions": [".jsonl"],
+  "data": [
+    {"path": "curriculum_qa/logic_balanced_train.jsonl", "priority": 0, "split": "train", "grammar": "general"},
+    {"path": "curriculum_qa/logic_balanced_validation.jsonl", "priority": 0, "split": "validation", "grammar": "general"}
+  ]
+}

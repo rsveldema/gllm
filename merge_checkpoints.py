@@ -28,6 +28,14 @@ def _load(path: Path) -> dict[str, Any]:
     return checkpoint
 
 
+def _trained_answer_tokens(checkpoint: dict[str, Any], path: Path) -> set[int]:
+    if "trained_answer_tokens" not in checkpoint:
+        raise ValueError(
+            f"{path}: checkpoint has no trained answer token record; retrain it with the current trainer"
+        )
+    return set(checkpoint["trained_answer_tokens"])
+
+
 def merge_checkpoints(
     base_path: Path,
     topic_paths: list[Path],
@@ -48,6 +56,9 @@ def merge_checkpoints(
             or bool(topic["config"]["candidate_loss_weight"]) != bool(base["config"]["candidate_loss_weight"])
         ):
             raise ValueError(f"{path}: model architecture differs from the base")
+    trained_answer_tokens = _trained_answer_tokens(base, base_path)
+    for path, topic in zip(topic_paths, topics, strict=True):
+        trained_answer_tokens.update(_trained_answer_tokens(topic, path))
 
     try:
         from mergekit.merge_methods import merge_state_dicts
@@ -71,6 +82,7 @@ def merge_checkpoints(
         )
 
     payload = deepcopy(base)
+    payload["trained_answer_tokens"] = sorted(trained_answer_tokens)
     payload["model_state_dict"] = {name: tensor.detach().cpu() for name, tensor in merged_state.items()}
     payload["epoch"] = 0
     payload["step"] = 0

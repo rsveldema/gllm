@@ -94,6 +94,7 @@ question ::= query:question_adverb verb:copula subject:noun_phrase state:partici
 question ::= verb:copula subject:noun_phrase complement:adjective_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head) }
 question ::= query:question_adverb quality:adjective_phrase verb:copula subject:noun_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, quality.head); edge(query, quality.head, query.head) }
 imperative ::= first:verb_phrase linker:coordinator second:verb_phrase { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+imperative ::= first:verb_phrase "," "then" second:verb_phrase { head=first.head; edge(conjunction, first.head, second.head) }
 imperative ::= action:courtesy location:preposition_phrase { head=action.head; edge(target, action.head, location.object) }
 imperative ::= predicate:verb_phrase { head=predicate.head }
 imperative ::= marker:politeness predicate:verb_phrase { head=predicate.head; edge(discourse, predicate.head, marker.head) }
@@ -1558,6 +1559,13 @@ question ::= query:question_determiner verb:copula subject:arithmetic_expression
 # word-operator arithmetic: "what is that result plus 1?"
 question ::= query:question_determiner verb:copula subject:noun_phrase linker:arithmetic_word tail:arithmetic_operand "?" { head=verb.head; edge(agent, verb.head, subject.head); edge(query, verb.head, query.head); edge(complement, subject.head, tail.head) }
 arithmetic_word ::= "plus" | "minus" | "times"
+# arithmetic instruction verbs: "multiply the result by 4"
+transitive_verb ::= "multiply" | "multiplies" | "multiplied"
+# linear equations: "solve for x: 2x + 5 = 17?", "solve 3x + 1 = x + 8?"
+math_variable ::= /[a-z]/
+math_equation ::= /[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+/
+sentence ::= "solve" "for" variable:math_variable ":" equation:math_equation "?" { head=equation; edge(agent, equation, variable) }
+sentence ::= "solve" equation:math_equation "?" { head=equation }
 arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
 arithmetic_expression ::= operand:arithmetic_operand { head=operand.head }
 arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand { head=next.head; edge(conjunction, next.head, operator.head) }

@@ -1,4 +1,5 @@
 import csv
+import io
 import json
 import math
 import re
@@ -34,8 +35,10 @@ from train import (
     TOOL_TEMPLATE_WEIGHT,
     _answer_target_metadata,
     _arguments,
+    _candidate_loss,
     _checkpoint_improved,
     _qa_training_groups,
+    _relocate_uncovered_random_validation_groups,
     _split_graphs,
     _move_batch,
     _parse_qa_record,
@@ -77,6 +80,26 @@ class TrainingScriptTests(unittest.TestCase):
         )
         self.assertTrue(all(line.startswith("- ") for line in lines[1:]))
         self.assertTrue(any("validation:2" in line for line in lines[1:]))
+
+    def test_base_trained_tokens_cover_validation_targets(self) -> None:
+        tokenizer = ByteBPE.fit(["Amber.", "Blue."])
+        training = [[SimpleNamespace(answer="Amber.", source="train:1")]]
+        validation = [[SimpleNamespace(answer="Xylophone.", source="validation:2")]]
+        _validate_validation_answer_vocabulary(
+            training, validation, tokenizer, tokenizer.encode("Xylophone."),
+        )
+
+    def test_uncovered_random_validation_groups_move_to_training(self) -> None:
+        tokenizer = ByteBPE.fit(["Amber.", "Blue."])
+        kept_group = [SimpleNamespace(answer="Amber.", source="validation:1")]
+        moved_group = [SimpleNamespace(answer="Xylophone.", source="validation:2")]
+        training = [[SimpleNamespace(answer="Amber.", source="train:1")]]
+        kept = _relocate_uncovered_random_validation_groups(
+            training, [kept_group, moved_group], tokenizer, (),
+        )
+        self.assertEqual(kept, [kept_group])
+        self.assertEqual(training[-1], moved_group)
+        _validate_validation_answer_vocabulary(training, kept, tokenizer)
 
     def test_qa_record_requires_requested_output_type(self) -> None:
         with self.assertRaisesRegex(ValueError, "require exactly.*output_type"):
@@ -144,6 +167,82 @@ class TrainingScriptTests(unittest.TestCase):
         for arguments, expected in cases:
             with self.subTest(arguments=arguments), patch("sys.argv", arguments):
                 self.assertEqual(_arguments().learning_rate, expected)
+
+    def test_grpo_candidate_loss_uses_group_relative_advantage(self) -> None:
+        scores = torch.tensor([[0.0, 0.0]], requires_grad=True)
+        labels = torch.tensor([0])
+        loss = _candidate_loss(scores, labels, "grpo")
+        loss.backward()
+        self.assertAlmostEqual(loss.item(), 0.0)
+        gradients = scores.grad.squeeze()
+        self.assertLess(gradients[0].item(), 0.0)
+        self.assertGreater(gradients[1].item(), 0.0)
+        self.assertAlmostEqual(gradients[0].item(), -gradients[1].item())
+
+        ignored = torch.zeros(1, 2, requires_grad=True)
+        ignored_loss = _candidate_loss(ignored, torch.tensor([-1]), "grpo")
+        ignored_loss.backward()
+        self.assertEqual(ignored_loss.item(), 0.0)
+        torch.testing.assert_close(ignored.grad, torch.zeros_like(ignored))
+
+    def test_candidate_objective_is_validated_from_config(self) -> None:
+        with TemporaryDirectory() as directory:
+            directory_path = Path(directory)
+            cases = (
+                ({"candidate_objective": "grpo", "candidate_loss_weight": 1.0}, None),
+                ({"candidate_objective": "grpo", "candidate_loss_weight": 0.0}, "positive candidate_loss_weight"),
+                ({"candidate_objective": "unknown", "candidate_loss_weight": 1.0}, "candidate_objective must be one of"),
+            )
+            for index, (values, error) in enumerate(cases):
+                config = directory_path / f"config-{index}.json"
+                config.write_text(json.dumps(values), encoding="utf-8")
+                arguments = [
+                    "train.py", "--config", str(config), "--check-data",
+                ]
+                with self.subTest(values=values), patch("sys.argv", arguments):
+                    if error is None:
+                        self.assertEqual(_arguments().candidate_objective, "grpo")
+                    else:
+                        stderr = io.StringIO()
+                        with self.assertRaises(SystemExit), patch("sys.stderr", stderr):
+                            _arguments()
+                        self.assertIn(error, stderr.getvalue())
+
+    def test_dropout_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "dropout.json"
+            config.write_text(json.dumps({"dropout": 0.25}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], 0.1),
+                ([
+                    "train.py", "--config", str(ROOT / "configs/train-focused-logic.json"),
+                    "--check-data",
+                ], 0.1),
+                (["train.py", "--config", str(config), "--check-data"], 0.25),
+                (["train.py", "--config", str(config), "--dropout", "0.35", "--check-data"], 0.35),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().dropout, expected)
+
+            config.write_text(json.dumps({"dropout": 1.0}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("dropout must be a finite number in [0, 1)", stderr.getvalue())
+
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--dropout", "-0.1", "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("--dropout must be a finite number in [0, 1)", stderr.getvalue())
 
     def test_tool_call_loss_weights_prioritize_argument_content(self) -> None:
         answer = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'

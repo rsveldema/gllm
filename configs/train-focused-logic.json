@@ -8,6 +8,7 @@
   "batch_size": 4,
   "patience": 3,
   "learning_rate": 0.0001,
+  "dropout": 0.1,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",

@@ -183,6 +183,7 @@ TOOL_CONTEXT_TYPES = frozenset({"tool_reply"})
 HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
+CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 CODE_OUTPUT_REQUEST = re.compile(
     r"(?i)(?<![a-z0-9_])answer in (?:code|java|c\+\+)(?=$|[\s.,;:!?])"
 )
@@ -813,18 +814,49 @@ def _split_graphs(
     return train, validation
 
 
+def _answer_tokens(
+    groups: Sequence[Sequence[CompletionExample]], tokenizer: ByteBPE,
+) -> set[int]:
+    return {
+        token
+        for group in groups
+        for example in group
+        for token in tokenizer.encode(example.answer)
+    }
+
+
+def _relocate_uncovered_random_validation_groups(
+    train_groups: list[list[CompletionExample]],
+    validation_groups: list[list[CompletionExample]],
+    tokenizer: ByteBPE,
+    known_tokens: Sequence[int],
+) -> list[list[CompletionExample]]:
+    """Keep random validation groups only when their tokens are trained.
+
+    A shuffled holdout can single out a token class that never appears in
+    training. Those groups move to training so every validation target has
+    training signal; explicit validation sources are still checked strictly.
+    """
+    trained = set(known_tokens) | _answer_tokens(train_groups, tokenizer)
+    kept: list[list[CompletionExample]] = []
+    for group in validation_groups:
+        tokens = _answer_tokens([group], tokenizer)
+        if tokens - trained:
+            train_groups.append(group)
+            trained.update(tokens)
+        else:
+            kept.append(group)
+    return kept
+
+
 def _validate_validation_answer_vocabulary(
     train_groups: list[list[CompletionExample]],
     validation_groups: list[list[CompletionExample]],
     tokenizer: ByteBPE,
+    known_tokens: Sequence[int] = (),
 ) -> None:
     """Require every validation target token to occur in a training answer."""
-    training_tokens = {
-        token
-        for group in train_groups
-        for example in group
-        for token in tokenizer.encode(example.answer)
-    }
+    training_tokens = set(known_tokens) | _answer_tokens(train_groups, tokenizer)
     missing: dict[int, list[str]] = defaultdict(list)
     for group in validation_groups:
         for example in group:
@@ -933,6 +965,31 @@ def _move_batch(
     )
 
 
+def _candidate_loss(
+    scores: Tensor, labels: Tensor, objective: str,
+) -> Tensor:
+    if objective == "cross_entropy":
+        return F.cross_entropy(
+            scores.float(), labels, ignore_index=-1, reduction="sum",
+        )
+    if objective != "grpo":
+        raise ValueError(f"unknown candidate objective: {objective}")
+    valid = labels.ge(0)
+    if not valid.any():
+        return scores.float().sum() * 0.0
+    valid_scores = scores[valid].float()
+    valid_labels = labels[valid]
+    candidate_ids = torch.arange(valid_scores.shape[1], device=scores.device)
+    rewards = (candidate_ids.unsqueeze(0) == valid_labels.unsqueeze(1)).to(valid_scores.dtype)
+    advantages = rewards - rewards.mean(dim=1, keepdim=True)
+    std = rewards.std(dim=1, keepdim=True, unbiased=False)
+    advantages = torch.where(
+        std > 0, advantages / std.clamp_min(1e-8), torch.zeros_like(advantages),
+    )
+    log_probs = F.log_softmax(valid_scores, dim=-1)
+    return -(advantages * log_probs).sum()
+
+
 def _decode_qa(
     model: RelationalGraphPredictor, features: Tensor, masked: Tensor,
     graphs: Sequence[TensorGraph], *, last_only: bool = False,
@@ -966,6 +1023,7 @@ def _evaluate(
     mask_id: int,
     device: torch.device,
     unknown_id: int,
+    candidate_objective: str,
     mixed_precision: bool = False,
 ) -> tuple[float, float, dict[str, Any]]:
     model.eval()
@@ -981,6 +1039,7 @@ def _evaluate(
     high_loss_nodes: list[dict[str, Any]] = []
     candidate_count = candidate_correct = 0
     candidate_loss = 0.0
+    candidate_cross_entropy = 0.0
 
     with torch.no_grad():
         for workload, graph in graphs:
@@ -994,7 +1053,8 @@ def _evaluate(
             if scores is not None and graph.candidate_target >= 0:
                 candidate_count += 1
                 candidate_correct += int(scores.argmax(dim=-1).eq(labels).sum())
-                candidate_loss += F.cross_entropy(scores.float(), labels).item()
+                candidate_loss += _candidate_loss(scores, labels, candidate_objective).item()
+                candidate_cross_entropy += F.cross_entropy(scores.float(), labels).item()
             logits = logits.float()
             targets = node_ids[masked]
             losses = F.cross_entropy(logits, targets, reduction="none")
@@ -1059,8 +1119,10 @@ def _evaluate(
     diagnostics = {
         "candidate_readout": {
             "count": candidate_count,
+            "objective": candidate_objective,
             "accuracy": candidate_correct / candidate_count if candidate_count else None,
             "loss": candidate_loss / candidate_count if candidate_count else None,
+            "cross_entropy": candidate_cross_entropy / candidate_count if candidate_count else None,
         },
         "by_workload": {
             name: {
@@ -1116,7 +1178,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--relation-bases", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
-    parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--dropout", type=float)
     parser.add_argument("--learning-rate", type=float)
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
     parser.add_argument("--min-improvement", type=float, default=0.005)
@@ -1166,6 +1228,16 @@ def _arguments() -> argparse.Namespace:
         or args.candidate_loss_weight < 0
     ):
         parser.error(f"{config_path}: candidate_loss_weight must be a finite nonnegative number")
+    args.candidate_objective = config.get("candidate_objective")
+    if args.candidate_objective not in CANDIDATE_OBJECTIVES:
+        parser.error(
+            f"{config_path}: candidate_objective must be one of "
+            + ", ".join(CANDIDATE_OBJECTIVES)
+        )
+    if args.candidate_objective == "grpo" and not args.candidate_loss_weight:
+        parser.error(
+            f"{config_path}: candidate_objective grpo requires a positive candidate_loss_weight"
+        )
     args.checkpoint_activations_to_cpu = config["checkpoint_activations_to_cpu"]
     if type(args.checkpoint_activations_to_cpu) is not bool:
         parser.error(f"{config_path}: checkpoint_activations_to_cpu must be a boolean")
@@ -1178,6 +1250,17 @@ def _arguments() -> argparse.Namespace:
         parser.error(f"{config_path}: learning_rate must be a finite positive number")
     if args.learning_rate is None:
         args.learning_rate = float(learning_rate)
+    dropout = config.get("dropout")
+    if (
+        type(dropout) not in (int, float)
+        or not math.isfinite(dropout)
+        or not 0.0 <= dropout < 1.0
+    ):
+        parser.error(f"{config_path}: dropout must be a finite number in [0, 1)")
+    if args.dropout is None:
+        args.dropout = float(dropout)
+    elif not math.isfinite(args.dropout) or not 0.0 <= args.dropout < 1.0:
+        parser.error("--dropout must be a finite number in [0, 1)")
     for key in ("layers", "relation_bases", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
         value = config.get(key)
         if type(value) is not int or value <= 0:
@@ -1237,8 +1320,6 @@ def _arguments() -> argparse.Namespace:
 
 def main() -> None:
     args = _arguments()
-    if not 0.0 <= args.dropout < 1.0:
-        raise ValueError("--dropout must be in [0, 1)")
     if not 0.0 <= args.min_improvement < 1.0:
         raise ValueError("--min-improvement must be in [0, 1)")
     if args.learning_rate <= 0.0:
@@ -1331,15 +1412,15 @@ def main() -> None:
     if len(qa_groups) < 2:
         raise ValueError("at least two QA groups are required")
     if regular_groups:
-        train_qa_groups, validation_qa_groups = _split_graphs(
+        train_qa_groups, random_validation_groups = _split_graphs(
             regular_groups,
             args.validation_fraction,
             args.seed,
         )
     else:
-        train_qa_groups, validation_qa_groups = [], []
+        train_qa_groups, random_validation_groups = [], []
     train_qa_groups.extend(train_only_groups)
-    validation_qa_groups.extend(validation_only_groups)
+    validation_qa_groups = [*random_validation_groups, *validation_only_groups]
     if not train_qa_groups or not validation_qa_groups:
         raise ValueError("training and validation splits must both contain QA groups")
     tagged_validation = [
@@ -1354,6 +1435,7 @@ def main() -> None:
             f"first tagged example: {tagged_validation[0]}"
         )
     base_checkpoint = None
+    base_answer_tokens: list[int] = []
     if args.base_checkpoint is None:
         print("Phase 1/2: fitting byte-level BPE on training answers.", flush=True)
         tokenizer = ByteBPE.fit(
@@ -1364,13 +1446,28 @@ def main() -> None:
         base_checkpoint = torch.load(args.base_checkpoint, map_location="cpu", weights_only=True)
         if base_checkpoint.get("training_format") != TRAINING_FORMAT:
             raise ValueError(f"{args.base_checkpoint}: incompatible training format")
+        if "trained_answer_tokens" not in base_checkpoint:
+            raise ValueError(
+                f"{args.base_checkpoint}: checkpoint has no trained answer token record; "
+                "retrain it with the current trainer"
+            )
+        base_answer_tokens = base_checkpoint["trained_answer_tokens"]
         tokenizer = ByteBPE(base_checkpoint["bpe_merges"])
         print(
             f"Phase 1/2: reusing {len(tokenizer.merges)} BPE merges from {args.base_checkpoint}.",
             flush=True,
         )
+    random_validation_groups = _relocate_uncovered_random_validation_groups(
+        train_qa_groups, random_validation_groups, tokenizer, base_answer_tokens,
+    )
+    validation_qa_groups = [*random_validation_groups, *validation_only_groups]
+    if not validation_qa_groups:
+        raise ValueError("training and validation splits must both contain QA groups")
     _validate_validation_answer_vocabulary(
-        train_qa_groups, validation_qa_groups, tokenizer,
+        train_qa_groups, validation_qa_groups, tokenizer, base_answer_tokens,
+    )
+    trained_answer_tokens = sorted(
+        set(base_answer_tokens) | _answer_tokens(train_qa_groups, tokenizer)
     )
     print("Phase 2/2: building grammar graphs with the fitted tokenizer and training the model.", flush=True)
 
@@ -1511,6 +1608,7 @@ def main() -> None:
         "bpe_merges": [list(pair) for pair in tokenizer.merges],
         "vocabulary": label_to_id,
         "relations": relation_to_id,
+        "trained_answer_tokens": trained_answer_tokens,
         "config": {
             "hidden_dim": args.hidden_dim,
             "layers": args.layers,
@@ -1520,6 +1618,7 @@ def main() -> None:
             "dropout": args.dropout,
             "relation_bases": args.relation_bases,
             "candidate_loss_weight": args.candidate_loss_weight,
+            "candidate_objective": args.candidate_objective,
             "precision": args.precision,
             "learning_rate": args.learning_rate,
             "validation_fraction": args.validation_fraction,
@@ -1542,7 +1641,8 @@ def main() -> None:
             snapshot["corpus_digest"] != corpus_digest
             or snapshot["device_type"] != device.type
             or any(snapshot[key] != checkpoint_metadata[key]
-                   for key in ("training_format", "bpe_merges", "vocabulary", "relations"))
+                   for key in ("training_format", "bpe_merges", "vocabulary", "relations",
+                               "trained_answer_tokens"))
             or any(snapshot["config"][key] != value
                    for key, value in checkpoint_metadata["config"].items()
                    if key not in allowed_changes)
@@ -1725,7 +1825,7 @@ def main() -> None:
             )
             loss = (losses * target_weights).sum() / target_weights.sum()
             if scores is not None:
-                candidate_loss = F.cross_entropy(scores.float(), candidate_labels, ignore_index=-1, reduction="sum")
+                candidate_loss = _candidate_loss(scores, candidate_labels, args.candidate_objective)
                 loss = loss + args.candidate_loss_weight * candidate_loss / candidate_labels.ge(0).sum().clamp_min(1)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -1778,6 +1878,7 @@ def main() -> None:
             mask_id,
             device,
             label_to_id[UNKNOWN_LABEL],
+            args.candidate_objective,
             mixed_precision,
         )
         latest_validation = {
