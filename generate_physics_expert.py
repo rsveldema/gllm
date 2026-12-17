@@ -46,6 +46,7 @@ def records(start: int, count: int, epoch: int) -> list[dict]:
                 "context": [{"type": "text", "text": f"{result} equals {left} {operator} {right}."}],
                 "question": f"Given {left} is {first} and {right} is {second}, what is {result}?",
                 "answer": str(answer),
+                "output_type": "prose",
                 "epoch": epoch,
             })
     return output
@@ -58,6 +59,7 @@ def knowledge_records(epoch: int) -> list[dict]:
             "context": [{"type": "text", "text": context}],
             "question": question if epoch == 0 else f"According to the statement, {question[0].lower() + question[1:]}",
             "answer": answer,
+            "output_type": "prose",
             "epoch": epoch,
         })
     return rows

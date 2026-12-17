@@ -17,10 +17,23 @@ _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
 # Dotted identifiers without spaces ("cli.log", "pyproject.toml") are file
 # name mentions. The sentence grammar cannot parse a bare mid-sentence dot,
 # so the patcher quotes them and the quoted-mention noun rule accepts them.
+# The base name may start with a digit (03-dialogue) but extensions must
+# start with a letter, so decimals such as 3.14 stay unquoted prose.
 _FILE_NAME_MENTION = re.compile(
-    r"(?<![\w.'-\\/])(?:[\w.-]+/)*[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+"
+    r"(?<![\w.'-\\/])(?:/?[\w.-]+/)*[A-Za-z0-9_][\w-]*(?:\.[A-Za-z_][\w-]*)+"
     r"(?:/[\w.-]+)*(?![\w'-])"
 )
+# A Windows path ("d:\\snapshots\\engine\\notes.css") uses backslash
+# separators, which no grammar terminal accepts; normalize the separators to
+# forward slashes so the file-name rule quotes the whole path.
+_WINDOWS_PATH = re.compile(r"(?<![\w.-])[A-Za-z]:(?:\\[\w.-]+)+")
+# A dotted selector (".harbor.color", ".token-12.volume") is a single mention.
+_DOT_SELECTOR = re.compile(r"(?<![\w.-])\.[\w-]+(?:\.[\w-]+)+")
+# A glob or regex fragment ("tmp*_test*", "^dependencies\s*=", "todo|fixme")
+# carries metacharacters no prose terminal accepts. Word-adjacent stars keep
+# spaced arithmetic ("0 * 1") untouched.
+_PATTERN_TOKEN = re.compile(r"\S+")
+_PATTERN_META = re.compile(r"[\\^$|\[\]]|[\w]\*|\*[\w]")
 # A URL ("http://host.name.com/foo/bar") is a single mention; the sentence
 # grammar cannot parse its dots, slashes, and colons, so the patcher quotes
 # it like a file name. Trailing punctuation stays outside the quotes.
@@ -130,6 +143,7 @@ def _patch_text(text: str) -> str:
     # lowercase terminals and prose case can never cause a parse failure.
     text = _lower_prose(
         text.replace("’", "'").replace("“", "").replace("”", "").replace('"', "")
+        .replace("`", "'")
     )
     normalizations = _prose_normalizations()
     if normalizations is not None:
@@ -160,7 +174,38 @@ def _patch_text(text: str) -> str:
     # URLs are quoted first, so the file-name pass never quotes the dotted
     # host of an already-quoted URL.
     text = _URL_MENTION.sub(_quote_mention, text)
+    text = _WINDOWS_PATH.sub(lambda match: _quote_mention(match), text)
+    text = _DOT_SELECTOR.sub(_quote_mention, text)
+    text = _quote_pattern_tokens(text)
     return _FILE_NAME_MENTION.sub(r"'\g<0>'", text)
+
+
+def _quote_pattern_tokens(text: str) -> str:
+    """Quote glob/regex fragments ("tmp*_test*", "^to subtract") as mentions.
+
+    A regex fragment (^..., escapes, alternation) may span words, so its quote
+    runs to the end of the span; a trailing prepositional file mention
+    ("in 'src/models.py'.") stays outside because the templates place the
+    pattern last. A bare glob token is quoted on its own.
+    """
+    suffix = re.search(r"\s+(?:in|under|inside|within|on|of|for) '[^']+'\W*$", text)
+    if suffix:
+        head, tail = text[:suffix.start()], text[suffix.start():]
+    else:
+        head, tail = text, ""
+    for match in _PATTERN_TOKEN.finditer(head):
+        token = match.group()
+        if "'" in token or not _PATTERN_META.search(token):
+            continue
+        if token.startswith("^") or re.search(r"[\\$|\[\]]", token):
+            quoted = head[match.start():].rstrip()
+            return (
+                head[:match.start()] + _quote_mention(re.match(r"\S.*", quoted))
+                + (" " if head[match.start() + len(quoted):] else "")
+                + tail
+            )
+        return head[:match.start()] + "'" + token + "'" + head[match.end():] + tail
+    return text
 
 
 def _quote_mention(match: re.Match[str]) -> str:

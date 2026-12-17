@@ -62,6 +62,7 @@ def records(split: str, passages: int, offset: int) -> list[dict]:
             "context": context,
             "question": question,
             "answer": answer,
+            "output_type": "prose",
             "epoch": -1,
         } for question, answer in qa)
     return rows

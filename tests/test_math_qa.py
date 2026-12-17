@@ -356,7 +356,7 @@ class MathQuestionTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "math.jsonl"
             path.write_text(
-                '{"context":[],"question":"What is 2 + 3?","answer":"6","epoch":-1}\n',
+                '{"context":[],"question":"What is 2 + 3?","answer":"6","output_type":"prose","epoch":-1}\n',
                 encoding="utf-8",
             )
             [[graph]] = _qa_training_groups([path])

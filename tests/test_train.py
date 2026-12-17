@@ -27,6 +27,7 @@ from train import (
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
     QUESTION_INPUT_RELATION,
+    OUTPUT_TYPE_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
     ROTARY_RELATIONS,
     TOOL_CONTENT_WEIGHT,
@@ -37,6 +38,9 @@ from train import (
     _qa_training_groups,
     _split_graphs,
     _move_batch,
+    _parse_qa_record,
+    ParseValueError,
+    requested_output_type,
     _qa_example_groups,
     _tensorize_graphs,
     _text_answer_graph,
@@ -60,14 +64,49 @@ class TrainingScriptTests(unittest.TestCase):
             [[SimpleNamespace(answer="Amber.", source="validation:1")]],
             tokenizer,
         )
-        with self.assertRaisesRegex(
-            ValueError, r"validation answer tokens.*validation:2",
-        ):
+        with self.assertRaises(ParseValueError) as raised:
             _validate_validation_answer_vocabulary(
                 training,
                 [[SimpleNamespace(answer="Xylophone.", source="validation:2")]],
                 tokenizer,
             )
+        lines = str(raised.exception).splitlines()
+        self.assertEqual(
+            lines[0],
+            "validation answer tokens must also occur in training answers; missing:",
+        )
+        self.assertTrue(all(line.startswith("- ") for line in lines[1:]))
+        self.assertTrue(any("validation:2" in line for line in lines[1:]))
+
+    def test_qa_record_requires_requested_output_type(self) -> None:
+        with self.assertRaisesRegex(ValueError, "require exactly.*output_type"):
+            _parse_qa_record(
+                '{"context":[],"question":"Does X follow?","answer":"Yes.","epoch":-1}'
+            )
+
+    def test_code_answer_phrases_force_one_code_output_token(self) -> None:
+        for phrase in ("answer in code", "Answer in Java.", "Please answer in C++!"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(requested_output_type(phrase, "prose"), "code")
+                record = _qa_jsonl_record([], phrase, "", output_type="prose")
+                graph = _text_answer_graph("<test>", record, complete_answer=False)
+                self.assertIn("<OUTPUT_CODE>", graph.labels)
+                self.assertNotIn("<OUTPUT_PROSE>", graph.labels)
+
+        self.assertEqual(requested_output_type("Explain Java in prose.", "prose"), "prose")
+
+    def test_logic_answer_phrases_force_one_logic_output_token(self) -> None:
+        for phrase in ("answer logically", "Answer in logic.", "Please answer formally!"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(requested_output_type(phrase, "prose"), "logic")
+                record = _qa_jsonl_record([], phrase, "", output_type="prose")
+                graph = _text_answer_graph("<test>", record, complete_answer=False)
+                self.assertIn("<OUTPUT_LOGIC>", graph.labels)
+                self.assertNotIn("<OUTPUT_PROSE>", graph.labels)
+
+        self.assertEqual(
+            requested_output_type("Explain the logic in prose.", "prose"), "prose",
+        )
 
     def test_basic_prose_config_has_complete_validation_target_coverage(self) -> None:
         config = json.loads(
@@ -159,6 +198,24 @@ class TrainingScriptTests(unittest.TestCase):
         }
 
         self.assertEqual(destinations, {answer, *graph.target_nodes})
+
+    def test_one_requested_output_token_reaches_every_answer_prediction(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record([], "Does X follow?", "Yes.", output_type="logic"),
+        )
+        output = graph.labels.index("<OUTPUT_LOGIC>")
+        self.assertNotIn("<OUTPUT_CODE>", graph.labels)
+        self.assertNotIn("<OUTPUT_PROSE>", graph.labels)
+        destinations = {
+            target
+            for relation, source, target, _ in graph.edges
+            if relation == OUTPUT_TYPE_INPUT_RELATION and source == output
+        }
+        self.assertEqual(
+            destinations,
+            {graph.labels.index("<ANSWER>"), *graph.target_nodes},
+        )
 
     def test_question_syntax_still_reaches_every_prediction(self) -> None:
         graph = _text_answer_graph(
@@ -277,7 +334,9 @@ class TrainingScriptTests(unittest.TestCase):
                 groups = _qa_training_groups([path])
                 self.assertTrue(groups)
                 self.assertTrue(all(
-                    set(record) == {"context", "question", "answer", "epoch"}
+                    set(record) == {
+                        "context", "question", "answer", "output_type", "epoch",
+                    }
                     for record in records
                 ))
                 for graph in (graph for group in groups for graph in group):

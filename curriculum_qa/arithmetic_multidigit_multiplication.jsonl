@@ -1,480 +1,480 @@
-{"context":[],"question":"What is 29 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"29 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>87</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 29 times 3?","answer":"87","epoch":-1}
-{"context":[],"question":"What is 82 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"82 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>410</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 82 * 5?","answer":"410","epoch":-1}
-{"context":[],"question":"What is 20 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>80</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 4?","answer":"80","epoch":-1}
-{"context":[],"question":"What is 25 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"25 * 9\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>225</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 25 times 9?","answer":"225","epoch":-1}
-{"context":[],"question":"What is 63 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"63 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>252</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 63 * 4?","answer":"252","epoch":-1}
-{"context":[],"question":"What is 76 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"76 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>532</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 76 times 7?","answer":"532","epoch":-1}
-{"context":[],"question":"What is 67 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"67 * 8\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>536</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 67 * 8?","answer":"536","epoch":-1}
-{"context":[],"question":"What is 48 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"48 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>336</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 48 times 7?","answer":"336","epoch":-1}
-{"context":[],"question":"What is 49 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"49 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>49</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 49 * 1?","answer":"49","epoch":-1}
-{"context":[],"question":"What is 88 * 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"88 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>176</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 88 * 2?","answer":"176","epoch":-1}
-{"context":[],"question":"What is 36 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"36 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>144</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 36 times 4?","answer":"144","epoch":-1}
-{"context":[],"question":"What is 43 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"43 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>86</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 43 times 2?","answer":"86","epoch":-1}
-{"context":[],"question":"What is 30 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>120</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 * 4?","answer":"120","epoch":-1}
-{"context":[],"question":"What is 32 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"32 * 9\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>288</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 32 times 9?","answer":"288","epoch":-1}
-{"context":[],"question":"What is 19 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>57</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 3?","answer":"57","epoch":-1}
-{"context":[],"question":"What is 10 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>70</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 7?","answer":"70","epoch":-1}
-{"context":[],"question":"What is 47 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>47</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 times 1?","answer":"47","epoch":-1}
-{"context":[],"question":"What is 39 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>195</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 times 5?","answer":"195","epoch":-1}
-{"context":[],"question":"What is 46 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"46 * 8\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>368</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 46 * 8?","answer":"368","epoch":-1}
-{"context":[],"question":"What is 19 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>76</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 times 4?","answer":"76","epoch":-1}
-{"context":[],"question":"What is 43 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"43 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>172</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 43 * 4?","answer":"172","epoch":-1}
-{"context":[],"question":"What is 64 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>128</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 times 2?","answer":"128","epoch":-1}
-{"context":[],"question":"What is 79 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>316</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 4?","answer":"316","epoch":-1}
-{"context":[],"question":"What is 92 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"92 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>276</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 92 times 3?","answer":"276","epoch":-1}
-{"context":[],"question":"What is 44 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>132</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 * 3?","answer":"132","epoch":-1}
-{"context":[],"question":"What is 19 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>19</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 1?","answer":"19","epoch":-1}
-{"context":[],"question":"What is 31 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>155</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 times 5?","answer":"155","epoch":-1}
-{"context":[],"question":"What is 86 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>430</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 * 5?","answer":"430","epoch":-1}
-{"context":[],"question":"What is 66 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"66 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>132</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 66 times 2?","answer":"132","epoch":-1}
-{"context":[],"question":"What is 69 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"69 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>345</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 69 * 5?","answer":"345","epoch":-1}
-{"context":[],"question":"What is 86 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>86</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 times 1?","answer":"86","epoch":-1}
-{"context":[],"question":"What is 13 * 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>26</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 * 2?","answer":"26","epoch":-1}
-{"context":[],"question":"What is 39 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>39</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 times 1?","answer":"39","epoch":-1}
-{"context":[],"question":"What is 83 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"83 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>83</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 83 * 1?","answer":"83","epoch":-1}
-{"context":[],"question":"What is 80 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"80 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>80</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 80 times 1?","answer":"80","epoch":-1}
-{"context":[],"question":"What is 10 * 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 9\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>90</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 9?","answer":"90","epoch":-1}
-{"context":[],"question":"What is 25 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"25 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>25</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 25 times 1?","answer":"25","epoch":-1}
-{"context":[],"question":"What is 21 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"21 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>84</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 21 * 4?","answer":"84","epoch":-1}
-{"context":[],"question":"What is 44 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>44</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 times 1?","answer":"44","epoch":-1}
-{"context":[],"question":"What is 73 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"73 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 73 * 1?","answer":"73","epoch":-1}
-{"context":[],"question":"What is 68 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>68</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 times 1?","answer":"68","epoch":-1}
-{"context":[],"question":"What is 79 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 1?","answer":"79","epoch":-1}
-{"context":[],"question":"What is 13 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>13</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 times 1?","answer":"13","epoch":-1}
-{"context":[],"question":"What is 51 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"51 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>51</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 51 * 1?","answer":"51","epoch":-1}
-{"context":[],"question":"What is 31 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 times 3?","answer":"93","epoch":-1}
-{"context":[],"question":"What is 95 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"95 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>95</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 95 * 1?","answer":"95","epoch":-1}
-{"context":[],"question":"What is 30 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>60</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 times 2?","answer":"60","epoch":-1}
-{"context":[],"question":"What is 45 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"45 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>45</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 45 * 1?","answer":"45","epoch":-1}
-{"context":[],"question":"What is 82 times 97?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"82 * 97\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>7954</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 82 times 97?","answer":"7954","epoch":-1}
-{"context":[],"question":"What is 16 * 87?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"16 * 87\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1392</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 16 * 87?","answer":"1392","epoch":-1}
-{"context":[],"question":"What is 73 times 46?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"73 * 46\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3358</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 73 times 46?","answer":"3358","epoch":-1}
-{"context":[],"question":"What is 39 * 87?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 87\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3393</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 * 87?","answer":"3393","epoch":-1}
-{"context":[],"question":"What is 91 times 34?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"91 * 34\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3094</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 91 times 34?","answer":"3094","epoch":-1}
-{"context":[],"question":"What is 89 * 42?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"89 * 42\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3738</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 89 * 42?","answer":"3738","epoch":-1}
-{"context":[],"question":"What is 96 times 94?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"96 * 94\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>9024</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 96 times 94?","answer":"9024","epoch":-1}
-{"context":[],"question":"What is 97 * 27?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"97 * 27\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2619</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 97 * 27?","answer":"2619","epoch":-1}
-{"context":[],"question":"What is 90 times 22?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"90 * 22\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1980</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 90 times 22?","answer":"1980","epoch":-1}
-{"context":[],"question":"What is 90 * 92?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"90 * 92\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8280</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 90 * 92?","answer":"8280","epoch":-1}
-{"context":[],"question":"What is 15 times 49?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"15 * 49\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>735</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 15 times 49?","answer":"735","epoch":-1}
-{"context":[],"question":"What is 66 * 14?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"66 * 14\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>924</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 66 * 14?","answer":"924","epoch":-1}
-{"context":[],"question":"What is 84 times 56?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"84 * 56\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4704</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 84 times 56?","answer":"4704","epoch":-1}
-{"context":[],"question":"What is 26 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 * 21\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>546</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 * 21?","answer":"546","epoch":-1}
-{"context":[],"question":"What is 47 times 51?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 51\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2397</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 times 51?","answer":"2397","epoch":-1}
-{"context":[],"question":"What is 63 * 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"63 * 32\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2016</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 63 * 32?","answer":"2016","epoch":-1}
-{"context":[],"question":"What is 35 times 26?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 * 26\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>910</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 times 26?","answer":"910","epoch":-1}
-{"context":[],"question":"What is 79 * 56?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 56\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4424</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 56?","answer":"4424","epoch":-1}
-{"context":[],"question":"What is 77 times 74?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"77 * 74\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>5698</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 77 times 74?","answer":"5698","epoch":-1}
-{"context":[],"question":"What is 44 * 31?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 31\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1364</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 * 31?","answer":"1364","epoch":-1}
-{"context":[],"question":"What is 42 times 71?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 * 71\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2982</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 times 71?","answer":"2982","epoch":-1}
-{"context":[],"question":"What is 47 * 53?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 53\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2491</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 * 53?","answer":"2491","epoch":-1}
-{"context":[],"question":"What is 24 times 69?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 * 69\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1656</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 times 69?","answer":"1656","epoch":-1}
-{"context":[],"question":"What is 19 * 28?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 28\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>532</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 28?","answer":"532","epoch":-1}
-{"context":[],"question":"What is 11 times 43?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"11 * 43\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>473</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 11 times 43?","answer":"473","epoch":-1}
-{"context":[],"question":"What is 22 * 40?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"22 * 40\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 22 * 40?","answer":"880","epoch":-1}
-{"context":[],"question":"What is 10 times 45?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 45\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>450</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 45?","answer":"450","epoch":-1}
-{"context":[],"question":"What is 26 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>286</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 * 11?","answer":"286","epoch":-1}
-{"context":[],"question":"What is 12 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 * 32\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>384</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 times 32?","answer":"384","epoch":-1}
-{"context":[],"question":"What is 20 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 21\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>420</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 * 21?","answer":"420","epoch":-1}
-{"context":[],"question":"What is 10 times 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 33\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>330</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 33?","answer":"330","epoch":-1}
-{"context":[],"question":"What is 20 * 44?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 44\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 * 44?","answer":"880","epoch":-1}
-{"context":[],"question":"What is 17 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"17 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 17 times 10?","answer":"170","epoch":-1}
-{"context":[],"question":"What is 10 * 73?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 73\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>730</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 73?","answer":"730","epoch":-1}
-{"context":[],"question":"What is 20 times 30?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 30\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 30?","answer":"600","epoch":-1}
-{"context":[],"question":"What is 88 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"88 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 88 * 10?","answer":"880","epoch":-1}
-{"context":[],"question":"What is 20 times 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 12\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>240</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 12?","answer":"240","epoch":-1}
-{"context":[],"question":"What is 64 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>640</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 * 10?","answer":"640","epoch":-1}
-{"context":[],"question":"What is 42 times 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 * 12\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>504</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 times 12?","answer":"504","epoch":-1}
-{"context":[],"question":"What is 23 * 20?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"23 * 20\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>460</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 23 * 20?","answer":"460","epoch":-1}
-{"context":[],"question":"What is 30 times 13?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 13\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>390</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 times 13?","answer":"390","epoch":-1}
-{"context":[],"question":"What is 13 * 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 33\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>429</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 * 33?","answer":"429","epoch":-1}
-{"context":[],"question":"What is 20 times 42?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 42\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>840</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 42?","answer":"840","epoch":-1}
-{"context":[],"question":"What is 12 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 * 21\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>252</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 * 21?","answer":"252","epoch":-1}
-{"context":[],"question":"What is 78 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"78 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>858</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 78 times 11?","answer":"858","epoch":-1}
-{"context":[],"question":"What is 34 * 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"34 * 12\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>408</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 34 * 12?","answer":"408","epoch":-1}
-{"context":[],"question":"What is 10 times 80?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 80\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 80?","answer":"800","epoch":-1}
-{"context":[],"question":"What is 14 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"14 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>154</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 14 * 11?","answer":"154","epoch":-1}
-{"context":[],"question":"What is 405 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"405 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>810</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 405 times 2?","answer":"810","epoch":-1}
-{"context":[],"question":"What is 443 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"443 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2215</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 443 * 5?","answer":"2215","epoch":-1}
-{"context":[],"question":"What is 565 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"565 * 9\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>5085</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 565 times 9?","answer":"5085","epoch":-1}
-{"context":[],"question":"What is 636 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 8\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>5088</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 * 8?","answer":"5088","epoch":-1}
-{"context":[],"question":"What is 237 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"237 * 9\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2133</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 237 times 9?","answer":"2133","epoch":-1}
-{"context":[],"question":"What is 579 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"579 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2895</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 579 * 5?","answer":"2895","epoch":-1}
-{"context":[],"question":"What is 297 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"297 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>594</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 297 times 2?","answer":"594","epoch":-1}
-{"context":[],"question":"What is 438 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"438 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1314</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 438 * 3?","answer":"1314","epoch":-1}
-{"context":[],"question":"What is 848 times 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"848 * 8\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>6784</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 848 times 8?","answer":"6784","epoch":-1}
-{"context":[],"question":"What is 763 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"763 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3815</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 763 * 5?","answer":"3815","epoch":-1}
-{"context":[],"question":"What is 835 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"835 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2505</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 835 times 3?","answer":"2505","epoch":-1}
-{"context":[],"question":"What is 114 * 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"114 * 6\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>684</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 114 * 6?","answer":"684","epoch":-1}
-{"context":[],"question":"What is 909 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"909 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4545</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 909 times 5?","answer":"4545","epoch":-1}
-{"context":[],"question":"What is 681 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"681 * 4\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2724</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 681 * 4?","answer":"2724","epoch":-1}
-{"context":[],"question":"What is 279 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"279 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1953</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 279 times 7?","answer":"1953","epoch":-1}
-{"context":[],"question":"What is 946 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"946 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>6622</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 946 * 7?","answer":"6622","epoch":-1}
-{"context":[],"question":"What is 627 times 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"627 * 6\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3762</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 627 times 6?","answer":"3762","epoch":-1}
-{"context":[],"question":"What is 188 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"188 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1316</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 188 * 7?","answer":"1316","epoch":-1}
-{"context":[],"question":"What is 785 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"785 * 2\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1570</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 785 times 2?","answer":"1570","epoch":-1}
-{"context":[],"question":"What is 289 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"289 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>867</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 289 * 3?","answer":"867","epoch":-1}
-{"context":[],"question":"What is 588 times 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"588 * 6\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3528</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 588 times 6?","answer":"3528","epoch":-1}
-{"context":[],"question":"What is 354 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"354 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>354</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 354 times 1?","answer":"354","epoch":-1}
-{"context":[],"question":"What is 367 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"367 * 7\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2569</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 367 * 7?","answer":"2569","epoch":-1}
-{"context":[],"question":"What is 341 times 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"341 * 8\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2728</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 341 times 8?","answer":"2728","epoch":-1}
-{"context":[],"question":"What is 871 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"871 * 5\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4355</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 871 * 5?","answer":"4355","epoch":-1}
-{"context":[],"question":"What is 696 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"696 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>696</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 696 * 1?","answer":"696","epoch":-1}
-{"context":[],"question":"What is 556 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"556 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>556</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 556 times 1?","answer":"556","epoch":-1}
-{"context":[],"question":"What is 567 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"567 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>567</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 567 * 1?","answer":"567","epoch":-1}
-{"context":[],"question":"What is 840 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"840 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>840</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 840 times 1?","answer":"840","epoch":-1}
-{"context":[],"question":"What is 936 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"936 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>936</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 936 * 1?","answer":"936","epoch":-1}
-{"context":[],"question":"What is 654 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"654 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>654</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 654 times 1?","answer":"654","epoch":-1}
-{"context":[],"question":"What is 221 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"221 * 3\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>663</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 221 * 3?","answer":"663","epoch":-1}
-{"context":[],"question":"What is 954 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"954 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>954</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 954 times 1?","answer":"954","epoch":-1}
-{"context":[],"question":"What is 874 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"874 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>874</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 874 * 1?","answer":"874","epoch":-1}
-{"context":[],"question":"What is 729 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"729 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>729</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 729 times 1?","answer":"729","epoch":-1}
-{"context":[],"question":"What is 708 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"708 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>708</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 708 * 1?","answer":"708","epoch":-1}
-{"context":[],"question":"What is 557 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"557 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>557</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 557 times 1?","answer":"557","epoch":-1}
-{"context":[],"question":"What is 350 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"350 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>350</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 350 * 1?","answer":"350","epoch":-1}
-{"context":[],"question":"What is 322 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"322 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>322</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 322 times 1?","answer":"322","epoch":-1}
-{"context":[],"question":"What is 486 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"486 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>486</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 486 * 1?","answer":"486","epoch":-1}
-{"context":[],"question":"What is 410 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"410 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>410</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 410 times 1?","answer":"410","epoch":-1}
-{"context":[],"question":"What is 655 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"655 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>655</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 655 * 1?","answer":"655","epoch":-1}
-{"context":[],"question":"What is 636 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>636</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 times 1?","answer":"636","epoch":-1}
-{"context":[],"question":"What is 937 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"937 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>937</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 937 * 1?","answer":"937","epoch":-1}
-{"context":[],"question":"What is 882 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"882 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>882</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 882 times 1?","answer":"882","epoch":-1}
-{"context":[],"question":"What is 482 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"482 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>482</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 482 * 1?","answer":"482","epoch":-1}
-{"context":[],"question":"What is 116 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"116 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>116</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 116 times 1?","answer":"116","epoch":-1}
-{"context":[],"question":"What is 521 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"521 * 1\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>521</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 521 * 1?","answer":"521","epoch":-1}
-{"context":[],"question":"What is 117 times 77?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"117 * 77\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>9009</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 117 times 77?","answer":"9009","epoch":-1}
-{"context":[],"question":"What is 839 * 45?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"839 * 45\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>37755</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 839 * 45?","answer":"37755","epoch":-1}
-{"context":[],"question":"What is 648 times 46?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"648 * 46\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>29808</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 648 times 46?","answer":"29808","epoch":-1}
-{"context":[],"question":"What is 117 * 74?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"117 * 74\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8658</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 117 * 74?","answer":"8658","epoch":-1}
-{"context":[],"question":"What is 932 times 99?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"932 * 99\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>92268</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 932 times 99?","answer":"92268","epoch":-1}
-{"context":[],"question":"What is 790 * 65?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"790 * 65\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>51350</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 790 * 65?","answer":"51350","epoch":-1}
-{"context":[],"question":"What is 925 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"925 * 32\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>29600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 925 times 32?","answer":"29600","epoch":-1}
-{"context":[],"question":"What is 209 * 22?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"209 * 22\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4598</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 209 * 22?","answer":"4598","epoch":-1}
-{"context":[],"question":"What is 636 times 29?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 29\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>18444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 times 29?","answer":"18444","epoch":-1}
-{"context":[],"question":"What is 346 * 34?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"346 * 34\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>11764</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 346 * 34?","answer":"11764","epoch":-1}
-{"context":[],"question":"What is 734 times 77?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"734 * 77\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>56518</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 734 times 77?","answer":"56518","epoch":-1}
-{"context":[],"question":"What is 358 * 55?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"358 * 55\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>19690</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 358 * 55?","answer":"19690","epoch":-1}
-{"context":[],"question":"What is 373 times 60?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"373 * 60\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>22380</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 373 times 60?","answer":"22380","epoch":-1}
-{"context":[],"question":"What is 180 * 57?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"180 * 57\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>10260</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 180 * 57?","answer":"10260","epoch":-1}
-{"context":[],"question":"What is 515 times 68?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"515 * 68\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>35020</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 515 times 68?","answer":"35020","epoch":-1}
-{"context":[],"question":"What is 678 * 41?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"678 * 41\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>27798</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 678 * 41?","answer":"27798","epoch":-1}
-{"context":[],"question":"What is 813 times 38?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"813 * 38\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>30894</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 813 times 38?","answer":"30894","epoch":-1}
-{"context":[],"question":"What is 407 * 97?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"407 * 97\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>39479</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 407 * 97?","answer":"39479","epoch":-1}
-{"context":[],"question":"What is 947 times 20?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"947 * 20\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>18940</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 947 times 20?","answer":"18940","epoch":-1}
-{"context":[],"question":"What is 769 * 93?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"769 * 93\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>71517</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 769 * 93?","answer":"71517","epoch":-1}
-{"context":[],"question":"What is 877 times 14?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"877 * 14\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>12278</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 877 times 14?","answer":"12278","epoch":-1}
-{"context":[],"question":"What is 195 * 61?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"195 * 61\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>11895</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 195 * 61?","answer":"11895","epoch":-1}
-{"context":[],"question":"What is 488 times 58?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"488 * 58\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>28304</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 488 times 58?","answer":"28304","epoch":-1}
-{"context":[],"question":"What is 665 * 70?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"665 * 70\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>46550</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 665 * 70?","answer":"46550","epoch":-1}
-{"context":[],"question":"What is 133 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"133 * 32\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4256</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 133 times 32?","answer":"4256","epoch":-1}
-{"context":[],"question":"What is 208 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"208 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2288</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 208 * 11?","answer":"2288","epoch":-1}
-{"context":[],"question":"What is 200 times 43?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"200 * 43\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 200 times 43?","answer":"8600","epoch":-1}
-{"context":[],"question":"What is 498 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"498 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4980</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 498 * 10?","answer":"4980","epoch":-1}
-{"context":[],"question":"What is 220 times 40?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"220 * 40\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 220 times 40?","answer":"8800","epoch":-1}
-{"context":[],"question":"What is 102 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"102 * 21\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2142</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 102 * 21?","answer":"2142","epoch":-1}
-{"context":[],"question":"What is 100 times 64?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 64\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>6400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 times 64?","answer":"6400","epoch":-1}
-{"context":[],"question":"What is 101 * 37?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 37\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>3737</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 37?","answer":"3737","epoch":-1}
-{"context":[],"question":"What is 109 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"109 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1199</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 109 times 11?","answer":"1199","epoch":-1}
-{"context":[],"question":"What is 640 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"640 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>7040</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 640 * 11?","answer":"7040","epoch":-1}
-{"context":[],"question":"What is 169 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"169 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>1859</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 169 times 11?","answer":"1859","epoch":-1}
-{"context":[],"question":"What is 222 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"222 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2442</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 222 * 11?","answer":"2442","epoch":-1}
-{"context":[],"question":"What is 818 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"818 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8998</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 818 times 11?","answer":"8998","epoch":-1}
-{"context":[],"question":"What is 979 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"979 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>10769</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 979 * 11?","answer":"10769","epoch":-1}
-{"context":[],"question":"What is 254 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"254 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2540</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 254 times 10?","answer":"2540","epoch":-1}
-{"context":[],"question":"What is 998 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"998 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>10978</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 998 * 11?","answer":"10978","epoch":-1}
-{"context":[],"question":"What is 443 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"443 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4430</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 443 times 10?","answer":"4430","epoch":-1}
-{"context":[],"question":"What is 224 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"224 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2464</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 224 * 11?","answer":"2464","epoch":-1}
-{"context":[],"question":"What is 202 times 41?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"202 * 41\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8282</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 202 times 41?","answer":"8282","epoch":-1}
-{"context":[],"question":"What is 589 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"589 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>5890</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 589 * 10?","answer":"5890","epoch":-1}
-{"context":[],"question":"What is 281 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"281 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>2810</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 281 times 10?","answer":"2810","epoch":-1}
-{"context":[],"question":"What is 133 * 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"133 * 33\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>4389</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 133 * 33?","answer":"4389","epoch":-1}
-{"context":[],"question":"What is 557 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"557 * 11\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>6127</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 557 times 11?","answer":"6127","epoch":-1}
-{"context":[],"question":"What is 837 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"837 * 10\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>8370</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 837 * 10?","answer":"8370","epoch":-1}
-{"context":[],"question":"What is 149 times 495?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"149 * 495\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>73755</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 149 times 495?","answer":"73755","epoch":-1}
-{"context":[],"question":"What is 548 * 850?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"548 * 850\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>465800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 548 * 850?","answer":"465800","epoch":-1}
-{"context":[],"question":"What is 529 times 270?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"529 * 270\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>142830</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 529 times 270?","answer":"142830","epoch":-1}
-{"context":[],"question":"What is 523 * 604?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"523 * 604\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>315892</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 523 * 604?","answer":"315892","epoch":-1}
-{"context":[],"question":"What is 487 times 459?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"487 * 459\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>223533</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 487 times 459?","answer":"223533","epoch":-1}
-{"context":[],"question":"What is 659 * 484?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"659 * 484\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>318956</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 659 * 484?","answer":"318956","epoch":-1}
-{"context":[],"question":"What is 203 times 948?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"203 * 948\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>192444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 203 times 948?","answer":"192444","epoch":-1}
-{"context":[],"question":"What is 590 * 907?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"590 * 907\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>535130</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 590 * 907?","answer":"535130","epoch":-1}
-{"context":[],"question":"What is 984 times 691?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"984 * 691\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>679944</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 984 times 691?","answer":"679944","epoch":-1}
-{"context":[],"question":"What is 766 * 876?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"766 * 876\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>671016</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 766 * 876?","answer":"671016","epoch":-1}
-{"context":[],"question":"What is 803 times 330?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"803 * 330\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>264990</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 803 times 330?","answer":"264990","epoch":-1}
-{"context":[],"question":"What is 266 * 562?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"266 * 562\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>149492</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 266 * 562?","answer":"149492","epoch":-1}
-{"context":[],"question":"What is 175 times 918?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"175 * 918\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>160650</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 175 times 918?","answer":"160650","epoch":-1}
-{"context":[],"question":"What is 966 * 134?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"966 * 134\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>129444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 966 * 134?","answer":"129444","epoch":-1}
-{"context":[],"question":"What is 401 times 120?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"401 * 120\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>48120</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 401 times 120?","answer":"48120","epoch":-1}
-{"context":[],"question":"What is 426 times 367?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"426 * 367\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>156342</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 426 times 367?","answer":"156342","epoch":-1}
-{"context":[],"question":"What is 207 * 175?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"207 * 175\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>36225</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 207 * 175?","answer":"36225","epoch":-1}
-{"context":[],"question":"What is 450 times 274?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"450 * 274\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>123300</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 450 times 274?","answer":"123300","epoch":-1}
-{"context":[],"question":"What is 484 * 264?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"484 * 264\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>127776</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 484 * 264?","answer":"127776","epoch":-1}
-{"context":[],"question":"What is 849 times 176?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"849 * 176\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>149424</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 849 times 176?","answer":"149424","epoch":-1}
-{"context":[],"question":"What is 660 * 195?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"660 * 195\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>128700</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 660 * 195?","answer":"128700","epoch":-1}
-{"context":[],"question":"What is 446 times 708?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"446 * 708\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>315768</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 446 times 708?","answer":"315768","epoch":-1}
-{"context":[],"question":"What is 728 * 594?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"728 * 594\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>432432</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 728 * 594?","answer":"432432","epoch":-1}
-{"context":[],"question":"What is 821 times 131?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"821 * 131\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>107551</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 821 times 131?","answer":"107551","epoch":-1}
-{"context":[],"question":"What is 541 * 769?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"541 * 769\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>416029</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 541 * 769?","answer":"416029","epoch":-1}
-{"context":[],"question":"What is 102 * 113?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"102 * 113\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>11526</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 102 * 113?","answer":"11526","epoch":-1}
-{"context":[],"question":"What is 421 times 112?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"421 * 112\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>47152</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 421 times 112?","answer":"47152","epoch":-1}
-{"context":[],"question":"What is 155 * 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"155 * 111\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>17205</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 155 * 111?","answer":"17205","epoch":-1}
-{"context":[],"question":"What is 662 times 100?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"662 * 100\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>66200</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 662 times 100?","answer":"66200","epoch":-1}
-{"context":[],"question":"What is 482 * 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"482 * 111\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>53502</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 482 * 111?","answer":"53502","epoch":-1}
-{"context":[],"question":"What is 200 times 302?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"200 * 302\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>60400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 200 times 302?","answer":"60400","epoch":-1}
-{"context":[],"question":"What is 340 * 202?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"340 * 202\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>68680</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 340 * 202?","answer":"68680","epoch":-1}
-{"context":[],"question":"What is 614 times 110?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"614 * 110\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>67540</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 614 times 110?","answer":"67540","epoch":-1}
-{"context":[],"question":"What is 101 * 893?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 893\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>90193</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 893?","answer":"90193","epoch":-1}
-{"context":[],"question":"What is 110 times 306?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"110 * 306\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>33660</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 110 times 306?","answer":"33660","epoch":-1}
-{"context":[],"question":"What is 100 * 261?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 261\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>26100</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 261?","answer":"26100","epoch":-1}
-{"context":[],"question":"What is 410 times 110?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"410 * 110\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>45100</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 410 times 110?","answer":"45100","epoch":-1}
-{"context":[],"question":"What is 100 * 635?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 635\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>63500</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 635?","answer":"63500","epoch":-1}
-{"context":[],"question":"What is 112 times 224?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"112 * 224\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>25088</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 112 times 224?","answer":"25088","epoch":-1}
-{"context":[],"question":"What is 100 * 894?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 894\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>89400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 894?","answer":"89400","epoch":-1}
-{"context":[],"question":"What is 113 times 313?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"113 * 313\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>35369</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 113 times 313?","answer":"35369","epoch":-1}
-{"context":[],"question":"What is 100 * 843?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 843\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>84300</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 843?","answer":"84300","epoch":-1}
-{"context":[],"question":"What is 422 times 122?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"422 * 122\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>51484</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 422 times 122?","answer":"51484","epoch":-1}
-{"context":[],"question":"What is 111 * 749?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"111 * 749\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>83139</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 111 * 749?","answer":"83139","epoch":-1}
-{"context":[],"question":"What is 201 times 423?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"201 * 423\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>85023</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 201 times 423?","answer":"85023","epoch":-1}
-{"context":[],"question":"What is 101 * 221?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 221\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>22321</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 221?","answer":"22321","epoch":-1}
-{"context":[],"question":"What is 317 times 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"317 * 111\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>35187</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 317 times 111?","answer":"35187","epoch":-1}
-{"context":[],"question":"What is 100 * 875?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 875\"}}</tool>","epoch":-1}
-{"context":[{"type":"tool_reply","text":"<reply><stdout>87500</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 875?","answer":"87500","epoch":-1}
+{"context":[],"question":"What is 29 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"29 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>87</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 29 times 3?","answer":"87","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 82 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"82 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>410</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 82 * 5?","answer":"410","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>80</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 4?","answer":"80","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 25 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"25 * 9\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>225</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 25 times 9?","answer":"225","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 63 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"63 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>252</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 63 * 4?","answer":"252","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 76 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"76 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>532</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 76 times 7?","answer":"532","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 67 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"67 * 8\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>536</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 67 * 8?","answer":"536","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 48 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"48 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>336</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 48 times 7?","answer":"336","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 49 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"49 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>49</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 49 * 1?","answer":"49","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 88 * 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"88 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>176</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 88 * 2?","answer":"176","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 36 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"36 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>144</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 36 times 4?","answer":"144","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 43 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"43 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>86</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 43 times 2?","answer":"86","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 30 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>120</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 * 4?","answer":"120","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 32 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"32 * 9\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>288</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 32 times 9?","answer":"288","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 19 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>57</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 3?","answer":"57","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>70</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 7?","answer":"70","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 47 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>47</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 times 1?","answer":"47","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 39 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>195</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 times 5?","answer":"195","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 46 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"46 * 8\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>368</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 46 * 8?","answer":"368","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 19 times 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>76</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 times 4?","answer":"76","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 43 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"43 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>172</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 43 * 4?","answer":"172","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 64 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>128</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 times 2?","answer":"128","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 79 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>316</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 4?","answer":"316","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 92 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"92 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>276</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 92 times 3?","answer":"276","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 44 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>132</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 * 3?","answer":"132","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 19 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>19</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 1?","answer":"19","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 31 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>155</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 times 5?","answer":"155","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 86 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>430</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 * 5?","answer":"430","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 66 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"66 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>132</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 66 times 2?","answer":"132","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 69 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"69 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>345</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 69 * 5?","answer":"345","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 86 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"86 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>86</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 86 times 1?","answer":"86","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 13 * 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>26</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 * 2?","answer":"26","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 39 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>39</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 times 1?","answer":"39","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 83 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"83 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>83</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 83 * 1?","answer":"83","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 80 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"80 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>80</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 80 times 1?","answer":"80","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 * 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 9\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>90</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 9?","answer":"90","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 25 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"25 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>25</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 25 times 1?","answer":"25","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 21 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"21 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>84</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 21 * 4?","answer":"84","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 44 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>44</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 times 1?","answer":"44","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 73 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"73 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>73</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 73 * 1?","answer":"73","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 68 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"68 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>68</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 68 times 1?","answer":"68","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 79 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>79</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 1?","answer":"79","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 13 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>13</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 times 1?","answer":"13","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 51 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"51 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>51</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 51 * 1?","answer":"51","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 31 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"31 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>93</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 31 times 3?","answer":"93","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 95 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"95 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>95</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 95 * 1?","answer":"95","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 30 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>60</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 times 2?","answer":"60","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 45 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"45 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>45</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 45 * 1?","answer":"45","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 82 times 97?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"82 * 97\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>7954</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 82 times 97?","answer":"7954","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 16 * 87?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"16 * 87\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1392</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 16 * 87?","answer":"1392","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 73 times 46?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"73 * 46\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3358</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 73 times 46?","answer":"3358","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 39 * 87?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"39 * 87\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3393</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 39 * 87?","answer":"3393","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 91 times 34?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"91 * 34\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3094</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 91 times 34?","answer":"3094","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 89 * 42?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"89 * 42\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3738</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 89 * 42?","answer":"3738","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 96 times 94?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"96 * 94\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9024</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 96 times 94?","answer":"9024","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 97 * 27?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"97 * 27\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2619</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 97 * 27?","answer":"2619","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 90 times 22?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"90 * 22\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1980</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 90 times 22?","answer":"1980","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 90 * 92?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"90 * 92\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8280</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 90 * 92?","answer":"8280","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 15 times 49?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"15 * 49\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>735</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 15 times 49?","answer":"735","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 66 * 14?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"66 * 14\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>924</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 66 * 14?","answer":"924","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 84 times 56?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"84 * 56\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4704</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 84 times 56?","answer":"4704","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 26 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 * 21\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>546</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 * 21?","answer":"546","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 47 times 51?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 51\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2397</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 times 51?","answer":"2397","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 63 * 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"63 * 32\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2016</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 63 * 32?","answer":"2016","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 35 times 26?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"35 * 26\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>910</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 35 times 26?","answer":"910","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 79 * 56?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"79 * 56\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4424</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 79 * 56?","answer":"4424","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 77 times 74?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"77 * 74\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5698</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 77 times 74?","answer":"5698","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 44 * 31?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"44 * 31\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1364</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 44 * 31?","answer":"1364","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 42 times 71?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 * 71\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2982</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 times 71?","answer":"2982","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 47 * 53?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"47 * 53\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2491</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 47 * 53?","answer":"2491","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 24 times 69?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"24 * 69\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1656</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 24 times 69?","answer":"1656","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 19 * 28?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"19 * 28\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>532</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 19 * 28?","answer":"532","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 11 times 43?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"11 * 43\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>473</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 11 times 43?","answer":"473","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 22 * 40?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"22 * 40\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 22 * 40?","answer":"880","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 times 45?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 45\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>450</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 45?","answer":"450","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 26 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"26 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>286</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 26 * 11?","answer":"286","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 12 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 * 32\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>384</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 times 32?","answer":"384","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 21\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>420</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 * 21?","answer":"420","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 times 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 33\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>330</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 33?","answer":"330","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 * 44?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 44\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 * 44?","answer":"880","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 17 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"17 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>170</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 17 times 10?","answer":"170","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 * 73?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 73\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>730</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 * 73?","answer":"730","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 times 30?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 30\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 30?","answer":"600","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 88 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"88 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>880</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 88 * 10?","answer":"880","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 times 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 12\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>240</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 12?","answer":"240","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 64 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"64 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>640</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 64 * 10?","answer":"640","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 42 times 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"42 * 12\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>504</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 42 times 12?","answer":"504","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 23 * 20?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"23 * 20\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>460</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 23 * 20?","answer":"460","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 30 times 13?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"30 * 13\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>390</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 30 times 13?","answer":"390","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 13 * 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"13 * 33\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>429</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 13 * 33?","answer":"429","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 20 times 42?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 * 42\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>840</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 20 times 42?","answer":"840","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 12 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12 * 21\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>252</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 12 * 21?","answer":"252","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 78 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"78 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>858</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 78 times 11?","answer":"858","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 34 * 12?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"34 * 12\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>408</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 34 * 12?","answer":"408","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 10 times 80?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"10 * 80\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 10 times 80?","answer":"800","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 14 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"14 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>154</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 14 * 11?","answer":"154","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 405 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"405 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>810</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 405 times 2?","answer":"810","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 443 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"443 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2215</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 443 * 5?","answer":"2215","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 565 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"565 * 9\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5085</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 565 times 9?","answer":"5085","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 636 * 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 8\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5088</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 * 8?","answer":"5088","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 237 times 9?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"237 * 9\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2133</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 237 times 9?","answer":"2133","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 579 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"579 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2895</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 579 * 5?","answer":"2895","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 297 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"297 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>594</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 297 times 2?","answer":"594","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 438 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"438 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1314</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 438 * 3?","answer":"1314","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 848 times 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"848 * 8\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>6784</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 848 times 8?","answer":"6784","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 763 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"763 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3815</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 763 * 5?","answer":"3815","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 835 times 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"835 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2505</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 835 times 3?","answer":"2505","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 114 * 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"114 * 6\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>684</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 114 * 6?","answer":"684","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 909 times 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"909 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4545</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 909 times 5?","answer":"4545","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 681 * 4?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"681 * 4\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2724</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 681 * 4?","answer":"2724","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 279 times 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"279 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1953</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 279 times 7?","answer":"1953","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 946 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"946 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>6622</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 946 * 7?","answer":"6622","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 627 times 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"627 * 6\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3762</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 627 times 6?","answer":"3762","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 188 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"188 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1316</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 188 * 7?","answer":"1316","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 785 times 2?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"785 * 2\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1570</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 785 times 2?","answer":"1570","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 289 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"289 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>867</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 289 * 3?","answer":"867","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 588 times 6?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"588 * 6\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3528</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 588 times 6?","answer":"3528","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 354 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"354 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>354</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 354 times 1?","answer":"354","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 367 * 7?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"367 * 7\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2569</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 367 * 7?","answer":"2569","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 341 times 8?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"341 * 8\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2728</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 341 times 8?","answer":"2728","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 871 * 5?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"871 * 5\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4355</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 871 * 5?","answer":"4355","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 696 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"696 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>696</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 696 * 1?","answer":"696","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 556 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"556 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>556</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 556 times 1?","answer":"556","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 567 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"567 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>567</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 567 * 1?","answer":"567","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 840 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"840 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>840</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 840 times 1?","answer":"840","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 936 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"936 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>936</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 936 * 1?","answer":"936","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 654 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"654 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>654</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 654 times 1?","answer":"654","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 221 * 3?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"221 * 3\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>663</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 221 * 3?","answer":"663","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 954 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"954 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>954</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 954 times 1?","answer":"954","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 874 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"874 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>874</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 874 * 1?","answer":"874","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 729 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"729 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>729</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 729 times 1?","answer":"729","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 708 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"708 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>708</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 708 * 1?","answer":"708","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 557 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"557 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>557</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 557 times 1?","answer":"557","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 350 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"350 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>350</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 350 * 1?","answer":"350","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 322 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"322 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>322</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 322 times 1?","answer":"322","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 486 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"486 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>486</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 486 * 1?","answer":"486","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 410 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"410 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>410</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 410 times 1?","answer":"410","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 655 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"655 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>655</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 655 * 1?","answer":"655","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 636 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>636</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 times 1?","answer":"636","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 937 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"937 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>937</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 937 * 1?","answer":"937","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 882 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"882 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>882</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 882 times 1?","answer":"882","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 482 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"482 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>482</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 482 * 1?","answer":"482","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 116 times 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"116 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>116</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 116 times 1?","answer":"116","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 521 * 1?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"521 * 1\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>521</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 521 * 1?","answer":"521","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 117 times 77?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"117 * 77\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>9009</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 117 times 77?","answer":"9009","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 839 * 45?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"839 * 45\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>37755</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 839 * 45?","answer":"37755","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 648 times 46?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"648 * 46\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>29808</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 648 times 46?","answer":"29808","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 117 * 74?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"117 * 74\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8658</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 117 * 74?","answer":"8658","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 932 times 99?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"932 * 99\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>92268</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 932 times 99?","answer":"92268","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 790 * 65?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"790 * 65\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>51350</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 790 * 65?","answer":"51350","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 925 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"925 * 32\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>29600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 925 times 32?","answer":"29600","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 209 * 22?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"209 * 22\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4598</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 209 * 22?","answer":"4598","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 636 times 29?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"636 * 29\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>18444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 636 times 29?","answer":"18444","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 346 * 34?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"346 * 34\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>11764</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 346 * 34?","answer":"11764","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 734 times 77?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"734 * 77\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>56518</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 734 times 77?","answer":"56518","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 358 * 55?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"358 * 55\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>19690</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 358 * 55?","answer":"19690","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 373 times 60?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"373 * 60\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>22380</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 373 times 60?","answer":"22380","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 180 * 57?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"180 * 57\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>10260</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 180 * 57?","answer":"10260","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 515 times 68?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"515 * 68\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>35020</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 515 times 68?","answer":"35020","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 678 * 41?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"678 * 41\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>27798</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 678 * 41?","answer":"27798","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 813 times 38?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"813 * 38\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>30894</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 813 times 38?","answer":"30894","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 407 * 97?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"407 * 97\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>39479</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 407 * 97?","answer":"39479","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 947 times 20?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"947 * 20\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>18940</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 947 times 20?","answer":"18940","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 769 * 93?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"769 * 93\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>71517</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 769 * 93?","answer":"71517","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 877 times 14?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"877 * 14\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>12278</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 877 times 14?","answer":"12278","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 195 * 61?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"195 * 61\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>11895</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 195 * 61?","answer":"11895","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 488 times 58?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"488 * 58\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>28304</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 488 times 58?","answer":"28304","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 665 * 70?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"665 * 70\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>46550</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 665 * 70?","answer":"46550","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 133 times 32?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"133 * 32\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4256</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 133 times 32?","answer":"4256","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 208 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"208 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2288</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 208 * 11?","answer":"2288","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 200 times 43?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"200 * 43\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8600</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 200 times 43?","answer":"8600","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 498 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"498 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4980</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 498 * 10?","answer":"4980","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 220 times 40?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"220 * 40\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 220 times 40?","answer":"8800","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 102 * 21?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"102 * 21\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2142</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 102 * 21?","answer":"2142","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 times 64?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 64\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>6400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 times 64?","answer":"6400","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 101 * 37?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 37\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>3737</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 37?","answer":"3737","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 109 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"109 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1199</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 109 times 11?","answer":"1199","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 640 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"640 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>7040</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 640 * 11?","answer":"7040","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 169 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"169 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>1859</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 169 times 11?","answer":"1859","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 222 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"222 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2442</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 222 * 11?","answer":"2442","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 818 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"818 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8998</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 818 times 11?","answer":"8998","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 979 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"979 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>10769</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 979 * 11?","answer":"10769","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 254 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"254 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2540</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 254 times 10?","answer":"2540","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 998 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"998 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>10978</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 998 * 11?","answer":"10978","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 443 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"443 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4430</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 443 times 10?","answer":"4430","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 224 * 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"224 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2464</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 224 * 11?","answer":"2464","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 202 times 41?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"202 * 41\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8282</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 202 times 41?","answer":"8282","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 589 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"589 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>5890</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 589 * 10?","answer":"5890","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 281 times 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"281 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>2810</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 281 times 10?","answer":"2810","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 133 * 33?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"133 * 33\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>4389</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 133 * 33?","answer":"4389","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 557 times 11?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"557 * 11\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>6127</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 557 times 11?","answer":"6127","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 837 * 10?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"837 * 10\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>8370</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 837 * 10?","answer":"8370","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 149 times 495?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"149 * 495\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>73755</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 149 times 495?","answer":"73755","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 548 * 850?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"548 * 850\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>465800</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 548 * 850?","answer":"465800","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 529 times 270?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"529 * 270\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>142830</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 529 times 270?","answer":"142830","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 523 * 604?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"523 * 604\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>315892</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 523 * 604?","answer":"315892","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 487 times 459?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"487 * 459\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>223533</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 487 times 459?","answer":"223533","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 659 * 484?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"659 * 484\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>318956</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 659 * 484?","answer":"318956","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 203 times 948?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"203 * 948\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>192444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 203 times 948?","answer":"192444","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 590 * 907?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"590 * 907\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>535130</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 590 * 907?","answer":"535130","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 984 times 691?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"984 * 691\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>679944</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 984 times 691?","answer":"679944","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 766 * 876?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"766 * 876\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>671016</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 766 * 876?","answer":"671016","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 803 times 330?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"803 * 330\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>264990</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 803 times 330?","answer":"264990","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 266 * 562?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"266 * 562\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>149492</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 266 * 562?","answer":"149492","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 175 times 918?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"175 * 918\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>160650</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 175 times 918?","answer":"160650","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 966 * 134?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"966 * 134\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>129444</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 966 * 134?","answer":"129444","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 401 times 120?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"401 * 120\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>48120</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 401 times 120?","answer":"48120","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 426 times 367?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"426 * 367\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>156342</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 426 times 367?","answer":"156342","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 207 * 175?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"207 * 175\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>36225</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 207 * 175?","answer":"36225","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 450 times 274?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"450 * 274\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>123300</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 450 times 274?","answer":"123300","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 484 * 264?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"484 * 264\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>127776</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 484 * 264?","answer":"127776","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 849 times 176?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"849 * 176\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>149424</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 849 times 176?","answer":"149424","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 660 * 195?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"660 * 195\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>128700</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 660 * 195?","answer":"128700","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 446 times 708?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"446 * 708\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>315768</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 446 times 708?","answer":"315768","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 728 * 594?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"728 * 594\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>432432</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 728 * 594?","answer":"432432","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 821 times 131?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"821 * 131\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>107551</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 821 times 131?","answer":"107551","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 541 * 769?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"541 * 769\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>416029</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 541 * 769?","answer":"416029","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 102 * 113?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"102 * 113\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>11526</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 102 * 113?","answer":"11526","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 421 times 112?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"421 * 112\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>47152</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 421 times 112?","answer":"47152","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 155 * 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"155 * 111\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>17205</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 155 * 111?","answer":"17205","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 662 times 100?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"662 * 100\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>66200</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 662 times 100?","answer":"66200","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 482 * 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"482 * 111\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>53502</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 482 * 111?","answer":"53502","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 200 times 302?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"200 * 302\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>60400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 200 times 302?","answer":"60400","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 340 * 202?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"340 * 202\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>68680</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 340 * 202?","answer":"68680","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 614 times 110?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"614 * 110\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>67540</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 614 times 110?","answer":"67540","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 101 * 893?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 893\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>90193</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 893?","answer":"90193","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 110 times 306?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"110 * 306\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>33660</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 110 times 306?","answer":"33660","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 * 261?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 261\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>26100</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 261?","answer":"26100","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 410 times 110?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"410 * 110\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>45100</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 410 times 110?","answer":"45100","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 * 635?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 635\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>63500</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 635?","answer":"63500","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 112 times 224?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"112 * 224\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>25088</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 112 times 224?","answer":"25088","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 * 894?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 894\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>89400</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 894?","answer":"89400","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 113 times 313?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"113 * 313\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>35369</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 113 times 313?","answer":"35369","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 * 843?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 843\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>84300</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 843?","answer":"84300","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 422 times 122?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"422 * 122\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>51484</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 422 times 122?","answer":"51484","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 111 * 749?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"111 * 749\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>83139</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 111 * 749?","answer":"83139","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 201 times 423?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"201 * 423\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>85023</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 201 times 423?","answer":"85023","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 101 * 221?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"101 * 221\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>22321</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 101 * 221?","answer":"22321","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 317 times 111?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"317 * 111\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>35187</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 317 times 111?","answer":"35187","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 100 * 875?","answer":"<tool>{\"name\":\"calculate\",\"arguments\":{\"expression\":\"100 * 875\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>87500</stdout><stderr></stderr><code>0</code></reply>"}],"question":"What is 100 * 875?","answer":"87500","epoch":-1,"output_type":"prose"}

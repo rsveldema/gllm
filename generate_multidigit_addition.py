@@ -33,6 +33,7 @@ def calculator_pair(question: str, left: int, right: int) -> list[dict]:
             ],
             "question": question,
             "answer": str(left + right),
+            "output_type": "prose",
             "epoch": -1,
         },
     ]

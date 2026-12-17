@@ -1,5 +1,5 @@
-{"context":[],"question":"Write a Python function double(x) that returns twice its argument.","answer":"def double(x):\n    return 2 * x\n","epoch":-1}
-{"context":[],"question":"Write a Python function add(a, b) that returns the sum of its arguments.","answer":"def add(a, b):\n    return a + b\n","epoch":-1}
-{"context":[],"question":"Write a Python function larger(a, b) that returns the bigger of its two arguments.","answer":"def larger(a, b):\n    if a > b:\n        return a\n    return b\n","epoch":-1}
-{"context":[],"question":"Write a Python function last_item(items) that returns the final element of a list.","answer":"def last_item(items):\n    return items[-1]\n","epoch":-1}
-{"context":[],"question":"Write a Python function count_vowels(text) that returns how many vowels a string contains.","answer":"def count_vowels(text):\n    total = 0\n    for ch in text:\n        if ch in \"aeiou\":\n            total += 1\n    return total\n","epoch":-1}
+{"context":[],"question":"Write a Python function double(x) that returns twice its argument.","answer":"def double(x):\n    return 2 * x\n","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Write a Python function add(a, b) that returns the sum of its arguments.","answer":"def add(a, b):\n    return a + b\n","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Write a Python function larger(a, b) that returns the bigger of its two arguments.","answer":"def larger(a, b):\n    if a > b:\n        return a\n    return b\n","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Write a Python function last_item(items) that returns the final element of a list.","answer":"def last_item(items):\n    return items[-1]\n","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Write a Python function count_vowels(text) that returns how many vowels a string contains.","answer":"def count_vowels(text):\n    total = 0\n    for ch in text:\n        if ch in \"aeiou\":\n            total += 1\n    return total\n","epoch":-1,"output_type":"code"}

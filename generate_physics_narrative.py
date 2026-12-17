@@ -41,6 +41,7 @@ def units(epoch: int) -> list[dict]:
         "context": [],
         "question": f"Which SI base unit measures {kind}, {first} or {second}? Reply with just the unit name.",
         "answer": answer,
+        "output_type": "prose",
         "epoch": epoch,
     } for kind, first, second, answer in cases]
 

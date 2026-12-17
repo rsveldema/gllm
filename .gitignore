@@ -27,3 +27,4 @@ denylist.json
 /checkpoints/
 
 uv.lock
+*.log

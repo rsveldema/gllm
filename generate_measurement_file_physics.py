@@ -32,6 +32,7 @@ def examples(start: int, count: int, epoch: int) -> list[dict]:
                 {
                     "context": [], "question": question,
                     "answer": f'<tool>{{"name":"cat","arguments":{{"path":"{path}"}}}}</tool>',
+                    "output_type": "prose",
                     "epoch": epoch,
                 },
                 {

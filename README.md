@@ -303,14 +303,14 @@ Context entries use the markers `<CONTEXT_TEXT>`, `<CONTEXT_CODE>`, `<CONTEXT_JS
 `<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, and `<CONTEXT_TOOL_REPLY>`.
 
 ```json
-{"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1"}
+{"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1","output_type":"prose","epoch":-1}
 ```
 
 A tool exchange uses the same array, so the model sees the result in place of
 the request before producing the answer:
 
 ```json
-{"context":[{"type":"tool_reply","text":"<reply><stdout>128 cli.log</stdout><stderr></stderr><code>0</code></reply>"}],"question":"Count the lines in cli.log and tell me the total.","answer":"cli.log has 128 lines."}
+{"context":[{"type":"tool_reply","text":"<reply><stdout>128 cli.log</stdout><stderr></stderr><code>0</code></reply>"}],"question":"Count the lines in cli.log and tell me the total.","answer":"cli.log has 128 lines.","output_type":"prose","epoch":-1}
 ```
 
 ```bash
@@ -607,8 +607,16 @@ Scorer records use the same typed context array as training records, such as
 `[{"type":"text","text":"If A holds then B holds."}]` or `[]`.
 The scorer passes this array to the CLI through `--typed-context`.
 
+Every QA record has one required `output_type`: `code`, `prose`, or `logic`.
+Graph construction represents it with exactly one control node (`<OUTPUT_CODE>`,
+`<OUTPUT_PROSE>`, or `<OUTPUT_LOGIC>`) connected to every answer prediction.
+The question itself overrides the declared type: asking to "answer in code",
+"answer in Java", or "answer in C++" selects `<OUTPUT_CODE>`, and asking to
+"answer logically", "answer in logic", or "answer formally" selects
+`<OUTPUT_LOGIC>`.
+
 The model can delegate independent deductions with a response such as
-`<fork>{"context":[],"question":"Does X follow?","answer":"","epoch":-1}</fork><join>`.
+`<fork>{"context":[],"question":"Does X follow?","answer":"","output_type":"logic","epoch":-1}</fork><join>`.
 Each fork contains a QA record with an empty answer. Its context entries
 are appended to the parent's context for that worker. The CLI pushes up to
 four questions onto a per-turn

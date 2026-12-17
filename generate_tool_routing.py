@@ -869,7 +869,8 @@ def generate() -> list[dict[str, object]]:
         seen.add(key)
         questions.add(question)
         records.append({
-            "context": [], "question": question, "answer": answer, "epoch": epoch,
+            "context": [], "question": question, "answer": answer,
+            "output_type": "code", "epoch": epoch,
         })
 
     def add_pair(question: str, answer: str, epoch: int) -> bool:

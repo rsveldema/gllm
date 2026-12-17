@@ -11,7 +11,10 @@ VALIDATION_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_validation.jsonl"
 
 
 def record(context, question, answer):
-    return {"context": context, "question": question, "answer": answer, "epoch": -1}
+    return {
+        "context": context, "question": question, "answer": answer,
+        "output_type": "logic", "epoch": -1,
+    }
 
 
 def exchange(question, answer):

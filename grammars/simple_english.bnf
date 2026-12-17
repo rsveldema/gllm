@@ -11,6 +11,11 @@ ellipsis_clause ::= "and so" verb:modal_ellipsis subject:noun_phrase { head=subj
 sentence ::= first:noun_atom "," courtesy "," linker:coordinator second:noun_atom "." { head=first.head; edge(discourse, first.head, courtesy.head); edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
 sentence ::= question "?" { head=question.head }
 sentence ::= imperative "." { head=imperative.head }
+# unpunctuated imperative: terse tool requests like "show me 'foo.txt'"
+sentence ::= imperative { head=imperative.head }
+# a bare mention as a whole utterance: a command line like 'git status --short'
+sentence ::= mention:noun_atom end_mark { head=mention.head }
+sentence ::= mention:noun_atom { head=mention.head }
 sentence ::= marker:discourse_marker "," clause "." { head=clause.head; edge(discourse, clause.head, marker.head) }
 sentence ::= marker:sentence_adverb clause "." { head=clause.head; edge(modifier, clause.head, marker.head) }
 sentence ::= left:clause "," linker:coordinator right:clause "." { head=left.head; edge(conjunction, left.head, right.head); edge(connective, right.head, linker.head) }
@@ -391,7 +396,7 @@ transitive_verb ::= "reduce" | "allow" | "supports"
 transitive_verb ::= "become"
 transitive_verb ::= "evaporates" | "returns" | "powers"
 transitive_verb ::= "release" | "feeds" | "lose" | "loses" | "grow" | "grows" | "catalog" | "catalogs" | "display" | "displays" | "inspect" | "inspects" | "protect" | "protects" | "repair" | "repairs" | "store" | "stores" | "study" | "studies" | "transport" | "transports"
-ditransitive_verb ::= "give" | "gives"
+ditransitive_verb ::= "give" | "gives" | "show" | "shows"
 copula ::= "remain" | "remains" | "be" | "being" | "am" | "is" | "are" | "was" | "were"
 adverb ::= "quickly" | "quietly" | "happily" | "slowly" | "today" | "yesterday" | "tomorrow" | "later" | "left" | "here"
 adverb ::= "again" | "now" | "home" | "well" | "carefully" | "independently" | "thus"
@@ -411,7 +416,7 @@ progressive ::= "reading" | "acting"
 adjective ::= "missing" | "conditional" | "unreal" | "relative" | "loud" | "safe" | "unclear" | "ambiguous" | "eastern" | "coherent" | "same" | "direct" | "accurate"
 intransitive_verb ::= "write" | "writes" | "leave" | "continued" | "stayed" | "glows" | "glow" | "met" | "connects"
 transitive_verb ::= "tested" | "examined" | "modifies" | "connect" | "distinguish" | "asked" | "received" | "measures"
-transitive_verb ::= "add" | "gave" | "replace" | "needs" | "inspected" | "use" | "separate" | "introduce" | "show"
+transitive_verb ::= "add" | "gave" | "replace" | "needs" | "inspected" | "use" | "separate" | "introduce" | "show" | "print" | "prints" | "time" | "times"
 copula ::= "is" | "remained"
 adverb ::= "inside"
 preposition ::= "near" | "around" | "along" | "except"
@@ -1616,3 +1621,105 @@ intransitive_verb ::= "mix" | "mixes" | "mixed"
 noun ::= /'[^']+'/
 # "what does the nickname '...' refer to?" — stranded-particle mention question
 question ::= query:question_determiner auxiliary:do_auxiliary subject:noun_phrase "refer" "to" { head=subject.head; edge(auxiliary, subject.head, auxiliary.head); edge(query, subject.head, query.head); edge(topic, subject.head, subject.head) }
+
+# Tool-routing corpus lexicon (generate_tool_routing.py word lists).
+# Tool names, resources, parameter keys, patterns, and invented names
+# surface as common nouns in the routing questions.
+noun ::= "ab" | "adipiscing" | "alias" | "alpha" | "amet" | "angle" | "ansible" | "api"
+noun ::= "append" | "atlas" | "attic" | "b" | "backup" | "bake" | "bandwidth" | "batch"
+noun ::= "beacon" | "beta" | "block" | "box" | "bucket" | "buffer" | "bundle" | "cache"
+noun ::= "cancel" | "canyon" | "cargo" | "cart" | "cellar" | "channel" | "checksum" | "chunk"
+noun ::= "cipher" | "clang" | "clang-check" | "cluster" | "code-check" | "commit" | "compile" | "conf"
+noun ::= "consectetur" | "crontab" | "csv" | "cursor" | "dart" | "data" | "data-dump" | "decode"
+noun ::= "delay" | "delim" | "delta" | "deno" | "deploy" | "depot" | "depth" | "dif"
+noun ::= "dir" | "district" | "doc" | "docker" | "dolor" | "driver" | "dump" | "encode"
+noun ::= "engine" | "eof" | "epoch" | "exclude" | "expand" | "export" | "fetch" | "ffmpeg"
+noun ::= "file" | "fix" | "flange" | "footer" | "format" | "gadget" | "gamma" | "garage"
+noun ::= "garden" | "gateway" | "gauge" | "get" | "glacier" | "go" | "gradle" | "group"
+noun ::= "gzip" | "handler" | "harbor" | "hash" | "haystack" | "header" | "helm" | "host"
+noun ::= "id" | "img" | "inbox" | "indent" | "input" | "invoice" | "ipsum" | "item"
+noun ::= "java" | "job" | "journalctl" | "json" | "kappa" | "kind" | "kubectl" | "label"
+noun ::= "lagoon" | "ledger" | "level" | "limit" | "lint" | "listener" | "load" | "locale"
+noun ::= "locker" | "log-scan" | "lookup" | "lorem" | "mailbox" | "map" | "margin" | "marker"
+noun ::= "match" | "merge" | "mirror" | "mode" | "monitor" | "mvn" | "mysql" | "namespace"
+noun ::= "needle" | "net" | "nginx" | "node" | "notifier" | "npm" | "offset" | "ok"
+noun ::= "omega" | "openssl" | "orchard" | "output" | "pack" | "packet" | "pad" | "padding"
+noun ::= "pantry" | "parse" | "pasture" | "patch" | "path" | "path-fix" | "perl" | "phase"
+noun ::= "pipeline" | "pnpm" | "policy" | "precinct" | "prefix" | "profile" | "project" | "prune"
+noun ::= "psql" | "publish" | "purge" | "q" | "quarry" | "queue" | "quick-diff" | "quota"
+noun ::= "radius" | "re-apply" | "realm" | "redis" | "registry" | "rename" | "resolve" | "retries"
+noun ::= "roster" | "rotate" | "rsync" | "ruby" | "rustc" | "safe-copy" | "sample" | "scalar"
+noun ::= "scale" | "scan" | "scheduler" | "scope" | "scp" | "sector" | "seed" | "select"
+noun ::= "send" | "serialize" | "service" | "session" | "sigma" | "sit" | "size" | "slot"
+noun ::= "snapshot" | "socket" | "sort" | "span" | "speed" | "sprocket" | "sqlite" | "ssh"
+noun ::= "stage" | "stat" | "step" | "stream" | "stride" | "style" | "suffix" | "sum"
+noun ::= "sync" | "systemctl" | "tap" | "tar" | "target" | "task" | "tempo" | "tensor"
+noun ::= "terminal" | "terraform" | "theme" | "threads" | "ticket" | "tidy" | "timeout" | "tmp"
+noun ::= "token" | "tool-kit" | "topic" | "tr" | "trace" | "trim" | "truncate" | "tv"
+noun ::= "type" | "unit" | "unzip2" | "user" | "validate" | "vault" | "verify" | "version"
+noun ::= "vertex" | "view-all" | "volume" | "wallet" | "warehouse" | "watch" | "widget" | "width"
+noun ::= "window" | "workers" | "yaml" | "yarn" | "z" | "zeta" | "zip2" | "zoom"
+# Tool subcommands and template verbs.
+transitive_verb ::= "apply" | "audit" | "build" | "clone" | "copy" | "dump" | "edit" | "export"
+transitive_verb ::= "fetch" | "info" | "init" | "list" | "load" | "remove" | "reset" | "restart"
+transitive_verb ::= "sync" | "test" | "trace" | "verify" | "watch" | "act" | "align" | "collapse"
+transitive_verb ::= "compress" | "contrast" | "differ" | "duplicate" | "emit" | "enumerate" | "identify" | "interpret"
+transitive_verb ::= "intersect" | "issue" | "launch" | "locate" | "mirror" | "mismatch" | "preview" | "quote"
+transitive_verb ::= "request" | "split" | "summarise" | "tally" | "target" | "touch" | "transfer" | "trigger"
+# Flag words used as adjective modifiers.
+adjective ::= "assume-yes" | "compact" | "confirm" | "debug" | "dry-run" | "force" | "ignore" | "json"
+adjective ::= "latest" | "lenient" | "no-color" | "pretty" | "recursive" | "remote" | "reverse" | "silent"
+adjective ::= "sorted" | "strict" | "trace" | "unique" | "verbose"
+# Ordinals beyond the curated set.
+adjective ::= "eighth" | "eleventh" | "ninth" | "sixth" | "tenth" | "twelfth"
+# Tool-output vocabulary.
+noun ::= "arguments" | "character" | "checkout" | "column" | "comparison" | "compression" | "contents" | "counters"
+noun ::= "differences" | "directory" | "entries" | "expression" | "interpreter" | "listing" | "members" | "mismatches"
+noun ::= "neighbours" | "octet" | "parameter" | "parameters" | "ratios" | "repository" | "row" | "sequences"
+noun ::= "statistics" | "substrings" | "table"
+
+# A command line as a noun ("git status --short", "run git help -x"): the
+# first token names a program, later tokens are flag/path shaped, and the
+# last token must carry a flag, path, or assignment so plain word
+# sequences ("find errors in log.txt") stay prose.
+noun ::= /(?:git|ls|grep|find|cat|sed|awk|tar|curl|wget|head|tail|wc|sort|uniq|diff|cmp|du|df|chmod|chown|ps|echo|which|time|make|gcc|g\+\+|cc|python3?|pip3?|ruby|node|npm|cargo|docker)(?: (?:-{1,2}[\w.-]+|[\w\/.=-]*[\w-]+))* (?:-{1,2}[\w.-]+|[\w.-]+\/[\w.\/-]*|[\w.-]+=[\w.]*)/
+# Whitespace layout adjectives from the unix tool templates.
+adjective ::= "whitespace-separated" | "whitespace-delimited"
+# Verb gap fixes: "run the program", "extract field 1".
+transitive_verb ::= "extract" | "extracts" | "run" | "runs"
+# Appositive count after the noun: "field 1", "column 10".
+noun_atom_base ::= head:noun count:number { head=head.head; edge(quantity, head.head, count.head) }
+# Adjective noun with trailing count: "whitespace-separated field 1".
+noun_atom_base ::= modifier:adjective_phrase head:noun count:number { head=head.head; edge(quantity, head.head, count.head); edge(modifier, head.head, modifier.head) }
+
+# Quantifier before a determined noun: "change both the owner and the group".
+noun_atom_base ::= quantifier atom:noun_atom_base { head=atom.head; edge(quantity, atom.head, quantifier.head) }
+# Coordinated counts after a determiner: "the 6487 and 5554 parameters".
+noun_atom_base ::= determiner first:number linker:coordinator second:number head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, first.head); edge(quantity, head.head, second.head); edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+noun_atom_base ::= determiner first:number "," second:number linker:coordinator third:number head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, first.head); edge(quantity, head.head, second.head); edge(quantity, head.head, third.head); edge(conjunction, first.head, second.head); edge(conjunction, second.head, third.head); edge(connective, third.head, linker.head) }
+noun_atom_base ::= determiner first:number "," second:number "," linker:coordinator third:number head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, first.head); edge(quantity, head.head, second.head); edge(quantity, head.head, third.head); edge(conjunction, first.head, second.head); edge(conjunction, second.head, third.head); edge(connective, third.head, linker.head) }
+noun_atom_base ::= determiner first:number "," second:number head:noun { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, first.head); edge(quantity, head.head, second.head); edge(conjunction, first.head, second.head) }
+# Ask/request an actor to act: "ask backup to process the store".
+verb_phrase ::= verb:transitive_verb actor:noun_phrase "to" action:verb_phrase { head=verb.head; object=actor.head; target=action.head; edge(patient, verb.head, actor.head); edge(complement, verb.head, action.head); edge(agent, action.head, actor.head) }
+# Tell someone an embedded question: "tell me what kubectl resolves to".
+verb_phrase ::= verb:transitive_verb goal:pronoun complement:embedded_clause { head=verb.head; object=goal.head; target=complement.head; edge(goal, verb.head, goal.head); edge(complement, verb.head, complement.head) }
+# Embedded question with its own subject: "what kubectl resolves to in this shell".
+embedded_clause ::= query:embedded_question_word subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(query, predicate.head, query.head) }
+# Embedded quantity question with a transitive verb: "how many lines 'x' has".
+embedded_clause ::= query:noun_question subject:noun_phrase predicate:transitive_verb { head=predicate.head; edge(agent, predicate.head, subject.head); edge(patient, predicate.head, query.head) }
+# Stranded particle after an intransitive verb: "resolves to".
+verb_phrase ::= verb:intransitive_verb particle:verb_particle { head=verb.head; object=verb.head; target=verb.head; edge(particle, verb.head, particle.head) }
+verb_particle ::= "to"
+# Instruction colon: "reach for unzip2: update the queue".
+sentence ::= instruction:imperative ":" main:imperative end_mark { head=main.head; edge(purpose, main.head, instruction.head) }
+sentence ::= label:noun_phrase ":" main:imperative end_mark { head=main.head; edge(topic, main.head, label.head) }
+# Participle adjunct with an object: "update the queue using the 'x' parameter".
+verb_phrase ::= predicate:verb_phrase modifier:participle_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(modifier, predicate.head, modifier.head) }
+participle_phrase ::= verb:participle object:noun_phrase { head=verb.head; edge(patient, verb.head, object.head) }
+# Generator verbs missing from the lexicon.
+transitive_verb ::= "update" | "updates" | "indent" | "indents"
+# Coordinated bare numbers: "print 3.14 and 2.5".
+noun_phrase ::= first:number linker:coordinator second:number { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head) }
+# Whose-relative: "files whose names match the glob".
+noun_atom ::= antecedent:noun_atom "whose" subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(possessor, subject.head, antecedent.head) }
+transitive_verb ::= "match" | "matches"

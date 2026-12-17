@@ -51,6 +51,10 @@ Sample = TypeVar("Sample")
 RESUME_CHECKPOINT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{12}Z\.pt")
 
 
+class ParseValueError(ValueError):
+    """Raised when parsed training data violates a semantic constraint."""
+
+
 def _preprocessing_progress(items: Sequence[Sample], label: str) -> Iterator[Sample]:
     total = len(items)
     if not total:
@@ -157,6 +161,7 @@ ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
 CONTEXT_INPUT_RELATION = "context_input"
 QUESTION_INPUT_RELATION = "question_input"
+OUTPUT_TYPE_INPUT_RELATION = "output_type_input"
 # The parse nodes of the context and question carry no usable token position: a
 # tree-sitter terminal repeats the same characters at unrelated node indices.
 # They still summarise the surface structure the answer has to follow, so they
@@ -170,7 +175,7 @@ ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_IN
 # Rotary payloads share one number line per record so rotations from different
 # relations cannot alias onto each other: the answer history keeps 1..width, the
 # question tokens continue after it, and the context tokens continue after those.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v36"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v37"
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
 ContextEntry = dict[str, str]
@@ -178,23 +183,48 @@ TOOL_CONTEXT_TYPES = frozenset({"tool_reply"})
 HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 BYTE_TOKENIZER = ByteBPE()
+CODE_OUTPUT_REQUEST = re.compile(
+    r"(?i)(?<![a-z0-9_])answer in (?:code|java|c\+\+)(?=$|[\s.,;:!?])"
+)
+LOGIC_OUTPUT_REQUEST = re.compile(
+    r"(?i)(?<![a-z0-9_])answer (?:logically|in logic|formally)(?=$|[\s.,;:!?])"
+)
+
+
+def requested_output_type(question: str, declared: str = "prose") -> str:
+    """Resolve the single output control token requested by a question."""
+    if LOGIC_OUTPUT_REQUEST.search(question):
+        return "logic"
+    return "code" if CODE_OUTPUT_REQUEST.search(question) else declared
 
 
 def _qa_jsonl_record(
     context: list[ContextEntry], question: str, answer: str, epoch: int = -1,
+    output_type: str = "prose",
 ) -> str:
-    return json.dumps({"context": context, "question": question, "answer": answer, "epoch": epoch})
+    return json.dumps({
+        "context": context, "question": question, "answer": answer,
+        "output_type": requested_output_type(question, output_type), "epoch": epoch,
+    })
 
 
 def _parse_qa_record(record: str) -> dict[str, Any]:
     parse_tree(record, "json")
     fields = json.loads(record)
-    if not isinstance(fields, dict) or fields.keys() != {"context", "question", "answer", "epoch"}:
-        raise ValueError("JSONL records require exactly context, question, answer, and epoch")
+    required = {"context", "question", "answer", "output_type", "epoch"}
+    if not isinstance(fields, dict) or fields.keys() != required:
+        raise ValueError(
+            "JSONL records require exactly context, question, answer, output_type, and epoch"
+        )
     if not isinstance(fields["question"], str) or not fields["question"].strip():
         raise ValueError("question must be a nonempty string")
     if not isinstance(fields["answer"], str):
         raise ValueError("answer must be a string")
+    if fields["output_type"] not in {"logic", "code", "prose"}:
+        raise ValueError("output_type must be logic, code, or prose")
+    fields["output_type"] = requested_output_type(
+        fields["question"], fields["output_type"],
+    )
     if not isinstance(fields["context"], list):
         raise ValueError("context must be an array of typed entries")
     if type(fields["epoch"]) is not int or fields["epoch"] < -1:
@@ -260,6 +290,13 @@ def _text_answer_graph(
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
     edges: list[tuple[str, int, int, float]] = []
+    question = fields["question"]
+    logic = logic_graph(
+        [entry["text"] for entry in fields["context"] if entry["type"] == "text"],
+        question, tokenizer,
+    )
+    if required_grammar == "logic" and logic is None:
+        raise ParseError("required logic grammar did not parse the context and question")
 
     def append_syntax(node: Tree | Token) -> int:
         indices: dict[int, int] = {}
@@ -304,11 +341,17 @@ def _text_answer_graph(
 
         return visit(node)
 
-    def append_text(field: str, text: str, *, language: str | None = None) -> tuple[list[int], list[int]]:
-        try:
-            trees = syntax_trees(text, language=language)
-        except ParseError as exc:
-            raise ParseError(f"{field}: {exc}") from exc
+    def append_text(
+        field: str, text: str, *, language: str | None = None,
+        represented_by_logic: bool = False,
+    ) -> tuple[list[int], list[int]]:
+        if represented_by_logic:
+            trees = ()
+        else:
+            try:
+                trees = syntax_trees(text, language=language)
+            except ParseError as exc:
+                raise ParseError(f"{field}: {exc}") from exc
         tokens = tokenizer.encode(text)
         first = len(labels)
         labels.extend(
@@ -341,15 +384,16 @@ def _text_answer_graph(
             context_syntax.extend(roots)
         else:
             labels.append(f"<CONTEXT_{kind.upper()}>")
-            tokens, roots = append_text(f"context {kind}", entry["text"], language=None if kind == "text" else kind)
+            tokens, roots = append_text(
+                f"context {kind}", entry["text"],
+                language=None if kind == "text" else kind,
+                represented_by_logic=logic is not None and kind == "text",
+            )
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
     labels.append("<QUESTION>")
-    question = fields["question"]
-    question_tokens, question_syntax = append_text("question", question)
-    logic = logic_graph(
-        [entry["text"] for entry in fields["context"] if entry["type"] == "text"],
-        question, tokenizer,
+    question_tokens, question_syntax = append_text(
+        "question", question, represented_by_logic=logic is not None,
     )
     candidate_nodes = ()
     candidate_target = -1
@@ -413,6 +457,8 @@ def _text_answer_graph(
         question_syntax.append(offset + prose_root)
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
+    output_type_node = len(labels)
+    labels.append(f"<OUTPUT_{fields['output_type'].upper()}>")
     targets = []
     visible_tokens: list[int] = []
 
@@ -516,6 +562,8 @@ def _text_answer_graph(
     # single boundary node makes exact copying (especially calculator operands)
     # needlessly lossy as an answer grows.
     input_targets = (boundary, *targets)
+    edges.extend((OUTPUT_TYPE_INPUT_RELATION, output_type_node, target, 1.0)
+                 for target in input_targets)
     # Only the byte-token nodes carry copy edges, and their payload is the
     # token's one-based position on a single per-record number line. Parse
     # nodes duplicate the same characters at unrelated node indices, and both
@@ -575,6 +623,7 @@ class CompletionExample:
     context: list[ContextEntry]
     question: str
     answer: str
+    output_type: str
     epoch: int
     required_grammar: str = "general"
     code_hint: str | None = None
@@ -583,7 +632,9 @@ class CompletionExample:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
         weights, categories = _answer_target_metadata(self.answer, tokenizer)
-        record = _qa_jsonl_record(self.context, self.question, self.answer, self.epoch)
+        record = _qa_jsonl_record(
+            self.context, self.question, self.answer, self.epoch, self.output_type,
+        )
         try:
             return [
                 _text_answer_graph(
@@ -634,7 +685,7 @@ def _qa_example_groups(
                 _validate_answer(question, answer)
                 groups.setdefault(key, []).append(
                     CompletionExample(
-                        source, context, question, answer, record["epoch"],
+                        source, context, question, answer, record["output_type"], record["epoch"],
                         (required_grammars or {}).get(path.resolve(), "general"),
                     )
                 )
@@ -788,9 +839,9 @@ def _validate_validation_answer_vocabulary(
         details.append(
             f"{tokenizer.token_label(token)}={piece!r} at {', '.join(sources)}"
         )
-    raise ValueError(
-        "validation answer tokens must also occur in training answers; missing: "
-        + "; ".join(details)
+    raise ParseValueError(
+        "validation answer tokens must also occur in training answers; missing:\n"
+        + "\n".join(f"- {detail}" for detail in details)
     )
 
 
@@ -1147,7 +1198,7 @@ def _arguments() -> argparse.Namespace:
         or not source["path"].strip()
         or type(source["priority"]) is not int
         or source["split"] not in {"random", "train", "validation"}
-        or source["grammar"] not in {"general", "physics"}
+        or source["grammar"] not in {"general", "logic", "physics"}
         for source in data
     ):
         parser.error(

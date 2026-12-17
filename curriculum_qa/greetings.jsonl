@@ -1,9 +1,9 @@
-{"context":[],"question":"Hello","answer":"Hello, how can I help you?","epoch":-1}
-{"context":[],"question":"hello","answer":"Hello, how can I help you?","epoch":-1}
-{"context":[],"question":"hello?","answer":"Hello, how can I help you?","epoch":-1}
-{"context":[],"question":"Hello?","answer":"Hello, how can I help you?","epoch":-1}
-{"context":[],"question":"Hi there","answer":"Hello, how can I help you?","epoch":-1}
-{"context":[],"question":"Hi","answer":"Hi!","epoch":-1}
-{"context":[],"question":"How are you?","answer":"I am well, thank you.","epoch":-1}
-{"context":[],"question":"How are you today?","answer":"I am well, thank you.","epoch":-1}
-{"context":[],"question":"Are you ready to begin?","answer":"Yes, I am ready.","epoch":-1}
+{"context":[],"question":"Hello","answer":"Hello, how can I help you?","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"hello","answer":"Hello, how can I help you?","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"hello?","answer":"Hello, how can I help you?","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Hello?","answer":"Hello, how can I help you?","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Hi there","answer":"Hello, how can I help you?","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Hi","answer":"Hi!","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"How are you?","answer":"I am well, thank you.","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"How are you today?","answer":"I am well, thank you.","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Are you ready to begin?","answer":"Yes, I am ready.","epoch":-1,"output_type":"prose"}

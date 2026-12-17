@@ -22,13 +22,13 @@
         "path": "../curriculum_qa/logic_two_hop_train.jsonl",
         "priority": 0,
         "split": "train",
-        "grammar": "general"
+        "grammar": "logic"
       },
       {
         "path": "../curriculum_qa/logic_two_hop_validation.jsonl",
         "priority": 0,
         "split": "validation",
-        "grammar": "general"
+        "grammar": "logic"
       },
       {
         "path": "../curriculum_qa/logic_fork_train.jsonl",
@@ -51,19 +51,25 @@
       {
         "path": "../curriculum_qa/tool_routing.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/tool_reply_basics.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
         "grammar": "general"
       },
       {
         "path": "../curriculum_qa/tool_unix_files.jsonl",
         "priority": 0,
-        "split": "random",
+        "split": "train",
+        "grammar": "general"
+      },
+      {
+        "path": "../curriculum_qa/logic_validation_lexicon_train.jsonl",
+        "priority": 0,
+        "split": "train",
         "grammar": "general"
       }
       ],

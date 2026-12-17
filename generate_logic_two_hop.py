@@ -103,6 +103,7 @@ def append_natural_chains(destination: Path, split: str) -> None:
                 "context": [{"type": "text", "text": context}],
                 "question": question,
                 "answer": answer,
+                "output_type": "logic",
                 "epoch": -1,
             }, separators=(",", ":")), file=output)
 
@@ -114,6 +115,7 @@ def append_boolean_chains(destination: Path, split: str) -> None:
                 "context": [{"type": "text", "text": context}],
                 "question": question,
                 "answer": answer,
+                "output_type": "logic",
                 "epoch": -1,
             }, separators=(",", ":")), file=output)
 

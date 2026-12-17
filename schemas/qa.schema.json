@@ -9,12 +9,13 @@
   "$defs": {
     "qa": {
       "type": "object",
-      "required": ["context", "question", "answer", "epoch"],
+      "required": ["context", "question", "answer", "output_type", "epoch"],
       "additionalProperties": false,
       "properties": {
         "context": {"type": "array", "items": {"$ref": "#/$defs/contextEntry"}},
         "question": {"type": "string", "pattern": "\\S"},
         "answer": {"type": "string"},
+        "output_type": {"enum": ["logic", "code", "prose"]},
         "epoch": {"type": "integer", "minimum": -1}
       }
     },

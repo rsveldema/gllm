@@ -110,6 +110,7 @@ def record(index: int, *, validation: bool) -> dict:
         "context": [{"type": "text", "text": " ".join(statements)}],
         "question": question,
         "answer": answers[number % len(answers)],
+        "output_type": "logic",
         "epoch": -1,
     }
 
