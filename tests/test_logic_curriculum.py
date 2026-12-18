@@ -6,7 +6,6 @@ from gllm import GrammarParser
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_graph
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 

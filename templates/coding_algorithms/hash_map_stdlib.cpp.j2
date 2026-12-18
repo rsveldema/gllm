@@ -1,0 +1,6 @@
+#include <unordered_map>
+int {{ fn }}(std::unordered_map<int, int>& {{ items }}, int {{ key }}, int {{ value }}) {
+    {{ items }}[{{ key }}] = {{ value }};
+    if ({{ items }}.find({{ key }}) == {{ items }}.end()) return -1;
+    return {{ items }}[{{ key }}];
+}

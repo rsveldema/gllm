@@ -266,8 +266,7 @@ for text, q, ans in c:
     records.append({"context": [{"type": "text", "text": text}], "question": q, "answer": ans, "epoch": -1})
 
 with open("/projects/gllm/curriculum_qa/conversation_basics.jsonl", "w", encoding="utf-8") as f:
-    for r in records:
-        f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
 
 # ---------- Validation ----------
 with open("/projects/gllm/curriculum_qa/conversation_basics.jsonl", encoding="utf-8") as f:

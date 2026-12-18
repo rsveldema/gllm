@@ -7,6 +7,8 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
+COPY_CONTEXT_BUCKETS = 65536
+
 
 def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
     width = messages.shape[-1]
@@ -133,12 +135,18 @@ class RelationalGraphPredictor(nn.Module):
         rotary_relation_ids: Iterable[int] = (),
         relation_bases: int = 8,
         checkpoint_activations_to_cpu: bool = False,
+        max_copy_candidates: int = 128,
+        max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
             raise ValueError("vocab_size must be positive")
         if num_layers <= 0:
             raise ValueError("num_layers must be positive")
+        if max_copy_candidates <= 0:
+            raise ValueError("max_copy_candidates must be positive")
+        if max_copy_contexts <= 0:
+            raise ValueError("max_copy_contexts must be positive")
         self.checkpoint_activations_to_cpu = checkpoint_activations_to_cpu
 
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
@@ -150,6 +158,16 @@ class RelationalGraphPredictor(nn.Module):
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
+        # Start-of-identifier and mid-identifier pointer decisions have very
+        # different candidate sets: a start sees every source identifier, while
+        # a continuation is restricted to identifiers sharing the visible prefix.
+        self.copy_start_head = nn.Linear(hidden_dim, max_copy_candidates)
+        self.copy_continuation_head = nn.Linear(hidden_dim, max_copy_candidates)
+        self.copy_context_head = nn.Embedding(max_copy_contexts, max_copy_candidates)
+        for head in (self.copy_start_head, self.copy_continuation_head):
+            nn.init.zeros_(head.weight)
+            nn.init.zeros_(head.bias)
+        nn.init.zeros_(self.copy_context_head.weight)
         self.answer_projection = nn.Linear(hidden_dim, 1) if qa_enabled else None
         self.candidate_feedback = nn.Linear(hidden_dim, hidden_dim, bias=False) if qa_enabled else None
 

@@ -1,0 +1,11 @@
+class {{base}}:
+    def {{step}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+    def {{run}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{step}}({{value}}) + 1
+
+
+class {{derived}}({{base}}):
+    def {{step}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}} + 2

@@ -12,7 +12,6 @@ import torch
 import cli
 from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "cli.py"
 

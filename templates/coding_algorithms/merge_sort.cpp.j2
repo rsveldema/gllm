@@ -1,0 +1,19 @@
+#include <vector>
+std::vector<int> {{ fn }}(std::vector<int> {{ arr }}) {
+    if ({{ arr }}.size() <= 1) return {{ arr }};
+    std::size_t {{ mid }} = {{ arr }}.size() / 2;
+    std::vector<int> {{ left }}({{ arr }}.begin(), {{ arr }}.begin() + {{ mid }});
+    std::vector<int> {{ right }}({{ arr }}.begin() + {{ mid }}, {{ arr }}.end());
+    {{ left }} = {{ fn }}({{ left }});
+    {{ right }} = {{ fn }}({{ right }});
+    std::vector<int> {{ result }};
+    std::size_t {{ i }} = 0;
+    std::size_t {{ j }} = 0;
+    while ({{ i }} < {{ left }}.size() && {{ j }} < {{ right }}.size()) {
+        if ({{ left }}[{{ i }}] <= {{ right }}[{{ j }}]) {{ result }}.push_back({{ left }}[{{ i }}++]);
+        else {{ result }}.push_back({{ right }}[{{ j }}++]);
+    }
+    while ({{ i }} < {{ left }}.size()) {{ result }}.push_back({{ left }}[{{ i }}++]);
+    while ({{ j }} < {{ right }}.size()) {{ result }}.push_back({{ right }}[{{ j }}++]);
+    return {{ result }};
+}

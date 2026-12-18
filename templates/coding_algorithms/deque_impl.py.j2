@@ -1,0 +1,15 @@
+class {{ cls }}:
+    def __init__(self):
+        self.{{ items }} = []
+
+    def {{ push_back }}(self, {{ value }}):
+        self.{{ items }}.append({{ value }})
+
+    def {{ push_front }}(self, {{ value }}):
+        self.{{ items }}.insert(0, {{ value }})
+
+    def {{ pop_back }}(self):
+        return self.{{ items }}.pop()
+
+    def {{ pop_front }}(self):
+        return self.{{ items }}.pop(0)

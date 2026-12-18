@@ -1,0 +1,8 @@
+#include <fstream>
+#include <string>
+std::string {{ fn }}() {
+    std::ifstream {{ handle }}("{{ filename }}");
+    std::string {{ content }};
+    std::getline({{ handle }}, {{ content }});
+    return {{ content }};
+}

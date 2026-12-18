@@ -328,7 +328,9 @@ determiner ::= "some" | "no"
 # Closed-class words remain excluded so they retain their grammatical roles.
 noun ::= known_noun { head=known_noun.head }
 noun ::= unknown_noun { head=unknown_noun.head }
+noun ::= underscore_noun { head=underscore_noun.head }
 noun ::= adjective_or_noun { head=adjective_or_noun.head }
+underscore_noun ::= /(?!(?i:and|or|but|so|to|at|from|into|in|on|of|for|by|with|not)\b)[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![a-z0-9_'-])/
 # Closed, verified noun senses. Keep these out of unknown_noun so a known name
 # has one lexical category rather than an ambiguity with the fallback.
 known_noun ::= calendar_month { head=calendar_month.head }

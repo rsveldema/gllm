@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
 from lark import Token, Tree
 
 from .rearley_backend import RearleyBackend, RearleyForest

@@ -1,0 +1,14 @@
+#include <utility>
+#include <vector>
+int {{ fn }}(const std::vector<std::pair<int, int>>& {{ keys }}, int {{ target }}) {
+    int {{ low }} = 0;
+    int {{ high }} = static_cast<int>({{ keys }}.size()) - 1;
+    while ({{ low }} <= {{ high }}) {
+        int {{ mid }} = ({{ low }} + {{ high }}) / 2;
+        int {{ key }} = {{ keys }}[{{ mid }}].first;
+        if ({{ key }} == {{ target }}) return {{ keys }}[{{ mid }}].second;
+        if ({{ key }} < {{ target }}) {{ low }} = {{ mid }} + 1;
+        else {{ high }} = {{ mid }} - 1;
+    }
+    return -1;
+}

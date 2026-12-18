@@ -1,0 +1,18 @@
+class {{ cls }}:
+    def __init__(self, {{ buckets }}=8):
+        self.{{ buckets }} = [[] for _ in range({{ buckets }})]
+
+    def {{ insert }}(self, {{ key }}, {{ value }}):
+        {{ index }} = hash({{ key }}) % len(self.{{ buckets }})
+        for {{ item }} in self.{{ buckets }}[{{ index }}]:
+            if {{ item }}[0] == {{ key }}:
+                {{ item }}[1] = {{ value }}
+                return
+        self.{{ buckets }}[{{ index }}].append([{{ key }}, {{ value }}])
+
+    def {{ lookup }}(self, {{ key }}):
+        {{ index }} = hash({{ key }}) % len(self.{{ buckets }})
+        for {{ item }} in self.{{ buckets }}[{{ index }}]:
+            if {{ item }}[0] == {{ key }}:
+                return {{ item }}[1]
+        return None

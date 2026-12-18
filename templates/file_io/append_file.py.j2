@@ -1,0 +1,3 @@
+def {{ fn }}():
+    with open("{{ filename }}", "a", encoding="utf-8") as {{ handle }}:
+        {{ handle }}.write("{{ text }}")

@@ -1,0 +1,9 @@
+#include <string>
+class {{cls}} {
+public:
+    explicit {{cls}}({{cpp_type}} {{value}}) : {{value}}({{value}}) {}
+    {{cls}} {{clone}}() const { return {{cls}}({{value}}); }
+    {{cpp_type}} {{describe}}() const { return {{value}}; }
+private:
+    {{cpp_type}} {{value}};
+};

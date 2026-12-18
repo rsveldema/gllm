@@ -1,0 +1,10 @@
+def {{ fn }}({{ graph }}, {{ start }}):
+    {{ seen }} = [{{ start }}]
+    {{ order }} = []
+    while {{ seen }}:
+        {{ node }} = {{ seen }}.pop(0)
+        {{ order }}.append({{ node }})
+        for {{ neighbor }} in {{ graph }}.get({{ node }}, []):
+            if {{ neighbor }} not in {{ seen }} and {{ neighbor }} not in {{ order }}:
+                {{ seen }}.append({{ neighbor }})
+    return {{ order }}

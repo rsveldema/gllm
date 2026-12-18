@@ -1,0 +1,18 @@
+#include <vector>
+class {{ cls }} {
+public:
+    void {{ push_back }}(int {{ value }}) { {{ items }}.push_back({{ value }}); }
+    void {{ push_front }}(int {{ value }}) { {{ items }}.insert({{ items }}.begin(), {{ value }}); }
+    int {{ pop_back }}() {
+        int {{ value }} = {{ items }}.back();
+        {{ items }}.pop_back();
+        return {{ value }};
+    }
+    int {{ pop_front }}() {
+        int {{ value }} = {{ items }}.front();
+        {{ items }}.erase({{ items }}.begin());
+        return {{ value }};
+    }
+private:
+    std::vector<int> {{ items }};
+};

@@ -1,0 +1,31 @@
+#include <string>
+#include <vector>
+class {{ interface }} {
+public:
+    virtual {{ cpp_type }} {{ method }}({{ cpp_type }} {{ value }}) = 0;
+    virtual {{ cpp_type }} {{ label }}({{ cpp_type }} {{ value }}) = 0;
+};
+
+{% for concrete in concretes %}
+class {{ concrete }} : public {{ interface }} {
+public:
+    explicit {{ concrete }}({{ cpp_type }} {{ field }}) : {{ field }}({{ field }}) {}
+    {{ cpp_type }} {{ method }}({{ cpp_type }} {{ value }}) override { return {{ field }} + {{ value }} + {{ loop.index }}; }
+    {{ cpp_type }} {{ label }}({{ cpp_type }} {{ value }}) override { return {{ field }} + {{ value }} + {{ loop.index }}; }
+private:
+    {{ cpp_type }} {{ field }};
+};
+
+{% endfor %}
+std::vector<{{ cpp_type }}> {{ run }}({{ cpp_type }} {{ value }}) {
+    std::vector<{{ interface }}*> {{ items }};
+{% for concrete in concretes %}
+    {{ items }}.push_back(new {{ concrete }}({{ loop.index }}));
+{% endfor %}
+    std::vector<{{ cpp_type }}> {{ results }};
+    for ({{ interface }}* {{ item }} : {{ items }}) {
+        {{ results }}.push_back({{ item }}->{{ method }}({{ value }}));
+        {{ results }}.push_back({{ item }}->{{ label }}({{ value }}));
+    }
+    return {{ results }};
+}

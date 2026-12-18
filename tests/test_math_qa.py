@@ -8,10 +8,12 @@ from tempfile import TemporaryDirectory
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 from gllm.workspace_tools import run_workspace_tool
 from train import (
-    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER,
-    _qa_example_groups, _qa_training_groups,
+    ANSWER_END,
+    ANSWER_TOKEN_PREFIX,
+    BYTE_TOKENIZER,
+    _qa_example_groups,
+    _qa_training_groups,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

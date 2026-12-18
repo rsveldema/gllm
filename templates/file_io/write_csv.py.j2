@@ -1,0 +1,6 @@
+import csv
+
+def {{ fn }}():
+    with open("{{ filename }}", "w", newline="", encoding="utf-8") as {{ handle }}:
+        csv.writer({{ handle }}).writerow(["{{ first }}", "{{ second }}"])
+        csv.writer({{ handle }}).writerow(["{{ v1 }}", "{{ v2 }}"])

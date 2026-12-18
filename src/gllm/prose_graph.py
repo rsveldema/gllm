@@ -14,7 +14,6 @@ import re
 
 from .bpe import ByteBPE
 
-
 PROSE_RELATIONS = frozenset({
     "prose_lexeme", "prose_sentence", "prose_coreference", "prose_query",
     "prose_bridge",

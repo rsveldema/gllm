@@ -1,0 +1,11 @@
+def {{ fn }}({{ arr }}, {{ target }}):
+    {{ pending }} = [0]
+    while {{ pending }}:
+        {{ index }} = {{ pending }}.pop()
+        if {{ index }} >= len({{ arr }}) or {{ arr }}[{{ index }}] < {{ target }}:
+            continue
+        if {{ arr }}[{{ index }}] == {{ target }}:
+            return {{ index }}
+        {{ pending }}.append({{ index }} * 2 + 1)
+        {{ pending }}.append({{ index }} * 2 + 2)
+    return -1

@@ -1,4 +1,5 @@
 import csv
+import io
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,11 +12,11 @@ from matplotlib.widgets import Button
 
 from visualize import (
     find_expert_metrics,
+    parser_warning,
     plot_expert_metrics,
     plot_metrics,
     read_completed_metrics,
     read_metrics,
-    treesitter_warning,
 )
 
 
@@ -24,15 +25,20 @@ class VisualizeTests(unittest.TestCase):
         "epoch", "elapsed_seconds", "train_loss", "validation_loss",
         "train_qa_loss", "validation_qa_loss", "train_perplexity",
         "validation_perplexity", "validation_qa_accuracy", "learning_rate",
-        "parser_warnings",
+        "parser_warnings", "tree_sitter_fallbacks", "parse_timeout_warnings",
     )
 
-    def write_metrics(self, path: Path, value: float, parser_warnings: float = 0) -> None:
+    def write_metrics(
+        self, path: Path, value: float, parser_warnings: float = 0,
+        tree_sitter_fallbacks: float = 0, parse_timeout_warnings: float = 0,
+    ) -> None:
         with path.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=self.columns)
             writer.writeheader()
             row = {column: value for column in self.columns}
             row["parser_warnings"] = parser_warnings
+            row["tree_sitter_fallbacks"] = tree_sitter_fallbacks
+            row["parse_timeout_warnings"] = parse_timeout_warnings
             writer.writerow(row)
 
     def test_all_experts_discovers_and_plots_each_expert(self) -> None:
@@ -128,12 +134,26 @@ class VisualizeTests(unittest.TestCase):
     def test_visualizer_warns_when_metrics_report_tree_sitter_fallbacks(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "metrics.csv"
-            self.write_metrics(path, 1, parser_warnings=2)
+            self.write_metrics(path, 1, parser_warnings=2, tree_sitter_fallbacks=2)
             rows = read_metrics(path)
-            self.assertIn("Tree-sitter fallback", treesitter_warning(rows))
+            self.assertIn("Tree-sitter fallback", parser_warning(rows))
             output = Path(directory) / "metrics.png"
             with patch("sys.stderr"):
                 plot_metrics(rows, "epoch", output, "Training metrics")
+            self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_visualizer_warns_when_metrics_report_parse_timeouts(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "metrics.csv"
+            self.write_metrics(path, 1, parser_warnings=3, parse_timeout_warnings=3)
+            rows = read_metrics(path)
+            warning = parser_warning(rows)
+            self.assertIn("parse timeout", warning)
+            output = Path(directory) / "metrics.png"
+            stderr = io.StringIO()
+            with patch("sys.stderr", stderr):
+                plot_metrics(rows, "epoch", output, "Training metrics")
+            self.assertIn("parse timeout", stderr.getvalue())
             self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
     def test_reload_button_refreshes_metrics_from_csv(self) -> None:
@@ -190,6 +210,8 @@ class VisualizeTests(unittest.TestCase):
                     "validation_qa_accuracy": 0.25,
                     "learning_rate": 0.1,
                     "parser_warnings": 0,
+                    "tree_sitter_fallbacks": 0,
+                    "parse_timeout_warnings": 0,
                 })
                 writer.writerow({
                     "epoch": 2,
@@ -203,6 +225,8 @@ class VisualizeTests(unittest.TestCase):
                     "validation_qa_accuracy": 0.5,
                     "learning_rate": 0.05,
                     "parser_warnings": 0,
+                    "tree_sitter_fallbacks": 0,
+                    "parse_timeout_warnings": 0,
                 })
 
             canvas.draw()

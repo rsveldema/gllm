@@ -1,0 +1,11 @@
+class {{product}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{describe}}(self) -> {{py_type}}:
+        return self.{{value}}
+
+
+class {{factory}}:
+    def {{create}}(self, {{value}}: {{py_type}}) -> {{product}}:
+        return {{product}}({{value}})

@@ -1,0 +1,14 @@
+def {{ fn }}({{ graph }}, {{ start }}):
+    {{ seen }} = set()
+    {{ order }} = []
+    {{ pending }} = [{{ start }}]
+    while {{ pending }}:
+        {{ node }} = {{ pending }}.pop()
+        if {{ node }} in {{ seen }}:
+            continue
+        {{ seen }}.add({{ node }})
+        {{ order }}.append({{ node }})
+        for {{ neighbor }} in {{ graph }}.get({{ node }}, []):
+            if {{ neighbor }} not in {{ seen }}:
+                {{ pending }}.append({{ neighbor }})
+    return {{ order }}

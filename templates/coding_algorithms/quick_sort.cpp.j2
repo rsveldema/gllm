@@ -1,0 +1,16 @@
+#include <vector>
+std::vector<int> {{ fn }}(std::vector<int> {{ arr }}) {
+    if ({{ arr }}.size() <= 1) return {{ arr }};
+    int {{ pivot }} = {{ arr }}[0];
+    std::vector<int> {{ low }};
+    std::vector<int> {{ high }};
+    for (std::size_t {{ item }} = 1; {{ item }} < {{ arr }}.size(); ++{{ item }}) {
+        if ({{ arr }}[{{ item }}] < {{ pivot }}) {{ low }}.push_back({{ arr }}[{{ item }}]);
+        else {{ high }}.push_back({{ arr }}[{{ item }}]);
+    }
+    auto {{ left }} = {{ fn }}({{ low }});
+    auto {{ right }} = {{ fn }}({{ high }});
+    {{ left }}.push_back({{ pivot }});
+    {{ left }}.insert({{ left }}.end(), {{ right }}.begin(), {{ right }}.end());
+    return {{ left }};
+}

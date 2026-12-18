@@ -1,10 +1,8 @@
 import unittest
 
 from gllm.output_frontier import OutputFrontier
-
 from train import (
     ANSWER_TOKEN_PREFIX,
-    BYTE_TOKENIZER,
     _qa_jsonl_record,
     _text_answer_graph,
 )

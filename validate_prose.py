@@ -121,7 +121,7 @@ def main() -> int:
         sample = examples[0]
         print(f"  {len(examples):6d}  {pattern[:90]}")
         print(f"          e.g. {sample[:140]}")
-    print(f"\nre-run with --full <file> for the complete list")
+    print("\nre-run with --full <file> for the complete list")
     return 1
 
 

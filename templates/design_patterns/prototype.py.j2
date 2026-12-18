@@ -1,0 +1,9 @@
+class {{cls}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{clone}}(self):
+        return {{cls}}(self.{{value}})
+
+    def {{describe}}(self) -> {{py_type}}:
+        return self.{{value}}

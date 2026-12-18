@@ -1,0 +1,9 @@
+class {{ cls }}:
+    def __init__(self, {{ param }}):
+        self.{{ field }} = {{ param }}
+
+    def {{ new_method }}(self):
+        return self.{{ field }}
+
+    def {{ caller }}(self):
+        return self.{{ new_method }}()

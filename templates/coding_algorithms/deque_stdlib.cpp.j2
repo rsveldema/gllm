@@ -1,0 +1,6 @@
+#include <deque>
+int {{ fn }}(std::deque<int>& {{ items }}, int {{ value }}) {
+    {{ items }}.push_front({{ value }});
+    {{ items }}.push_back({{ value }});
+    return {{ items }}.front();
+}

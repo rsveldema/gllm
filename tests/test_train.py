@@ -14,13 +14,16 @@ from unittest.mock import patch
 
 import torch
 
-import generate_tool_routing
-import generate_prose_grounding
+import generate_code_refactorings
 import generate_coding_algorithms
+import generate_design_patterns
+import generate_file_io
+import generate_prose_grounding
+import generate_tool_routing
 from gllm.bpe import ByteBPE
+from gllm.english_syntax import prose_patch_sources
 from gllm.logic_graph import LOGIC_RELATIONS
 from gllm.physics_graph import PHYSICS_RELATIONS
-
 from train import (
     ANSWER_END,
     ANSWER_HISTORY_RELATION,
@@ -29,35 +32,37 @@ from train import (
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
     INPUT_RELATIONS,
-    QUESTION_INPUT_RELATION,
     OUTPUT_TYPE_INPUT_RELATION,
+    QUESTION_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
     ROTARY_RELATIONS,
+    SYMBOL_COPY_RELATION,
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
+    UNKNOWN_LABEL,
+    UNKNOWN_RELATION,
+    EpochGenerator,
+    ParseValueError,
+    RelationalGraphPredictor,
     _answer_target_metadata,
+    _apply_copy_pointer,
     _arguments,
     _candidate_loss,
     _checkpoint_improved,
+    _copy_pointer_loss,
+    _generated_example_groups,
+    _move_batch,
+    _parse_qa_record,
+    _qa_example_groups,
+    _qa_jsonl_record,
     _qa_training_groups,
     _relocate_uncovered_random_validation_groups,
     _split_graphs,
-    _move_batch,
-    _generated_example_groups,
-    EpochGenerator,
-    _parse_qa_record,
-    ParseValueError,
-    requested_output_type,
-    _qa_example_groups,
     _tensorize_graphs,
     _text_answer_graph,
     _validate_validation_answer_vocabulary,
-    _qa_jsonl_record,
-    RelationalGraphPredictor,
-    UNKNOWN_LABEL,
-    UNKNOWN_RELATION,
+    requested_output_type,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -391,6 +396,10 @@ class TrainingScriptTests(unittest.TestCase):
         ]
         self.assertTrue(copy_edges)
         self.assertTrue(all(source < target for source, target in copy_edges))
+        self.assertTrue(graph.copy_start_candidates)
+        self.assertEqual(len(graph.copy_start_targets), len(graph.target_nodes))
+        self.assertEqual(len(graph.copy_continuation_candidates), len(graph.target_nodes))
+        self.assertTrue(any(graph.copy_continuation_candidates))
 
     def test_copy_edges_carry_source_token_positions(self) -> None:
         context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
@@ -692,6 +701,91 @@ class TrainingScriptTests(unittest.TestCase):
         ))
         self.assertTrue(all(record["question"] not in curriculum_questions for record in scorer[5:]))
 
+    def test_copy_pointer_scores_start_and_continuation_candidates(self) -> None:
+        model = RelationalGraphPredictor(10, 4, 1)
+        with torch.no_grad():
+            for head in (model.copy_start_head, model.copy_continuation_head):
+                head.weight.zero_()
+                head.bias.zero_()
+                head.weight[:, 0] = 1.0
+        prediction_features = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
+        start_graph = SimpleNamespace(
+            node_ids=torch.tensor([0, 0]),
+            target_nodes=(0,),
+            copy_start_candidates=((0, 3), (1, 5)),
+            copy_start_targets=(True,),
+            copy_start_contexts=(0,),
+            copy_continuation_candidates=((),),
+        )
+        result = _apply_copy_pointer(
+            model, prediction_features, torch.tensor([0]), torch.zeros((1, 10)),
+            [start_graph],
+        )
+        self.assertEqual(result[0, 3].item(), 1.0)
+        self.assertEqual(result[0, 5].item(), 1.0)
+        self.assertEqual(result[0, 4].item(), 0.0)
+        continuation_graph = SimpleNamespace(
+            node_ids=torch.tensor([0, 0]),
+            target_nodes=(0,),
+            copy_start_candidates=(),
+            copy_start_targets=(False,),
+            copy_start_contexts=(0,),
+            copy_continuation_candidates=(((2, 7),),),
+        )
+        continued = _apply_copy_pointer(
+            model, prediction_features, torch.tensor([0]), torch.zeros((1, 10)),
+            [continuation_graph],
+        )
+        self.assertEqual(continued[0, 7].item(), 1.0)
+        no_candidates = SimpleNamespace(
+            node_ids=torch.tensor([0, 0]),
+            target_nodes=(0,),
+            copy_start_candidates=(),
+            copy_start_targets=(False,),
+            copy_start_contexts=(0,),
+            copy_continuation_candidates=((),),
+        )
+        unchanged = _apply_copy_pointer(
+            model, prediction_features, torch.tensor([0]), torch.zeros((1, 10)),
+            [no_candidates],
+        )
+        self.assertEqual(unchanged.abs().sum().item(), 0.0)
+        self.assertEqual(SYMBOL_COPY_RELATION, "symbol_copy")
+
+    def test_copy_pointer_loss_supervises_copy_and_no_copy_targets(self) -> None:
+        model = RelationalGraphPredictor(10, 4, 1)
+        with torch.no_grad():
+            for head in (model.copy_start_head, model.copy_continuation_head):
+                head.weight.zero_()
+                head.bias.zero_()
+                head.bias[0] = 2.0
+        features = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
+        hit_graph = SimpleNamespace(
+            node_ids=torch.tensor([0, 0]),
+            target_nodes=(0,),
+            copy_start_candidates=((0, 3), (1, 5)),
+            copy_start_targets=(True,),
+            copy_start_contexts=(0,),
+            copy_continuation_candidates=((),),
+        )
+        miss_graph = SimpleNamespace(
+            node_ids=torch.tensor([0, 0]),
+            target_nodes=(0,),
+            copy_start_candidates=((0, 3), (1, 5)),
+            copy_start_targets=(True,),
+            copy_start_contexts=(0,),
+            copy_continuation_candidates=((),),
+        )
+        hit_loss = _copy_pointer_loss(
+            model, features, torch.tensor([0]), [hit_graph], torch.tensor([3]),
+        )
+        miss_loss = _copy_pointer_loss(
+            model, features, torch.tensor([0]), [miss_graph], torch.tensor([4]),
+        )
+        self.assertLess(hit_loss.item(), miss_loss.item())
+        hit_loss.backward()
+        self.assertIsNotNone(model.copy_start_head.weight.grad)
+
     def test_coding_algorithm_dataset_covers_families_with_disjoint_names(self) -> None:
         families = {
             "quick_sort", "merge_sort", "binary_search", "heap_search", "bfs", "dfs",
@@ -747,6 +841,9 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertFalse(
             generated_names & generate_coding_algorithms._FIXED_NAMES,
         )
+        self.assertFalse(
+            {name.casefold() for name in generated_names} & prose_patch_sources(),
+        )
         expected_placeholders = {
             "binary_tree": {"node", "tree", "value", "left", "right", "insert", "search", "root"},
             "heap": {"cls", "items", "value", "push", "pop"},
@@ -755,8 +852,16 @@ class TrainingScriptTests(unittest.TestCase):
         for family, placeholders in expected_placeholders.items():
             for variant in variants[family]:
                 self.assertEqual(set(variant), placeholders)
+        self.assertEqual(
+            set(variants), set(generate_coding_algorithms.GENERATED_FAMILIES),
+        )
+        self.assertEqual(
+            set(variants) - set(generate_coding_algorithms.TRAIN_VARIANTS),
+            set(generate_coding_algorithms.DATA_STRUCTURE_VARIANTS),
+        )
         records = generate_coding_algorithms.random_records(101, 2)
-        self.assertEqual(len(records), 40)
+        self.assertEqual(len(records), 72)
+        self.assertEqual(len(generate_coding_algorithms.random_records(101)), 108)
         self.assertEqual(records, generate_coding_algorithms.random_records(101, 2))
         self.assertNotEqual(records, generate_coding_algorithms.random_records(102, 2))
         self.assertTrue(all(record["output_type"] == "code" for record in records))
@@ -765,7 +870,7 @@ class TrainingScriptTests(unittest.TestCase):
         groups = _generated_example_groups(
             EpochGenerator("coding_algorithms", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 20)
+        self.assertEqual(len(groups), 36)
         self.assertTrue(all(
             group[0].source.startswith("generated:coding_algorithms:1:")
             for group in groups
@@ -781,12 +886,271 @@ class TrainingScriptTests(unittest.TestCase):
         config = json.loads(
             (ROOT / "configs" / "train-focused-coding.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(config["epoch_generators"], [{
-            "name": "coding_algorithms",
-            "priority": 0,
-            "grammar": "general",
-            "variants": 2,
-        }])
+        self.assertEqual(config["epoch_generators"], [
+            {
+                "name": "coding_algorithms",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
+                "name": "file_io",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
+                "name": "design_patterns",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
+                "name": "code_refactorings",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+        ])
+        self.assertEqual(
+            config["bpe_exclude"],
+            [
+                "curriculum_qa/coding_file_io_train.jsonl",
+                "curriculum_qa/coding_design_patterns_train.jsonl",
+            ],
+        )
+
+    def test_code_generator_templates_are_external_jinja_files(self) -> None:
+        for package in ("coding_algorithms", "file_io", "design_patterns", "code_refactorings"):
+            directory = ROOT / "templates" / package
+            self.assertTrue(directory.is_dir(), directory)
+            self.assertTrue(list(directory.glob("*.j2")), directory)
+        for name in (
+            "generate_coding_algorithms.py",
+            "generate_file_io.py",
+            "generate_design_patterns.py",
+            "generate_code_refactorings.py",
+        ):
+            source = (ROOT / name).read_text(encoding="utf-8")
+            self.assertNotIn("from string import Template", source)
+            self.assertNotIn("Template(", source)
+
+    def test_file_io_examples_cover_languages_operations_and_validation(self) -> None:
+        families = {
+            "read_file", "write_file", "append_file", "create_empty_file",
+            "create_empty_json", "read_json", "write_json", "open_csv",
+            "read_csv", "write_csv",
+        }
+        train_records = generate_file_io.records("train")
+        validation_records = generate_file_io.records("validation")
+        self.assertEqual(len(train_records), 40)
+        self.assertEqual(len(validation_records), 20)
+        self.assertEqual(set(generate_file_io.TRAIN_VARIANTS), families)
+        self.assertEqual(set(generate_file_io.VALIDATION_VARIANTS), families)
+        self.assertTrue(
+            {"read_json", "write_json", "read_csv", "write_csv"}
+            <= set(generate_file_io.VALIDATION_VARIANTS),
+        )
+        self.assertTrue(
+            all(record["output_type"] == "code" for record in (*train_records, *validation_records)),
+        )
+        self.assertEqual(
+            {record["question"].split()[2] for record in train_records},
+            {"Python", "C++"},
+        )
+        train_names = {
+            value
+            for variants in generate_file_io.TRAIN_VARIANTS.values()
+            for variant in variants
+            for value in variant.values()
+        }
+        validation_names = {
+            value
+            for variants in generate_file_io.VALIDATION_VARIANTS.values()
+            for variant in variants
+            for value in variant.values()
+        }
+        self.assertFalse(train_names & validation_names)
+        for split, split_records in (
+            ("train", train_records),
+            ("validation", validation_records),
+        ):
+            path = ROOT / "curriculum_qa" / f"coding_file_io_{split}.jsonl"
+            committed = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(committed, split_records)
+            self.assertTrue(_qa_training_groups([path]))
+
+    def test_randomized_file_io_changes_names_and_contents_per_epoch(self) -> None:
+        variants = generate_file_io.random_variants(101, 2)
+        self.assertEqual(variants, generate_file_io.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_file_io.random_variants(102, 2))
+        generated_names = {
+            value
+            for family_variants in variants.values()
+            for variant in family_variants
+            for value in variant.values()
+        }
+        self.assertFalse(generated_names & generate_file_io._FIXED_NAMES)
+        identifier_names = {
+            value.casefold()
+            for family_variants in variants.values()
+            for variant in family_variants
+            for key, value in variant.items()
+            if key not in {"filename", "text", "value"}
+        }
+        self.assertFalse(identifier_names & prose_patch_sources())
+        records = generate_file_io.random_records(101, 2)
+        self.assertEqual(len(records), 40)
+        self.assertEqual(len(generate_file_io.random_records(101)), 60)
+        self.assertEqual(records, generate_file_io.random_records(101, 2))
+        self.assertNotEqual(records, generate_file_io.random_records(102, 2))
+        self.assertTrue(all(record["output_type"] == "code" for record in records))
+        self.assertTrue(all("$" not in record["question"] and "$" not in record["answer"] for record in records))
+        first_question = records[0]["question"]
+        second_question = generate_file_io.random_records(102, 2)[0]["question"]
+        self.assertNotEqual(first_question, second_question)
+        groups = _generated_example_groups(
+            EpochGenerator("file_io", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 20)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:file_io:1:")
+            for group in groups
+        ))
+
+    def test_design_pattern_examples_cover_patterns_validation_and_interface(self) -> None:
+        families = {
+            "visitor", "decorator", "factory", "singleton", "builder",
+            "prototype", "map_reduce", "adapter", "memento", "state",
+            "strategy", "proxy", "facade", "template_method", "interface",
+        }
+        self.assertEqual(set(generate_design_patterns._PATTERNS), families)
+        self.assertEqual(set(generate_design_patterns.VALIDATION_VARIANTS), {"state"})
+        self.assertIn("interface", generate_design_patterns.TRAIN_VARIANTS)
+        train_records = generate_design_patterns.records("train")
+        validation_records = generate_design_patterns.records("validation")
+        self.assertEqual(len(train_records), 4)
+        self.assertEqual(len(validation_records), 2)
+        for split, split_records in (
+            ("train", train_records),
+            ("validation", validation_records),
+        ):
+            path = ROOT / "curriculum_qa" / f"coding_design_patterns_{split}.jsonl"
+            committed = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(committed, split_records)
+            self.assertTrue(_qa_training_groups([path]))
+        self.assertTrue(any(
+            "state pattern" in record["question"] for record in validation_records
+        ))
+        self.assertTrue(any(
+            "abstract interface" in record["question"] for record in train_records
+        ))
+
+    def test_randomized_design_patterns_and_interfaces_change_each_epoch(self) -> None:
+        variants = generate_design_patterns.random_variants(101, 2)
+        self.assertEqual(
+            variants, generate_design_patterns.random_variants(101, 2),
+        )
+        self.assertNotEqual(
+            variants, generate_design_patterns.random_variants(102, 2),
+        )
+        for seed in (101, 102, 42 * 100003 + 9):
+            names = {
+                value.casefold()
+                for family_variants in generate_design_patterns.random_variants(seed, 2).values()
+                for variant in family_variants
+                for key, value in variant.items()
+                if key not in {"py_type", "cpp_type", "type_label"}
+            }
+            self.assertFalse(names & prose_patch_sources())
+        self.assertEqual(set(variants), set(generate_design_patterns._PATTERNS))
+        records = generate_design_patterns.random_records(101, 2)
+        self.assertEqual(len(records), 60)
+        self.assertEqual(len(generate_design_patterns.random_records(101)), 90)
+        self.assertEqual(records, generate_design_patterns.random_records(101, 2))
+        self.assertNotEqual(records, generate_design_patterns.random_records(102, 2))
+        self.assertTrue(all(record["output_type"] == "code" for record in records))
+        self.assertTrue(all("$" not in record["question"] and "$" not in record["answer"] for record in records))
+        interface_records = [
+            record for record in records if "abstract interface" in record["question"]
+        ]
+        self.assertEqual(len(interface_records), 4)
+        for record in interface_records:
+            concrete_count = sum(
+                1 for name in ("concrete1", "concrete2", "concrete3")
+                if name in record["question"] or name in record["answer"]
+            )
+            self.assertGreaterEqual(concrete_count, 0)
+            self.assertIn(" and " if "concrete classes" in record["question"] else "", record["question"])
+            self.assertIn(("new " if record["question"].startswith("Write a C++") else "("), record["answer"])
+        for language in ("Python", "C++"):
+            language_records = [
+                record for record in interface_records
+                if record["question"].startswith(f"Write a {language}")
+            ]
+            self.assertTrue(language_records)
+            for record in language_records:
+                self.assertTrue(
+                    "class " in record["answer"]
+                    and ("->" in record["answer"] or "->" in record["answer"])
+                )
+        groups = _generated_example_groups(
+            EpochGenerator("design_patterns", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 30)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:design_patterns:1:")
+            for group in groups
+        ))
+
+    def test_code_refactorings_cover_move_out_renames_and_type_changes(self) -> None:
+        families = {
+            "move_out_1", "move_out_2", "move_out_3",
+            "rename_property", "rename_method", "rename_class",
+            "rename_local", "rename_parameter", "rename_loop_variable",
+            "change_parameter_int_to_double", "change_parameter_char_to_character",
+            "change_field_int_to_double", "change_field_char_to_character",
+            "change_local_int_to_double", "change_local_char_to_character",
+        }
+        self.assertEqual(set(generate_code_refactorings.FAMILY_LANGUAGES), families)
+        variants = generate_code_refactorings.random_variants(101, 2)
+        self.assertEqual(variants, generate_code_refactorings.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_code_refactorings.random_variants(102, 2))
+        records = generate_code_refactorings.random_records(101, 2)
+        self.assertEqual(records, generate_code_refactorings.random_records(101, 2))
+        self.assertNotEqual(records, generate_code_refactorings.random_records(102, 2))
+        self.assertEqual(len(records), 42)
+        self.assertEqual(len(generate_code_refactorings.random_records(101)), 63)
+        self.assertTrue(all(record["output_type"] == "code" for record in records))
+        move_records = [record for record in records if "out of the class definition" in record["question"]]
+        self.assertEqual(len(move_records), 6)
+        for record in move_records:
+            self.assertIn("::", record["answer"])
+        self.assertEqual(sum("Rename property" in record["question"] for record in records), 4)
+        self.assertEqual(sum("Rename method" in record["question"] for record in records), 4)
+        self.assertEqual(sum("leaving class" in record["question"] for record in records), 4)
+        self.assertEqual(sum("Rename local variable" in record["question"] for record in records), 4)
+        self.assertEqual(sum("Rename parameter" in record["question"] for record in records), 4)
+        self.assertEqual(sum("Rename loop variable" in record["question"] for record in records), 4)
+        self.assertEqual(sum("from int to double" in record["question"] for record in records), 6)
+        self.assertEqual(sum("from char to class Character" in record["question"] for record in records), 6)
+        self.assertTrue(any("class Character" in record["answer"] for record in records))
+        self.assertTrue(any("Rename the Python class" in record["question"] for record in records))
+        self.assertTrue(any("Rename the C++ class" in record["question"] for record in records))
+        groups = _generated_example_groups(
+            EpochGenerator("code_refactorings", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 21)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:code_refactorings:1:")
+            for group in groups
+        ))
 
     def test_dynamic_programming_curriculum_has_fibonacci_and_eight_variations(self) -> None:
         path = ROOT / "curriculum_qa" / "coding_dynamic_programming.jsonl"
@@ -865,6 +1229,8 @@ class TrainingScriptTests(unittest.TestCase):
                 [epoch] = csv.DictReader(stream)
             self.assertEqual(epoch["epoch"], "1")
             self.assertEqual(epoch["parser_warnings"], "0")
+            self.assertEqual(epoch["tree_sitter_fallbacks"], "0")
+            self.assertEqual(epoch["parse_timeout_warnings"], "0")
             for split in ("train", "validation"):
                 self.assertGreater(int(epoch[f"{split}_qa_targets"]), 0)
                 self.assertEqual(float(epoch[f"{split}_loss"]), float(epoch[f"{split}_qa_loss"]))

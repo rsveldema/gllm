@@ -1,0 +1,11 @@
+class {{subject}}:
+    def {{request}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{proxy}}:
+    def __init__(self, {{wrapped}}):
+        self.{{target}} = {{wrapped}}
+
+    def {{request}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{target}}.{{request}}({{value}})

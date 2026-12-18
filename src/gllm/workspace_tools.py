@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import json
 import os
 import re
 import subprocess
 import sys
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -17,7 +17,6 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from gllm.tool_call import ToolReply
-
 
 IGNORED_DIRECTORIES = frozenset(
     {".git", ".venv", "__pycache__", ".pytest_cache", "checkpoints"}

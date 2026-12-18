@@ -1,0 +1,17 @@
+#include <string>
+class {{memento}} {
+public:
+    explicit {{memento}}({{cpp_type}} {{value}}) : {{value}}({{value}}) {}
+    {{cpp_type}} {{get_value}}() const { return {{value}}; }
+private:
+    {{cpp_type}} {{value}};
+};
+
+class {{originator}} {
+public:
+    explicit {{originator}}({{cpp_type}} {{value}}) : {{value}}({{value}}) {}
+    {{memento}} {{save}}() { return {{memento}}({{value}}); }
+    void {{restore}}(const {{memento}}& {{snapshot}}) { {{value}} = {{snapshot}}.{{get_value}}(); }
+private:
+    {{cpp_type}} {{value}};
+};

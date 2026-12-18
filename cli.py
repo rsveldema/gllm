@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import importlib
 import json
 import logging
 import re
@@ -9,26 +10,29 @@ import sys
 import threading
 from pathlib import Path
 from pickle import UnpicklingError
+from time import perf_counter
 
 import torch
 
 from gllm import RelationalGraphPredictor
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options
+from gllm.profiling import write_profile
 from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
     CODE_SUFFIXES,
-    ContextEntry,
     MASK_LABEL,
     ROTARY_RELATIONS,
     TEXT_COMPLETION_WINDOW,
     TRAINING_FORMAT,
-    _qa_jsonl_record,
+    ContextEntry,
     _decode_qa,
+    _move_graph,
     _parse_qa_record,
+    _qa_jsonl_record,
     _tensorize_graphs,
     _text_answer_graph,
     _validate_answer,
@@ -258,8 +262,30 @@ def _fork_questions(answer: str) -> list[tuple[list[ContextEntry], str]]:
     return requests
 
 
+def _select_device(device: str) -> torch.device:
+    if device == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device not in {"cpu", "cuda"}:
+        raise ValueError(f"unsupported device: {device}")
+    if device == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA requested but is not available")
+    return torch.device(device)
+
+
+def _format_device(device: torch.device) -> str:
+    if device.type == "cuda":
+        return f"{device} ({torch.cuda.get_device_name(device)})"
+    return str(device)
+
+
+def device_label(device: str = "auto") -> str:
+    return _format_device(_select_device(device))
+
+
 class NextWordPredictor:
-    def __init__(self, checkpoint_path: Path) -> None:
+    def __init__(self, checkpoint_path: Path, *, device: str = "auto") -> None:
+        self.device = _select_device(device)
+        self.checkpoint_path = str(checkpoint_path)
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         if checkpoint.get("training_format") != TRAINING_FORMAT:
             raise ValueError("checkpoint uses an older graph format; retrain with the current trainer")
@@ -278,7 +304,9 @@ class NextWordPredictor:
             relation_bases=config["relation_bases"],
         )
         self.model.load_state_dict(checkpoint["model_state_dict"])
+        self.model.to(self.device)
         self.model.eval()
+        print(f"Using device: {_format_device(self.device)}", file=sys.stderr, flush=True)
 
     @torch.inference_mode()
     def answer(
@@ -384,7 +412,9 @@ class NextWordPredictor:
         ]
         if len(labels) < 2:
             raise ValueError("checkpoint has no answer tokens")
-        label_ids = torch.tensor([self.vocabulary[label] for label in labels])
+        label_ids = torch.tensor(
+            [self.vocabulary[label] for label in labels], device=self.device,
+        )
         token_ids = [
             None if label == ANSWER_END
             else self.tokenizer.token_id(label.removeprefix(token_prefix))
@@ -393,57 +423,107 @@ class NextWordPredictor:
         history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
         generated: list[int] = []
         utf8_tail = b""
-        for step in range(1, limit + 1):
-            tokens = history[-TEXT_COMPLETION_WINDOW:]
-            record = _qa_jsonl_record(context, question, "", output_type=output_type)
-            if _TRACE.isEnabledFor(logging.INFO):
-                visible = self.tokenizer.decode(tokens, errors="replace")
-                _trace(
-                    "model.sent", step=step,
-                    record=json.loads(_qa_jsonl_record(context, question, visible)),
-                    answer_tokens=tokens,
-                )
-            graph = _text_answer_graph(
-                "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
-                answer_tokens=tokens,
+        parsing_seconds = 0.0
+        gpu_seconds = 0.0
+        started = perf_counter()
+        steps = 0
+        status = "ok"
+
+        def synchronize() -> None:
+            if self.device.type == "cuda":
+                torch.cuda.synchronize(self.device)
+
+        try:
+            for step in range(1, limit + 1):
+                steps = step
+                tokens = history[-TEXT_COMPLETION_WINDOW:]
+                record = _qa_jsonl_record(context, question, "", output_type=output_type)
+                if _TRACE.isEnabledFor(logging.INFO):
+                    visible = self.tokenizer.decode(tokens, errors="replace")
+                    _trace(
+                        "model.sent", step=step,
+                        record=json.loads(_qa_jsonl_record(context, question, visible)),
+                        answer_tokens=tokens,
+                    )
+                parse_started = perf_counter()
+                try:
+                    graph = _text_answer_graph(
+                        "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
+                        answer_tokens=tokens,
+                    )
+                finally:
+                    parsing_seconds += perf_counter() - parse_started
+                (inputs,) = _tensorize_graphs([graph], self.vocabulary, self.relations)
+                inputs.node_ids[list(graph.target_nodes)] = self.vocabulary[MASK_LABEL]
+                node_ids, edge_index, edge_weights = _move_graph(inputs, self.device)
+                synchronize()
+                inference_started = perf_counter()
+                try:
+                    features = self.model.encode(node_ids, edge_index, edge_weights)
+                    decoded = _decode_qa(
+                        self.model, features,
+                        torch.tensor(graph.target_nodes[-1:], device=self.device),
+                        [inputs], last_only=True,
+                    )
+                finally:
+                    synchronize()
+                    if self.device.type == "cuda":
+                        gpu_seconds += perf_counter() - inference_started
+                if step == 1 and decoded.scores is not None:
+                    _trace(
+                        "logic.candidates",
+                        options=logic_choice_options(question),
+                        scores=decoded.scores[0].tolist(),
+                    )
+                scores = decoded.logits[0, label_ids]
+                tails = [
+                    (b"" if not utf8_tail else None) if token is None
+                    else self.tokenizer.utf8_tail(utf8_tail, token)
+                    for token in token_ids
+                ]
+                allowed = [tail is not None and (step < limit or not tail) for tail in tails]
+                if not any(allowed):
+                    raise ValueError("model has no valid UTF-8 continuation")
+                scores = scores.masked_fill(~torch.tensor(allowed, device=scores.device), -torch.inf)
+                choice = scores.argmax().item()
+                predicted = labels[choice]
+                _trace("model.received", step=step, prediction=predicted)
+                if predicted == ANSWER_END:
+                    break
+                token = token_ids[choice]
+                utf8_tail = tails[choice]
+                assert token is not None and utf8_tail is not None
+                generated.append(token)
+                history.append(token)
+            completion = self.tokenizer.decode(generated)
+            _trace("model.completed", completion=completion)
+            answer = prefix + completion
+            if not prefix and (block := _generated_tool_block(answer)) is not None:
+                answer = block
+            parse_started = perf_counter()
+            try:
+                _validate_answer(question, answer)
+            finally:
+                parsing_seconds += perf_counter() - parse_started
+            return completion
+        except Exception:
+            status = "error"
+            raise
+        finally:
+            total_seconds = perf_counter() - started
+            cpu_seconds = max(0.0, total_seconds - parsing_seconds - gpu_seconds)
+            write_profile(
+                "cli.generate",
+                status=status,
+                device=str(self.device),
+                checkpoint=getattr(self, "checkpoint_path", ""),
+                steps=steps,
+                generated_tokens=len(generated),
+                parsing_seconds=parsing_seconds,
+                gpu_seconds=gpu_seconds,
+                cpu_seconds=cpu_seconds,
+                total_seconds=total_seconds,
             )
-            (inputs,) = _tensorize_graphs([graph], self.vocabulary, self.relations)
-            inputs.node_ids[list(graph.target_nodes)] = self.vocabulary[MASK_LABEL]
-            features = self.model.encode(
-                inputs.node_ids, inputs.edge_index_by_relation, inputs.edge_weight_by_relation,
-            )
-            logits, candidates, _ = _decode_qa(
-                self.model, features, torch.tensor(graph.target_nodes[-1:]), [inputs], last_only=True,
-            )
-            if step == 1 and candidates is not None:
-                _trace("logic.candidates", options=logic_choice_options(question), scores=candidates[0].tolist())
-            scores = logits[0, label_ids]
-            tails = [
-                (b"" if not utf8_tail else None) if token is None
-                else self.tokenizer.utf8_tail(utf8_tail, token)
-                for token in token_ids
-            ]
-            allowed = [tail is not None and (step < limit or not tail) for tail in tails]
-            if not any(allowed):
-                raise ValueError("model has no valid UTF-8 continuation")
-            scores = scores.masked_fill(~torch.tensor(allowed, device=scores.device), -torch.inf)
-            choice = scores.argmax().item()
-            predicted = labels[choice]
-            _trace("model.received", step=step, prediction=predicted)
-            if predicted == ANSWER_END:
-                break
-            token = token_ids[choice]
-            utf8_tail = tails[choice]
-            assert token is not None and utf8_tail is not None
-            generated.append(token)
-            history.append(token)
-        completion = self.tokenizer.decode(generated)
-        _trace("model.completed", completion=completion)
-        answer = prefix + completion
-        if not prefix and (block := _generated_tool_block(answer)) is not None:
-            answer = block
-        _validate_answer(question, answer)
-        return completion
 
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
@@ -461,6 +541,10 @@ def main() -> None:
         "--output-type", choices=("prose", "code", "logic"), default="prose",
         help="Output control token for the response (default: prose).",
     )
+    arguments.add_argument(
+        "--device", choices=("auto", "cpu", "cuda"), default="auto",
+        help="Inference device (default: auto).",
+    )
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
@@ -471,7 +555,7 @@ def main() -> None:
 
     torch.set_num_threads(1)
     try:
-        predictor = NextWordPredictor(args.checkpoint)
+        predictor = NextWordPredictor(args.checkpoint, device=args.device)
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
     policy = ToolPolicy(execute=not args.no_execute, calculator_only=args.calculator_only)
@@ -507,7 +591,7 @@ def main() -> None:
     interactive = sys.stdin.isatty()
     if interactive:
         try:
-            import readline  # Enables editing and session history for input().
+            importlib.import_module("readline")  # Enables editing and session history.
         except ImportError:
             pass
 

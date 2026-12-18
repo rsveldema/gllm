@@ -1,0 +1,13 @@
+#include <string>
+class {{cls}} {
+public:
+    static {{cls}}& {{get_instance}}() {
+        static {{cls}} {{instance}};
+        return {{instance}};
+    }
+    void {{set_value}}({{cpp_type}} {{value}}) { {{field}} = {{value}}; }
+    {{cpp_type}} {{get_value}}() const { return {{field}}; }
+private:
+    {{cls}}() {}
+    {{cpp_type}} {{field}};
+};

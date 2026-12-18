@@ -7,7 +7,6 @@ from lark import Lark, Tree, UnexpectedInput
 
 from .bpe import ByteBPE
 
-
 PHYSICS_RELATIONS = frozenset({
     "physics_lexeme", "physics_formula", "physics_lhs", "physics_operand",
     "physics_binding", "physics_value", "physics_query", "physics_operator",

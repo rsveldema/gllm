@@ -10,16 +10,23 @@ import torch
 
 import cli
 from cli import NextWordPredictor, main
-from gllm.completion_syntax import syntax_trees, take_fallback_warnings
+from gllm.completion_syntax import syntax_trees
 from gllm.cpp_recovery import recover_cpp_tree
+from gllm.parse_warnings import take_parser_warnings
 from gllm.parser import ParseError
 from gllm.tool_call import ToolReply
 from gllm.tree_sitter_recovery import recover_source_tree
 from train import (
-    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, INPUT_RELATIONS, MASK_LABEL,
-    UNKNOWN_LABEL, UNKNOWN_RELATION,
+    ANSWER_END,
+    ANSWER_TOKEN_PREFIX,
+    BYTE_TOKENIZER,
+    INPUT_RELATIONS,
+    MASK_LABEL,
+    UNKNOWN_LABEL,
+    UNKNOWN_RELATION,
+    _qa_jsonl_record,
+    _text_answer_graph,
 )
-from train import _qa_jsonl_record, _text_answer_graph
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
@@ -416,13 +423,13 @@ class AutoregressiveGenerationTests(unittest.TestCase):
 
     def test_code_context_tree_sitter_fallback_emits_warning(self) -> None:
         syntax_trees.cache_clear()
-        take_fallback_warnings()
+        take_parser_warnings()
         try:
             with tempfile.TemporaryDirectory() as directory:
-                log_path = Path(directory) / "tree_sitter_fallbacks.log"
+                log_path = Path(directory) / "parser_warnings.log"
                 with (
                     patch("gllm.completion_syntax._cpp_parser") as cpp_parser,
-                    patch.dict(os.environ, {"GLLM_TREE_SITTER_FALLBACK_LOG": str(log_path)}),
+                    patch.dict(os.environ, {"GLLM_PARSER_WARNING_LOG": str(log_path)}),
                 ):
                     cpp_parser.return_value.parse.side_effect = ParseError("unsupported")
                     with self.assertWarnsRegex(UserWarning, "reverting to Tree-sitter"):
@@ -432,13 +439,14 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                     json.loads(line)
                     for line in log_path.read_text(encoding="utf-8").splitlines()
                 ]
+                self.assertEqual(logged["kind"], "tree_sitter_fallback")
                 self.assertEqual(logged["language"], "cpp")
                 self.assertIn("reverting to Tree-sitter", logged["message"])
                 self.assertEqual(logged["text"], "int x;")
-                [captured] = take_fallback_warnings()
+                [captured] = take_parser_warnings()
                 self.assertEqual(captured["message"], logged["message"])
         finally:
-            take_fallback_warnings()
+            take_parser_warnings()
             syntax_trees.cache_clear()
 
     def test_incomplete_model_tool_call_is_rejected(self) -> None:
@@ -485,6 +493,40 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                     [], "Provide the requested C++ algorithm.", path.read_text(encoding="utf-8"),
                 ))
                 self.assertTrue(graph.target_nodes)
+
+    def test_device_selection_and_failure_are_explicit(self) -> None:
+        with patch("cli.torch.cuda.is_available", return_value=False):
+            self.assertEqual(cli._select_device("auto").type, "cpu")
+            self.assertEqual(cli.device_label(), "cpu")
+            with self.assertRaisesRegex(ValueError, "CUDA requested"):
+                cli._select_device("cuda")
+        with (
+            patch("cli.torch.cuda.is_available", return_value=True),
+            patch("cli.torch.cuda.get_device_name", return_value="Test GPU"),
+        ):
+            self.assertEqual(cli._select_device("auto").type, "cuda")
+            self.assertEqual(cli.device_label(), "cuda (Test GPU)")
+            self.assertEqual(cli._select_device("cuda").type, "cuda")
+
+    def test_profile_log_records_phase_timings(self) -> None:
+        from gllm.profiling import write_profile
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.log"
+            with patch.dict(os.environ, {"GLLM_PROFILE_LOG": str(path)}):
+                write_profile(
+                    "cli.generate", device="cuda", parsing_seconds=1.5,
+                    gpu_seconds=2.5, cpu_seconds=0.5, total_seconds=4.5,
+                )
+            [record] = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+        self.assertEqual(record["event"], "cli.generate")
+        self.assertEqual(record["device"], "cuda")
+        self.assertEqual(record["parsing_seconds"], 1.5)
+        self.assertEqual(record["gpu_seconds"], 2.5)
+        self.assertEqual(record["cpu_seconds"], 0.5)
+        self.assertEqual(record["total_seconds"], 4.5)
 
     def test_interactive_questions_use_answer_path(self) -> None:
         with (
@@ -638,6 +680,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         predictor.model.answer_projection = None
         predictor.model.encode.side_effect = lambda nodes, *_: torch.zeros(len(nodes), 1)
         predictor.model.output_projection.return_value = torch.tensor([[0., 0., 0., 1.]])
+        predictor.device = torch.device("cpu")
         with self.assertRaisesRegex(ValueError, "answer: no prose grammar matched"):
             predictor._generate_completion([], "Answer this question.", "", 1)
 

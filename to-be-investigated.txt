@@ -1,0 +1,23 @@
+
+- given a context that contains a history mentioning a variable/type/class X in prose and 
+then a generated answer where the variable/type/class X occurs, and then a follow up question again with X, 
+those X's should be marked 'related' with some grammar level relation via static analysis.
+
+- sometimes the parser takes a loong time to parse
+
+
+- a transformer creates a per-token embedding array.
+
+    - where does that help us now?
+    - we do not need a KV cache as we don't have K/V/Q?
+
+- given: 'Write a Python function level_order(links, origin) that returns the visited values in breadth-first order'
+   are there enough relations generated to allow the model to learn what needs to be done?
+
+- coding expert still has problems:
+    - only 60% accuracy on validation 
+    - the scorer fails a lot
+    
+
+- we aren't taking advantcge of ambiguous parsing yesterday
+    - spawn a model for each good? alternaative and get 2-3 answers to compare?

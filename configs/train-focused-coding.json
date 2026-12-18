@@ -64,6 +64,30 @@
       "grammar": "general"
     },
     {
+      "path": "curriculum_qa/coding_file_io_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/coding_file_io_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/coding_design_patterns_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/coding_design_patterns_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
+    },
+    {
       "path": "curriculum_qa/coding_algorithms_train.jsonl",
       "priority": 0,
       "split": "train",
@@ -81,7 +105,25 @@
       "name": "coding_algorithms",
       "priority": 0,
       "grammar": "general",
-      "variants": 2
+      "variants": 3
+    },
+    {
+      "name": "file_io",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
+    },
+    {
+      "name": "design_patterns",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
+    },
+    {
+      "name": "code_refactorings",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
     }
   ],
   "output": "checkpoints/focused-coding.pt",
@@ -97,5 +139,9 @@
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"
+  ],
+  "bpe_exclude": [
+    "curriculum_qa/coding_file_io_train.jsonl",
+    "curriculum_qa/coding_design_patterns_train.jsonl"
   ]
 }

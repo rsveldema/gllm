@@ -1,0 +1,33 @@
+class {{ new_cls }} {
+public:
+    {{ new_cls }}(int {{ param1 }}) {
+        this->{{ field1 }} = {{ param1 }};
+    }
+
+    int {{ method1 }}() {
+        return {{ field1 }};
+    }
+
+private:
+    int {{ field1 }};
+};
+
+class {{ other_cls }} {
+public:
+    {{ other_cls }}(int {{ param2 }}) {
+        this->{{ field2 }} = {{ param2 }};
+    }
+
+    int {{ method2 }}() {
+        return {{ field2 }};
+    }
+
+private:
+    int {{ field2 }};
+};
+
+int {{ builder }}() {
+    {{ new_cls }} first(1);
+    {{ other_cls }} second(2);
+    return first.{{ method1 }}() + second.{{ method2 }}();
+}

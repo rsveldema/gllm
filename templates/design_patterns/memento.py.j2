@@ -1,0 +1,17 @@
+class {{memento}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{get_value}}(self) -> {{py_type}}:
+        return self.{{value}}
+
+
+class {{originator}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{save}}(self):
+        return {{memento}}(self.{{value}})
+
+    def {{restore}}(self, {{snapshot}}):
+        self.{{value}} = {{snapshot}}.{{get_value}}()

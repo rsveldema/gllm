@@ -1,13 +1,12 @@
 """Build a semantic input graph from controlled logic QA language."""
 
+import re
 from functools import lru_cache
 from pathlib import Path
-import re
 
 from lark import Lark, Tree, UnexpectedInput
 
 from .bpe import ByteBPE
-
 
 LOGIC_RELATIONS = frozenset({
     "logic_lexeme", "logic_premise", "logic_fact", "logic_antecedent",
@@ -22,13 +21,13 @@ _CLAIM_QUERY = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 _SENTENCES = re.compile(r"[.!?](?=\s|$)|\n+")
-_QUANTIFIED_BODY = re.compile(r"(.+?)\s+((?:does not|is not|are not|is|are|has|have|needs?)\s+.+)", re.I)
-_CONJUNCTION = re.compile(r"\s+and\s+", re.I)
-_DISJUNCTION = re.compile(r"\s+or\s+", re.I)
+_QUANTIFIED_BODY = re.compile(r"(.+?)\s+((?:does not|is not|are not|is|are|has|have|needs?)\s+.+)", re.IGNORECASE)
+_CONJUNCTION = re.compile(r"\s+and\s+", re.IGNORECASE)
+_DISJUNCTION = re.compile(r"\s+or\s+", re.IGNORECASE)
 _INTERNAL_NEGATION = re.compile(
-    r"^(.+?)\s+(is|are|does|do|has|have)\s+not\s+(.+)$", re.I,
+    r"^(.+?)\s+(is|are|does|do|has|have)\s+not\s+(.+)$", re.IGNORECASE,
 )
-_SHARED_PREDICATE = re.compile(r"(.+?)\s+are\s+(.+)$", re.I)
+_SHARED_PREDICATE = re.compile(r"(.+?)\s+are\s+(.+)$", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)

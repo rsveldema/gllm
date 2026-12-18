@@ -1,0 +1,14 @@
+#include <string>
+class {{state}} {
+public:
+    {{cpp_type}} {{handle}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{context}} {
+public:
+    explicit {{context}}({{state}}* {{initial}}) : {{current}}({{initial}}) {}
+    void {{transition}}({{state}}* {{next_state}}) { {{current}} = {{next_state}}; }
+    {{cpp_type}} {{execute}}({{cpp_type}} {{value}}) { return {{current}}->{{handle}}({{value}}); }
+private:
+    {{state}}* {{current}};
+};

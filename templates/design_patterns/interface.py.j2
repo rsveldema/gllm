@@ -1,0 +1,30 @@
+from abc import ABC, abstractmethod
+
+class {{ interface }}(ABC):
+    @abstractmethod
+    def {{ method }}(self, {{ value }}: {{ py_type }}) -> {{ py_type }}:
+        pass
+
+    @abstractmethod
+    def {{ label }}(self, {{ value }}: {{ py_type }}) -> {{ py_type }}:
+        pass
+
+{% for concrete in concretes %}
+class {{ concrete }}({{ interface }}):
+    def __init__(self, {{ field }}: {{ py_type }}):
+        self.{{ field }}: {{ py_type }} = {{ field }}
+
+    def {{ method }}(self, {{ value }}: {{ py_type }}) -> {{ py_type }}:
+        return self.{{ field }} + {{ value }} + {{ loop.index }}
+
+    def {{ label }}(self, {{ value }}: {{ py_type }}) -> {{ py_type }}:
+        return self.{{ field }} + {{ value }} + {{ loop.index }}
+
+{% endfor %}
+def {{ run }}({{ value }}: {{ py_type }}):
+    {{ items }} = [{% for concrete in concretes %}{{ concrete }}({{ loop.index }}){% if not loop.last %}, {% endif %}{% endfor %}]
+    {{ results }} = []
+    for {{ item }} in {{ items }}:
+        {{ results }}.append({{ item }}.{{ method }}({{ value }}))
+        {{ results }}.append({{ item }}.{{ label }}({{ value }}))
+    return {{ results }}

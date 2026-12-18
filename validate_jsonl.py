@@ -9,7 +9,6 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, ValidationError, validators
 from referencing import Registry, Resource
 
-
 ROOT = Path(__file__).resolve().parent
 FORK_BLOCK = re.compile(r"<fork>(.*?)</fork>", re.DOTALL)
 StrictValidator = validators.extend(

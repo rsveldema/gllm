@@ -2,14 +2,13 @@
 
 from functools import lru_cache
 
-from lark import Token, Tree
-from tree_sitter import Language, Node, Parser
 import tree_sitter_c
 import tree_sitter_cpp
+from lark import Token, Tree
+from tree_sitter import Language, Node, Parser
 
 from .parser import GrammarParser, _parse_block_comment
 from .tree_sitter_relations import C_IDENTIFIER_NODES, annotate_tree_sitter
-
 
 _RULE_NAMES = {
     "compound_statement": "block",

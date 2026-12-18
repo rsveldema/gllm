@@ -1,0 +1,87 @@
+"""Collect parser warnings so training diagnostics and visualizations report them."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import warnings
+from datetime import datetime, timezone
+from pathlib import Path
+
+_WARNINGS: list[dict[str, str]] = []
+_SOURCE_LITERAL = re.compile(r": source=(?P<source>.*)$")
+
+
+def take_parser_warnings() -> list[dict[str, str]]:
+    """Return and clear parser warnings recorded in this process."""
+    recorded = list(_WARNINGS)
+    _WARNINGS.clear()
+    return recorded
+
+
+def _warning_log_path() -> Path:
+    override = os.environ.get("GLLM_PARSER_WARNING_LOG")
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parents[2] / "parser_warnings.log"
+
+
+def _record_warning(
+    kind: str, message: str, *, language: str | None = None,
+    text: str | None = None, error: str | None = None,
+) -> dict[str, str]:
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "kind": kind,
+        "language": language or "",
+        "message": message,
+        "text": text or "",
+        "error": error or "",
+    }
+    _WARNINGS.append(record)
+    try:
+        path = _warning_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    except OSError:
+        pass
+    return record
+
+
+def record_tree_sitter_fallback(text: str, exc: Exception) -> str:
+    message = (
+        "C++ code grammar rejected the input; reverting to Tree-sitter "
+        f"for {text.strip()[:80]!r}: {exc}"
+    )
+    warnings.warn(message, UserWarning, stacklevel=3)
+    _record_warning(
+        "tree_sitter_fallback", message, language="cpp", text=text, error=str(exc),
+    )
+    return message
+
+
+def _timeout_source(line: str) -> str:
+    match = _SOURCE_LITERAL.search(line)
+    if match is None:
+        return ""
+    literal = match["source"].strip()
+    try:
+        source = json.loads(literal)
+    except ValueError:
+        return literal
+    return source if isinstance(source, str) else literal
+
+
+def record_rearley_stderr(line: str) -> dict[str, str] | None:
+    """Record an Earley parser stderr warning, including parse timeouts."""
+    stripped = line.strip()
+    if not stripped:
+        return None
+    if stripped.startswith("rearley warning:"):
+        kind = "parse_timeout" if " parse exceeded " in stripped else "rearley_warning"
+        return _record_warning(
+            kind, stripped, language="rearley", text=_timeout_source(stripped), error=stripped,
+        )
+    return None

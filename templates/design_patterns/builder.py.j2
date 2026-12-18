@@ -1,0 +1,18 @@
+class {{product}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{describe}}(self) -> {{py_type}}:
+        return self.{{value}}
+
+
+class {{builder}}:
+    def __init__(self):
+        self.{{field}}: {{py_type}} = None
+
+    def {{with_value}}(self, {{value}}: {{py_type}}) -> "{{builder}}":
+        self.{{field}} = {{value}}
+        return self
+
+    def {{build}}(self) -> {{product}}:
+        return {{product}}(self.{{field}})

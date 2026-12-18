@@ -1,0 +1,797 @@
+"""Build training and inference graphs for JSONL QA records."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import re
+import zlib
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+
+from lark import Token, Tree
+
+from gllm import ParseError, Symbol
+from gllm.bpe import ByteBPE
+from gllm.completion_syntax import (
+    answer_language,
+    code_language,
+    parse_tree,
+    syntax_trees,
+)
+from gllm.logic_graph import logic_choice_options, logic_graph
+from gllm.model import COPY_CONTEXT_BUCKETS
+from gllm.output_frontier import OutputFrontier
+from gllm.physics_graph import physics_graph
+from gllm.prose_graph import prose_graph
+from gllm.tool_call import parse_tool_call, parse_tool_reply
+
+
+@dataclass(frozen=True)
+class ParsedGraph:
+    source: str
+    epoch: int
+    labels: tuple[str, ...]
+    parent_rules: tuple[str, ...]
+    incident_relations: tuple[tuple[str, ...], ...]
+    edges: tuple[tuple[str, int, int, float], ...]
+    target_nodes: tuple[int, ...] = ()
+    target_weights: tuple[float, ...] = ()
+    target_categories: tuple[str, ...] = ()
+    candidate_nodes: tuple[int, ...] = ()
+    candidate_target: int = -1
+    copy_start_candidates: tuple[tuple[int, int], ...] = ()
+    copy_start_targets: tuple[bool, ...] = ()
+    copy_start_contexts: tuple[int, ...] = ()
+    copy_continuation_candidates: tuple[tuple[tuple[int, int], ...], ...] = ()
+
+
+ANSWER_TOKEN_PREFIX = "answer_token:"
+ANSWER_END = "<ANSWER_END>"
+ANSWER_HISTORY_WIDTH = 8
+ANSWER_HISTORY_RELATION = "answer_history"
+CONTEXT_INPUT_RELATION = "context_input"
+QUESTION_INPUT_RELATION = "question_input"
+OUTPUT_TYPE_INPUT_RELATION = "output_type_input"
+CONTEXT_SYNTAX_RELATION = "context_syntax"
+QUESTION_SYNTAX_RELATION = "question_syntax"
+CONTEXT_SYNTAX_TOKEN_RELATION = "context_syntax_token"
+QUESTION_SYNTAX_TOKEN_RELATION = "question_syntax_token"
+ANSWER_SYNTAX_TOKEN_RELATION = "answer_syntax_token"
+SAME_SYMBOL_RELATION = "same_symbol"
+SYMBOL_COPY_RELATION = "symbol_copy"
+COPY_CANDIDATE_SLOTS = 128
+SYNTAX_RELATION_FORWARD_RELATION = "syntax_relation_forward"
+SYNTAX_RELATION_BACKWARD_RELATION = "syntax_relation_backward"
+QUESTION_SEQUENCE_FORWARD_RELATION = "question_sequence_forward"
+QUESTION_SEQUENCE_BACKWARD_RELATION = "question_sequence_backward"
+CONTEXT_SEQUENCE_FORWARD_RELATION = "context_sequence_forward"
+CONTEXT_SEQUENCE_BACKWARD_RELATION = "context_sequence_backward"
+INPUT_RELATIONS = frozenset({
+    OUTPUT_TYPE_INPUT_RELATION,
+    SAME_SYMBOL_RELATION,
+    SYNTAX_RELATION_FORWARD_RELATION,
+    SYNTAX_RELATION_BACKWARD_RELATION,
+    QUESTION_SEQUENCE_FORWARD_RELATION,
+    QUESTION_SEQUENCE_BACKWARD_RELATION,
+    CONTEXT_SEQUENCE_FORWARD_RELATION,
+    CONTEXT_SEQUENCE_BACKWARD_RELATION,
+})
+_CODE_SYMBOL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+(?:\.[0-9]+)?")
+ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
+TOOL_TEMPLATE_WEIGHT = 0.2
+TOOL_CONTENT_WEIGHT = 1.0
+ContextEntry = dict[str, str]
+TOOL_CONTEXT_TYPES = frozenset({"tool_reply"})
+HISTORY_CONTEXT_TYPES = frozenset({"exchange"}) | TOOL_CONTEXT_TYPES
+BYTE_TOKENIZER = ByteBPE()
+CODE_OUTPUT_REQUEST = re.compile(
+    r"(?i)(?<![a-z0-9_])answer in (?:code|java|c\+\+)(?=$|[\s.,;:!?])"
+)
+LOGIC_OUTPUT_REQUEST = re.compile(
+    r"(?i)(?<![a-z0-9_])answer (?:logically|in logic|formally)(?=$|[\s.,;:!?])"
+)
+_IDENTIFIER_BYTE = re.compile(rb"[A-Za-z0-9_]")
+_IDENTIFIER_SUFFIX = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*$")
+_IDENTIFIER_SCAN = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*")
+_WORD_SHAPE = re.compile(rb"[A-Za-z0-9_]+")
+_IDENTIFIER_BYTE_VALUES = frozenset(
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
+)
+
+
+@dataclass
+class _TextAnswerGraphState:
+    tokenizer: ByteBPE
+    fields: dict[str, Any]
+    labels: list[str]
+    edges: list[tuple[str, int, int, float]]
+    add_code_relations: bool
+    source_token_streams: list[tuple[bytes, list[int], list[tuple[int, int]], list[int]]] = field(
+        default_factory=list,
+    )
+    question_shape: bytes = b""
+    source_identifiers: list[
+        tuple[int, bytes, int, list[int], dict[int, int], list[int]]
+    ] = field(default_factory=list)
+    source_identifier_values: set[bytes] = field(default_factory=set)
+    targets: list[int] = field(default_factory=list)
+    visible_tokens: list[int] = field(default_factory=list)
+    visible_bytes: bytes = b""
+    copy_start_targets: list[bool] = field(default_factory=list)
+    copy_start_contexts: list[int] = field(default_factory=list)
+    copy_continuation_candidates: list[tuple[tuple[int, int], ...]] = field(
+        default_factory=list,
+    )
+    skeleton_completed: bytearray = field(default_factory=bytearray)
+    skeleton_word: bytearray = field(default_factory=bytearray)
+    pending_piece: bytes | None = None
+    pending_node: int = 0
+    line_break_node: int = 0
+    language: str | None = None
+    frontier: OutputFrontier | None = None
+    frontier_sources: list[int] = field(default_factory=list)
+
+
+def requested_output_type(question: str, declared: str = "prose") -> str:
+    """Resolve the single output control token requested by a question."""
+    if LOGIC_OUTPUT_REQUEST.search(question):
+        return "logic"
+    return "code" if CODE_OUTPUT_REQUEST.search(question) else declared
+
+
+def _qa_jsonl_record(
+    context: list[ContextEntry], question: str, answer: str, epoch: int = -1,
+    output_type: str = "prose",
+) -> str:
+    return json.dumps({
+        "context": context, "question": question, "answer": answer,
+        "output_type": requested_output_type(question, output_type), "epoch": epoch,
+    })
+
+
+def _parse_qa_record(record: str) -> dict[str, Any]:
+    parse_tree(record, "json")
+    fields = json.loads(record)
+    required = {"context", "question", "answer", "output_type", "epoch"}
+    if not isinstance(fields, dict) or fields.keys() != required:
+        raise ValueError(
+            "JSONL records require exactly context, question, answer, output_type, and epoch"
+        )
+    if not isinstance(fields["question"], str) or not fields["question"].strip():
+        raise ValueError("question must be a nonempty string")
+    if not isinstance(fields["answer"], str):
+        raise TypeError("answer must be a string")
+    if fields["output_type"] not in {"logic", "code", "prose"}:
+        raise ValueError("output_type must be logic, code, or prose")
+    fields["output_type"] = requested_output_type(
+        fields["question"], fields["output_type"],
+    )
+    if not isinstance(fields["context"], list):
+        raise TypeError("context must be an array of typed entries")
+    if type(fields["epoch"]) is not int or fields["epoch"] < -1:
+        raise ValueError("epoch must be -1 or a nonnegative integer")
+    for entry in fields["context"]:
+        if not isinstance(entry, dict) or not all(isinstance(value, str) for value in entry.values()):
+            raise ValueError("context entries must be objects with string fields")
+        kind = entry.get("type")
+        if kind in {"code", "json", "text"} and entry.keys() == {"type", "text"}:
+            continue
+        if kind == "exchange" and entry.keys() == {"type", "question", "answer"}:
+            continue
+        if kind in TOOL_CONTEXT_TYPES and entry.keys() == {"type", "text"}:
+            # Executed requests are replaced by their result in context.
+            parse_tool_reply(entry["text"])
+            continue
+        raise ValueError(
+            "context entry must be text, code, JSON, a question–answer exchange, "
+            "a tool request, or a tool reply"
+        )
+    return fields
+
+
+def _production_symbol(symbol: Symbol) -> str:
+    if symbol.regex:
+        value = f"/{symbol.name}/"
+    elif symbol.terminal:
+        value = json.dumps(symbol.name)
+    else:
+        value = symbol.name
+    return f"{symbol.alias}:{value}" if symbol.alias else value
+
+
+def _answer_target_metadata(
+    answer: str, tokenizer: ByteBPE,
+) -> tuple[list[float], list[str]]:
+    """Assign loss weights structurally to answer tokens and the end target."""
+    tokens = tokenizer.encode(answer)
+    if not answer.startswith("<tool>"):
+        return [TOOL_CONTENT_WEIGHT] * (len(tokens) + 1), ["answer"] * (len(tokens) + 1)
+
+    parse_tool_call(answer)
+    categories = [
+        "tool_template" if token in tokenizer.tool_template_token_ids else "tool_content"
+        for token in tokens
+    ]
+    weights = [
+        TOOL_TEMPLATE_WEIGHT if category == "tool_template" else TOOL_CONTENT_WEIGHT
+        for category in categories
+    ]
+    return [*weights, TOOL_CONTENT_WEIGHT], [*categories, "answer_end"]
+
+
+def append_node(state: _TextAnswerGraphState, label: str) -> int:
+    index = len(state.labels)
+    state.labels.append(label)
+    return index
+
+
+def visit(
+    state: _TextAnswerGraphState,
+    item: Tree | Token,
+    indices: dict[int, int],
+    syntax_tokens: list[tuple[int, str]],
+    add_shortcuts: bool,
+) -> int:
+    if not isinstance(item, Tree):
+        index = append_node(state, f"token:{item}")
+        indices[id(item)] = index
+        syntax_tokens.append((index, str(item)))
+        return index
+
+    children = [
+        visit(state, child, indices, syntax_tokens, add_shortcuts)
+        for child in item.children
+    ]
+    production = getattr(item.meta, "production", None)
+    rule = None
+    if production is not None:
+        rhs = " ".join(_production_symbol(symbol) for symbol in production.rhs)
+        rule = append_node(state, f"production:{production.lhs} -> {rhs or 'ε'}")
+        state.edges.extend(("production_input", child, rule, 1.0) for child in children)
+
+    relations = []
+    for relation in getattr(item.meta, "relations", ()):
+        source_index = indices.get(id(relation.source))
+        target_index = indices.get(id(relation.target))
+        if source_index is None or target_index is None:
+            continue
+        if add_shortcuts:
+            state.edges.append((
+                SYNTAX_RELATION_FORWARD_RELATION,
+                source_index, target_index, 1.0,
+            ))
+            state.edges.append((
+                SYNTAX_RELATION_BACKWARD_RELATION,
+                target_index, source_index, 1.0,
+            ))
+        relation_index = append_node(state, f"grammar_relation:{relation.name}")
+        state.edges.append(("grammar_source", source_index, relation_index, 1.0))
+        state.edges.append(("grammar_target", target_index, relation_index, 1.0))
+        relations.append((relation_index, relation.probability))
+
+    index = append_node(state, f"syntax:{item.data}")
+    indices[id(item)] = index
+    state.edges.extend(("syntax_parent", child, index, 1.0) for child in children)
+    if rule is not None:
+        state.edges.append(("production_result", rule, index, 1.0))
+    state.edges.extend(("grammar_relation", rel, index, weight) for rel, weight in relations)
+    return index
+
+
+def append_syntax(
+    state: _TextAnswerGraphState,
+    node: Tree | Token,
+    *,
+    add_shortcuts: bool = False,
+) -> tuple[int, list[tuple[int, str]]]:
+    indices: dict[int, int] = {}
+    syntax_tokens: list[tuple[int, str]] = []
+    return visit(state, node, indices, syntax_tokens, add_shortcuts), syntax_tokens
+
+
+def append_text(
+    state: _TextAnswerGraphState,
+    field: str,
+    text: str,
+    *,
+    language: str | None = None,
+    represented_by_logic: bool = False,
+) -> tuple[list[int], list[int], list[tuple[int, str]]]:
+    if represented_by_logic:
+        trees = ()
+    else:
+        try:
+            trees = syntax_trees(text, language=language)
+        except ParseError as exc:
+            raise ParseError(f"{field}: {exc}") from exc
+    tokenizer = state.tokenizer
+    tokens = tokenizer.encode(text)
+    first = len(state.labels)
+    state.labels.extend(
+        f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+        for token in tokens
+    )
+    spans: list[tuple[int, int]] = []
+    offset = 0
+    for token in tokens:
+        size = len(tokenizer.pieces[token])
+        spans.append((offset, offset + size))
+        offset += size
+    state.source_token_streams.append((
+        text.encode("utf-8"),
+        list(range(first, first + len(tokens))),
+        spans,
+        list(tokens),
+    ))
+    roots = []
+    syntax_tokens: list[tuple[int, str]] = []
+    for tree in trees:
+        root, tokens_found = append_syntax(
+            state, tree, add_shortcuts=state.add_code_relations,
+        )
+        roots.append(root)
+        syntax_tokens.extend(tokens_found)
+    return list(range(first, first + len(tokens))), roots, syntax_tokens
+
+
+def advance_skeleton(state: _TextAnswerGraphState, piece: bytes) -> None:
+    for byte in piece:
+        if byte in _IDENTIFIER_BYTE_VALUES:
+            state.skeleton_word.append(byte)
+        else:
+            if state.skeleton_word:
+                word = bytes(state.skeleton_word)
+                if word in state.source_identifier_values:
+                    state.skeleton_completed.extend(b"\x00")
+                else:
+                    state.skeleton_completed.extend(word)
+                state.skeleton_word.clear()
+            state.skeleton_completed.append(byte)
+
+
+def start_context_key(state: _TextAnswerGraphState) -> int:
+    skeleton = bytes(state.skeleton_completed)
+    if state.skeleton_word:
+        skeleton += b"\x00"
+    key = (
+        state.fields["output_type"].encode("utf-8")
+        + b"\x00" + state.question_shape + b"\x00" + skeleton
+    )
+    return zlib.crc32(key) % COPY_CONTEXT_BUCKETS
+
+
+def prediction_slot(state: _TextAnswerGraphState) -> int:
+    target = len(state.labels)
+    state.targets.append(target)
+    for offset, source_node in enumerate(
+        reversed(state.visible_tokens[-ANSWER_HISTORY_WIDTH:]), 1,
+    ):
+        state.edges.append((
+            ANSWER_HISTORY_RELATION, source_node, target, float(offset),
+        ))
+    return target
+
+
+def record_copy_candidates(state: _TextAnswerGraphState) -> None:
+    at_boundary = (
+        not state.visible_bytes
+        or _IDENTIFIER_BYTE.fullmatch(state.visible_bytes[-1:]) is None
+    )
+    state.copy_start_targets.append(at_boundary)
+    state.copy_start_contexts.append(
+        start_context_key(state) if at_boundary else 0,
+    )
+    candidates: list[tuple[int, int]] = []
+    if not at_boundary:
+        match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
+        if match is not None:
+            prefix = match.group(0)
+            for slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
+                if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
+                    continue
+                next_index = start_to_index.get(start + len(prefix))
+                if next_index is not None:
+                    candidates.append((slot, source_nodes[next_index]))
+    state.copy_continuation_candidates.append(tuple(candidates))
+
+
+def advance_frontier(state: _TextAnswerGraphState) -> None:
+    # The scanner sees exactly the text visible to the next prediction,
+    # so training (gold prefix) and inference (generated prefix) derive
+    # identical frontier state from identical inputs.
+    if state.pending_piece is None:
+        return
+    assert state.frontier is not None
+    state.frontier.set_language(state.language)
+    state.frontier.feed_bytes(state.pending_piece)
+    del state.frontier_sources[len(state.frontier.stack):]
+    state.frontier_sources.extend(
+        state.pending_node
+        for _ in range(len(state.frontier.stack) - len(state.frontier_sources))
+    )
+    if b"\n" in state.pending_piece:
+        state.line_break_node = state.pending_node
+    state.pending_piece = None
+
+
+def add_frontier_edges(state: _TextAnswerGraphState, target: int) -> None:
+    assert state.frontier is not None
+    depth = len(state.frontier.stack)
+    # Payload 1 is the innermost open entry; outer entries scale down so
+    # the innermost construct dominates the message it contributes.
+    for index, (kind, source) in enumerate(
+        zip(state.frontier.stack, state.frontier_sources)
+    ):
+        state.edges.append((
+            f"frontier_{kind}", source, target, 1.0 / (depth - index),
+        ))
+    if state.frontier.tracks_indent:
+        state.edges.append((
+            "frontier_indent", state.line_break_node, target,
+            1.0 / (1 + state.frontier.indent_level),
+        ))
+
+
+def add_symbol(symbols: dict[str, list[int]], node: int, text: str) -> None:
+    normalized = text.strip()
+    if _CODE_SYMBOL.fullmatch(normalized):
+        symbols[normalized.casefold()].append(node)
+
+
+def _text_answer_graph(
+    source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
+    tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
+    target_weights: list[float] | None = None,
+    target_categories: list[str] | None = None, required_grammar: str = "general",
+) -> ParsedGraph:
+    fields = _parse_qa_record(record)
+    labels = ["<CONTEXT>"]
+    edges: list[tuple[str, int, int, float]] = []
+    question = fields["question"]
+    logic = logic_graph(
+        [entry["text"] for entry in fields["context"] if entry["type"] == "text"],
+        question, tokenizer,
+    )
+    if required_grammar == "logic" and logic is None:
+        raise ParseError("required logic grammar did not parse the context and question")
+
+    add_code_relations = (
+        fields["output_type"] == "code"
+        or any(entry["type"] == "code" for entry in fields["context"])
+    )
+    state = _TextAnswerGraphState(
+        tokenizer=tokenizer,
+        fields=fields,
+        labels=labels,
+        edges=edges,
+        add_code_relations=add_code_relations,
+    )
+
+    if complete_answer:
+        _validate_answer(fields["question"], fields["answer"], code_hint=code_hint)
+    context_tokens: list[int] = []
+    context_syntax: list[int] = []
+    context_syntax_tokens: list[tuple[int, str]] = []
+    for entry in fields["context"]:
+        kind = entry["type"]
+        if kind == "exchange":
+            labels.append("<HISTORY_QUESTION>")
+            tokens, roots, syntax_tokens = append_text(
+                state, "history question", entry["question"],
+            )
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
+            labels.append("<HISTORY_ANSWER>")
+            tokens, roots, syntax_tokens = append_text(
+                state, "history answer", entry["answer"],
+                language=answer_language(entry["question"], entry["answer"]),
+            )
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
+        elif kind in TOOL_CONTEXT_TYPES:
+            labels.append(f"<CONTEXT_{kind.upper()}>")
+            tokens, roots, syntax_tokens = append_text(
+                state, f"context {kind}", entry["text"],
+            )
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
+        else:
+            labels.append(f"<CONTEXT_{kind.upper()}>")
+            tokens, roots, syntax_tokens = append_text(
+                state, f"context {kind}", entry["text"],
+                language=None if kind == "text" else kind,
+                represented_by_logic=logic is not None and kind == "text",
+            )
+            context_tokens.extend(tokens)
+            context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
+    labels.append("<QUESTION>")
+    question_tokens, question_syntax, question_syntax_tokens = append_text(
+        state, "question", question, represented_by_logic=logic is not None,
+    )
+    candidate_nodes = ()
+    candidate_target = -1
+    if logic is not None:
+        logic_labels, logic_edges, logic_root = logic
+        offset = len(labels)
+        labels.extend(logic_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in logic_edges
+        )
+        question_syntax.append(offset + logic_root)
+        candidate_nodes = tuple(
+            offset + source for relation, source, _, _ in logic_edges
+            if relation == "logic_candidate"
+        )
+        if candidate_nodes:
+            options = logic_choice_options(question)
+            answer = fields["answer"].strip()
+            if answer in options:
+                candidate_target = options.index(answer)
+    physics_premises = []
+    for entry in fields["context"]:
+        if entry["type"] == "text":
+            physics_premises.append(entry["text"])
+        elif entry["type"] == "tool_reply":
+            reply = parse_tool_reply(entry["text"])
+            if reply.return_code == 0 and reply.stdout.strip():
+                physics_premises.append(reply.stdout.strip())
+    physics = physics_graph(physics_premises, question, tokenizer)
+    if required_grammar == "physics" and physics is None:
+        raise ParseError("required physics grammar did not parse the context and question")
+    if physics is not None:
+        physics_labels, physics_edges, physics_root = physics
+        offset = len(labels)
+        labels.extend(physics_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in physics_edges
+        )
+        question_syntax.append(offset + physics_root)
+    prose = None
+    if logic is None and physics is None:
+        prose_premises = []
+        for entry in fields["context"]:
+            if entry["type"] == "text":
+                prose_premises.append(entry["text"])
+            elif entry["type"] == "exchange":
+                prose_premises.extend((entry["question"], entry["answer"]))
+            elif entry["type"] == "tool_reply":
+                reply = parse_tool_reply(entry["text"])
+                if reply.return_code == 0 and reply.stdout.strip():
+                    prose_premises.append(reply.stdout.strip())
+        prose = prose_graph(prose_premises, question, tokenizer)
+    if prose is not None:
+        prose_labels, prose_edges, prose_root = prose
+        offset = len(labels)
+        labels.extend(prose_labels)
+        edges.extend(
+            (relation, offset + source, offset + target, weight)
+            for relation, source, target, weight in prose_edges
+        )
+        question_syntax.append(offset + prose_root)
+    source_identifiers: list[
+        tuple[int, bytes, int, list[int], dict[int, int], list[int]]
+    ] = []
+    for source_bytes, source_nodes, source_spans, source_tokens in state.source_token_streams:
+        start_to_index = {
+            start: index for index, (start, _end) in enumerate(source_spans)
+        }
+        for match in _IDENTIFIER_SCAN.finditer(source_bytes):
+            if len(source_identifiers) >= COPY_CANDIDATE_SLOTS:
+                break
+            source_identifiers.append((
+                len(source_identifiers), match.group(0), match.start(),
+                source_nodes, start_to_index, source_tokens,
+            ))
+    copy_start_candidates = [
+        (slot, source_nodes[first_index])
+        for slot, _identifier, start, source_nodes, start_to_index, _source_tokens
+        in source_identifiers
+        if (first_index := start_to_index.get(start)) is not None
+    ]
+    state.source_identifiers = source_identifiers
+    state.source_identifier_values = {
+        identifier
+        for _slot, identifier, _start, _nodes, _index, _tokens in source_identifiers
+    }
+    state.question_shape = _WORD_SHAPE.sub(b"w", question.encode("utf-8"))
+    labels.append("<ANSWER>")
+    boundary = len(labels) - 1
+    output_type_node = len(labels)
+    labels.append(f"<OUTPUT_{fields['output_type'].upper()}>")
+    targets = state.targets
+    state.pending_node = boundary
+    state.line_break_node = boundary
+    state.language = code_hint or answer_language(fields["question"], "")
+    state.frontier = OutputFrontier(state.language)
+    pending: list[int] = []
+    syntax_roots: list[int] = []
+    answer_syntax_tokens: list[int] = []
+
+    tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
+    if target_weights is None or target_categories is None:
+        if answer_tokens is None:
+            target_weights, target_categories = _answer_target_metadata(
+                fields["answer"], tokenizer,
+            )
+        else:
+            target_weights = [TOOL_CONTENT_WEIGHT] * (len(tokens) + 1)
+            target_categories = ["answer"] * (len(tokens) + 1)
+    if len(target_weights) != len(tokens) + 1 or len(target_categories) != len(tokens) + 1:
+        raise ValueError("target metadata must include every answer token and the end target")
+    for position, token in enumerate(tokens):
+        label = f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+        piece = tokenizer.pieces[token]
+        advance_frontier(state)
+        target = prediction_slot(state)
+        record_copy_candidates(state)
+        add_frontier_edges(state, target)
+        edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
+        edges.extend(
+            (ANSWER_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node in answer_syntax_tokens
+        )
+        if add_code_relations:
+            prefix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
+            if prefix_match is not None:
+                prefix = prefix_match.group(0)
+                for _slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
+                    if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
+                        continue
+                    next_index = start_to_index.get(start + len(prefix))
+                    if next_index is not None:
+                        edges.append((
+                            SYMBOL_COPY_RELATION, source_nodes[next_index], target, 1.0,
+                        ))
+        labels.extend((label, label))
+        state.visible_tokens.append(target + 1)
+        pending.append(token)
+        state.pending_piece = piece
+        state.pending_node = target + 1
+        state.visible_bytes += piece
+        advance_skeleton(state, piece)
+        # Parse only text already visible to the next prediction. The
+        # bounded fragments keep graph size linear in answer length.
+        unit_ended = (
+            b"\n" in piece
+            or piece in {b".", b"!", b"?", b";", b"}"}
+            or len(pending) >= 16
+        )
+        if unit_ended or (position < 8 and not piece.isspace()):
+            try:
+                fragment = tokenizer.decode(pending)
+            except UnicodeDecodeError:
+                if unit_ended and len(pending) > 19:
+                    pending.clear()
+                continue
+            state.language = code_hint or code_language(fragment) or state.language
+            try:
+                trees = syntax_trees(fragment, language=state.language)
+            except ParseError:
+                # This view is a prefix or window of an answer. Keep the
+                # last confirmed syntax until another fragment parses.
+                pass
+            else:
+                parsed = [append_syntax(state, tree) for tree in trees]
+                syntax_roots = [root for root, _ in parsed]
+                answer_syntax_tokens = [
+                    node for _, tokens_found in parsed
+                    for node, _ in tokens_found
+                ]
+            if unit_ended:
+                pending.clear()
+    advance_frontier(state)
+    end_target = prediction_slot(state)
+    record_copy_candidates(state)
+    add_frontier_edges(state, end_target)
+    edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
+    edges.extend(
+        (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
+        for node in answer_syntax_tokens
+    )
+    labels.append(ANSWER_END)
+
+    # Every prediction slot comes before its visible token. Answer edges flow
+    # forward, while the independent input-only logic subgraph can contain cycles.
+    edges.extend(("next_sibling", index, index + 1, 1.0) for index in range(len(labels) - 1))
+    input_targets = (boundary, *targets)
+    edges.extend(
+        (OUTPUT_TYPE_INPUT_RELATION, output_type_node, target, 1.0)
+        for target in input_targets
+    )
+    question_base = ANSWER_HISTORY_WIDTH
+    context_base = question_base + len(question_tokens)
+    edges.extend(
+        (QUESTION_INPUT_RELATION, index, target, float(question_base + offset))
+        for offset, index in enumerate(question_tokens, 1)
+        for target in input_targets
+    )
+    edges.extend(
+        (CONTEXT_INPUT_RELATION, index, target, float(context_base + offset))
+        for offset, index in enumerate(context_tokens, 1)
+        for target in input_targets
+    )
+    edges.extend(
+        (QUESTION_SYNTAX_RELATION, root, target, 1.0)
+        for root in question_syntax
+        for target in input_targets
+    )
+    edges.extend(
+        (CONTEXT_SYNTAX_RELATION, root, target, 1.0)
+        for root in context_syntax
+        for target in input_targets
+    )
+    if add_code_relations:
+        edges.extend(
+            (QUESTION_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node, _ in question_syntax_tokens
+            for target in input_targets
+        )
+        edges.extend(
+            (CONTEXT_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node, _ in context_syntax_tokens
+            for target in input_targets
+        )
+        symbols: dict[str, list[int]] = defaultdict(list)
+
+        for node, text in (*context_syntax_tokens, *question_syntax_tokens):
+            add_symbol(symbols, node, text)
+        for node in (*context_tokens, *question_tokens):
+            label = labels[node]
+            if not label.startswith(ANSWER_TOKEN_PREFIX):
+                continue
+            token = tokenizer.token_id(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            try:
+                add_symbol(symbols, node, tokenizer.pieces[token].decode("utf-8"))
+            except UnicodeDecodeError:
+                continue
+        for occurrences in symbols.values():
+            for index, first_node in enumerate(occurrences):
+                for second_node in occurrences[index + 1:]:
+                    edges.append((SAME_SYMBOL_RELATION, first_node, second_node, 1.0))
+                    edges.append((SAME_SYMBOL_RELATION, second_node, first_node, 1.0))
+        for left_node, right_node in itertools.pairwise(question_tokens):
+            edges.append((QUESTION_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
+            edges.append((QUESTION_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))
+        for left_node, right_node in itertools.pairwise(context_tokens):
+            edges.append((CONTEXT_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
+            edges.append((CONTEXT_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))
+    edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
+    incoming: list[list[str]] = [[] for _ in labels]
+    for name, _source, target, _weight in edges:
+        bucket = incoming[target]
+        if name not in bucket:
+            bucket.append(name)
+    parent_rules = tuple(
+        label.split(":", 1)[0] if ":" in label else label for label in labels
+    )
+    if (
+        len(state.copy_start_targets) != len(targets)
+        or len(state.copy_start_contexts) != len(targets)
+        or len(state.copy_continuation_candidates) != len(targets)
+    ):
+        raise ValueError("copy target metadata must align with prediction targets")
+    return ParsedGraph(
+        source, fields["epoch"], tuple(labels), parent_rules,
+        tuple(tuple(relation) for relation in incoming),
+        tuple(edges), tuple(targets),
+        tuple(target_weights), tuple(target_categories),
+        candidate_nodes, candidate_target,
+        tuple(copy_start_candidates), tuple(state.copy_start_targets),
+        tuple(state.copy_start_contexts),
+        tuple(state.copy_continuation_candidates),
+    )
+
+
+def _validate_answer(question: str, answer: str, *, code_hint: str | None = None) -> None:
+    try:
+        syntax_trees(answer, language=code_hint or answer_language(question, answer))
+    except ParseError as exc:
+        raise ParseError(f"answer: {exc}") from exc

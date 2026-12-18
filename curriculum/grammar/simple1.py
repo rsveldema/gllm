@@ -2,8 +2,8 @@
 # The examples below cover branching, iteration, exceptions, generators, and async code.
 import asyncio
 import math as mathematics
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
-from typing import AsyncIterator, Iterator
 
 type Number = int | float
 type NameMap = dict[int, str]

@@ -10,7 +10,13 @@ from torch.nn import functional as F
 
 from cli import NextWordPredictor
 from generate_logic_two_hop import QUESTION, ROOT
-from train import MASK_LABEL, _move_batch, _qa_jsonl_record, _tensorize_graphs, _text_answer_graph
+from train import (
+    MASK_LABEL,
+    _move_batch,
+    _qa_jsonl_record,
+    _tensorize_graphs,
+    _text_answer_graph,
+)
 
 
 @torch.no_grad()

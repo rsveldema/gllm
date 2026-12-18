@@ -1,0 +1,13 @@
+#include <string>
+class {{component}} {
+public:
+    {{cpp_type}} {{operation}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{decorator}} {
+public:
+    explicit {{decorator}}({{component}}* {{inner}}) : {{inner}}({{inner}}) {}
+    {{cpp_type}} {{operation}}({{cpp_type}} {{value}}) { return {{inner}}->{{operation}}({{value}}) + 1; }
+private:
+    {{component}}* {{inner}};
+};

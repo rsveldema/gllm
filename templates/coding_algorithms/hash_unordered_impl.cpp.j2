@@ -1,0 +1,18 @@
+#include <algorithm>
+#include <vector>
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ buckets }} = 8) : {{ buckets }}({{ buckets }}) {}
+    void {{ insert }}(int {{ value }}) {
+        int {{ index }} = {{ value }} % static_cast<int>({{ buckets }}.size());
+        if (std::find({{ buckets }}[{{ index }}].begin(), {{ buckets }}[{{ index }}].end(), {{ value }}) == {{ buckets }}[{{ index }}].end()) {
+            {{ buckets }}[{{ index }}].push_back({{ value }});
+        }
+    }
+    bool {{ contains }}(int {{ value }}) const {
+        int {{ index }} = {{ value }} % static_cast<int>({{ buckets }}.size());
+        return std::find({{ buckets }}[{{ index }}].begin(), {{ buckets }}[{{ index }}].end(), {{ value }}) != {{ buckets }}[{{ index }}].end();
+    }
+private:
+    std::vector<std::vector<int>> {{ buckets }};
+};

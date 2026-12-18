@@ -1,0 +1,7 @@
+int {{ fn }}(int {{ count }}) {
+    int {{ total }} = 0;
+    for (int {{ new_var }} = 0; {{ new_var }} < {{ count }}; {{ new_var }}++) {
+        {{ total }} = {{ total }} + {{ new_var }};
+    }
+    return {{ total }};
+}

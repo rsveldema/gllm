@@ -1,0 +1,6 @@
+#include <fstream>
+void {{ fn }}() {
+    std::ofstream {{ handle }}("{{ filename }}");
+    {{ handle }} << "{{ first }},{{ second }}\n";
+    {{ handle }} << "{{ v1 }},{{ v2 }}\n";
+}

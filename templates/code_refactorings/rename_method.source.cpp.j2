@@ -1,0 +1,17 @@
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ param }}) {
+        this->{{ field }} = {{ param }};
+    }
+
+    int {{ old_method }}() {
+        return {{ field }};
+    }
+
+    int {{ caller }}() {
+        return {{ old_method }}();
+    }
+
+private:
+    int {{ field }};
+};

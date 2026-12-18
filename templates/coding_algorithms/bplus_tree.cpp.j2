@@ -1,0 +1,22 @@
+#include <algorithm>
+#include <vector>
+class {{ cls }} {
+public:
+    void {{ insert }}(int {{ value }}) {
+        {{ keys }}.push_back({{ value }});
+        std::sort({{ keys }}.begin(), {{ keys }}.end());
+    }
+    bool {{ search }}(int {{ value }}) const {
+        int {{ low }} = 0;
+        int {{ high }} = static_cast<int>({{ keys }}.size()) - 1;
+        while ({{ low }} <= {{ high }}) {
+            int {{ mid }} = ({{ low }} + {{ high }}) / 2;
+            if ({{ keys }}[{{ mid }}] == {{ value }}) return true;
+            if ({{ keys }}[{{ mid }}] < {{ value }}) {{ low }} = {{ mid }} + 1;
+            else {{ high }} = {{ mid }} - 1;
+        }
+        return false;
+    }
+private:
+    std::vector<int> {{ keys }};
+};

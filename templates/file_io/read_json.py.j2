@@ -1,0 +1,6 @@
+import json
+
+def {{ fn }}():
+    with open("{{ filename }}", "r", encoding="utf-8") as {{ handle }}:
+        {{ content }} = json.load({{ handle }})
+    return {{ content }}

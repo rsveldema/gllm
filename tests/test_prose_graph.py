@@ -7,9 +7,7 @@ from pathlib import Path
 from gllm import ParseError
 from gllm.english_syntax import english_spans, english_syntax
 from gllm.prose_graph import PROSE_RELATIONS, prose_graph
-
 from train import BYTE_TOKENIZER, _qa_jsonl_record, _text_answer_graph
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

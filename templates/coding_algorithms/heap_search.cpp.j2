@@ -1,0 +1,13 @@
+#include <vector>
+int {{ fn }}(std::vector<int> {{ arr }}, int {{ target }}) {
+    std::vector<int> {{ pending }} = {0};
+    while (!{{ pending }}.empty()) {
+        int {{ index }} = {{ pending }}.back();
+        {{ pending }}.pop_back();
+        if ({{ index }} >= static_cast<int>({{ arr }}.size()) || {{ arr }}[{{ index }}] < {{ target }}) continue;
+        if ({{ arr }}[{{ index }}] == {{ target }}) return {{ index }};
+        {{ pending }}.push_back({{ index }} * 2 + 1);
+        {{ pending }}.push_back({{ index }} * 2 + 2);
+    }
+    return -1;
+}

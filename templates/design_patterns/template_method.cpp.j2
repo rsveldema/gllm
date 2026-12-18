@@ -1,0 +1,11 @@
+#include <string>
+class {{base}} {
+public:
+    {{cpp_type}} {{step}}({{cpp_type}} {{value}}) { return {{value}}; }
+    {{cpp_type}} {{run}}({{cpp_type}} {{value}}) { return {{step}}({{value}}) + 1; }
+};
+
+class {{derived}} : public {{base}} {
+public:
+    {{cpp_type}} {{step}}({{cpp_type}} {{value}}) { return {{value}} + 2; }
+};

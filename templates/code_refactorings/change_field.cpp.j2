@@ -1,0 +1,9 @@
+{% if new_type == 'Character' %}class Character {
+public:
+    char {{ character_field }};
+};
+
+{% endif %}class {{ cls }} {
+public:
+    {{ new_type }} {{ field }};
+};

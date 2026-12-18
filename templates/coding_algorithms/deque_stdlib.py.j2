@@ -1,0 +1,5 @@
+from collections import deque
+
+def {{ fn }}({{ items }}, {{ value }}):
+    {{ items }}.appendleft({{ value }})
+    return {{ items }}.popleft()

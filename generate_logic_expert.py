@@ -4,7 +4,6 @@ import json
 import random
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent
 TRAIN_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_train.jsonl"
 VALIDATION_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_validation.jsonl"
@@ -125,7 +124,7 @@ def fork_episode(index, names):
 
 def generate():
     rng = random.Random(20261214)
-    subjects = "Aster Birch Cedar Dahlia Elm Fern Hazel Iris Juniper Linden Maple Oak Pine Rowan Willow Yew".split()
+    subjects = ["Aster", "Birch", "Cedar", "Dahlia", "Elm", "Fern", "Hazel", "Iris", "Juniper", "Linden", "Maple", "Oak", "Pine", "Rowan", "Willow", "Yew"]
     check_groups = []
     for index in range(90):
         names = [f"{name}-{index + 1}" for name in rng.sample(subjects, 3)]

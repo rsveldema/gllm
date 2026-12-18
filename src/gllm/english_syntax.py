@@ -9,7 +9,6 @@ from lark import Tree
 
 from .parser import GrammarParser, ParseError
 
-
 _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
 _WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
 _NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
@@ -120,6 +119,38 @@ def _prose_normalizations() -> tuple[re.Pattern[str], dict[str, str]] | None:
         alternatives.append(prefix + re.escape(source) + suffix)
     pattern = re.compile("|".join(f"(?:{alternative})" for alternative in alternatives))
     return pattern, replacements
+
+
+@lru_cache(maxsize=1)
+def prose_patch_sources() -> frozenset[str]:
+    """Return surface words rewritten by the prose patcher tables.
+
+    Generated identifiers must avoid these words so the prose patcher cannot
+    replace them before the grammar sees the prompt.
+    """
+    words: set[str] = set()
+    if _NORMALIZATIONS_CSV.exists():
+        with _NORMALIZATIONS_CSV.open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                source = (row.get("source") or "").strip().lower()
+                target = (row.get("replacement") or "").strip().lower()
+                if source and target and source != target:
+                    words.add(source)
+    if _WORD_FORMS_CSV.exists():
+        with _WORD_FORMS_CSV.open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                source = (row.get("from") or "").strip().lower()
+                target = (row.get("to") or "").strip().lower()
+                if source and target and source != target:
+                    words.add(source)
+    if _TYPO_CSV.exists():
+        with _TYPO_CSV.open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                source = (row.get("from") or "").strip().lower()
+                target = (row.get("to") or "").strip().lower()
+                if source and target and source != target:
+                    words.add(source)
+    return frozenset(words)
 
 
 def _match_case(match: re.Match[str], replacement: str) -> str:

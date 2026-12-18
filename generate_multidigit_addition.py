@@ -7,7 +7,6 @@ import json
 import random
 from pathlib import Path
 
-
 OUTPUT = Path(__file__).parent / "curriculum_qa" / "arithmetic_multidigit_addition.jsonl"
 
 # These operand pairs belong exclusively to tests/score_questions.jsonl.  The

@@ -9,7 +9,6 @@ from typing import Any
 
 from merge_checkpoints import merge_checkpoints
 
-
 ROOT = Path(__file__).resolve().parent
 
 

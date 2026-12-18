@@ -1,0 +1,13 @@
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ param }}) {
+        this->{{ new_prop }} = {{ param }};
+    }
+
+    int {{ getter }}() {
+        return {{ new_prop }};
+    }
+
+private:
+    int {{ new_prop }};
+};

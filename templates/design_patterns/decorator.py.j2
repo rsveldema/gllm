@@ -1,0 +1,11 @@
+class {{component}}:
+    def {{operation}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{decorator}}:
+    def __init__(self, {{inner}}):
+        self.{{inner}} = {{inner}}
+
+    def {{operation}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{inner}}.{{operation}}({{value}}) + 1

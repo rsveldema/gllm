@@ -6,7 +6,6 @@ import json
 import random
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent
 TRAIN_PASSAGES = 500
 VALIDATION_PASSAGES = 75

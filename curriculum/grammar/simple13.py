@@ -1,8 +1,7 @@
 # Grammar curriculum: annotations document inputs, outputs, and optional values.
 # The functions below combine filesystem operations, callbacks, loops, and exceptions.
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
-
 
 DEFAULT_NAME: str | None = None
 

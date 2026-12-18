@@ -1,0 +1,17 @@
+class {{cls}}:
+    {{instance}} = None
+
+    def __init__(self):
+        self.{{field}}: {{py_type}} = None
+
+    @classmethod
+    def {{get_instance}}(cls):
+        if cls.{{instance}} is None:
+            cls.{{instance}} = cls()
+        return cls.{{instance}}
+
+    def {{set_value}}(self, {{value}}: {{py_type}}):
+        self.{{field}} = {{value}}
+
+    def {{get_value}}(self) -> {{py_type}}:
+        return self.{{field}}

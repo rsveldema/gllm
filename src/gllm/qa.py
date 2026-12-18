@@ -9,7 +9,6 @@ from lark import Token, Tree
 
 from .parser import GrammarParser, RelationEdge, _node_text
 
-
 ANSWER_CANDIDATE = "qa_answer_candidate"
 LOGIC_IMPLICATION = "qa_logic_implication"
 LOGIC_SUPPORTED = "qa_logic_supported"

@@ -1,0 +1,13 @@
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ param }}) {
+        this->{{ field }} = {{ param }};
+    }
+{% for method in methods %}
+    {{ method.return_type }} {{ method.name }}() {
+        {{ method.body }}
+    }
+{% endfor %}
+private:
+    int {{ field }};
+};

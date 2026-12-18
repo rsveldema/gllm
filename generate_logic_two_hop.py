@@ -5,7 +5,6 @@ import re
 import string
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent
 QUESTION = re.compile(r"Which follows from ([A-Z]), ([A-Z]) or ([A-Z])\?")
 RULE = re.compile(r"If ([A-Z]) holds then ([A-Z]) holds\.")

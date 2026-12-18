@@ -18,9 +18,9 @@ __all__ = [
     "ParseError",
     "ParseForest",
     "Production",
+    "RelationEdge",
     "RelationalGraphLayer",
     "RelationalGraphPredictor",
-    "RelationEdge",
     "Symbol",
     "load_bnf",
 ]

@@ -10,7 +10,6 @@ import torch
 
 from train import TRAINING_FORMAT
 
-
 COMPATIBILITY_KEYS = ("training_format", "bpe_merges", "vocabulary", "relations")
 BASE_AWARE_METHODS = {
     "arcee_fusion", "breadcrumbs", "breadcrumbs_ties", "dare_linear", "dare_ties",

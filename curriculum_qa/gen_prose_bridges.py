@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Generate prose_bridges_{train,validation}.jsonl.
 
 Passages on topics disjoint from prose_reading_1/2 and squad_reading.  Every

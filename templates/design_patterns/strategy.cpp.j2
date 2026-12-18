@@ -1,0 +1,13 @@
+#include <string>
+class {{strategy}} {
+public:
+    {{cpp_type}} {{execute}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{context}} {
+public:
+    explicit {{context}}({{strategy}}* {{initial}}) : {{selected}}({{initial}}) {}
+    {{cpp_type}} {{run}}({{cpp_type}} {{value}}) { return {{selected}}->{{execute}}({{value}}); }
+private:
+    {{strategy}}* {{selected}};
+};

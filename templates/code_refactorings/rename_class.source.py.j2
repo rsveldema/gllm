@@ -1,0 +1,20 @@
+class {{ cls }}:
+    def __init__(self, {{ param1 }}):
+        self.{{ field1 }} = {{ param1 }}
+
+    def {{ method1 }}(self):
+        return self.{{ field1 }}
+
+
+class {{ other_cls }}:
+    def __init__(self, {{ param2 }}):
+        self.{{ field2 }} = {{ param2 }}
+
+    def {{ method2 }}(self):
+        return self.{{ field2 }}
+
+
+def {{ builder }}():
+    first = {{ cls }}(1)
+    second = {{ other_cls }}(2)
+    return first.{{ method1 }}() + second.{{ method2 }}()

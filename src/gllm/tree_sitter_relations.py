@@ -7,7 +7,6 @@ from tree_sitter import Node
 
 from .parser import RelationEdge
 
-
 _COMMON_RULES = {
     "assignment": (("assigns", "left", "right"),),
     "assignment_expression": (("assigns", "left", "right"),),

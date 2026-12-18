@@ -1,0 +1,6 @@
+import csv
+
+def {{ fn }}():
+    with open("{{ filename }}", "r", newline="", encoding="utf-8") as {{ handle }}:
+        {{ header }} = next(csv.reader({{ handle }}))
+    return {{ header }}

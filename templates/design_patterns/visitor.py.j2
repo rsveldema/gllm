@@ -1,0 +1,11 @@
+class {{element}}:
+    def __init__(self, {{value}}: {{py_type}}):
+        self.{{value}}: {{py_type}} = {{value}}
+
+    def {{accept}}(self, {{handler}}):
+        return {{handler}}.{{visit}}(self.{{value}})
+
+
+class {{visitor}}:
+    def {{visit}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}} + 1

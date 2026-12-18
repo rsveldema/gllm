@@ -1,0 +1,21 @@
+class {{ cls }}:
+    def __init__(self, {{ order }}=4):
+        self.{{ order }} = {{ order }}
+        self.{{ keys }} = []
+
+    def {{ insert }}(self, {{ value }}):
+        self.{{ keys }}.append({{ value }})
+        self.{{ keys }}.sort()
+
+    def {{ search }}(self, {{ value }}):
+        {{ low }} = 0
+        {{ high }} = len(self.{{ keys }}) - 1
+        while {{ low }} <= {{ high }}:
+            {{ mid }} = ({{ low }} + {{ high }}) // 2
+            if self.{{ keys }}[{{ mid }}] == {{ value }}:
+                return True
+            if self.{{ keys }}[{{ mid }}] < {{ value }}:
+                {{ low }} = {{ mid }} + 1
+            else:
+                {{ high }} = {{ mid }} - 1
+        return False

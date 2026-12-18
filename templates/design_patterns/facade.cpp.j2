@@ -1,0 +1,19 @@
+#include <string>
+class {{first}} {
+public:
+    {{cpp_type}} {{step_one}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{second}} {
+public:
+    {{cpp_type}} {{step_two}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{facade}} {
+public:
+    {{facade}}({{first}}* {{one}}, {{second}}* {{two}}) : {{one_service}}({{one}}), {{two_service}}({{two}}) {}
+    {{cpp_type}} {{run}}({{cpp_type}} {{value}}) { return {{two_service}}->{{step_two}}({{one_service}}->{{step_one}}({{value}})); }
+private:
+    {{first}}* {{one_service}};
+    {{second}}* {{two_service}};
+};

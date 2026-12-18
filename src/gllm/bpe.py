@@ -5,7 +5,6 @@ from collections import Counter
 from collections.abc import Iterable
 from functools import lru_cache
 
-
 _CHUNKS = re.compile(r"\s+|\w+|[^\w\s]")
 # Chunks that contain a digit (a number, or an identifier such as "x2") must stay
 # digit-by-digit: merged number tokens let the model answer an unseen question by

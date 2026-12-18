@@ -1,0 +1,17 @@
+class {{first}}:
+    def {{step_one}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{second}}:
+    def {{step_two}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{facade}}:
+    def __init__(self, {{one}}, {{two}}):
+        self.{{one_service}} = {{one}}
+        self.{{two_service}} = {{two}}
+
+    def {{run}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{two_service}}.{{step_two}}(self.{{one_service}}.{{step_one}}({{value}}))

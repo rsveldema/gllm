@@ -1,11 +1,10 @@
-import unittest
 import json
+import unittest
 from pathlib import Path
 
 from gllm import GrammarParser
 from gllm.qa import ANSWER_CANDIDATE, LOGIC_SUPPORTED, question_tree
 from train import _qa_jsonl_record, _text_answer_graph
-
 
 GRAMMARS = Path(__file__).resolve().parents[1] / "grammars"
 

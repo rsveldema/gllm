@@ -1,0 +1,13 @@
+#include <string>
+class {{visitor}} {
+public:
+    {{cpp_type}} {{visit}}({{cpp_type}} {{value}}) { return {{value}} + 1; }
+};
+
+class {{element}} {
+public:
+    {{element}}({{cpp_type}} {{value}}) : {{value}}({{value}}) {}
+    {{cpp_type}} {{accept}}({{visitor}}* {{handler}}) { return {{handler}}->{{visit}}({{value}}); }
+private:
+    {{cpp_type}} {{value}};
+};

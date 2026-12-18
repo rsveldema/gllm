@@ -1,0 +1,14 @@
+class {{state}}:
+    def {{handle}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{context}}:
+    def __init__(self, {{initial}}):
+        self.{{current}} = {{initial}}
+
+    def {{transition}}(self, {{next_state}}):
+        self.{{current}} = {{next_state}}
+
+    def {{execute}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{current}}.{{handle}}({{value}})

@@ -1,0 +1,13 @@
+#include <string>
+class {{subject}} {
+public:
+    {{cpp_type}} {{request}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{proxy}} {
+public:
+    explicit {{proxy}}({{subject}}* {{wrapped}}) : {{target}}({{wrapped}}) {}
+    {{cpp_type}} {{request}}({{cpp_type}} {{value}}) { return {{target}}->{{request}}({{value}}); }
+private:
+    {{subject}}* {{target}};
+};

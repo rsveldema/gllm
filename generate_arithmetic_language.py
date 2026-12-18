@@ -8,7 +8,6 @@ import math
 import random
 from pathlib import Path
 
-
 OUTPUT = Path(__file__).parent / "curriculum_qa" / "arithmetic_language.jsonl"
 ONES = (
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -77,7 +76,7 @@ def main() -> None:
             prompt = prompts[(index + form_index) % len(prompts)]
             records.append(record(prompt.format(word=word), str(value)))
 
-    values = list(range(0, 100)) + list(range(100, 1000, 11))
+    values = list(range(100)) + list(range(100, 1000, 11))
     rng.shuffle(values)
     operator_templates = {
         "+": (

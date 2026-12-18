@@ -53,21 +53,29 @@ def find_expert_metrics(directory: Path) -> dict[str, Path]:
     return dict(sorted(result.items(), key=order))
 
 def read_metrics(path: Path) -> list[dict[str, float | None]]:
-    keys = (
+    required = (
         "epoch", "elapsed_seconds", "parser_warnings",
         *(key for chart in CHARTS for key in chart["series"]),
     )
+    breakdown = ("tree_sitter_fallbacks", "parse_timeout_warnings")
+    keys = (*required, *breakdown)
     nullable = {key for chart in CHARTS if chart.get("allow_empty") for key in chart["series"]}
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
-        missing = set(keys).difference(reader.fieldnames or ())
+        fieldnames = set(reader.fieldnames or ())
+        missing = set(required).difference(fieldnames)
         if missing:
             raise ValueError(f"missing CSV columns: {', '.join(sorted(missing))}")
         rows = []
         for record in reader:
-            if any(record[key] is None or (record[key] == "" and key not in nullable) for key in keys):
+            if any(record[key] is None or (record[key] == "" and key not in nullable) for key in required):
                 raise ValueError(f"incomplete metrics on CSV line {reader.line_num}")
-            values = {key: float(record[key]) if record[key] != "" else math.nan for key in keys}
+            values = {key: float(record[key]) if record[key] != "" else math.nan for key in required}
+            for key in breakdown:
+                if key not in fieldnames or record[key] is None or record[key] == "":
+                    values[key] = 0.0
+                else:
+                    values[key] = float(record[key])
             if not all(math.isfinite(values[key]) for key in ("epoch", "elapsed_seconds")):
                 raise ValueError(f"invalid axis values on CSV line {reader.line_num}")
             rows.append({key: value if math.isfinite(value) else None for key, value in values.items()})
@@ -94,17 +102,34 @@ def read_completed_metrics(
     return completed, completed_paths
 
 
-def treesitter_warning(rows: list[dict[str, float | None]]) -> str | None:
-    warnings_count = max(
-        (
-            int(row["parser_warnings"]) for row in rows
-            if row.get("parser_warnings") is not None
-        ),
-        default=0,
-    )
-    if warnings_count <= 0:
-        return None
-    return f"WARNING: Tree-sitter fallback was used during training ({warnings_count} warnings)"
+def parser_warning(rows: list[dict[str, float | None]]) -> str | None:
+    def maximum(column: str) -> int:
+        return max(
+            (
+                int(row[column]) for row in rows
+                if row.get(column) is not None
+            ),
+            default=0,
+        )
+
+    fallbacks = maximum("tree_sitter_fallbacks")
+    timeouts = maximum("parse_timeout_warnings")
+    other = max(0, maximum("parser_warnings") - fallbacks - timeouts)
+    messages = []
+    if fallbacks > 0:
+        messages.append(
+            f"WARNING: Tree-sitter fallback was used during training ({fallbacks} warnings)"
+        )
+    if timeouts > 0:
+        messages.append(
+            f"WARNING: Parser parse timeout warnings were recorded during training ({timeouts} warnings)"
+        )
+    if other > 0:
+        messages.append(
+            "WARNING: Parser warnings (Tree-sitter fallback or parse timeout) "
+            f"were recorded during training ({other} warnings)"
+        )
+    return "\n".join(messages) if messages else None
 
 
 def _add_warning_text(figure, warning: str | None):
@@ -137,9 +162,9 @@ def plot_metrics(
         figure = Figure(figsize=(11, 9), layout="constrained")
         FigureCanvasAgg(figure)
     figure.suptitle(title)
-    warning_text = _add_warning_text(figure, treesitter_warning(rows))
+    warning_text = _add_warning_text(figure, parser_warning(rows))
     if warning_text is not None:
-        print(treesitter_warning(rows), file=sys.stderr)
+        print(parser_warning(rows), file=sys.stderr)
     axes = figure.subplots(3, 2, sharex=True)
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
@@ -179,7 +204,7 @@ def plot_metrics(
                     return
 
                 reload_button.label.set_text("Reload")
-                warning = treesitter_warning(refreshed_rows)
+                warning = parser_warning(refreshed_rows)
                 if warning_text is not None:
                     if warning is None:
                         warning_text.remove()
@@ -237,14 +262,11 @@ def plot_expert_metrics(
         FigureCanvasAgg(figure)
 
     figure.suptitle(title)
-    expert_warnings = [
-        name for name, rows in experts.items()
-        if treesitter_warning(rows) is not None
-    ]
-    warning_message = (
-        "WARNING: Tree-sitter fallback was used during training: " + ", ".join(expert_warnings)
-        if expert_warnings else None
-    )
+    warning_message = "\n".join(
+        f"{name}: {warning}"
+        for name, rows in experts.items()
+        if (warning := parser_warning(rows)) is not None
+    ) or None
     expert_warning_text = _add_warning_text(figure, warning_message)
     if warning_message is not None:
         print(warning_message, file=sys.stderr)
@@ -302,15 +324,11 @@ def plot_expert_metrics(
                     return
 
                 reload_button.label.set_text("Reload")
-                refreshed_warnings = [
-                    expert for expert, rows in refreshed.items()
-                    if treesitter_warning(rows) is not None
-                ]
-                refreshed_warning = (
-                    "WARNING: Tree-sitter fallback was used during training: "
-                    + ", ".join(refreshed_warnings)
-                    if refreshed_warnings else None
-                )
+                refreshed_warning = "\n".join(
+                    f"{expert}: {warning}"
+                    for expert, rows in refreshed.items()
+                    if (warning := parser_warning(rows)) is not None
+                ) or None
                 if expert_warning_text is not None:
                     if refreshed_warning is None:
                         expert_warning_text.remove()

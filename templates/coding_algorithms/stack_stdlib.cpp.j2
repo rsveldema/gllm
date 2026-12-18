@@ -1,0 +1,5 @@
+#include <stack>
+int {{ fn }}(std::stack<int>& {{ items }}, int {{ value }}) {
+    {{ items }}.push({{ value }});
+    return {{ items }}.top();
+}

@@ -7,21 +7,23 @@ forest into lark trees with ``meta.production`` attached.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
-from fcntl import flock, LOCK_EX
-from hashlib import sha256
-import json
-from pathlib import Path
 import tempfile
+from dataclasses import asdict, dataclass
+from fcntl import LOCK_EX, flock
+from hashlib import sha256
+from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING
 
 from lark import Token, Tree
+
+from .parse_warnings import record_rearley_stderr
 
 if TYPE_CHECKING:
     from gllm.parser import Grammar
@@ -76,7 +78,7 @@ def _write_if_changed(path: Path, contents: str) -> None:
 
 @dataclass(frozen=True)
 class RearleyForest:
-    backend: "RearleyBackend"
+    backend: RearleyBackend
     record: dict
     source: str
     spans: dict[tuple[int, int, int], tuple[int, int]]
@@ -114,9 +116,12 @@ class RearleyForest:
 class RearleyBackend:
     """Parse with the generated Earley binary over the shared lattice protocol."""
 
-    def __init__(self, grammar: "Grammar"):
+    def __init__(self, grammar: Grammar):
         self.grammar = grammar
         self._process = None
+        self._stderr_stream = None
+        self._stderr_offset = 0
+        self._stderr_pending = b""
         self._owner = os.getpid()
         self._lock = Lock()
         by_head: dict[str, list[int]] = {}
@@ -231,10 +236,32 @@ class RearleyBackend:
     def parse_batch(self, binary: Path, sources: list[str]) -> list[dict]:
         data = "".join(self.request(source)[0] for source in sources)
         result = subprocess.run([str(binary)], input=data, capture_output=True, text=True, check=True, timeout=60)
+        self._record_stderr(result.stderr)
         records = [json.loads(line) for line in result.stdout.splitlines()]
         if len(records) != len(sources):
             raise RuntimeError("rearley parser returned an unexpected number of records")
         return records
+
+    def _record_stderr(self, text: str) -> None:
+        for line in text.splitlines():
+            warning = record_rearley_stderr(line)
+            if warning is not None:
+                print(line, file=sys.stderr, flush=True)
+
+    def _drain_stderr(self) -> None:
+        stream = self._stderr_stream
+        if stream is None:
+            return
+        fd = stream.fileno()
+        size = os.fstat(fd).st_size
+        if size <= self._stderr_offset:
+            return
+        data = os.pread(fd, size - self._stderr_offset, self._stderr_offset)
+        self._stderr_offset += len(data)
+        self._stderr_pending += data
+        *lines, self._stderr_pending = self._stderr_pending.split(b"\n")
+        for line in lines:
+            self._record_stderr(line.decode("utf-8", errors="replace"))
 
     def parse(self, source: str) -> RearleyForest:
         from gllm.parser import ParseError
@@ -248,8 +275,14 @@ class RearleyBackend:
         with self._lock:
             if self._process is None or self._process.poll() is not None:
                 binary = self.build()
+                if self._stderr_stream is not None:
+                    self._stderr_stream.close()
+                self._stderr_stream = tempfile.TemporaryFile()
+                self._stderr_offset = 0
+                self._stderr_pending = b""
                 self._process = subprocess.Popen(
                     [str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                    stderr=self._stderr_stream,
                     text=True, encoding="utf-8",
                 )
             process = self._process
@@ -257,6 +290,7 @@ class RearleyBackend:
             process.stdin.write(request)
             process.stdin.flush()
             response = process.stdout.readline()
+        self._drain_stderr()
         if not response:
             raise RuntimeError("rearley parser stopped without returning a result")
         record = json.loads(response)
@@ -271,13 +305,17 @@ class RearleyBackend:
         return RearleyForest(self, record, source, ends)
 
     def __del__(self):
+        owner = getattr(self, "_owner", None)
         process = getattr(self, "_process", None)
-        if process is not None and self._owner == os.getpid():
+        if process is not None and owner == os.getpid():
             if process.stdin is not None:
                 process.stdin.close()
             if process.stdout is not None:
                 process.stdout.close()
             process.wait()
+        stream = getattr(self, "_stderr_stream", None)
+        if stream is not None and owner == os.getpid():
+            stream.close()
 
     def tree(
         self, record: dict, source: str, spans: dict[tuple[int, int, int], tuple[int, int]],

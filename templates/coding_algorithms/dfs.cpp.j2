@@ -1,0 +1,23 @@
+#include <algorithm>
+#include <map>
+#include <vector>
+std::vector<int> {{ fn }}(const std::map<int, std::vector<int>>& {{ graph }}, int {{ start }}) {
+    std::vector<int> {{ seen }};
+    std::vector<int> {{ order }};
+    std::vector<int> {{ pending }} = { {{- start -}} };
+    while (!{{ pending }}.empty()) {
+        int {{ node }} = {{ pending }}.back();
+        {{ pending }}.pop_back();
+        if (std::find({{ seen }}.begin(), {{ seen }}.end(), {{ node }}) != {{ seen }}.end()) continue;
+        {{ seen }}.push_back({{ node }});
+        {{ order }}.push_back({{ node }});
+        auto {{ found }} = {{ graph }}.find({{ node }});
+        if ({{ found }} == {{ graph }}.end()) continue;
+        for (int {{ neighbor }} : {{ found }}->second) {
+            if (std::find({{ seen }}.begin(), {{ seen }}.end(), {{ neighbor }}) == {{ seen }}.end()) {
+                {{ pending }}.push_back({{ neighbor }});
+            }
+        }
+    }
+    return {{ order }};
+}

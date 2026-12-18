@@ -1,0 +1,16 @@
+#include <string>
+class {{product}} {
+public:
+    explicit {{product}}({{cpp_type}} {{value}}) : {{value}}({{value}}) {}
+    {{cpp_type}} {{describe}}() const { return {{value}}; }
+private:
+    {{cpp_type}} {{value}};
+};
+
+class {{builder}} {
+public:
+    void {{with_value}}({{cpp_type}} {{value}}) { {{field}} = {{value}}; }
+    {{product}} {{build}}() { return {{product}}({{field}}); }
+private:
+    {{cpp_type}} {{field}};
+};

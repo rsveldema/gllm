@@ -1,0 +1,13 @@
+#include <string>
+class {{adaptee}} {
+public:
+    {{cpp_type}} {{specific_request}}({{cpp_type}} {{value}}) { return {{value}}; }
+};
+
+class {{adapter}} {
+public:
+    explicit {{adapter}}({{adaptee}}* {{wrapped}}) : {{wrapped}}({{wrapped}}) {}
+    {{cpp_type}} {{request}}({{cpp_type}} {{value}}) { return {{wrapped}}->{{specific_request}}({{value}}); }
+private:
+    {{adaptee}}* {{wrapped}};
+};

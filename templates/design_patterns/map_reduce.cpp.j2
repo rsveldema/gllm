@@ -1,0 +1,14 @@
+#include <vector>
+class {{cls}} {
+public:
+    std::vector<{{cpp_type}}> {{map}}(std::vector<{{cpp_type}}> {{items}}) {
+        std::vector<{{cpp_type}}> {{result}};
+        for ({{cpp_type}} {{item}} : {{items}}) {{result}}.push_back({{item}} + 1);
+        return {{result}};
+    }
+    {{cpp_type}} {{reduce}}(std::vector<{{cpp_type}}> {{items}}) {
+        {{cpp_type}} {{total}} = 0;
+        for ({{cpp_type}} {{item}} : {{items}}) {{total}} += {{item}};
+        return {{total}};
+    }
+};

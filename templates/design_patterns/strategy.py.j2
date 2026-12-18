@@ -1,0 +1,11 @@
+class {{strategy}}:
+    def {{execute}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{context}}:
+    def __init__(self, {{initial}}):
+        self.{{selected}} = {{initial}}
+
+    def {{run}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{selected}}.{{execute}}({{value}})

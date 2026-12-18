@@ -2,8 +2,12 @@ import unittest
 from pathlib import Path
 
 from gllm import GrammarParser
-from gllm.qa import ANSWER_CANDIDATE, OPENMP_ELIGIBLE, insert_openmp_directive, question_tree
-
+from gllm.qa import (
+    ANSWER_CANDIDATE,
+    OPENMP_ELIGIBLE,
+    insert_openmp_directive,
+    question_tree,
+)
 
 GRAMMARS = Path(__file__).resolve().parents[1] / "grammars"
 

@@ -1,12 +1,15 @@
 import json
+import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from gllm.rearley_backend import RearleyBackend
+from gllm.parse_warnings import record_rearley_stderr, take_parser_warnings
 from gllm.parser import load_bnf
-
+from gllm.rearley_backend import RearleyBackend
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,6 +57,56 @@ class GeneratedRearleyTests(unittest.TestCase):
             tree = backend.tree(records[0], "n + n * n", spans, resolve_ambiguity=False)
             self.assertEqual(tree.data, "_ambig")
             self.assertEqual(len(tree.children), 2)
+
+    def test_timeout_warning_is_recorded_from_parser_stderr(self) -> None:
+        with TemporaryDirectory() as directory:
+            log_path = Path(directory) / "parser_warnings.log"
+            line = (
+                'rearley warning: request 1 parse exceeded 0s after 0.25s '
+                '(length=5, spans=1): source="n + n"'
+            )
+            with (
+                patch.dict(os.environ, {"GLLM_PARSER_WARNING_LOG": str(log_path)}),
+                patch("sys.stderr"),
+            ):
+                take_parser_warnings()
+                warning = record_rearley_stderr(line)
+            self.assertEqual(warning["kind"], "parse_timeout")
+            self.assertEqual(warning["text"], "n + n")
+            self.assertIn("parse exceeded 0s", warning["message"])
+            self.assertEqual(take_parser_warnings(), [warning])
+            [logged] = [
+                json.loads(entry)
+                for entry in log_path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(logged, warning)
+
+    def test_rearley_backend_drains_timeout_stderr(self) -> None:
+        backend = RearleyBackend.__new__(RearleyBackend)
+        backend._stderr_stream = tempfile.TemporaryFile()
+        backend._stderr_offset = 0
+        backend._stderr_pending = b""
+        backend._stderr_stream.write(
+            b'rearley warning: request 1 parse exceeded 0s after 0.25s '
+            b'(length=5, spans=1): source="n + n"\n'
+        )
+        backend._stderr_stream.flush()
+        take_parser_warnings()
+        try:
+            with (
+                TemporaryDirectory() as directory,
+                patch.dict(
+                    os.environ,
+                    {"GLLM_PARSER_WARNING_LOG": str(Path(directory) / "parser_warnings.log")},
+                ),
+                patch("sys.stderr"),
+            ):
+                backend._drain_stderr()
+            [warning] = take_parser_warnings()
+        finally:
+            backend._stderr_stream.close()
+        self.assertEqual(warning["kind"], "parse_timeout")
+        self.assertEqual(warning["text"], "n + n")
 
     def test_timeout_warns_and_still_prints_parse(self) -> None:
         grammar = load_bnf(ROOT / "grammars/ambiguous_expression.bnf")

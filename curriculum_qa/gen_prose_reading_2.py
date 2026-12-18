@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Generate prose_reading_2.jsonl: 45 original passages x 4 questions = 180 records."""
 import json
 

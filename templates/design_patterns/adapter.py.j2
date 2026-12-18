@@ -1,0 +1,11 @@
+class {{adaptee}}:
+    def {{specific_request}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return {{value}}
+
+
+class {{adapter}}:
+    def __init__(self, {{wrapped}}):
+        self.{{wrapped}} = {{wrapped}}
+
+    def {{request}}(self, {{value}}: {{py_type}}) -> {{py_type}}:
+        return self.{{wrapped}}.{{specific_request}}({{value}})

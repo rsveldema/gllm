@@ -1,0 +1,5 @@
+#include <unordered_set>
+bool {{ fn }}(std::unordered_set<int>& {{ items }}, int {{ value }}) {
+    {{ items }}.insert({{ value }});
+    return {{ items }}.count({{ value }}) > 0;
+}

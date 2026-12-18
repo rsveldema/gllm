@@ -763,11 +763,7 @@ def real_records(gen: Generator, add, records_per_tool: int, epoch: int) -> None
                 p1, p2 = gen.file_path(), gen.file_path()
                 arguments["args"] = ["-u", p1, p2]
                 values.update(p1=p1, p2=p2)
-            elif tool == "unzip":
-                p = gen.file_path()
-                arguments["args"] = ["-l", p]
-                values["p"] = p
-            elif tool == "zcat":
+            elif tool == "unzip" or tool == "zcat":
                 p = gen.file_path()
                 arguments["args"] = ["-l", p]
                 values["p"] = p

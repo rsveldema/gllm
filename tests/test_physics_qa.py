@@ -1,14 +1,12 @@
-import unittest
 import json
+import unittest
 from pathlib import Path
 
+from gllm import ParseError
 from gllm.bpe import ByteBPE
 from gllm.physics_graph import physics_graph
 from gllm.tool_call import parse_tool_call, parse_tool_reply
-from train import _qa_training_groups
-from train import _qa_jsonl_record, _text_answer_graph
-from gllm import ParseError
-
+from train import _qa_jsonl_record, _qa_training_groups, _text_answer_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 

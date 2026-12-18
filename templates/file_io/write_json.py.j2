@@ -1,0 +1,5 @@
+import json
+
+def {{ fn }}():
+    with open("{{ filename }}", "w", encoding="utf-8") as {{ handle }}:
+        json.dump({"{{ key }}": "{{ value }}"}, {{ handle }})

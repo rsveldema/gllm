@@ -1,7 +1,12 @@
 import unittest
 
 from gllm.bpe import ByteBPE
-from train import ANSWER_HISTORY_RELATION, ANSWER_TOKEN_PREFIX, _qa_jsonl_record, _text_answer_graph
+from train import (
+    ANSWER_HISTORY_RELATION,
+    ANSWER_TOKEN_PREFIX,
+    _qa_jsonl_record,
+    _text_answer_graph,
+)
 
 
 class ByteBPETests(unittest.TestCase):

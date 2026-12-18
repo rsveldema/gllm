@@ -1,0 +1,25 @@
+#include <utility>
+#include <vector>
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ buckets }} = 8) : {{ buckets }}({{ buckets }}) {}
+    void {{ insert }}(int {{ key }}, int {{ value }}) {
+        int {{ index }} = {{ key }} % static_cast<int>({{ buckets }}.size());
+        for (int {{ item }} = 0; {{ item }} < static_cast<int>({{ buckets }}[{{ index }}].size()); ++{{ item }}) {
+            if ({{ buckets }}[{{ index }}][{{ item }}].first == {{ key }}) {
+                {{ buckets }}[{{ index }}][{{ item }}].second = {{ value }};
+                return;
+            }
+        }
+        {{ buckets }}[{{ index }}].push_back({ {{- key -}}, {{ value -}} });
+    }
+    int {{ lookup }}(int {{ key }}) const {
+        int {{ index }} = {{ key }} % static_cast<int>({{ buckets }}.size());
+        for (int {{ item }} = 0; {{ item }} < static_cast<int>({{ buckets }}[{{ index }}].size()); ++{{ item }}) {
+            if ({{ buckets }}[{{ index }}][{{ item }}].first == {{ key }}) return {{ buckets }}[{{ index }}][{{ item }}].second;
+        }
+        return -1;
+    }
+private:
+    std::vector<std::vector<std::pair<int, int>>> {{ buckets }};
+};

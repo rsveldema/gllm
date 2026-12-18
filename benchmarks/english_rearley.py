@@ -1,8 +1,8 @@
 """Compare the production generated Earley and reference Lark parsers."""
 
 import argparse
-from collections import defaultdict
 import json
+from collections import defaultdict
 from pathlib import Path
 from time import perf_counter
 
@@ -12,7 +12,6 @@ from lark.exceptions import UnexpectedInput
 from gllm import GrammarParser, ParseError
 from gllm.english_syntax import english_spans
 from gllm.parser import _annotate_tree
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

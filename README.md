@@ -50,11 +50,12 @@ the algorithm examples. C++ `code` context entries are parsed with this BNF
 grammar, so their trees carry `returns_type`, `takes_parameters`, and
 `parameter_type` relations; Python, Rust, and Java code contexts use
 Tree-sitter. If the C++ BNF grammar rejects a `code` entry, parsing falls back
-to Tree-sitter, emits a warning naming the rejected text, appends a JSON-line
-record (timestamp, language, text, error) to `tree_sitter_fallbacks.log`
-(override with `GLLM_TREE_SITTER_FALLBACK_LOG`), and records the warning so
-`train.py` emits it and includes it under `parser_warnings` in the generated
-diagnostics JSON. It recognizes comments at declaration and statement
+to Tree-sitter, emits a warning naming the rejected text, and records a
+`tree_sitter_fallback` warning. Earley parse timeouts likewise record a
+`parse_timeout` warning. Both kinds are appended as JSON-line records
+(timestamp, kind, language, message, text, error) to `parser_warnings.log`
+(override with `GLLM_PARSER_WARNING_LOG`); `train.py` emits them and includes
+them under `parser_warnings` in the generated diagnostics JSON. It recognizes comments at declaration and statement
 boundaries and supports common preprocessor directives. Recognized `/* ... */`
 comments are parsed with the English grammar when it is available. Parsed
 sentences contribute their nodes and relations to the C/C++ tree, and unmatched
@@ -125,9 +126,9 @@ deletes that token and continues from the following lattice position. Recovered
 parses expose the deleted tokens as `ParseForest.errors` and as
 `tree.meta.parse_errors`; an incomplete parse at end of input still raises
 `ParseError`. A parse that runs longer than five seconds prints a warning to
-stderr including the requested source string and still writes its forest
-response; override the threshold with `parser --timeout SECONDS` (or
-`--timeout=SECONDS`).
+stderr including the requested source string, records a `parse_timeout`
+parser warning, and still writes its forest response; override the threshold
+with `parser --timeout SECONDS` (or `--timeout=SECONDS`).
 
 ## Graph model
 
@@ -167,7 +168,7 @@ identifiers/literals across input syntax and byte-token nodes, and
 `syntax_relation_forward`/`syntax_relation_backward` add shortcuts across
 grammar relations such as `returns_type`. `symbol_copy` follows the visible
 answer prefix: once it ends in an identifier that matches a question or context
-identifier, the next source token is wired directly into the prediction slot.
+identifier, the matching source token nodes are wired into the prediction slot.
 `question_sequence_*` and `context_sequence_*` bidirectional edges let question
 information propagate along token sequences. These relations stay input-scoped
 or forward-only relative to the answer, so they cannot leak future answer tokens.
@@ -190,11 +191,13 @@ from the repository root.
 
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
-`name` (`coding_algorithms`), `priority`, `grammar`, and `variants` (positive
-variants per family). Generated names are seeded from `--seed` and the epoch
-number, and are tokenized with the tokenizer fitted on the static training
+`name` (`coding_algorithms`, `file_io`, `design_patterns`, or
+`code_refactorings`), `priority`, `grammar`, and `variants`
+(positive variants per family). Generated names are seeded from `--seed` and the
+epoch number, and are tokenized with the tokenizer fitted on the static training
 corpus, so their identifiers exercise the same subword segmentation as held-out
-validation names.
+validation names. Set `bpe_exclude` to file paths whose training answers should
+not change the BPE merge table, such as specialized file I/O examples.
 Training inputs must be `.jsonl` QA records with `context`, `question`, and
 `answer` fields. Plain documents and source files are not training inputs.
 The only training objective is predicting the next token in the
@@ -225,8 +228,8 @@ and stops after three
 validation checks without a 0.5% accuracy improvement. It selects the checkpoint
 to save on validation answer-token accuracy, with validation loss as the
 tie-break, and writes a JSON report of validation loss grouped by parent rule
-and relation, including the highest-loss answer tokens and any captured
-Tree-sitter fallback warnings under `parser_warnings`.
+and relation, including the highest-loss answer tokens and any captured parser
+warnings (Tree-sitter fallbacks and parse timeouts) under `parser_warnings`.
 
 When early stopping detects a plateau, the trainer writes `*.plateau.json`
 beside the checkpoint. It ranks parent grammar rules by mean masked-node
@@ -236,11 +239,13 @@ high-loss examples.
 Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
 answer-token perplexity, validation accuracy, the learning rate used for that
-epoch, and the cumulative `parser_warnings` count. Perplexity is the exponential
-of mean answer-token cross-entropy. The CSV also records QA training and
-validation loss, target counts, and validation accuracy. Loss is averaged per
-answer target token. `visualize.py` displays a red warning on the chart and
-prints a warning to stderr when any metrics row reports Tree-sitter fallbacks.
+epoch, and cumulative `parser_warnings`, `tree_sitter_fallbacks`, and
+`parse_timeout_warnings` counts. Perplexity is the exponential of mean
+answer-token cross-entropy. The CSV also records QA training and validation
+loss, target counts, and validation accuracy. Loss is averaged per answer
+target token. `visualize.py` displays a red warning on the chart and prints a
+warning to stderr when metrics report Tree-sitter fallbacks or parser parse
+timeout warnings.
 
 The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
 after each validation pass and after a completed batch when the checkpoint
@@ -361,6 +366,12 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
 
 Pass `--output-type code`, `logic`, or `prose` (default) to select the output
 control node used during generation; question wording can still override it.
+Inference uses CUDA automatically when PyTorch exposes a device, otherwise CPU;
+pass `--device cpu` or `--device cuda` to force one. The CLI prints the selected
+device to stderr on startup (`Using device: ...`). It also appends JSON-line
+timing records to `profile.log` (override with `GLLM_PROFILE_LOG`) with
+`parsing_seconds`, `gpu_seconds`, `cpu_seconds`, and `total_seconds` per
+generation call.
 
 OpenMP examples train the model to emit a loop number as text.
 
@@ -425,8 +436,10 @@ first ten questions in `tests/score_questions.jsonl`. The focused math scoring
 script scores all fourteen, including four held-out percentage questions using
 both `%` and `percent`. Use `--checkpoint`,
 `--count`, or `--questions` to change those defaults. Each question becomes
-one JUnit testcase. Wrong answers and CLI errors fail the test and make the
-suite exit nonzero. The report also includes twenty-four separately named
+one JUnit testcase. The CLI runs inference on CUDA automatically when
+available (or CPU otherwise); scoring prints the selected device before pytest
+starts and each CLI process reports it to stderr. Wrong
+answers and CLI errors fail the test and make the suite exit nonzero. The report also includes twenty-four separately named
 tool-calling cases that check the exact tool name and arguments the model
 requested. They never execute the requested program, so destructive and
 external commands are scored the same way as the file tools.
@@ -474,12 +487,56 @@ identifier and type names plus a validation variant whose names are disjoint
 from all training names. Every question names the function or class, fields,
 methods, and local variables used by its answer so held-out identifiers can be
 copied rather than guessed. `generate_coding_algorithms.py` regenerates both
-files deterministically and also provides randomized training variants. The
+files deterministically and also provides randomized training variants. All
+code generators use external Jinja2 templates stored under `templates/`. The
 focused coding config attaches an `epoch_generators` entry for
 `coding_algorithms`, so each epoch adds fresh function, method, class, field,
 and local names that never appear in the validation file or earlier epochs.
-This makes identifier copying the skill under test instead of memorized training
-names.
+Generated identifiers mix plain, snake_case, camelCase, and PascalCase styles so
+their subword tokenization matches held-out names. Separate candidate-slot copy
+pointers for identifier starts and continuations score source identifier
+occurrences from the question and context and add those scores to the prediction
+logits; a trained no-copy option suppresses matches that merely share a prefix.
+The start pointer also has a hashed structural-context embedding keyed by the
+question's word/punctuation shape and the answer prefix with copied source
+identifiers replaced by a marker, so slot choices transfer across freshly named
+epoch variants. An auxiliary pointer objective trains the slot choice and
+no-copy gate directly, so identifier copying is the skill under test instead of
+memorized token identities. The same epoch generator also produces training-only variants for
+hash-map, unordered hash-set, stack, and double-ended-queue implementations and
+standard-library wrappers, with fresh class, field, method, and local names each
+epoch.
+
+`coding_file_io_train.jsonl` and `coding_file_io_validation.jsonl` provide
+Python and C++ examples for reading, writing, appending, creating empty files,
+creating empty JSON files, reading and writing JSON, and opening, reading, and
+writing CSV files. The validation file includes JSON and CSV read/write cases.
+`generate_file_io.py` regenerates both files deterministically and produces
+fresh function/local names, filenames, and file contents on every epoch through
+the focused coding config's `file_io` epoch generator. The static training file
+is listed in `bpe_exclude` so these examples do not perturb the BPE merges used
+to tokenize validation identifiers.
+
+`generate_design_patterns.py` adds a `design_patterns` epoch generator covering
+visitor, decorator, factory, singleton, builder, prototype, map-reduce, adapter,
+memento, state, strategy, proxy, facade, and template-method patterns in Python
+and C++, plus abstract-interface examples with two or three concrete classes
+that allocate instances and call their interface methods. Every epoch generates
+new class, property, method, field, parameter, and contained type names.
+`coding_design_patterns_validation.jsonl` contains the state-pattern validation
+example, while `coding_design_patterns_train.jsonl` contains state and interface
+seed examples and is listed in `bpe_exclude`.
+
+`generate_code_refactorings.py` adds a `code_refactorings` epoch generator whose
+external Jinja2 templates under `templates/code_refactorings/` render fresh
+class, method, field, property, parameter, local, and loop-variable names every
+epoch. It teaches renaming a class property, method, class, local variable,
+parameter, and loop variable in both Python and C++, renames one class and all
+of its uses while leaving another class and its uses untouched, moves a C++
+constructor plus one, two, or three tiny method definitions out of the class
+body while keeping declarations in the class, and changes a C++ parameter,
+field, or local variable type from `int` to `double` or from `char` to the
+`Character` class.
 
 By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
 trainer only overwrites when validation accuracy improves, so it holds the
@@ -987,10 +1044,14 @@ already present in an expert are trained only once, and conflicting split declar
 its setting wins when an expert repeats the same path. Each specialist also uses its own practice corpus. The coding expert uses
 `coding_python_arithmetic.jsonl` for arithmetic functions that print, log,
 append to a global list, or remove a value from it, plus the Python and C++
-algorithm and data-structure pairs in `coding_algorithms_train.jsonl`, with fresh
-randomized identifier variants regenerated every epoch by the coding topic's
-`epoch_generators` entry, held out against
-`coding_algorithms_validation.jsonl`. To run the workflow:
+algorithm and data-structure pairs in `coding_algorithms_train.jsonl`, file I/O
+examples in `coding_file_io_train.jsonl`, design patterns in
+`coding_design_patterns_train.jsonl`, code refactorings generated by the
+`code_refactorings` templates, and fresh randomized identifier variants
+regenerated every epoch by the coding topic's `epoch_generators` entries, held
+out against `coding_algorithms_validation.jsonl`,
+`coding_file_io_validation.jsonl`, and `coding_design_patterns_validation.jsonl`.
+To run the workflow:
 
 Base stages use an initial learning rate of `1e-3`. Experts inherit the lower
 `1e-4` rate from the manifest's shared training settings, limiting destructive

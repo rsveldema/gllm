@@ -7,7 +7,6 @@ from unittest import TestCase, mock
 
 import focused_learning
 
-
 TOPICS = [
     {"name": "tool use", "base_replay": ["../curriculum_qa/tool_routing.jsonl"], "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-tools.pt"},
     {"name": "math", "base_replay_priority": 0, "base_replay": ["../curriculum_qa/math.jsonl"], "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-math.pt"},
@@ -76,7 +75,6 @@ class ExpertTrainingTests(TestCase):
 
             def record_run(command, **kwargs):
                 runs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
-                return None
 
             with (
                 mock.patch("sys.argv", ["focused_learning.py", str(manifest_path), "--expert", "math"]),
@@ -123,7 +121,6 @@ class ExpertTrainingTests(TestCase):
 
             def record_run(command, **kwargs):
                 runs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
-                return None
 
             with (
                 mock.patch("sys.argv", ["focused_learning.py", str(manifest_path)]),
@@ -155,19 +152,38 @@ class ExpertTrainingTests(TestCase):
             root = Path(directory)
             manifest_path = self.manifest(root)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest["topics"][1]["epoch_generators"] = [{
-                "name": "coding_algorithms",
-                "priority": 0,
-                "grammar": "general",
-                "variants": 2,
-            }]
+            manifest["topics"][1]["epoch_generators"] = [
+                {
+                    "name": "coding_algorithms",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+                {
+                    "name": "file_io",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+                {
+                    "name": "design_patterns",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+            ]
+            manifest["topics"][1]["training"] = {
+                "bpe_exclude": [
+                    "curriculum_qa/coding_file_io_train.jsonl",
+                    "curriculum_qa/coding_design_patterns_train.jsonl",
+                ],
+            }
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             (root / "checkpoints/focused-base-basic-prose.pt").write_bytes(b"checkpoint")
             runs: list[dict] = []
 
             def record_run(command, **kwargs):
                 runs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
-                return None
 
             with (
                 mock.patch("sys.argv", ["focused_learning.py", str(manifest_path), "--expert", "math"]),
@@ -176,12 +192,33 @@ class ExpertTrainingTests(TestCase):
             ):
                 focused_learning.main()
 
-            self.assertEqual(runs[0]["epoch_generators"], [{
-                "name": "coding_algorithms",
-                "priority": 0,
-                "grammar": "general",
-                "variants": 2,
-            }])
+            self.assertEqual(runs[0]["epoch_generators"], [
+                {
+                    "name": "coding_algorithms",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+                {
+                    "name": "file_io",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+                {
+                    "name": "design_patterns",
+                    "priority": 0,
+                    "grammar": "general",
+                    "variants": 3,
+                },
+            ])
+            self.assertEqual(
+                runs[0]["bpe_exclude"],
+                [
+                    "curriculum_qa/coding_file_io_train.jsonl",
+                    "curriculum_qa/coding_design_patterns_train.jsonl",
+                ],
+            )
 
     def test_expert_conflicts_with_skip_training(self) -> None:
         with TemporaryDirectory() as directory:
@@ -189,7 +226,6 @@ class ExpertTrainingTests(TestCase):
             with (
                 mock.patch("sys.argv", ["focused_learning.py", str(manifest_path),
                                         "--expert", "math", "--skip-training"]),
-                mock.patch("sys.stderr"),
+                mock.patch("sys.stderr"),self.assertRaises(SystemExit)
             ):
-                with self.assertRaises(SystemExit):
-                    focused_learning.main()
+                focused_learning.main()

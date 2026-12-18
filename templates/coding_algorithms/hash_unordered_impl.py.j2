@@ -1,0 +1,12 @@
+class {{ cls }}:
+    def __init__(self, {{ buckets }}=8):
+        self.{{ buckets }} = [[] for _ in range({{ buckets }})]
+
+    def {{ insert }}(self, {{ value }}):
+        {{ index }} = hash({{ value }}) % len(self.{{ buckets }})
+        if {{ value }} not in self.{{ buckets }}[{{ index }}]:
+            self.{{ buckets }}[{{ index }}].append({{ value }})
+
+    def {{ contains }}(self, {{ value }}):
+        {{ index }} = hash({{ value }}) % len(self.{{ buckets }})
+        return {{ value }} in self.{{ buckets }}[{{ index }}]

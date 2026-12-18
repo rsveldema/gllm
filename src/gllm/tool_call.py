@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from .completion_syntax import parse_tree, tool_payload
 from .parser import ParseError
 
-
 TOOL_REPLY_PREFIX = "<reply>"
 TOOL_REPLY_SUFFIX = "</reply>"
 
