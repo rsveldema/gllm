@@ -38,7 +38,8 @@ class RelationalGraphLayer(nn.Module):
         self, hidden_dim: int, num_relations: int, dropout: float = 0.1, *,
         rotary_relation_ids: Iterable[int] = (),
         relation_bases: int = 8,
-        ffn_multiplier: int = 4,
+        ffn_multiplier: int = 2,
+        residual_scale: float = 1.0,
     ) -> None:
         super().__init__()
         if hidden_dim <= 0:
@@ -49,6 +50,8 @@ class RelationalGraphLayer(nn.Module):
             raise ValueError("relation_bases must be a positive integer")
         if type(ffn_multiplier) is not int or ffn_multiplier < 1:
             raise ValueError("ffn_multiplier must be a positive integer")
+        if not 0.0 < residual_scale <= 1.0:
+            raise ValueError("residual_scale must be in (0, 1]")
 
         self.num_relations = num_relations
         self.rotary_relation_ids = frozenset(rotary_relation_ids)
@@ -57,14 +60,14 @@ class RelationalGraphLayer(nn.Module):
         self.self_projection = nn.Linear(hidden_dim, hidden_dim)
         self.basis_weights = nn.Parameter(torch.empty(relation_bases, hidden_dim, hidden_dim))
         self.relation_coefficients = nn.Parameter(torch.empty(num_relations, relation_bases))
-        self.normalization = nn.LayerNorm(hidden_dim)
-        self.feed_forward = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim * ffn_multiplier),
-            nn.GELU(),
-            nn.Dropout(dropout),
-            nn.Linear(hidden_dim * ffn_multiplier, hidden_dim),
-        )
-        self.ffn_normalization = nn.LayerNorm(hidden_dim)
+        self.message_normalization = nn.RMSNorm(hidden_dim)
+        expanded_dim = hidden_dim * ffn_multiplier
+        self.ffn_value_projection = nn.Linear(hidden_dim, expanded_dim)
+        self.ffn_gate_projection = nn.Linear(hidden_dim, expanded_dim)
+        self.ffn_output_projection = nn.Linear(expanded_dim, hidden_dim)
+        self.ffn_normalization = nn.RMSNorm(hidden_dim)
+        self.graph_residual_scale = nn.Parameter(torch.tensor(residual_scale))
+        self.ffn_residual_scale = nn.Parameter(torch.tensor(residual_scale))
         self.dropout = nn.Dropout(dropout)
         for basis in self.basis_weights:
             nn.init.xavier_uniform_(basis)
@@ -83,6 +86,7 @@ class RelationalGraphLayer(nn.Module):
         if hidden_dim != self.basis_weights.shape[1]:
             raise ValueError("node_features has the wrong hidden dimension")
 
+        normalized_features = self.message_normalization(node_features)
         aggregated = torch.zeros_like(node_features)
         bases = self.basis_weights.flatten(1)
         for relation_id, edge_index in edge_index_by_relation.items():
@@ -97,7 +101,7 @@ class RelationalGraphLayer(nn.Module):
 
             source, destination = edge_index
             weight = (self.relation_coefficients[relation_id] @ bases).reshape(hidden_dim, hidden_dim)
-            messages = (node_features[source] @ weight).to(node_features.dtype)
+            messages = (normalized_features[source] @ weight).to(node_features.dtype)
             edge_weights = (
                 None
                 if edge_weight_by_relation is None
@@ -127,9 +131,13 @@ class RelationalGraphLayer(nn.Module):
             )
             aggregated = aggregated + relation_sum / degree.clamp_min(1).unsqueeze(-1)
 
-        update = self.self_projection(node_features) + aggregated
-        hidden = self.normalization(node_features + self.dropout(F.gelu(update)))
-        return self.ffn_normalization(hidden + self.dropout(self.feed_forward(hidden)))
+        update = self.self_projection(normalized_features) + aggregated
+        hidden = node_features + self.graph_residual_scale * self.dropout(F.gelu(update))
+        ffn_input = self.ffn_normalization(hidden)
+        ffn_value = self.ffn_value_projection(ffn_input)
+        ffn_gate = F.silu(self.ffn_gate_projection(ffn_input))
+        ffn_output = self.ffn_output_projection(self.dropout(ffn_value * ffn_gate))
+        return hidden + self.ffn_residual_scale * self.dropout(ffn_output)
 
 
 class RelationalGraphPredictor(nn.Module):
@@ -146,7 +154,7 @@ class RelationalGraphPredictor(nn.Module):
         *,
         rotary_relation_ids: Iterable[int] = (),
         relation_bases: int = 8,
-        ffn_multiplier: int = 4,
+        ffn_multiplier: int = 2,
         checkpoint_activations_to_cpu: bool = False,
         max_copy_candidates: int = 128,
         max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
@@ -165,11 +173,12 @@ class RelationalGraphPredictor(nn.Module):
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
         # Materialize once so a one-shot iterable is not consumed by the first layer.
         rotary_ids = frozenset(rotary_relation_ids)
+        residual_scale = 1 / sqrt(2 * num_layers)
         self.layers = nn.ModuleList(
             RelationalGraphLayer(
                 hidden_dim, num_relations, dropout,
                 rotary_relation_ids=rotary_ids, relation_bases=relation_bases,
-                ffn_multiplier=ffn_multiplier,
+                ffn_multiplier=ffn_multiplier, residual_scale=residual_scale,
             )
             for _ in range(num_layers)
         )

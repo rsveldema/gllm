@@ -21,3 +21,29 @@ those X's should be marked 'related' with some grammar level relation via static
 
 - we aren't taking advantcge of ambiguous parsing yesterday
     - spawn a model for each good? alternaative and get 2-3 answers to compare?
+
+
+
+- from decoder-only networks:
+
+    The most promising block would be:
+h = h + α · GraphMessagePassing(RMSNorm(h), grammar_edges)
+h = h + β · GatedFFN(RMSNorm(h))
+This differs from the current implementation in useful ways:
+- Pre-normalization: normalize before each branch. This generally makes deeper residual networks easier to optimize than the current post-normalization layout.
+- Residual scaling: initialize α and β small, or around 1 / sqrt(2 × layers). The newly added FFN then cannot immediately overwhelm graph-derived features.
+- Gated FFN: use a SwiGLU-style FFN instead of Linear → GELU → Linear:
+  value = LinearValue(h)
+  gate  = SiLU(LinearGate(h))
+  output = LinearOut(value * gate)
+  Start around a 2× expansion rather than the current 4× expansion.
+- Weight tying: use the node embedding matrix as the output vocabulary projection. 
+  Decoder-only language models often share these parameters, 
+  reducing model size and aligning input and output representations.
+- Causal training: build directed graphs so prediction nodes can receive messages 
+  only from already available syntax and tokens. 
+  The grammar edges become the causal communication mask.
+- Dense next-node supervision: train prediction slots at many valid AST expansion 
+  points within each example, rather than obtaining only one target from an 
+  entire graph. This is analogous to decoder-only next-token training and can greatly 
+  increase useful supervision.
