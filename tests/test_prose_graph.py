@@ -258,8 +258,8 @@ class StrictEnglishSpanTests(unittest.TestCase):
             "and a historical source reporting prices in Dutch guilders."
         )
         self.assertEqual(english_spans(text), (
-            "the estimate still needs defined expense categories, especially housing, "
-            "and a historical source reporting prices in dutch guilders.",
+            ("the estimate still needs defined expense categories, especially housing, "
+            "and a historical source reporting prices in dutch guilders."),
         ))
         self.assertEqual([tree.data for tree in english_syntax(text)], ["sentence"])
 

@@ -1,0 +1,14 @@
+int {{ fn }}(int {{ bound }}) {
+    int {{ total }} = 0;
+    int {{ index }} = 0;
+    for (; {{ index }} + 3 < {{ bound }}; {{ index }} += 4) {
+        {{ total }} = {{ total }} + {{ index }};
+        {{ total }} = {{ total }} + {{ index }} + 1;
+        {{ total }} = {{ total }} + {{ index }} + 2;
+        {{ total }} = {{ total }} + {{ index }} + 3;
+    }
+    for (; {{ index }} < {{ bound }}; {{ index }}++) {
+        {{ total }} = {{ total }} + {{ index }};
+    }
+    return {{ total }};
+}

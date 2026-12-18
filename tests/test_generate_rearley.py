@@ -41,7 +41,7 @@ class GeneratedRearleyTests(unittest.TestCase):
             self.assertEqual(RearleyBackend(grammar).build(cache), binary)
             self.assertEqual(binary.stat().st_mtime_ns, original_mtime)
             generated_cpp.unlink()
-            self.assertEqual(subprocess.run(["make", "-q"], cwd=work).returncode, 1)
+            self.assertEqual(subprocess.run(["make", "-q"], cwd=work, check=False).returncode, 1)
             subprocess.run(["make", "--no-print-directory"], cwd=work, check=True, capture_output=True)
             self.assertTrue(generated_cpp.is_file())
             records = backend.parse_batch(binary, ["n + n * n", "n +"])
@@ -83,16 +83,16 @@ class GeneratedRearleyTests(unittest.TestCase):
 
     def test_rearley_backend_drains_timeout_stderr(self) -> None:
         backend = RearleyBackend.__new__(RearleyBackend)
-        backend._stderr_stream = tempfile.TemporaryFile()
-        backend._stderr_offset = 0
-        backend._stderr_pending = b""
-        backend._stderr_stream.write(
-            b'rearley warning: request 1 parse exceeded 0s after 0.25s '
-            b'(length=5, spans=1): source="n + n"\n'
-        )
-        backend._stderr_stream.flush()
-        take_parser_warnings()
-        try:
+        with tempfile.TemporaryFile() as stream:
+            backend._stderr_stream = stream
+            backend._stderr_offset = 0
+            backend._stderr_pending = b""
+            stream.write(
+                b'rearley warning: request 1 parse exceeded 0s after 0.25s '
+                b'(length=5, spans=1): source="n + n"\n'
+            )
+            stream.flush()
+            take_parser_warnings()
             with (
                 TemporaryDirectory() as directory,
                 patch.dict(
@@ -103,8 +103,6 @@ class GeneratedRearleyTests(unittest.TestCase):
             ):
                 backend._drain_stderr()
             [warning] = take_parser_warnings()
-        finally:
-            backend._stderr_stream.close()
         self.assertEqual(warning["kind"], "parse_timeout")
         self.assertEqual(warning["text"], "n + n")
 

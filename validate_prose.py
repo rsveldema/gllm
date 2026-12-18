@@ -57,7 +57,7 @@ def _check_batch(batch: list[tuple[str, int, str]]) -> list[tuple[str, int, str]
     for source, number, line in batch:
         try:
             graph(source, line)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             failures.append((source, number, f"{type(exc).__name__}: {exc}"))
     return failures
 

@@ -1,0 +1,7 @@
+int {{ fn }}(int {{ bound }}) {
+    int {{ total }} = 0;
+    for (int {{ index }} = 0; {{ index }} < {{ bound }}; {{ index }}++) {
+        {{ total }} = {{ total }} + {{ index }};
+    }
+    return {{ total }};
+}

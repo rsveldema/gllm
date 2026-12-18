@@ -1,0 +1,9 @@
+struct {{ cls }} {
+    array<{{ type1 }}, {{ size }}> {{ field1 }};
+    array<{{ type2 }}, {{ size }}> {{ field2 }};
+};
+
+void {{ fn }}({{ cls }}& {{ values }}, int {{ index }}, const {{ type1 }}& {{ new1 }}, const {{ type2 }}& {{ new2 }}) {
+    {{ values }}.{{ field1 }}[{{ index }}] = {{ new1 }};
+    {{ values }}.{{ field2 }}[{{ index }}] = {{ new2 }};
+}

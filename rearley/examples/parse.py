@@ -20,33 +20,33 @@ DEFAULTS = {
     GRAMMAR: ('1 + 2 * 3', '1 + 2 + 3', '(1 + 2) * 3', '7'),
     Path(__file__).resolve().parent / 'example2.bnf': ('what are fossils?',),
     Path(__file__).resolve().parent / 'example3.bnf': (
-        'fossils are the preserved remains or traces of ancient life. '
+        ('fossils are the preserved remains or traces of ancient life. '
         'most form when an organism is quickly buried in sediment, which '
         'hardens into rock around it. bones, shells, and leaves can all '
         'become fossils, and so can footprints or burrows. fossils give '
-        'scientists direct evidence of life on earth millions of years ago.',
+        'scientists direct evidence of life on earth millions of years ago.'),
         'fossils are the preserved remains or traces of ancient life.',
-        'most form when an organism is quickly buried in sediment, which '
-        'hardens into rock around it.',
-        'bones, shells, and leaves can all become fossils, and so can '
-        'footprints or burrows.',
-        'fossils give scientists direct evidence of life on earth millions '
-        'of years ago.',
+        ('most form when an organism is quickly buried in sediment, which '
+        'hardens into rock around it.'),
+        ('bones, shells, and leaves can all become fossils, and so can '
+        'footprints or burrows.'),
+        ('fossils give scientists direct evidence of life on earth millions '
+        'of years ago.'),
     ),
     Path(__file__).resolve().parent / 'example4.bnf': (
-        'the water cycle describes how water moves continuously between '
+        ('the water cycle describes how water moves continuously between '
         'oceans, air, and land. the sun evaporates water, which rises, '
         'cools, and condenses into clouds. precipitation in the form of '
         'rain or snow returns water to the surface, where it flows back '
         'toward the sea or soaks into the ground. the cycle has no '
-        'beginning or end.',
-        'the water cycle describes how water moves continuously between '
-        'oceans, air, and land.',
-        'the sun evaporates water, which rises, cools, and condenses into '
-        'clouds.',
-        'precipitation in the form of rain or snow returns water to the '
+        'beginning or end.'),
+        ('the water cycle describes how water moves continuously between '
+        'oceans, air, and land.'),
+        ('the sun evaporates water, which rises, cools, and condenses into '
+        'clouds.'),
+        ('precipitation in the form of rain or snow returns water to the '
         'surface, where it flows back toward the sea or soaks into the '
-        'ground.',
+        'ground.'),
         'the cycle has no beginning or end.',
     ),
 }
@@ -65,7 +65,7 @@ def main(argv: list[str]) -> int:
         try:
             forest = backend.parse(text)
             tree = forest.tree(resolve_ambiguity=True)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             failures += 1
             print(f'{text!r} -> {type(error).__name__}: {error}')
             continue

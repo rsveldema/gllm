@@ -21,6 +21,7 @@ from gllm.completion_syntax import (
     syntax_trees,
 )
 from gllm.logic_graph import logic_choice_options, logic_graph
+from gllm.member_resolution import resolve_members
 from gllm.model import COPY_CONTEXT_BUCKETS
 from gllm.output_frontier import OutputFrontier
 from gllm.physics_graph import physics_graph
@@ -440,6 +441,54 @@ def add_symbol(symbols: dict[str, list[int]], node: int, text: str) -> None:
         symbols[normalized.casefold()].append(node)
 
 
+def _context_member_resolution(
+    code_blocks: list[
+        tuple[str, list[tuple[int, str]], dict[int, tuple[int, int]]]
+    ],
+    labels: list[str],
+    tokenizer: ByteBPE,
+) -> tuple[list[set[int]], dict[int, bool]]:
+    groups: list[set[int]] = []
+    restricted_surface: dict[int, bool] = {}
+    for source_text, syntax_tokens, surface_spans in code_blocks:
+        resolution = resolve_members(
+            source_text, syntax_tokens, code_language(source_text),
+        )
+        if not resolution.token_spans:
+            continue
+        syntax_text = dict(syntax_tokens)
+        span_to_syntax = {
+            span: node for node, span in resolution.token_spans.items()
+        }
+        local_groups = [set(group) for group in resolution.groups]
+        node_to_group = {
+            node: index
+            for index, group in enumerate(local_groups)
+            for node in group
+        }
+        for surface_node, span in surface_spans.items():
+            syntax_node = span_to_syntax.get(span)
+            allowed = False
+            if syntax_node is not None:
+                label = labels[surface_node]
+                if label.startswith(ANSWER_TOKEN_PREFIX):
+                    try:
+                        token = tokenizer.token_id(
+                            label.removeprefix(ANSWER_TOKEN_PREFIX),
+                        )
+                        piece = tokenizer.pieces[token].decode("utf-8")
+                    except (ValueError, UnicodeDecodeError):
+                        piece = None
+                    if piece == syntax_text.get(syntax_node):
+                        allowed = True
+                        group_index = node_to_group.get(syntax_node)
+                        if group_index is not None:
+                            local_groups[group_index].add(surface_node)
+            restricted_surface[surface_node] = allowed
+        groups.extend(local_groups)
+    return groups, restricted_surface
+
+
 def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
     tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
@@ -474,6 +523,9 @@ def _text_answer_graph(
     context_tokens: list[int] = []
     context_syntax: list[int] = []
     context_syntax_tokens: list[tuple[int, str]] = []
+    context_code_blocks: list[
+        tuple[str, list[tuple[int, str]], dict[int, tuple[int, int]]]
+    ] = []
     for entry in fields["context"]:
         kind = entry["type"]
         if kind == "exchange":
@@ -510,6 +562,15 @@ def _text_answer_graph(
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
             context_syntax_tokens.extend(syntax_tokens)
+            if kind == "code":
+                stream = state.source_token_streams[-1]
+                surface_spans = dict(zip(stream[1], stream[2]))
+                context_code_blocks.append(
+                    (entry["text"], list(syntax_tokens), surface_spans),
+                )
+    member_groups, restricted_surface = _context_member_resolution(
+        context_code_blocks, labels, tokenizer,
+    )
     labels.append("<QUESTION>")
     question_tokens, question_syntax, question_syntax_tokens = append_text(
         state, "question", question, represented_by_logic=logic is not None,
@@ -744,6 +805,8 @@ def _text_answer_graph(
         for node, text in (*context_syntax_tokens, *question_syntax_tokens):
             add_symbol(symbols, node, text)
         for node in (*context_tokens, *question_tokens):
+            if restricted_surface.get(node) is False:
+                continue
             label = labels[node]
             if not label.startswith(ANSWER_TOKEN_PREFIX):
                 continue
@@ -752,11 +815,31 @@ def _text_answer_graph(
                 add_symbol(symbols, node, tokenizer.pieces[token].decode("utf-8"))
             except UnicodeDecodeError:
                 continue
+        same_symbol_pairs: set[tuple[int, int]] = set()
+        resolved_nodes: set[int] = set()
+        for group in member_groups:
+            nodes = sorted(group)
+            resolved_nodes.update(nodes)
+            for index, first_node in enumerate(nodes):
+                for second_node in nodes[index + 1:]:
+                    same_symbol_pairs.add((first_node, second_node))
         for occurrences in symbols.values():
-            for index, first_node in enumerate(occurrences):
-                for second_node in occurrences[index + 1:]:
-                    edges.append((SAME_SYMBOL_RELATION, first_node, second_node, 1.0))
-                    edges.append((SAME_SYMBOL_RELATION, second_node, first_node, 1.0))
+            fallback = [node for node in occurrences if node not in resolved_nodes]
+            if not fallback:
+                continue
+            for fallback_node in fallback:
+                for other_node in occurrences:
+                    if fallback_node == other_node:
+                        continue
+                    pair = (
+                        (fallback_node, other_node)
+                        if fallback_node < other_node
+                        else (other_node, fallback_node)
+                    )
+                    same_symbol_pairs.add(pair)
+        for first_node, second_node in sorted(same_symbol_pairs):
+            edges.append((SAME_SYMBOL_RELATION, first_node, second_node, 1.0))
+            edges.append((SAME_SYMBOL_RELATION, second_node, first_node, 1.0))
         for left_node, right_node in itertools.pairwise(question_tokens):
             edges.append((QUESTION_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
             edges.append((QUESTION_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))

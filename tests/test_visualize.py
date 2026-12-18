@@ -73,9 +73,11 @@ class VisualizeTests(unittest.TestCase):
             self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
     def test_all_experts_requires_at_least_one_expert_log(self) -> None:
-        with TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "no focused training metrics"):
-                find_expert_metrics(Path(directory))
+        with (
+            TemporaryDirectory() as directory,
+            self.assertRaisesRegex(ValueError, "no focused training metrics"),
+        ):
+            find_expert_metrics(Path(directory))
 
     def test_all_experts_skips_logs_without_completed_epochs(self) -> None:
         with TemporaryDirectory() as directory:

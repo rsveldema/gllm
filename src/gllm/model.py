@@ -30,13 +30,15 @@ class RelationalGraphLayer(nn.Module):
     Relations listed in ``rotary_relation_ids`` carry a positional payload in
     their edge weight.  Their messages are rotated by that payload instead of
     scaled, which lets a prediction slot tell two source tokens apart when
-    they would otherwise average into an unordered bag.
+    they would otherwise average into an unordered bag. A residual feed-forward
+    network refines each node after message passing.
     """
 
     def __init__(
         self, hidden_dim: int, num_relations: int, dropout: float = 0.1, *,
         rotary_relation_ids: Iterable[int] = (),
         relation_bases: int = 8,
+        ffn_multiplier: int = 4,
     ) -> None:
         super().__init__()
         if hidden_dim <= 0:
@@ -45,6 +47,8 @@ class RelationalGraphLayer(nn.Module):
             raise ValueError("num_relations must be positive")
         if type(relation_bases) is not int or relation_bases < 1:
             raise ValueError("relation_bases must be a positive integer")
+        if type(ffn_multiplier) is not int or ffn_multiplier < 1:
+            raise ValueError("ffn_multiplier must be a positive integer")
 
         self.num_relations = num_relations
         self.rotary_relation_ids = frozenset(rotary_relation_ids)
@@ -54,6 +58,13 @@ class RelationalGraphLayer(nn.Module):
         self.basis_weights = nn.Parameter(torch.empty(relation_bases, hidden_dim, hidden_dim))
         self.relation_coefficients = nn.Parameter(torch.empty(num_relations, relation_bases))
         self.normalization = nn.LayerNorm(hidden_dim)
+        self.feed_forward = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim * ffn_multiplier),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim * ffn_multiplier, hidden_dim),
+        )
+        self.ffn_normalization = nn.LayerNorm(hidden_dim)
         self.dropout = nn.Dropout(dropout)
         for basis in self.basis_weights:
             nn.init.xavier_uniform_(basis)
@@ -117,7 +128,8 @@ class RelationalGraphLayer(nn.Module):
             aggregated = aggregated + relation_sum / degree.clamp_min(1).unsqueeze(-1)
 
         update = self.self_projection(node_features) + aggregated
-        return self.normalization(node_features + self.dropout(F.gelu(update)))
+        hidden = self.normalization(node_features + self.dropout(F.gelu(update)))
+        return self.ffn_normalization(hidden + self.dropout(self.feed_forward(hidden)))
 
 
 class RelationalGraphPredictor(nn.Module):

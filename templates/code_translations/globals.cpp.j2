@@ -1,0 +1,11 @@
+int {{ counter }} = 0;
+std::vector<std::string> {{ names }};
+
+int {{ fn }}(int {{ amount }}) {
+    {{ counter }} = {{ counter }} + {{ amount }};
+    return {{ counter }};
+}
+
+void {{ add_name }}(const std::string& {{ value }}) {
+    {{ names }}.push_back({{ value }});
+}

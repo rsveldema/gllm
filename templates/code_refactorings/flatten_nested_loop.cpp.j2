@@ -1,0 +1,8 @@
+int {{ fn }}(int {{ bound }}) {
+    int {{ total }} = 0;
+    for (int {{ index }} = 0; {{ index }} < {{ bound }} * {{ bound }}; {{ index }}++) {
+        int {{ outer }} = {{ index }} / {{ bound }}, {{ inner }} = {{ index }} % {{ bound }};
+        {{ total }} = {{ total }} + {{ outer }} * {{ inner }};
+    }
+    return {{ total }};
+}

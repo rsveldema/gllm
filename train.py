@@ -24,6 +24,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 import generate_code_refactorings
+import generate_code_translations
 import generate_coding_algorithms
 import generate_design_patterns
 import generate_file_io
@@ -118,6 +119,7 @@ EPOCH_GENERATORS = {
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
     "code_refactorings": generate_code_refactorings,
+    "code_translations": generate_code_translations,
 }
 
 

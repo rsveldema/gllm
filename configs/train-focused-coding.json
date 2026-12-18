@@ -124,11 +124,17 @@
       "priority": 0,
       "grammar": "general",
       "variants": 3
+    },
+    {
+      "name": "code_translations",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
     }
   ],
   "output": "checkpoints/focused-coding.pt",
   "omitted_log": "checkpoints/focused-coding-omitted.log",
-  "epochs": 10,
+  "epochs": 16,
   "batch_size": 4,
   "patience": 3,
   "checkpoint_interval_seconds": 300,

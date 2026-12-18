@@ -58,7 +58,6 @@ def read_metrics(path: Path) -> list[dict[str, float | None]]:
         *(key for chart in CHARTS for key in chart["series"]),
     )
     breakdown = ("tree_sitter_fallbacks", "parse_timeout_warnings")
-    keys = (*required, *breakdown)
     nullable = {key for chart in CHARTS if chart.get("allow_empty") for key in chart["series"]}
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)

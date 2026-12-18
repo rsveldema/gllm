@@ -1,0 +1,13 @@
+class {{ cls }}:
+    {{ count_field }}: int
+    {{ names_field }}: list[str]
+
+    def __init__(self, {{ count }}: int, {{ names }}: list[str]) -> None:
+        self.{{ count_field }} = {{ count }}
+        self.{{ names_field }} = {{ names }}
+
+    def {{ getter }}(self) -> int:
+        return self.{{ count_field }}
+
+    def {{ pick }}(self, {{ index }}: int) -> str:
+        return self.{{ names_field }}[{{ index }}]

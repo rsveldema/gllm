@@ -45,18 +45,18 @@ class LogicCurriculumTests(unittest.TestCase):
     def test_natural_two_hop_predicates_form_one_connected_graph(self) -> None:
         cases = (
             (
-                "If bob is blue, then bob is out of breath. "
-                "If bob is out of breath, then bob is tired.",
+                ("If bob is blue, then bob is out of breath. "
+                "If bob is out of breath, then bob is tired."),
                 "Given bob is blue, is bob tired?",
             ),
             (
-                "If zara is metallic, then zara is safe to approach. "
-                "If zara is safe to approach, then zara is operational.",
+                ("If zara is metallic, then zara is safe to approach. "
+                "If zara is safe to approach, then zara is operational."),
                 "Given zara is metallic, is zara operational?",
             ),
             (
-                "If quill is marked, then it holds that quill is ready for review. "
-                "If quill is ready for review, then quill is accepted.",
+                ("If quill is marked, then it holds that quill is ready for review. "
+                "If quill is ready for review, then quill is accepted."),
                 "Given quill is marked, is quill accepted?",
             ),
         )
@@ -90,20 +90,20 @@ class LogicCurriculumTests(unittest.TestCase):
     def test_boolean_conditions_have_compositional_graph_relations(self) -> None:
         cases = (
             (
-                "If nora is blue and nora is calm, then nora is ready. "
-                "If nora is ready, then nora is admitted.",
+                ("If nora is blue and nora is calm, then nora is ready. "
+                "If nora is ready, then nora is admitted."),
                 "Given nora is blue and nora is calm, is nora admitted?",
                 "logic_conjunction",
             ),
             (
-                "If pax is blue or pax is green, then pax is visible. "
-                "If pax is visible, then pax is counted.",
+                ("If pax is blue or pax is green, then pax is visible. "
+                "If pax is visible, then pax is counted."),
                 "Given pax is green, is pax counted?",
                 "logic_disjunction",
             ),
             (
-                "If uma is not blocked, then uma is moving. "
-                "If uma is moving, then uma is progressing.",
+                ("If uma is not blocked, then uma is moving. "
+                "If uma is moving, then uma is progressing."),
                 "Given uma is not blocked, is uma progressing?",
                 "logic_negation",
             ),

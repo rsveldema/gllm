@@ -15,6 +15,7 @@ from unittest.mock import patch
 import torch
 
 import generate_code_refactorings
+import generate_code_translations
 import generate_coding_algorithms
 import generate_design_patterns
 import generate_file_io
@@ -36,6 +37,7 @@ from train import (
     QUESTION_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
     ROTARY_RELATIONS,
+    SAME_SYMBOL_RELATION,
     SYMBOL_COPY_RELATION,
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
@@ -400,6 +402,233 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertEqual(len(graph.copy_start_targets), len(graph.target_nodes))
         self.assertEqual(len(graph.copy_continuation_candidates), len(graph.target_nodes))
         self.assertTrue(any(graph.copy_continuation_candidates))
+
+    def test_code_graph_resolves_member_accesses_by_class(self) -> None:
+        code = """class A {
+public:
+    int p;
+};
+
+class B {
+public:
+    int p;
+};
+
+int use() {
+    A* a = new A();
+    B* b = new B();
+    a->p++;
+    b->p++;
+    return a->p + b->p;
+}
+"""
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "Which function returns int?",
+                "use",
+            ),
+        )
+        answer = graph.labels.index("<ANSWER>")
+        p_nodes = [
+            index for index, label in enumerate(graph.labels[:answer])
+            if label == "token:p"
+        ]
+        self.assertEqual(len(p_nodes), 6)
+        a_decl, b_decl, a_use1, b_use1, a_use2, b_use2 = p_nodes
+        same = {
+            (source, target)
+            for relation, source, target, _ in graph.edges
+            if relation == SAME_SYMBOL_RELATION
+        }
+        for use in (a_use1, a_use2):
+            self.assertIn((use, a_decl), same)
+            self.assertIn((a_decl, use), same)
+            self.assertNotIn((use, b_decl), same)
+            self.assertNotIn((b_decl, use), same)
+        for use in (b_use1, b_use2):
+            self.assertIn((use, b_decl), same)
+            self.assertIn((b_decl, use), same)
+            self.assertNotIn((use, a_decl), same)
+            self.assertNotIn((a_decl, use), same)
+        self.assertNotIn((a_decl, b_decl), same)
+        self.assertNotIn((b_decl, a_decl), same)
+
+    def test_python_graph_resolves_variables_with_jedi(self) -> None:
+        code = """def one():
+    value = 1
+    return value
+
+def two():
+    value = 2
+    return value
+"""
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "Which function returns int?",
+                "one",
+            ),
+        )
+        answer = graph.labels.index("<ANSWER>")
+        value_nodes = [
+            index for index, label in enumerate(graph.labels[:answer])
+            if label == "token:value"
+        ]
+        self.assertEqual(len(value_nodes), 4)
+        one_decl, one_use, two_decl, two_use = value_nodes
+        same = {
+            (source, target)
+            for relation, source, target, _ in graph.edges
+            if relation == SAME_SYMBOL_RELATION
+        }
+        self.assertIn((one_decl, one_use), same)
+        self.assertIn((one_use, one_decl), same)
+        self.assertIn((two_decl, two_use), same)
+        self.assertIn((two_use, two_decl), same)
+        self.assertNotIn((one_decl, two_decl), same)
+        self.assertNotIn((one_use, two_use), same)
+
+    def test_python_graph_resolves_class_attributes_with_jedi(self) -> None:
+        code = """class A:
+    def __init__(self):
+        self.p = 0
+
+class B:
+    def __init__(self):
+        self.p = 0
+
+def use():
+    a = A()
+    b = B()
+    a.p += 1
+    b.p += 1
+    return a.p + b.p
+"""
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "Which function returns int?",
+                "use",
+            ),
+        )
+        answer = graph.labels.index("<ANSWER>")
+        p_nodes = [
+            index for index, label in enumerate(graph.labels[:answer])
+            if label == "token:p"
+        ]
+        self.assertEqual(len(p_nodes), 6)
+        a_decl, b_decl, a_use1, b_use1, a_use2, b_use2 = p_nodes
+        same = {
+            (source, target)
+            for relation, source, target, _ in graph.edges
+            if relation == SAME_SYMBOL_RELATION
+        }
+        for use in (a_use1, a_use2):
+            self.assertIn((use, a_decl), same)
+            self.assertIn((a_decl, use), same)
+            self.assertNotIn((use, b_decl), same)
+        for use in (b_use1, b_use2):
+            self.assertIn((use, b_decl), same)
+            self.assertIn((b_decl, use), same)
+            self.assertNotIn((use, a_decl), same)
+        self.assertNotIn((a_decl, b_decl), same)
+
+    def test_python_graph_falls_back_when_jedi_cannot_resolve_name(self) -> None:
+        code = """def one():
+    value = 1
+    value += 1
+    return value
+
+def two():
+    return value
+"""
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "Which function returns int?",
+                "one",
+            ),
+        )
+        answer = graph.labels.index("<ANSWER>")
+        value_nodes = [
+            index for index, label in enumerate(graph.labels[:answer])
+            if label == "token:value"
+        ]
+        self.assertEqual(len(value_nodes), 4)
+        unresolved = value_nodes[-1]
+        same = {
+            (source, target)
+            for relation, source, target, _ in graph.edges
+            if relation == SAME_SYMBOL_RELATION
+        }
+        for other in value_nodes[:-1]:
+            self.assertIn((unresolved, other), same)
+            self.assertIn((other, unresolved), same)
+        self.assertIn((value_nodes[0], value_nodes[1]), same)
+        self.assertIn((value_nodes[1], value_nodes[2]), same)
+
+    def test_unresolved_member_uses_fall_back_to_all_same_named_symbols(self) -> None:
+        code = """class A {
+public:
+    int p;
+};
+
+class B {
+public:
+    int p;
+};
+
+class C {
+public:
+    int q;
+};
+
+int use() {
+    C* c = new C();
+    c->p++;
+    A* a = new A();
+    B* b = new B();
+    a->p++;
+    b->p++;
+    return a->p + b->p;
+}
+"""
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "Which function returns int?",
+                "use",
+            ),
+        )
+        answer = graph.labels.index("<ANSWER>")
+        p_nodes = [
+            index for index, label in enumerate(graph.labels[:answer])
+            if label == "token:p"
+        ]
+        self.assertEqual(len(p_nodes), 7)
+        a_decl, b_decl, unresolved, a_use1, b_use1, a_use2, b_use2 = p_nodes
+        same = {
+            (source, target)
+            for relation, source, target, _ in graph.edges
+            if relation == SAME_SYMBOL_RELATION
+        }
+        for other in p_nodes:
+            if other == unresolved:
+                continue
+            self.assertIn((unresolved, other), same)
+            self.assertIn((other, unresolved), same)
+        self.assertIn((a_use1, a_decl), same)
+        self.assertNotIn((a_use1, b_decl), same)
+        self.assertIn((b_use1, b_decl), same)
+        self.assertNotIn((b_use1, a_decl), same)
+        self.assertIn((a_use2, a_decl), same)
+        self.assertIn((b_use2, b_decl), same)
 
     def test_copy_edges_carry_source_token_positions(self) -> None:
         context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
@@ -911,6 +1140,12 @@ class TrainingScriptTests(unittest.TestCase):
                 "grammar": "general",
                 "variants": 3,
             },
+            {
+                "name": "code_translations",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
         ])
         self.assertEqual(
             config["bpe_exclude"],
@@ -921,7 +1156,10 @@ class TrainingScriptTests(unittest.TestCase):
         )
 
     def test_code_generator_templates_are_external_jinja_files(self) -> None:
-        for package in ("coding_algorithms", "file_io", "design_patterns", "code_refactorings"):
+        for package in (
+            "coding_algorithms", "file_io", "design_patterns",
+            "code_refactorings", "code_translations",
+        ):
             directory = ROOT / "templates" / package
             self.assertTrue(directory.is_dir(), directory)
             self.assertTrue(list(directory.glob("*.j2")), directory)
@@ -930,6 +1168,7 @@ class TrainingScriptTests(unittest.TestCase):
             "generate_file_io.py",
             "generate_design_patterns.py",
             "generate_code_refactorings.py",
+            "generate_code_translations.py",
         ):
             source = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("from string import Template", source)
@@ -1109,6 +1348,75 @@ class TrainingScriptTests(unittest.TestCase):
             for group in groups
         ))
 
+    def test_code_translations_cover_functions_classes_globals_and_types(self) -> None:
+        families = {
+            f"{program}_{direction}"
+            for program in ("function_int", "function_string_list", "class_properties", "globals")
+            for direction in ("cpp_to_python", "python_to_cpp")
+        }
+        self.assertEqual(set(generate_code_translations.FAMILY_LANGUAGES), families)
+        variants = generate_code_translations.random_variants(101, 2)
+        self.assertEqual(variants, generate_code_translations.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_code_translations.random_variants(102, 2))
+        records = generate_code_translations.random_records(101, 2)
+        self.assertEqual(records, generate_code_translations.random_records(101, 2))
+        self.assertNotEqual(records, generate_code_translations.random_records(102, 2))
+        self.assertEqual(len(records), 16)
+        self.assertEqual(len(generate_code_translations.random_records(101)), 24)
+        cpp_to_python = [
+            record for record in records
+            if record["question"].startswith("Translate the following C++")
+        ]
+        python_to_cpp = [
+            record for record in records
+            if record["question"].startswith("Translate the following Python")
+        ]
+        self.assertEqual(len(cpp_to_python), 8)
+        self.assertEqual(len(python_to_cpp), 8)
+        for record in cpp_to_python:
+            self.assertIn("to Python.", record["question"])
+            self.assertIn(": int", record["answer"])
+        for record in python_to_cpp:
+            self.assertIn("to C++.", record["question"])
+            self.assertIn(";", record["answer"])
+        class_records = [record for record in records if " class " in record["question"]]
+        self.assertEqual(len(class_records), 4)
+        for record in class_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn("int", source + answer)
+            if "to Python." in record["question"]:
+                self.assertIn("std::vector<std::string>", source)
+                self.assertIn("list[str]", answer)
+                self.assertIn("self.", answer)
+            else:
+                self.assertIn("list[str]", source)
+                self.assertIn("std::vector<std::string>", answer)
+                self.assertIn("this->", answer)
+        global_records = [
+            record for record in records if " program " in record["question"]
+        ]
+        self.assertEqual(len(global_records), 4)
+        for record in global_records:
+            combined = record["context"][0]["text"] + record["answer"]
+            self.assertIn("int", combined)
+            self.assertTrue("std::vector<std::string>" in combined and "list[str]" in combined)
+            self.assertIn("global ", combined)
+        string_function_records = [
+            record for record in records
+            if "function" in record["question"]
+            and "list[str]" in record["context"][0]["text"] + record["answer"]
+        ]
+        self.assertEqual(len(string_function_records), 4)
+        groups = _generated_example_groups(
+            EpochGenerator("code_translations", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 8)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:code_translations:1:")
+            for group in groups
+        ))
+
     def test_code_refactorings_cover_move_out_renames_and_type_changes(self) -> None:
         families = {
             "move_out_1", "move_out_2", "move_out_3",
@@ -1117,6 +1425,9 @@ class TrainingScriptTests(unittest.TestCase):
             "change_parameter_int_to_double", "change_parameter_char_to_character",
             "change_field_int_to_double", "change_field_char_to_character",
             "change_local_int_to_double", "change_local_char_to_character",
+            "flatten_nested_loop", "unroll_loop", "inline_function",
+            "array_of_objects_to_arrays", "global_variables_to_object",
+            "global_variable_to_atomic",
         }
         self.assertEqual(set(generate_code_refactorings.FAMILY_LANGUAGES), families)
         variants = generate_code_refactorings.random_variants(101, 2)
@@ -1125,8 +1436,8 @@ class TrainingScriptTests(unittest.TestCase):
         records = generate_code_refactorings.random_records(101, 2)
         self.assertEqual(records, generate_code_refactorings.random_records(101, 2))
         self.assertNotEqual(records, generate_code_refactorings.random_records(102, 2))
-        self.assertEqual(len(records), 42)
-        self.assertEqual(len(generate_code_refactorings.random_records(101)), 63)
+        self.assertEqual(len(records), 54)
+        self.assertEqual(len(generate_code_refactorings.random_records(101)), 81)
         self.assertTrue(all(record["output_type"] == "code" for record in records))
         move_records = [record for record in records if "out of the class definition" in record["question"]]
         self.assertEqual(len(move_records), 6)
@@ -1143,10 +1454,85 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertTrue(any("class Character" in record["answer"] for record in records))
         self.assertTrue(any("Rename the Python class" in record["question"] for record in records))
         self.assertTrue(any("Rename the C++ class" in record["question"] for record in records))
+        flatten_records = [
+            record for record in records if "Optimize the nested loop" in record["question"]
+        ]
+        self.assertEqual(len(flatten_records), 2)
+        for record in flatten_records:
+            source = record["context"][0]["text"]
+            self.assertEqual(source.count("for ("), 2)
+            self.assertEqual(record["answer"].count("for ("), 1)
+            self.assertIn("/", record["answer"])
+            self.assertIn("%", record["answer"])
+        unroll_records = [
+            record for record in records if "Unroll the loop" in record["question"]
+        ]
+        self.assertEqual(len(unroll_records), 2)
+        for record in unroll_records:
+            self.assertEqual(record["answer"].count("for ("), 2)
+            self.assertIn("+= 4", record["answer"])
+            self.assertIn("+ 3 <", record["answer"])
+        inline_records = [
+            record for record in records if "Inline the C++ function" in record["question"]
+        ]
+        self.assertEqual(len(inline_records), 2)
+        for record in inline_records:
+            self.assertEqual(record["context"][0]["text"].count("return"), 2)
+            self.assertEqual(record["answer"].count("return"), 1)
+        separate_records = [
+            record for record in records if "separate arrays" in record["question"]
+        ]
+        self.assertEqual(len(separate_records), 2)
+        for record in separate_records:
+            source = record["context"][0]["text"]
+            self.assertEqual(source.count("array<"), 1)
+            self.assertEqual(record["answer"].count("array<"), 2)
+            self.assertIn("1024", record["answer"])
+            self.assertRegex(source, r"\[\w+\]\.\w+ =")
+            self.assertRegex(record["answer"], r"\.\w+\[\w+\] =")
+        global_records = [
+            record for record in records
+            if "global variable" in record["question"] and "atomic" not in record["question"]
+        ]
+        self.assertEqual(len(global_records), 2)
+        for record in global_records:
+            source = record["context"][0]["text"]
+            self.assertNotIn("class ", source)
+            self.assertNotIn("this->", source)
+            self.assertIn("++", source)
+            self.assertIn("class ", record["answer"])
+            self.assertIn("public:", record["answer"])
+            self.assertIn("private:", record["answer"])
+            self.assertIn("this->", record["answer"])
+            self.assertIn("++", record["answer"])
+        atomic_records = [
+            record for record in records if "atomic integer" in record["question"]
+        ]
+        self.assertEqual(len(atomic_records), 2)
+        atomic_variants = variants["global_variable_to_atomic"]
+        self.assertTrue(atomic_variants[0]["local_before"])
+        self.assertTrue(atomic_variants[0]["local_after"])
+        self.assertTrue(atomic_variants[1]["local_before"])
+        self.assertFalse(atomic_variants[1]["local_after"])
+        for record, variant in zip(atomic_records, atomic_variants):
+            source = record["context"][0]["text"]
+            self.assertNotIn("std::atomic", source)
+            self.assertEqual(source.count("std::thread"), 2)
+            self.assertIn("std::atomic<int>", record["answer"])
+            self.assertEqual(record["answer"].count("std::thread"), 2)
+            self.assertIn("++;", record["answer"])
+            self.assertIn("+= 3;", record["answer"])
+            local_count = 4 if variant["local_before"] == variant["local_after"] else 2
+            self.assertEqual(source.count("int "), local_count + 1)
+            self.assertEqual(record["answer"].count("int "), local_count)
+            if variant["local_after"]:
+                self.assertGreaterEqual(source.count("++;"), 5)
+            else:
+                self.assertEqual(source.count("++;"), 3)
         groups = _generated_example_groups(
             EpochGenerator("code_refactorings", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 21)
+        self.assertEqual(len(groups), 27)
         self.assertTrue(all(
             group[0].source.startswith("generated:code_refactorings:1:")
             for group in groups
@@ -1216,7 +1602,7 @@ class TrainingScriptTests(unittest.TestCase):
             inference = subprocess.run(
                 [sys.executable, str(ROOT / "cli.py"), str(checkpoint),
                  "--question", "What is 2 + 3?"],
-                cwd=ROOT, capture_output=True, text=True, timeout=120,
+                cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
             )
             if inference.returncode:
                 self.assertRegex(
@@ -1297,6 +1683,7 @@ class TrainingScriptTests(unittest.TestCase):
             )
             rejected = subprocess.run(
                 [*command, "--check-data"], cwd=ROOT, capture_output=True, text=True,
+                check=False,
             )
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn(f"{qa_examples}:5: answer: no prose grammar matched", rejected.stderr)
@@ -1314,10 +1701,10 @@ class CheckpointSelectionTests(unittest.TestCase):
         )
 
     def test_equal_accuracy_improves_only_on_loss(self) -> None:
-        common = dict(
-            best_epoch=5, best_validation_accuracy=0.90, best_validation_loss=0.50,
-            validation_accuracy=0.90, min_improvement=0.005,
-        )
+        common = {
+            "best_epoch": 5, "best_validation_accuracy": 0.90, "best_validation_loss": 0.50,
+            "validation_accuracy": 0.90, "min_improvement": 0.005,
+        }
         self.assertTrue(_checkpoint_improved(**common, validation_loss=0.49))
         self.assertFalse(_checkpoint_improved(**common, validation_loss=0.50))
 

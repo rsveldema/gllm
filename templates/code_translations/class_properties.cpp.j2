@@ -1,0 +1,16 @@
+class {{ cls }} {
+public:
+    {{ cls }}(int {{ count }}, const std::vector<std::string>& {{ names }}) {
+        this->{{ count_field }} = {{ count }};
+        this->{{ names_field }} = {{ names }};
+    }
+    int {{ getter }}() {
+        return this->{{ count_field }};
+    }
+    std::string {{ pick }}(int {{ index }}) {
+        return this->{{ names_field }}[{{ index }}];
+    }
+private:
+    int {{ count_field }};
+    std::vector<std::string> {{ names_field }};
+};

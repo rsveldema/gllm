@@ -48,7 +48,7 @@ def main(argv: list[str]) -> int:
             continue
         try:
             backend.parse(_patch_text(text)).tree(resolve_ambiguity=True)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             failures += 1
             failure_lines.append(f'{path.relative_to(CORPUS_ROOT)}\t{type(error).__name__}: {error}\t{text}')
             if not options.quiet:

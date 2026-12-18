@@ -20,12 +20,13 @@ class ToolCallTests(unittest.TestCase):
 
     def test_validates_envelope_and_rejects_duplicate_keys(self) -> None:
         for payload in (
-            '{"name":"demo","arguments":[]}',
             '{"name":"demo","arguments":{"x":1,"x":2}}',
             '{"name":"demo","arguments":{},"extra":true}',
         ):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 parse_tool_call(f"<tool>{payload}</tool>")
+        with self.assertRaises(TypeError):
+            parse_tool_call('<tool>{"name":"demo","arguments":[]}</tool>')
 
 
 class ToolReplyTests(unittest.TestCase):

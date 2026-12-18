@@ -2,9 +2,13 @@
 
 Families cover moving C++ constructors and 1-3 tiny method definitions out of
 the class body, renaming a class property/method/class/local variable/
-parameter/loop variable, and changing the type of a C++ parameter/field/local
-from int to double or char to class Character.  Every epoch renders fresh
-identifiers from external Jinja2 templates.
+parameter/loop variable, changing the type of a C++ parameter/field/local
+from int to double or char to class Character, flattening a nested C++ loop,
+unrolling a C++ loop, inlining a C++ function, changing an array of C++
+structs into separate field arrays with updated usage, moving a global
+variable and its function into a class with private state and public methods,
+and replacing a global variable shared by two threads with an atomic integer.
+Every epoch renders fresh identifiers from external Jinja2 templates.
 """
 
 from __future__ import annotations
@@ -41,6 +45,12 @@ FAMILY_LANGUAGES = {
     "change_field_char_to_character": ("C++",),
     "change_local_int_to_double": ("C++",),
     "change_local_char_to_character": ("C++",),
+    "flatten_nested_loop": ("C++",),
+    "unroll_loop": ("C++",),
+    "inline_function": ("C++",),
+    "array_of_objects_to_arrays": ("C++",),
+    "global_variables_to_object": ("C++",),
+    "global_variable_to_atomic": ("C++",),
 }
 _TEMPLATE_FAMILY = {
     **{family: family for family in FAMILY_LANGUAGES},
@@ -164,6 +174,53 @@ def _rename_loop_variable_variant(rng: random.Random, used: set[str]) -> dict[st
     }
 
 
+def _flatten_nested_loop_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "bound": _name(rng, used),
+        "outer": _name(rng, used),
+        "inner": _name(rng, used),
+        "index": _name(rng, used),
+        "total": _name(rng, used),
+    }
+
+
+def _unroll_loop_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "bound": _name(rng, used),
+        "index": _name(rng, used),
+        "total": _name(rng, used),
+    }
+
+
+def _array_of_objects_to_arrays_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "cls": _name(rng, used, pascal=True),
+        "type1": _name(rng, used, pascal=True),
+        "type2": _name(rng, used, pascal=True),
+        "field1": _name(rng, used),
+        "field2": _name(rng, used),
+        "fn": _name(rng, used),
+        "values": _name(rng, used),
+        "index": _name(rng, used),
+        "new1": _name(rng, used),
+        "new2": _name(rng, used),
+        "size": 1024,
+    }
+
+
+def _inline_function_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
+    return {
+        "helper": _name(rng, used),
+        "caller": _name(rng, used),
+        "param": _name(rng, used),
+        "value": _name(rng, used),
+    }
+
+
 def _change_type_variant(
     rng: random.Random, family: str, used: set[str],
 ) -> dict[str, object]:
@@ -189,8 +246,35 @@ def _change_type_variant(
     return variant
 
 
+def _global_variable_to_atomic_variant(
+    rng: random.Random, used: set[str], variant_index: int,
+) -> dict[str, object]:
+    placement = variant_index % 4
+    return {
+        "variable": _name(rng, used),
+        "thread1": _name(rng, used),
+        "thread2": _name(rng, used),
+        "local1": _name(rng, used),
+        "local2": _name(rng, used),
+        "local3": _name(rng, used),
+        "local4": _name(rng, used),
+        "local_before": placement in (0, 1),
+        "local_after": placement in (0, 2),
+    }
+
+
+def _global_variables_to_object_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "variable": _name(rng, used),
+        "fn": _name(rng, used),
+        "cls": _name(rng, used, pascal=True),
+    }
+
+
 def _random_variant(
-    rng: random.Random, family: str, used: set[str],
+    rng: random.Random, family: str, used: set[str], variant_index: int = 0,
 ) -> dict[str, object]:
     if family.startswith("move_out_"):
         return _move_out_variant(rng, family, used)
@@ -208,6 +292,18 @@ def _random_variant(
         return _rename_loop_variable_variant(rng, used)
     if family.startswith("change_"):
         return _change_type_variant(rng, family, used)
+    if family == "flatten_nested_loop":
+        return _flatten_nested_loop_variant(rng, used)
+    if family == "unroll_loop":
+        return _unroll_loop_variant(rng, used)
+    if family == "inline_function":
+        return _inline_function_variant(rng, used)
+    if family == "array_of_objects_to_arrays":
+        return _array_of_objects_to_arrays_variant(rng, used)
+    if family == "global_variables_to_object":
+        return _global_variables_to_object_variant(rng, used)
+    if family == "global_variable_to_atomic":
+        return _global_variable_to_atomic_variant(rng, used, variant_index)
     raise ValueError(f"unknown refactoring family: {family}")
 
 
@@ -220,8 +316,8 @@ def random_variants(
     used: set[str] = set(_RESERVED)
     return {
         family: [
-            _random_variant(rng, family, used)
-            for _ in range(variants_per_family)
+            _random_variant(rng, family, used, variant_index)
+            for variant_index in range(variants_per_family)
         ]
         for family in FAMILY_LANGUAGES
     }

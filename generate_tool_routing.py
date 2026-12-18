@@ -107,15 +107,15 @@ HELD_OUT = {
     "Find every manifest-*.yaml file beneath examples.",
     "Compare image-a.bin with image-c.bin one byte at a time.",
     "Route this to checksum: it needs quotes-5.ini, --user and bundles/scores-5.toml.",
-    "Answer with q, handing it -h, --before step, -p path, --task, c:\\src\\app\\migration-4.py, "
-    "build/telemetry-4.md, 4754 and d:\\env\\reports\\agent-4.md.",
+    ("Answer with q, handing it -h, --before step, -p path, --task, c:\\src\\app\\migration-4.py, "
+    "build/telemetry-4.md, 4754 and d:\\env\\reports\\agent-4.md."),
     "clang-check is the right tool here, with 8928, -k filter, /tests/migration-2.sql, -v, -z host and -i.",
     "Point bandwidth at --slot dir, secret-2.py, 4019, --width and --zone where.",
     "Have safe-copy handle -i 858.",
     "Let tool-kit take --kind and /modules/ledger-3.sql.",
     "Use lint for -e, d:\\docs\\samples\\bundle-3.rs, 9446, --after, 8116, 294, asset-3.txt and 2213.",
-    "Invoke view-all using -z 184, -w task, --count file, 5458, -x level, receipts-5.css, "
-    "--before project and trips-5.log.",
+    ("Invoke view-all using -z 184, -w task, --count file, 5458, -x level, receipts-5.css, "
+    "--before project and trips-5.log."),
 }
 
 # Values the scorer already pairs with a tool. Pairing one with a different
@@ -916,9 +916,9 @@ def generate() -> list[dict[str, object]]:
                         else:
                             new = "-" + chr(97 + (ord(old[1]) - 97 + offset) % 26) + old[2:]
                     else:
-                        stem, dot, extension = old.rpartition(".")
+                        stem, _dot, extension = old.rpartition(".")
                         new = f"{stem}-{epoch + 2 + offset}.{extension}" if stem else f"{old}-{epoch + 2 + offset}"
-                    variant = pattern.sub(lambda _: str(new), question)
+                    variant = pattern.sub(lambda _, new=new: str(new), question)
                     if variant == question or variant in questions or variant in HELD_OUT:
                         continue
                     changed = dict(arguments)

@@ -39,7 +39,7 @@ def parse_tool_call(text: str) -> ToolCall:
     if not isinstance(payload["name"], str) or not payload["name"]:
         raise ValueError("tool name must be a nonempty string")
     if not isinstance(payload["arguments"], dict):
-        raise ValueError("tool arguments must be a JSON object")
+        raise TypeError("tool arguments must be a JSON object")
     return ToolCall(payload["name"], payload["arguments"])
 
 

@@ -1,0 +1,23 @@
+int {{ variable }};
+std::thread {{ thread1 }} {[]() {
+{% if local_before %}
+    int {{ local1 }};
+    {{ local1 }}++;
+{% endif %}
+    {{ variable }}++;
+{% if local_after %}
+    int {{ local2 }};
+    {{ local2 }}++;
+{% endif %}
+}};
+std::thread {{ thread2 }} {[]() {
+{% if local_before %}
+    int {{ local3 }};
+    {{ local3 }}++;
+{% endif %}
+    {{ variable }} += 3;
+{% if local_after %}
+    int {{ local4 }};
+    {{ local4 }}++;
+{% endif %}
+}};

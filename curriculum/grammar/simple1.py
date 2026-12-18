@@ -5,8 +5,8 @@ import math as mathematics
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
 
-type Number = int | float
-type NameMap = dict[int, str]
+Number = int | float
+NameMap = dict[int, str]
 
 DEFAULT_NAME: str | None = None
 ENABLED = True

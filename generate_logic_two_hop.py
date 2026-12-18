@@ -25,34 +25,34 @@ NATURAL_CHAINS = {
 BOOLEAN_CHAINS = {
     "train": (
         (
-            "If Lio is polished and Lio is dry, then Lio is ready to pack. "
-            "If Lio is ready to pack, then Lio is shippable.",
+            ("If Lio is polished and Lio is dry, then Lio is ready to pack. "
+            "If Lio is ready to pack, then Lio is shippable."),
             "Given Lio is polished and Lio is dry, is Lio shippable?",
             "Yes. Lio is shippable.",
         ),
         (
-            "If Nia is copper or Nia is bronze, then Nia is conductive. "
-            "If Nia is conductive, then Nia is usable.",
+            ("If Nia is copper or Nia is bronze, then Nia is conductive. "
+            "If Nia is conductive, then Nia is usable."),
             "Given Nia is bronze, is Nia usable?",
             "Yes. Nia is usable.",
         ),
         (
-            "If Taro is not sealed, then Taro is accessible. "
-            "If Taro is accessible, then Taro is inspectable.",
+            ("If Taro is not sealed, then Taro is accessible. "
+            "If Taro is accessible, then Taro is inspectable."),
             "Given Taro is not sealed, is Taro inspectable?",
             "Yes. Taro is inspectable.",
         ),
     ),
     "validation": (
         (
-            "If Vela is stable and Vela is aligned, then Vela is safe to start. "
-            "If Vela is safe to start, then Vela is enabled.",
+            ("If Vela is stable and Vela is aligned, then Vela is safe to start. "
+            "If Vela is safe to start, then Vela is enabled."),
             "Given Vela is stable and Vela is aligned, is Vela enabled?",
             "Yes. Vela is enabled.",
         ),
         (
-            "If Yori is not dormant or Yori is warm, then Yori is responsive. "
-            "If Yori is responsive, then Yori is monitored.",
+            ("If Yori is not dormant or Yori is warm, then Yori is responsive. "
+            "If Yori is responsive, then Yori is monitored."),
             "Given Yori is warm, is Yori monitored?",
             "Yes. Yori is monitored.",
         ),

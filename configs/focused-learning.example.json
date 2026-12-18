@@ -741,6 +741,12 @@
           "priority": 0,
           "grammar": "general",
           "variants": 3
+        },
+        {
+          "name": "code_translations",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
         }
       ]
     },

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import itertools
 import re
 from bisect import bisect_left
 from collections import Counter, defaultdict
@@ -150,7 +151,7 @@ def _parse_block_comment(token: Token, parser: GrammarParser, resolve_ambiguity:
 
     separators = re.finditer(r"(?<=[.!?])(?=\s)|\n[ \t]*\n", prose)
     boundaries = [0, *(match.end() for match in separators), len(prose)]
-    for start, end in zip(boundaries, boundaries[1:]):
+    for start, end in itertools.pairwise(boundaries):
         chunk = prose[start:end]
         text = chunk.strip()
         if not text:

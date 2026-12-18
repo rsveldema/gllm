@@ -107,9 +107,9 @@ class ExpertTrainingTests(TestCase):
                 mock.patch("sys.argv", ["focused_learning.py", str(manifest_path), "--expert", "math"]),
                 mock.patch.object(focused_learning.subprocess, "run") as run,
                 mock.patch.object(focused_learning, "merge_checkpoints") as merge,
+                self.assertRaisesRegex(ValueError, "needs the existing base checkpoint"),
             ):
-                with self.assertRaisesRegex(ValueError, "needs the existing base checkpoint"):
-                    focused_learning.main()
+                focused_learning.main()
             run.assert_not_called()
             merge.assert_not_called()
 

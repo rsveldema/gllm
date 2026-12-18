@@ -119,7 +119,7 @@ def main() -> None:
 
     config_dir = merged_output.parent / ".focused-configs"
     outputs = [_path(topic["output"], manifest_dir).resolve() for topic in topics]
-    if not args.expert and len(set([base.resolve(), merged_output.resolve(), *outputs])) != len(outputs) + 2:
+    if not args.expert and len({base.resolve(), merged_output.resolve(), *outputs}) != len(outputs) + 2:
         raise ValueError("base, topic, and merged checkpoints must use distinct paths")
 
     def train(name: str, data: list[dict[str, Any]], output: Path, settings: dict, initial: Path | None) -> None:

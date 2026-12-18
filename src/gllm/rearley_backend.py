@@ -173,7 +173,7 @@ class RearleyBackend:
             flock(lock, LOCK_EX)
             _write_if_changed(work / "Makefile", makefile)
             _write_if_changed(work / "grammar.json", spec)
-            result = subprocess.run(["make", "--no-print-directory"], cwd=work,
+            result = subprocess.run(["make", "--no-print-directory"], cwd=work, check=False,
                                     capture_output=True, text=True, timeout=240)
             if result.returncode or "error:" in result.stderr:
                 details = result.stderr.strip() or result.stdout.strip()
@@ -277,7 +277,7 @@ class RearleyBackend:
                 binary = self.build()
                 if self._stderr_stream is not None:
                     self._stderr_stream.close()
-                self._stderr_stream = tempfile.TemporaryFile()
+                self._stderr_stream = tempfile.TemporaryFile()  # noqa: SIM115
                 self._stderr_offset = 0
                 self._stderr_pending = b""
                 self._process = subprocess.Popen(
@@ -355,7 +355,7 @@ class RearleyBackend:
 
         tree = build(record["root"])
         if not isinstance(tree, Tree):
-            raise RuntimeError("rearley parser did not return a production tree")
+            raise TypeError("rearley parser did not return a production tree")
         positions = record.get("positions", ())
         errors = []
         for start, end in record.get("errors", ()):

@@ -1,5 +1,6 @@
 """Reversible byte-level BPE for answer text."""
 
+import itertools
 import re
 from collections import Counter
 from collections.abc import Iterable
@@ -102,7 +103,7 @@ class ByteBPE:
         for token in range(256, 256 + max_merges):
             pairs: Counter[tuple[int, int]] = Counter()
             for word, count in words.items():
-                for pair in zip(word, word[1:]):
+                for pair in itertools.pairwise(word):
                     pairs[pair] += count
             if not pairs:
                 break
@@ -122,7 +123,7 @@ class ByteBPE:
         sequence = tuple(chunk.encode("utf-8"))
         while len(sequence) > 1:
             token = min(
-                (self._ranks.get(pair, len(self.pieces)) for pair in zip(sequence, sequence[1:])),
+                (self._ranks.get(pair, len(self.pieces)) for pair in itertools.pairwise(sequence)),
             )
             if token == len(self.pieces):
                 break

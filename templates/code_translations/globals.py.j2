@@ -1,0 +1,10 @@
+{{ counter }}: int = 0
+{{ names }}: list[str] = []
+
+def {{ fn }}({{ amount }}: int) -> int:
+    global {{ counter }}
+    {{ counter }} = {{ counter }} + {{ amount }}
+    return {{ counter }}
+
+def {{ add_name }}({{ value }}: str) -> None:
+    {{ names }}.append({{ value }})

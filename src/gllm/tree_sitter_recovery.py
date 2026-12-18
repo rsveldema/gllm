@@ -58,5 +58,5 @@ def recover_source_tree(source: str, *, language: str) -> Tree:
 
     root = convert(Parser(_language(language)).parse(encoded).root_node)
     if not isinstance(root, Tree):
-        raise ValueError(f"Tree-sitter returned no {language} syntax tree")
+        raise TypeError(f"Tree-sitter returned no {language} syntax tree")
     return root
