@@ -33,6 +33,7 @@ from train import (
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
     INPUT_RELATIONS,
+    METRIC_COLUMNS,
     OUTPUT_TYPE_INPUT_RELATION,
     QUESTION_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
@@ -53,6 +54,7 @@ from train import (
     _checkpoint_improved,
     _copy_pointer_loss,
     _generated_example_groups,
+    _model_metric_values,
     _move_batch,
     _parse_qa_record,
     _qa_example_groups,
@@ -254,6 +256,53 @@ class TrainingScriptTests(unittest.TestCase):
             ):
                 _arguments()
             self.assertIn("--dropout must be a finite number in [0, 1)", stderr.getvalue())
+
+    def test_metrics_record_model_statistics(self) -> None:
+        model = RelationalGraphPredictor(
+            vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2,
+            dropout=0.0, ffn_multiplier=3,
+        )
+        args = SimpleNamespace(
+            layers=2, precision="float16", hidden_dim=4, ffn_multiplier=3,
+        )
+        values = _model_metric_values(model, args)
+        self.assertEqual(values[:3], (2, "float16", 4))
+        self.assertEqual(values[3], sum(parameter.numel() for parameter in model.parameters()))
+        self.assertEqual(values[4], 3)
+        self.assertEqual(
+            METRIC_COLUMNS[-5:],
+            ("layers", "dtype", "hidden_dim", "parameters", "ffn_multiplier"),
+        )
+
+    def test_ffn_multiplier_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "ffn.json"
+            config.write_text(json.dumps({"ffn_multiplier": 3}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], 4),
+                ([
+                    "train.py", "--config", str(ROOT / "configs/train-focused-coding.json"),
+                    "--check-data",
+                ], 4),
+                (["train.py", "--config", str(config), "--check-data"], 3),
+                ([
+                    "train.py", "--config", str(config),
+                    "--ffn-multiplier", "2", "--check-data",
+                ], 2),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().ffn_multiplier, expected)
+
+            config.write_text(json.dumps({"ffn_multiplier": 0}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("ffn_multiplier must be a positive integer", stderr.getvalue())
 
     def test_tool_call_loss_weights_prioritize_argument_content(self) -> None:
         answer = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'

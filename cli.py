@@ -302,6 +302,7 @@ class NextWordPredictor:
             qa_enabled=bool(config["candidate_loss_weight"]),
             rotary_relation_ids=[self.relations[name] for name in ROTARY_RELATIONS],
             relation_bases=config["relation_bases"],
+            ffn_multiplier=config["ffn_multiplier"],
         )
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.to(self.device)

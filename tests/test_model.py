@@ -155,6 +155,12 @@ class RelationalGraphPredictorTests(unittest.TestCase):
         model = RelationalGraphPredictor(
             vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2, dropout=0.0,
         )
+        self.assertEqual(model.layers[0].feed_forward[0].out_features, 16)
+        expanded = RelationalGraphPredictor(
+            vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2,
+            dropout=0.0, ffn_multiplier=2,
+        )
+        self.assertEqual(expanded.layers[0].feed_forward[0].out_features, 8)
         node_ids = torch.tensor([1, 2, 0])
         edges = {0: torch.tensor([[0, 1], [1, 2]])}
         model(node_ids, edges).sum().backward()

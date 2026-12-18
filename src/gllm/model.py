@@ -146,6 +146,7 @@ class RelationalGraphPredictor(nn.Module):
         *,
         rotary_relation_ids: Iterable[int] = (),
         relation_bases: int = 8,
+        ffn_multiplier: int = 4,
         checkpoint_activations_to_cpu: bool = False,
         max_copy_candidates: int = 128,
         max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
@@ -165,8 +166,11 @@ class RelationalGraphPredictor(nn.Module):
         # Materialize once so a one-shot iterable is not consumed by the first layer.
         rotary_ids = frozenset(rotary_relation_ids)
         self.layers = nn.ModuleList(
-            RelationalGraphLayer(hidden_dim, num_relations, dropout,
-                                 rotary_relation_ids=rotary_ids, relation_bases=relation_bases)
+            RelationalGraphLayer(
+                hidden_dim, num_relations, dropout,
+                rotary_relation_ids=rotary_ids, relation_bases=relation_bases,
+                ffn_multiplier=ffn_multiplier,
+            )
             for _ in range(num_layers)
         )
         self.output_projection = nn.Linear(hidden_dim, vocab_size)

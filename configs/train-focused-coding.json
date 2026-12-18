@@ -139,9 +139,10 @@
   "patience": 3,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
-  "precision": "float32",
+  "precision": "float16",
   "hidden_dim": 512,
   "layers": 8,
+  "ffn_multiplier": 4,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

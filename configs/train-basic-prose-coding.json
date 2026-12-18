@@ -12,6 +12,7 @@
   "precision": "float16",
   "hidden_dim": 512,
   "layers": 12,
+  "ffn_multiplier": 4,
   "data": [
     {
       "path": "curriculum_qa/greetings.jsonl",

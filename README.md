@@ -228,9 +228,10 @@ answers or in that record; random-split validation groups with uncovered tokens
 move into training, while explicit validation sources are rejected. `configs/train-config.json` sets the default layer
 count, hidden features per node, maximum epochs, and `dropout` (0.1). Every
 graph layer applies dropout to its GELU update and includes a residual
-four-times-wide feed-forward network with GELU after message passing. The flags `--layers`,
-`--hidden-dim`, `--epochs`, and `--dropout` override those values for a direct
-`train.py` invocation. Training masks answer prediction slots,
+feed-forward network with GELU after message passing; set `ffn_multiplier`
+(default 4) in the config to choose its hidden expansion. The flags `--layers`,
+`--hidden-dim`, `--ffn-multiplier`, `--epochs`, and `--dropout` override those
+values for a direct `train.py` invocation. Training masks answer prediction slots,
 and stops after three
 validation checks without a 0.5% accuracy improvement. It selects the checkpoint
 to save on validation answer-token accuracy, with validation loss as the
@@ -247,12 +248,14 @@ Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
 answer-token perplexity, validation accuracy, the learning rate used for that
 epoch, and cumulative `parser_warnings`, `tree_sitter_fallbacks`, and
-`parse_timeout_warnings` counts. Perplexity is the exponential of mean
-answer-token cross-entropy. The CSV also records QA training and validation
-loss, target counts, and validation accuracy. Loss is averaged per answer
-target token. `visualize.py` displays a red warning on the chart and prints a
-warning to stderr when metrics report Tree-sitter fallbacks or parser parse
-timeout warnings.
+`parse_timeout_warnings` counts. It also records model statistics: `layers`,
+configured data type (`dtype`), `hidden_dim`, total `parameters`, and
+`ffn_multiplier`. Perplexity is the exponential of mean answer-token
+cross-entropy. The CSV also records QA training and validation loss, target
+counts, and validation accuracy. Loss is averaged per answer target token.
+`visualize.py` displays a red warning on the chart and prints a warning to
+stderr when metrics report Tree-sitter fallbacks or parser parse timeout
+warnings.
 
 The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
 after each validation pass and after a completed batch when the checkpoint

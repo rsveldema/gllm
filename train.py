@@ -95,6 +95,7 @@ METRIC_COLUMNS = (
       for workload in WORKLOADS
       for split, metrics in (("train", ("loss", "targets")), ("validation", ("loss", "targets", "accuracy")))
       for metric in metrics),
+    "layers", "dtype", "hidden_dim", "parameters", "ffn_multiplier",
 )
 Sample = TypeVar("Sample")
 RESUME_CHECKPOINT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{12}Z\.pt")
@@ -194,6 +195,18 @@ def _checkpoint_improved(
     return (
         validation_accuracy >= best_validation_accuracy
         and validation_loss < best_validation_loss * (1.0 - min_improvement)
+    )
+
+
+def _model_metric_values(
+    model: RelationalGraphPredictor, args: argparse.Namespace,
+) -> tuple[int, str, int, int, int]:
+    return (
+        args.layers,
+        args.precision,
+        args.hidden_dim,
+        sum(parameter.numel() for parameter in model.parameters()),
+        args.ffn_multiplier,
     )
 
 
@@ -1009,6 +1022,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
     parser.add_argument("--relation-bases", type=_positive_int)
+    parser.add_argument("--ffn-multiplier", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float)
@@ -1094,7 +1108,10 @@ def _arguments() -> argparse.Namespace:
         args.dropout = float(dropout)
     elif not math.isfinite(args.dropout) or not 0.0 <= args.dropout < 1.0:
         parser.error("--dropout must be a finite number in [0, 1)")
-    for key in ("layers", "relation_bases", "hidden_dim", "epochs", "checkpoint_interval_seconds", "batch_size"):
+    for key in (
+        "layers", "relation_bases", "ffn_multiplier", "hidden_dim",
+        "epochs", "checkpoint_interval_seconds", "batch_size",
+    ):
         value = config.get(key)
         if type(value) is not int or value <= 0:
             parser.error(f"{config_path}: {key} must be a positive integer")
@@ -1569,6 +1586,7 @@ def main() -> None:
             raise ValueError("base checkpoint and training configuration must agree on enabling the candidate head")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
+        args.ffn_multiplier = base_config["ffn_multiplier"]
     del train_qa_graphs, train_graphs
     validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
     validation_tensors = [("qa", graph) for graph in validation_graph_tensors]
@@ -1582,11 +1600,13 @@ def main() -> None:
         qa_enabled=bool(args.candidate_loss_weight),
         rotary_relation_ids=[relation_to_id[name] for name in ROTARY_RELATIONS],
         relation_bases=args.relation_bases,
+        ffn_multiplier=args.ffn_multiplier,
         checkpoint_activations_to_cpu=args.checkpoint_activations_to_cpu,
     ).to(device)
     if base_checkpoint is not None:
         model.load_state_dict(base_checkpoint["model_state_dict"])
         LOGGER.info("initialized model weights from %s", args.base_checkpoint)
+    model_metrics = _model_metric_values(model, args)
     pointer_parameters = [
         parameter for name, parameter in model.named_parameters()
         if name.startswith(("copy_start_head.", "copy_continuation_head."))
@@ -1657,6 +1677,7 @@ def main() -> None:
             "batch_size": args.batch_size,
             "dropout": args.dropout,
             "relation_bases": args.relation_bases,
+            "ffn_multiplier": args.ffn_multiplier,
             "candidate_loss_weight": args.candidate_loss_weight,
             "candidate_objective": args.candidate_objective,
             "precision": args.precision,
@@ -1977,6 +1998,7 @@ def main() -> None:
                     diagnostics["by_workload"][name]["targets"],
                     diagnostics["by_workload"][name]["accuracy"],
                 )),
+                *model_metrics,
         )
         metric_rows.append(metric_row)
         with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:

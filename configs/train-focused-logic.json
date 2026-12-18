@@ -14,6 +14,7 @@
   "precision": "float32",
   "hidden_dim": 512,
   "layers": 24,
+  "ffn_multiplier": 4,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

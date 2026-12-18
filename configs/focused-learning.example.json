@@ -12,7 +12,8 @@
     "device": "cuda",
     "precision": "float16",
     "hidden_dim": 512,
-    "layers": 12
+    "layers": 12,
+    "ffn_multiplier": 4
   },
   "base_stages": [
     {

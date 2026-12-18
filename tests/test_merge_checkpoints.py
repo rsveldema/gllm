@@ -18,7 +18,7 @@ def _checkpoint(weight: float) -> dict:
         "bpe_merges": [],
         "vocabulary": {"<UNK>": 0, "<MASK>": 1},
         "relations": {"<UNK_RELATION>": 0},
-        "config": {"hidden_dim": 2, "layers": 1, "relation_bases": 8, "candidate_loss_weight": 0.0},
+        "config": {"hidden_dim": 2, "layers": 1, "relation_bases": 8, "ffn_multiplier": 4, "candidate_loss_weight": 0.0},
         "trained_answer_tokens": [int(weight)],
         "model_state_dict": {"weight": torch.tensor([weight])},
         "epoch": 1,

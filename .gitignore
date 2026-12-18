@@ -28,3 +28,5 @@ denylist.json
 
 uv.lock
 *.log
+*.pdf
+.build
