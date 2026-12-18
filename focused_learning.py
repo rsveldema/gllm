@@ -139,6 +139,8 @@ def main() -> None:
             "output": str(output),
             "omitted_log": str(output.with_name(f"{output.stem}-omitted.log")),
         }
+        if "epoch_generators" in settings:
+            config["epoch_generators"] = settings["epoch_generators"]
         config_dir.mkdir(parents=True, exist_ok=True)
         config_path = config_dir / f"{name}.json"
         config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
@@ -148,6 +150,12 @@ def main() -> None:
             cwd=ROOT, check=True,
         )
 
+    def stage_settings(section: dict[str, Any]) -> dict[str, Any]:
+        merged = {**settings, **section.get("training", {})}
+        if "epoch_generators" in section:
+            merged["epoch_generators"] = section["epoch_generators"]
+        return merged
+
     if args.expert:
         index, topic = select_topic(topics, args.expert)
         if not base.is_file():
@@ -155,7 +163,7 @@ def main() -> None:
         settings = manifest.get("training", {})
         # The config name matches the full run's 1-based "topic-N" naming so a
         # single-expert run reuses the same generated config file.
-        train(f"topic-{index + 1}", topic_data(topic), outputs[index], {**settings, **topic.get("training", {})}, base)
+        train(f"topic-{index + 1}", topic_data(topic), outputs[index], stage_settings(topic), base)
         print(f"expert checkpoint: {outputs[index]}")
         return
 
@@ -178,13 +186,13 @@ def main() -> None:
                     f"base-{_expert_key(str(stage['name']))}",
                     stage["data"],
                     output,
-                    {**settings, **stage.get("training", {})},
+                    stage_settings(stage),
                     previous,
                 )
                 previous = output
         for index, (topic, output) in enumerate(zip(topics, outputs, strict=True), 1):
             print(f"topic {index}: {topic['name']}", flush=True)
-            train(f"topic-{index}", topic_data(topic), output, {**settings, **topic.get("training", {})}, base)
+            train(f"topic-{index}", topic_data(topic), output, stage_settings(topic), base)
 
     merge = manifest.get("merge", {})
     merge_checkpoints(

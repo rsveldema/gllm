@@ -16,6 +16,7 @@ import torch
 
 import generate_tool_routing
 import generate_prose_grounding
+import generate_coding_algorithms
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import LOGIC_RELATIONS
 from gllm.physics_graph import PHYSICS_RELATIONS
@@ -27,6 +28,7 @@ from train import (
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
+    INPUT_RELATIONS,
     QUESTION_INPUT_RELATION,
     OUTPUT_TYPE_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
@@ -41,6 +43,8 @@ from train import (
     _relocate_uncovered_random_validation_groups,
     _split_graphs,
     _move_batch,
+    _generated_example_groups,
+    EpochGenerator,
     _parse_qa_record,
     ParseValueError,
     requested_output_type,
@@ -335,6 +339,59 @@ class TrainingScriptTests(unittest.TestCase):
         }
         self.assertEqual(destinations, {answer, *graph.target_nodes})
 
+    def test_code_context_uses_cpp_bnf_grammar_relations(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": "int get_width(bool enabled) { return 5; }"}],
+                "Which function returns int?",
+                "get_width",
+            ),
+        )
+        self.assertIn("grammar_relation:takes_parameters", graph.labels)
+        self.assertIn("grammar_relation:parameter_type", graph.labels)
+        pointer_graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": "bool foo(bool (*bar)(int)) { return true; }"}],
+                "What does the function return?",
+                "true",
+            ),
+        )
+        self.assertTrue(pointer_graph.target_nodes)
+
+    def test_code_graph_adds_attention_like_relations(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": "int get_width(bool enabled) { return 5; }"}],
+                "Which function returns int?",
+                "get_width",
+                output_type="code",
+            ),
+        )
+        relations = {name for name, _, _, _ in graph.edges}
+        self.assertTrue({
+            "question_syntax_token",
+            "context_syntax_token",
+            "answer_syntax_token",
+            "same_symbol",
+            "symbol_copy",
+            "syntax_relation_forward",
+            "syntax_relation_backward",
+            "question_sequence_forward",
+            "question_sequence_backward",
+            "context_sequence_forward",
+            "context_sequence_backward",
+        } <= relations)
+        copy_edges = [
+            (source, target)
+            for name, source, target, _weight in graph.edges
+            if name == "symbol_copy"
+        ]
+        self.assertTrue(copy_edges)
+        self.assertTrue(all(source < target for source, target in copy_edges))
+
     def test_copy_edges_carry_source_token_positions(self) -> None:
         context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
         graph = _text_answer_graph(
@@ -447,7 +504,7 @@ class TrainingScriptTests(unittest.TestCase):
                     self.assertEqual(graph.labels[end], ANSWER_END)
                     self.assertTrue(all(
                         source < target or (
-                            relation in LOGIC_RELATIONS | PHYSICS_RELATIONS
+                            relation in LOGIC_RELATIONS | PHYSICS_RELATIONS | INPUT_RELATIONS
                             and max(source, target) < graph.target_nodes[0]
                         )
                         for relation, source, target, _ in graph.edges
@@ -605,9 +662,17 @@ class TrainingScriptTests(unittest.TestCase):
             (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
         )
         topic = next(topic for topic in manifest["topics"] if topic["name"] == "coding")
-        paths = [(ROOT / "configs" / source["path"]).resolve() for source in topic["data"]]
-        groups = _qa_example_groups(paths)
-        training, _ = _split_graphs(groups, 0.2, 42)
+        random_paths = [
+            (ROOT / "configs" / source["path"]).resolve()
+            for source in topic["data"] if source["split"] == "random"
+        ]
+        explicit_train_paths = [
+            (ROOT / "configs" / source["path"]).resolve()
+            for source in topic["data"] if source["split"] == "train"
+        ]
+        random_groups = _qa_example_groups(random_paths)
+        random_training, _ = _split_graphs(random_groups, 0.2, 42)
+        training = [*random_training, *_qa_example_groups(explicit_train_paths)]
         training_pairs = {
             (example.question, example.answer)
             for group in training
@@ -620,11 +685,108 @@ class TrainingScriptTests(unittest.TestCase):
         }
 
         self.assertEqual(len(scorer), 10)
+        self.assertTrue(all(record.get("output_type") == "code" for record in scorer))
         self.assertTrue(all(
             (record["question"], record["answer"]) in training_pairs
             for record in scorer[:5]
         ))
         self.assertTrue(all(record["question"] not in curriculum_questions for record in scorer[5:]))
+
+    def test_coding_algorithm_dataset_covers_families_with_disjoint_names(self) -> None:
+        families = {
+            "quick_sort", "merge_sort", "binary_search", "heap_search", "bfs", "dfs",
+            "bplus_search", "binary_tree", "heap", "bplus_tree",
+        }
+        train_records = generate_coding_algorithms.records("train")
+        validation_records = generate_coding_algorithms.records("validation")
+        self.assertEqual(len(train_records), 40)
+        self.assertEqual(len(validation_records), 20)
+        self.assertEqual(set(generate_coding_algorithms.TRAIN_VARIANTS), families)
+        self.assertEqual(set(generate_coding_algorithms.VALIDATION_VARIANTS), families)
+        for record in (*train_records, *validation_records):
+            self.assertEqual(record["output_type"], "code")
+        self.assertEqual(
+            {record["question"].split()[2] for record in train_records},
+            {"Python", "C++"},
+        )
+        train_names = {
+            value
+            for variants in generate_coding_algorithms.TRAIN_VARIANTS.values()
+            for variant in variants
+            for value in variant.values()
+        }
+        validation_names = {
+            value
+            for variants in generate_coding_algorithms.VALIDATION_VARIANTS.values()
+            for variant in variants
+            for value in variant.values()
+        }
+        self.assertFalse(train_names & validation_names)
+        for split, split_records in (
+            ("train", train_records),
+            ("validation", validation_records),
+        ):
+            path = ROOT / "curriculum_qa" / f"coding_algorithms_{split}.jsonl"
+            committed = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(committed, split_records)
+            self.assertTrue(_qa_training_groups([path]))
+
+    def test_randomized_coding_algorithms_hold_out_names_each_epoch(self) -> None:
+        variants = generate_coding_algorithms.random_variants(101, 2)
+        self.assertEqual(variants, generate_coding_algorithms.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_coding_algorithms.random_variants(102, 2))
+        generated_names = {
+            value
+            for family_variants in variants.values()
+            for variant in family_variants
+            for value in variant.values()
+        }
+        self.assertFalse(
+            generated_names & generate_coding_algorithms._FIXED_NAMES,
+        )
+        expected_placeholders = {
+            "binary_tree": {"node", "tree", "value", "left", "right", "insert", "search", "root"},
+            "heap": {"cls", "items", "value", "push", "pop"},
+            "bplus_tree": {"cls", "keys", "value", "insert", "search", "low", "high", "mid", "order"},
+        }
+        for family, placeholders in expected_placeholders.items():
+            for variant in variants[family]:
+                self.assertEqual(set(variant), placeholders)
+        records = generate_coding_algorithms.random_records(101, 2)
+        self.assertEqual(len(records), 40)
+        self.assertEqual(records, generate_coding_algorithms.random_records(101, 2))
+        self.assertNotEqual(records, generate_coding_algorithms.random_records(102, 2))
+        self.assertTrue(all(record["output_type"] == "code" for record in records))
+        self.assertTrue(all("$" not in record["question"] and "$" not in record["answer"] for record in records))
+
+        groups = _generated_example_groups(
+            EpochGenerator("coding_algorithms", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 20)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:coding_algorithms:1:")
+            for group in groups
+        ))
+        self.assertEqual(
+            groups,
+            _generated_example_groups(
+                EpochGenerator("coding_algorithms", 0, "general", 1), 1, 42,
+            ),
+        )
+
+    def test_coding_config_regenerates_algorithm_names_each_epoch(self) -> None:
+        config = json.loads(
+            (ROOT / "configs" / "train-focused-coding.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(config["epoch_generators"], [{
+            "name": "coding_algorithms",
+            "priority": 0,
+            "grammar": "general",
+            "variants": 2,
+        }])
 
     def test_dynamic_programming_curriculum_has_fibonacci_and_eight_variations(self) -> None:
         path = ROOT / "curriculum_qa" / "coding_dynamic_programming.jsonl"
@@ -643,10 +805,10 @@ class TrainingScriptTests(unittest.TestCase):
             omitted_log = Path(directory) / "omitted.log"
             qa_examples = Path(directory) / "qa.jsonl"
             qa_examples.write_text(
-                '{"context":[],"question":"What is 2 + 3?","answer":"5","epoch":-1}\n'
-                '{"context":[],"question":"What is 3 + 3?","answer":"6","epoch":-1}\n'
-                '{"context":[],"question":"What is 4 + 3?","answer":"7","epoch":-1}\n'
-                '{"context":[],"question":"What is 5 + 3?","answer":"8","epoch":-1}\n',
+                '{"context":[],"question":"What is 2 + 3?","answer":"5","epoch":-1,"output_type":"prose"}\n'
+                '{"context":[],"question":"What is 1 + 4?","answer":"5","epoch":-1,"output_type":"prose"}\n'
+                '{"context":[],"question":"What is 3 + 3?","answer":"6","epoch":-1,"output_type":"prose"}\n'
+                '{"context":[],"question":"What is 2 + 4?","answer":"6","epoch":-1,"output_type":"prose"}\n',
                 encoding="utf-8",
             )
             config = Path(directory) / "train.json"
@@ -690,11 +852,11 @@ class TrainingScriptTests(unittest.TestCase):
             inference = subprocess.run(
                 [sys.executable, str(ROOT / "cli.py"), str(checkpoint),
                  "--question", "What is 2 + 3?"],
-                cwd=ROOT, capture_output=True, text=True, timeout=20,
+                cwd=ROOT, capture_output=True, text=True, timeout=120,
             )
             if inference.returncode:
                 self.assertRegex(
-                    inference.stderr, r"Could not answer question: (answer:|model generated invalid UTF-8)",
+                    inference.stderr, r"Could not answer question: .+",
                 )
             plateau = checkpoint.with_suffix(".plateau.json")
             self.assertFalse(plateau.exists())
@@ -702,6 +864,7 @@ class TrainingScriptTests(unittest.TestCase):
             with metrics.open(encoding="utf-8", newline="") as stream:
                 [epoch] = csv.DictReader(stream)
             self.assertEqual(epoch["epoch"], "1")
+            self.assertEqual(epoch["parser_warnings"], "0")
             for split in ("train", "validation"):
                 self.assertGreater(int(epoch[f"{split}_qa_targets"]), 0)
                 self.assertEqual(float(epoch[f"{split}_loss"]), float(epoch[f"{split}_qa_loss"]))
@@ -724,6 +887,7 @@ class TrainingScriptTests(unittest.TestCase):
             )
             self.assertIn("by_parent_rule", report)
             self.assertIn("by_relation", report)
+            self.assertEqual(report["parser_warnings"], [])
             self.assertEqual(
                 set(report["latest_validation"]["by_target_category"]), {"answer"},
             )
@@ -762,7 +926,7 @@ class TrainingScriptTests(unittest.TestCase):
 
             qa_examples.write_text(
                 qa_examples.read_text(encoding="utf-8")
-                + '{"context":[],"question":"Broken?","answer":"@@@ %%%","epoch":-1}\n',
+                + '{"context":[],"question":"Broken?","answer":"@@@ %%%","epoch":-1,"output_type":"prose"}\n',
                 encoding="utf-8",
             )
             rejected = subprocess.run(

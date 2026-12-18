@@ -284,7 +284,7 @@ class NextWordPredictor:
     def answer(
         self, question: str, source: str | None = None, *,
         source_type: str = "text", history: list[ContextEntry] | None = None,
-        policy: ToolPolicy | None = None,
+        policy: ToolPolicy | None = None, output_type: str = "prose",
     ) -> str:
         question = question.strip()
         policy = policy or ToolPolicy()
@@ -303,7 +303,10 @@ class NextWordPredictor:
 
         def complete(qa_context: list[ContextEntry], prompt: str, depth: int) -> str:
             nonlocal remaining_forks
-            result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+            result = self._generate_completion(
+                list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                output_type=output_type,
+            )
             tool_rounds = 0
             if pending := _fork_questions(result):
                 with fork_lock:
@@ -329,7 +332,10 @@ class NextWordPredictor:
                 qa_context = [*qa_context, *children]
                 if parent_reply is not None:
                     qa_context.append({"type": "tool_reply", "text": parent_reply.envelope()})
-                result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+                result = self._generate_completion(
+                    list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                    output_type=output_type,
+                )
                 if _fork_questions(result):
                     raise ValueError("model requested a second fork plan after joining")
             else:
@@ -359,12 +365,18 @@ class NextWordPredictor:
                 if (terminal := _terminal_answer(name, reply)) is not None:
                     _trace("tool.terminal", name=name, answer=terminal)
                     return terminal
-                result = self._generate_completion(list(qa_context), prompt, "", MAX_GENERATED_TOKENS)
+                result = self._generate_completion(
+                    list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                    output_type=output_type,
+                )
 
         return complete(turn_context, question, 0)
 
     @torch.inference_mode()
-    def _generate_completion(self, context: list[ContextEntry], question: str, prefix: str, limit: int) -> str:
+    def _generate_completion(
+        self, context: list[ContextEntry], question: str, prefix: str, limit: int,
+        *, output_type: str = "prose",
+    ) -> str:
         token_prefix = ANSWER_TOKEN_PREFIX
         labels = [
             label for label in self.vocabulary
@@ -383,7 +395,7 @@ class NextWordPredictor:
         utf8_tail = b""
         for step in range(1, limit + 1):
             tokens = history[-TEXT_COMPLETION_WINDOW:]
-            record = _qa_jsonl_record(context, question, "")
+            record = _qa_jsonl_record(context, question, "", output_type=output_type)
             if _TRACE.isEnabledFor(logging.INFO):
                 visible = self.tokenizer.decode(tokens, errors="replace")
                 _trace(
@@ -445,6 +457,10 @@ def main() -> None:
         "--calculator-only", action="store_true",
         help="Execute the built-in calculator but deny every other tool.",
     )
+    arguments.add_argument(
+        "--output-type", choices=("prose", "code", "logic"), default="prose",
+        help="Output control token for the response (default: prose).",
+    )
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
@@ -480,7 +496,10 @@ def main() -> None:
             arguments.exit(1, f"Could not load typed context {args.typed_context}: {exc}\n")
     if args.question is not None:
         try:
-            answer = predictor.answer(args.question, context, source_type=source_type, history=typed_context, policy=policy)
+            answer = predictor.answer(
+                args.question, context, source_type=source_type, history=typed_context,
+                policy=policy, output_type=args.output_type,
+            )
             print(answer, end="" if answer.endswith("\n") else "\n")
         except ValueError as exc:
             arguments.exit(1, f"Could not answer question: {exc}\n")
@@ -512,6 +531,7 @@ def main() -> None:
         try:
             answer = predictor.answer(
                 prefix, context, source_type=source_type, history=exchanges, policy=policy,
+                output_type=args.output_type,
             )
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)

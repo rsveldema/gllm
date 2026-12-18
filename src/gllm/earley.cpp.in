@@ -3,7 +3,7 @@
 // LALR(1) parser with GLR stack forking and a shared-packed parse forest
 // (Scott-style SPPF). The Python side resolves terminals into a lattice of
 // (terminal, start, end) spans and feeds one request per line:
-// "length terminal_count t s e ...".
+// "length terminal_count span_count t s e ... JSON source".
 // The parser answers one JSON line per request in the repository forest node
 // format:
 //   [0, terminal, rel_start, rel_end]  terminal leaf
@@ -27,6 +27,8 @@
 // shared between requests and the binary is safe to call from threads as
 // long as each thread builds its own engine.
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <sstream>
@@ -118,6 +120,10 @@ class ParseEngine {
         std::vector<std::pair<int, int>> errors;
     };
 
+    ParseEngine(double timeout_seconds, int request_index, std::string source_literal)
+        : timeout_seconds_(timeout_seconds), request_index_(request_index),
+          source_literal_(std::move(source_literal)) {}
+
     // LALR fast path with stack forking. A table cell may hold several
     // actions (S/R or R/R). Parsing is deterministic while exactly one
     // action is viable. At the first ambiguity the parse so far is kept:
@@ -126,6 +132,11 @@ class ParseEngine {
     // prefix, completed derivations are shared SPPF nodes, and identical
     // (state, position) stack nodes merge.
     Result parse(int length, const std::vector<std::tuple<int, int, int>>& spans) {
+        request_length_ = length;
+        request_spans_ = spans.size();
+        started_ = std::chrono::steady_clock::now();
+        ticks_ = 0;
+        warned_ = false;
         scan_ends.assign(length + 1, {});
         for (const auto& span : spans) {
             std::vector<int>& ends = scan_ends[std::get<1>(span)][std::get<0>(span)];
@@ -150,10 +161,38 @@ class ParseEngine {
         if (result.status == 0) {
             materialize(root_e, result.nodes, result.root);
         }
+        check_timeout();
         return result;
     }
 
  private:
+    double timeout_seconds_ = 5.0;
+    int request_index_ = 0;
+    int request_length_ = 0;
+    size_t request_spans_ = 0;
+    std::string source_literal_;
+    std::chrono::steady_clock::time_point started_;
+    long long ticks_ = 0;
+    bool warned_ = false;
+
+    void check_timeout() {
+        if (warned_ || timeout_seconds_ < 0.0) return;
+        double elapsed = std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - started_).count();
+        if (elapsed <= timeout_seconds_) return;
+        warned_ = true;
+        std::cerr << "rearley warning: request " << request_index_
+                  << " parse exceeded " << timeout_seconds_ << "s after "
+                  << elapsed << "s (length=" << request_length_
+                  << ", spans=" << request_spans_ << "): source="
+                  << source_literal_ << '\n' << std::flush;
+    }
+
+    void tick() {
+        if (warned_ || timeout_seconds_ < 0.0) return;
+        if ((++ticks_ & 1023) == 0) check_timeout();
+    }
+
     struct GssNode {
         int state;
         int pos;
@@ -181,6 +220,7 @@ class ParseEngine {
     }
 
     void check_budget() {
+        tick();
         if (node_count() >= kNodeBudget) throw std::runtime_error("node budget exceeded");
     }
 
@@ -296,6 +336,7 @@ class ParseEngine {
     void gss_pop(int node, int depth, int expected_end,
                  std::vector<std::pair<int, std::vector<int>>>& out,
                  std::vector<int>& walk) {
+        tick();
         if (depth == 0) {
             out.push_back({node, walk});
             return;
@@ -329,9 +370,11 @@ class ParseEngine {
         std::vector<LrShift> shifts;
         std::vector<int> reduces;
         for (int current = level; current <= length && root_e < 0; ++current) {
+            tick();
             std::vector<int>& queue = level_queue[current];
             for (size_t qi = 0; qi < queue.size(); ++qi) {
                 if (root_e >= 0) break;
+                tick();
                 int u = queue[qi];
                 int state = gss_nodes[u].state;
                 lr_collect(state, current, length, shifts, reduces);
@@ -399,6 +442,7 @@ class ParseEngine {
         int max_reached = 0;
         std::unordered_set<long long> reduce_chain;
         while (true) {
+            tick();
             int state = stack.empty() ? kLrStartState : stack.back()[0];
             std::vector<LrShift> shifts;
             std::vector<int> reduces;
@@ -481,6 +525,7 @@ class ParseEngine {
         std::unordered_map<int, int> e_wire;
         int next_merge = static_cast<int>(b_nodes.size());
         for (size_t e_id = 0; e_id < e_alternatives.size(); ++e_id) {
+            tick();
             const std::vector<int>& alternatives = e_alternatives[e_id];
             if (alternatives.size() == 1) {
                 e_wire[static_cast<int>(e_id)] = alternatives[0];
@@ -511,22 +556,66 @@ class ParseEngine {
     }
 };
 
+bool parse_timeout_seconds(const std::string& text, double& value) {
+    std::istringstream stream(text);
+    double parsed = 0.0;
+    char trailing = 0;
+    if (!(stream >> parsed) || (stream >> trailing) || !std::isfinite(parsed) || parsed < 0.0) {
+        return false;
+    }
+    value = parsed;
+    return true;
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    double timeout_seconds = 5.0;
+    for (int index = 1; index < argc; ++index) {
+        std::string argument = argv[index];
+        std::string value;
+        if (argument == "--timeout") {
+            if (++index >= argc) {
+                std::cerr << "usage: parser [--timeout SECONDS]\n";
+                return 2;
+            }
+            value = argv[index];
+        } else if (argument.rfind("--timeout=", 0) == 0) {
+            value = argument.substr(10);
+        } else {
+            std::cerr << "usage: parser [--timeout SECONDS]\n";
+            return 2;
+        }
+        if (!parse_timeout_seconds(value, timeout_seconds)) {
+            std::cerr << "invalid timeout: " << value << "\n";
+            return 2;
+        }
+    }
+
+    int request_index = 0;
     std::string line;
     while (std::getline(std::cin, line)) {
+        ++request_index;
         std::istringstream input(line);
-        int length = 0, terminal_count = 0;
-        if (!(input >> length >> terminal_count) || length < 0 || terminal_count != kTerminals) return 2;
+        int length = 0, terminal_count = 0, span_count = 0;
+        if (!(input >> length >> terminal_count >> span_count)
+            || length < 0 || terminal_count != kTerminals || span_count < 0) return 2;
         std::vector<std::tuple<int, int, int>> spans;
         int term, start, end;
-        while (input >> term >> start >> end) {
-            if (term < 0 || term >= kTerminals || start < 0 || start >= end || end > length) return 2;
+        for (int index = 0; index < span_count; ++index) {
+            if (!(input >> term >> start >> end)
+                || term < 0 || term >= kTerminals
+                || start < 0 || start >= end || end > length) return 2;
             spans.emplace_back(term, start, end);
         }
+        std::string source_literal;
+        std::getline(input, source_literal);
+        size_t source_start = source_literal.find_first_not_of(" \t");
+        if (source_start == std::string::npos) return 2;
+        source_literal = source_literal.substr(source_start);
 
-        ParseEngine::Result result = ParseEngine().parse(length, spans);
+        ParseEngine::Result result = ParseEngine(
+            timeout_seconds, request_index, source_literal).parse(length, spans);
 
         if (result.status == 2) {
             std::cout << "{\"status\":2}\n" << std::flush;

@@ -31,8 +31,13 @@ from gllm.physics_graph import PHYSICS_LABELS, PHYSICS_RELATIONS, physics_graph
 from gllm.prose_graph import PROSE_LABELS, PROSE_RELATIONS, prose_graph
 from gllm.output_frontier import OutputFrontier
 from gllm.tree_sitter_relations import TREE_SITTER_RELATION_NAMES
-from gllm.completion_syntax import CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees
+from gllm.completion_syntax import (
+    CODE_LANGUAGES_BY_SUFFIX, answer_language, code_language, parse_tree, syntax_trees,
+    take_fallback_warnings,
+)
 from gllm.tool_call import parse_tool_call, parse_tool_reply
+
+import generate_coding_algorithms
 
 
 MASK_LABEL = "<MASK>"
@@ -42,6 +47,7 @@ WORKLOADS = ("qa",)
 METRIC_COLUMNS = (
     "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
     "train_perplexity", "validation_perplexity", "validation_accuracy", "learning_rate",
+    "parser_warnings",
     *(f"{split}_{workload}_{metric}"
       for workload in WORKLOADS
       for split, metrics in (("train", ("loss", "targets")), ("validation", ("loss", "targets", "accuracy")))
@@ -53,6 +59,19 @@ RESUME_CHECKPOINT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{12}Z\.pt")
 
 class ParseValueError(ValueError):
     """Raised when parsed training data violates a semantic constraint."""
+
+
+@dataclass(frozen=True)
+class EpochGenerator:
+    name: str
+    priority: int
+    grammar: str
+    variants: int
+
+
+EPOCH_GENERATORS = {
+    "coding_algorithms": generate_coding_algorithms,
+}
 
 
 def _preprocessing_progress(items: Sequence[Sample], label: str) -> Iterator[Sample]:
@@ -168,6 +187,30 @@ OUTPUT_TYPE_INPUT_RELATION = "output_type_input"
 # reach the prediction slots through these ordinary scaled relations.
 CONTEXT_SYNTAX_RELATION = "context_syntax"
 QUESTION_SYNTAX_RELATION = "question_syntax"
+# Code syntax tokens and identifier bindings approximate attention over the
+# parsed question, context, and visible answer prefix without Q/K/V scores.
+CONTEXT_SYNTAX_TOKEN_RELATION = "context_syntax_token"
+QUESTION_SYNTAX_TOKEN_RELATION = "question_syntax_token"
+ANSWER_SYNTAX_TOKEN_RELATION = "answer_syntax_token"
+SAME_SYMBOL_RELATION = "same_symbol"
+SYMBOL_COPY_RELATION = "symbol_copy"
+SYNTAX_RELATION_FORWARD_RELATION = "syntax_relation_forward"
+SYNTAX_RELATION_BACKWARD_RELATION = "syntax_relation_backward"
+QUESTION_SEQUENCE_FORWARD_RELATION = "question_sequence_forward"
+QUESTION_SEQUENCE_BACKWARD_RELATION = "question_sequence_backward"
+CONTEXT_SEQUENCE_FORWARD_RELATION = "context_sequence_forward"
+CONTEXT_SEQUENCE_BACKWARD_RELATION = "context_sequence_backward"
+INPUT_RELATIONS = frozenset({
+    OUTPUT_TYPE_INPUT_RELATION,
+    SAME_SYMBOL_RELATION,
+    SYNTAX_RELATION_FORWARD_RELATION,
+    SYNTAX_RELATION_BACKWARD_RELATION,
+    QUESTION_SEQUENCE_FORWARD_RELATION,
+    QUESTION_SEQUENCE_BACKWARD_RELATION,
+    CONTEXT_SEQUENCE_FORWARD_RELATION,
+    CONTEXT_SEQUENCE_BACKWARD_RELATION,
+})
+_CODE_SYMBOL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+(?:\.[0-9]+)?")
 # Relations whose edge payload is a source token position.  Their messages are
 # rotated by that position instead of scaled, so a prediction slot can tell two
 # source tokens apart.  Every other relation uses its payload as a scale.
@@ -299,8 +342,11 @@ def _text_answer_graph(
     if required_grammar == "logic" and logic is None:
         raise ParseError("required logic grammar did not parse the context and question")
 
-    def append_syntax(node: Tree | Token) -> int:
+    def append_syntax(
+        node: Tree | Token, *, add_shortcuts: bool = False,
+    ) -> tuple[int, list[tuple[int, str]]]:
         indices: dict[int, int] = {}
+        syntax_tokens: list[tuple[int, str]] = []
 
         def append_node(label: str) -> int:
             index = len(labels)
@@ -311,6 +357,7 @@ def _text_answer_graph(
             if not isinstance(item, Tree):
                 index = append_node(f"token:{item}")
                 indices[id(item)] = index
+                syntax_tokens.append((index, str(item)))
                 return index
 
             children = [visit(child) for child in item.children]
@@ -327,6 +374,15 @@ def _text_answer_graph(
                 target_index = indices.get(id(relation.target))
                 if source_index is None or target_index is None:
                     continue
+                if add_shortcuts:
+                    edges.append((
+                        SYNTAX_RELATION_FORWARD_RELATION,
+                        source_index, target_index, 1.0,
+                    ))
+                    edges.append((
+                        SYNTAX_RELATION_BACKWARD_RELATION,
+                        target_index, source_index, 1.0,
+                    ))
                 relation_index = append_node(f"grammar_relation:{relation.name}")
                 edges.append(("grammar_source", source_index, relation_index, 1.0))
                 edges.append(("grammar_target", target_index, relation_index, 1.0))
@@ -340,12 +396,19 @@ def _text_answer_graph(
             edges.extend(("grammar_relation", rel, index, weight) for rel, weight in relations)
             return index
 
-        return visit(node)
+        return visit(node), syntax_tokens
+
+    add_code_relations = (
+        fields["output_type"] == "code"
+        or any(entry["type"] == "code" for entry in fields["context"])
+    )
+
+    source_token_streams: list[tuple[bytes, list[int], list[tuple[int, int]], list[int]]] = []
 
     def append_text(
         field: str, text: str, *, language: str | None = None,
         represented_by_logic: bool = False,
-    ) -> tuple[list[int], list[int]]:
+    ) -> tuple[list[int], list[int], list[tuple[int, str]]]:
         if represented_by_logic:
             trees = ()
         else:
@@ -359,41 +422,63 @@ def _text_answer_graph(
             f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
             for token in tokens
         )
-        roots = [append_syntax(tree) for tree in trees]
-        return list(range(first, first + len(tokens))), roots
+        spans: list[tuple[int, int]] = []
+        offset = 0
+        for token in tokens:
+            size = len(tokenizer.pieces[token])
+            spans.append((offset, offset + size))
+            offset += size
+        source_token_streams.append((
+            text.encode("utf-8"),
+            list(range(first, first + len(tokens))),
+            spans,
+            list(tokens),
+        ))
+        roots = []
+        syntax_tokens: list[tuple[int, str]] = []
+        for tree in trees:
+            root, tokens_found = append_syntax(tree, add_shortcuts=add_code_relations)
+            roots.append(root)
+            syntax_tokens.extend(tokens_found)
+        return list(range(first, first + len(tokens))), roots, syntax_tokens
 
     if complete_answer:
         _validate_answer(fields["question"], fields["answer"], code_hint=code_hint)
     context_tokens: list[int] = []
     context_syntax: list[int] = []
+    context_syntax_tokens: list[tuple[int, str]] = []
     for entry in fields["context"]:
         kind = entry["type"]
         if kind == "exchange":
             labels.append("<HISTORY_QUESTION>")
-            tokens, roots = append_text("history question", entry["question"])
+            tokens, roots, syntax_tokens = append_text("history question", entry["question"])
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
             labels.append("<HISTORY_ANSWER>")
-            tokens, roots = append_text("history answer", entry["answer"],
+            tokens, roots, syntax_tokens = append_text("history answer", entry["answer"],
                         language=answer_language(entry["question"], entry["answer"]))
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
         elif kind in TOOL_CONTEXT_TYPES:
             labels.append(f"<CONTEXT_{kind.upper()}>")
-            tokens, roots = append_text(f"context {kind}", entry["text"])
+            tokens, roots, syntax_tokens = append_text(f"context {kind}", entry["text"])
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
         else:
             labels.append(f"<CONTEXT_{kind.upper()}>")
-            tokens, roots = append_text(
+            tokens, roots, syntax_tokens = append_text(
                 f"context {kind}", entry["text"],
                 language=None if kind == "text" else kind,
                 represented_by_logic=logic is not None and kind == "text",
             )
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
+            context_syntax_tokens.extend(syntax_tokens)
     labels.append("<QUESTION>")
-    question_tokens, question_syntax = append_text(
+    question_tokens, question_syntax, question_syntax_tokens = append_text(
         "question", question, represented_by_logic=logic is not None,
     )
     candidate_nodes = ()
@@ -456,6 +541,14 @@ def _text_answer_graph(
             for relation, source, target, weight in prose_edges
         )
         question_syntax.append(offset + prose_root)
+    source_identifiers: list[tuple[bytes, int, list[int], dict[int, int], list[int]]] = []
+    for source_bytes, source_nodes, source_spans, source_tokens in source_token_streams:
+        start_to_index = {start: index for index, (start, _end) in enumerate(source_spans)}
+        for match in re.finditer(rb"[A-Za-z_][A-Za-z0-9_]*", source_bytes):
+            source_identifiers.append((
+                match.group(0), match.start(), source_nodes, start_to_index,
+                source_tokens,
+            ))
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     output_type_node = len(labels)
@@ -472,6 +565,9 @@ def _text_answer_graph(
 
     pending: list[int] = []
     syntax_roots: list[int] = []
+    answer_syntax_tokens: list[int] = []
+    visible_bytes = b""
+    identifier_suffix = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*$")
     language = code_hint or answer_language(fields["question"], "")
     frontier = OutputFrontier(language)
     frontier_sources: list[int] = []
@@ -523,11 +619,35 @@ def _text_answer_graph(
         target = prediction_slot()
         add_frontier_edges(target)
         edges.extend(("answer_syntax", root, target, 1.0) for root in syntax_roots)
+        edges.extend(
+            (ANSWER_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node in answer_syntax_tokens
+        )
+        if add_code_relations:
+            prefix_match = identifier_suffix.search(visible_bytes)
+            if prefix_match is not None:
+                prefix = prefix_match.group(0)
+                candidates: dict[int, list[int]] = defaultdict(list)
+                for identifier, start, source_nodes, start_to_index, source_tokens in source_identifiers:
+                    if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
+                        continue
+                    next_index = start_to_index.get(start + len(prefix))
+                    if next_index is None:
+                        continue
+                    source_node = source_nodes[next_index]
+                    candidates[source_node].append(source_tokens[next_index])
+                candidate_tokens = {
+                    token for tokens_found in candidates.values() for token in tokens_found
+                }
+                if len(candidate_tokens) == 1:
+                    source_node = next(iter(candidates))
+                    edges.append((SYMBOL_COPY_RELATION, source_node, target, 1.0))
         labels.extend((label, label))
         visible_tokens.append(target + 1)
         pending.append(token)
         pending_piece = piece
         pending_node = target + 1
+        visible_bytes += piece
         # Parse only text already visible to the next prediction. The
         # bounded fragments keep graph size linear in answer length.
         unit_ended = b"\n" in piece or piece in {b".", b"!", b"?", b";", b"}"} or len(pending) >= 16
@@ -546,13 +666,22 @@ def _text_answer_graph(
                 # last confirmed syntax until another fragment parses.
                 pass
             else:
-                syntax_roots = [append_syntax(tree) for tree in trees]
+                parsed = [append_syntax(tree) for tree in trees]
+                syntax_roots = [root for root, _ in parsed]
+                answer_syntax_tokens = [
+                    node for _, tokens_found in parsed
+                    for node, _ in tokens_found
+                ]
             if unit_ended:
                 pending.clear()
     advance_frontier()
     end_target = prediction_slot()
     add_frontier_edges(end_target)
     edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
+    edges.extend(
+        (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
+        for node in answer_syntax_tokens
+    )
     labels.append(ANSWER_END)
 
     # Every prediction slot comes before its visible token. Answer edges flow
@@ -593,6 +722,46 @@ def _text_answer_graph(
         for root in context_syntax
         for target in input_targets
     )
+    if add_code_relations:
+        edges.extend(
+            (QUESTION_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node, _ in question_syntax_tokens
+            for target in input_targets
+        )
+        edges.extend(
+            (CONTEXT_SYNTAX_TOKEN_RELATION, node, target, 1.0)
+            for node, _ in context_syntax_tokens
+            for target in input_targets
+        )
+        symbols: dict[str, list[int]] = defaultdict(list)
+
+        def add_symbol(node: int, text: str) -> None:
+            normalized = text.strip()
+            if _CODE_SYMBOL.fullmatch(normalized):
+                symbols[normalized.casefold()].append(node)
+
+        for node, text in (*context_syntax_tokens, *question_syntax_tokens):
+            add_symbol(node, text)
+        for node in (*context_tokens, *question_tokens):
+            label = labels[node]
+            if not label.startswith(ANSWER_TOKEN_PREFIX):
+                continue
+            token = tokenizer.token_id(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            try:
+                add_symbol(node, tokenizer.pieces[token].decode("utf-8"))
+            except UnicodeDecodeError:
+                continue
+        for occurrences in symbols.values():
+            for index, first_node in enumerate(occurrences):
+                for second_node in occurrences[index + 1:]:
+                    edges.append((SAME_SYMBOL_RELATION, first_node, second_node, 1.0))
+                    edges.append((SAME_SYMBOL_RELATION, second_node, first_node, 1.0))
+        for left_node, right_node in zip(question_tokens, question_tokens[1:]):
+            edges.append((QUESTION_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
+            edges.append((QUESTION_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))
+        for left_node, right_node in zip(context_tokens, context_tokens[1:]):
+            edges.append((CONTEXT_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
+            edges.append((CONTEXT_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))
     edges.extend(("answer_input", boundary, index, 1.0) for index in targets)
     # Diagnostics aggregate target losses by node kind and by the relations
     # reaching each node, so derive them from the graph instead of constants.
@@ -693,6 +862,27 @@ def _qa_example_groups(
             except ValueError as exc:
                 raise ValueError(f"{source}: {exc}") from exc
     return list(groups.values())
+
+
+def _generated_example_groups(
+    generator: EpochGenerator, epoch: int, seed: int,
+) -> list[list[CompletionExample]]:
+    module = EPOCH_GENERATORS[generator.name]
+    records = module.random_records(
+        seed * 100003 + epoch, generator.variants,
+    )
+    groups: list[list[CompletionExample]] = []
+    for index, record in enumerate(records, 1):
+        source = f"generated:{generator.name}:{epoch}:{index}"
+        line = json.dumps(record, separators=(",", ":"))
+        fields = _parse_qa_record(line)
+        context, question, answer = fields["context"], fields["question"], fields["answer"]
+        _validate_answer(question, answer)
+        groups.append([CompletionExample(
+            source, context, question, answer, fields["output_type"],
+            -1, generator.grammar,
+        )])
+    return groups
 
 
 def _qa_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
@@ -1292,6 +1482,27 @@ def _arguments() -> argparse.Namespace:
         ((project_dir / source["path"]).resolve(), source["priority"], source["split"], source["grammar"])
         for source in data
     )
+    generators = config.get("epoch_generators", [])
+    if not isinstance(generators, list) or any(
+        not isinstance(source, dict)
+        or source.keys() != {"name", "priority", "grammar", "variants"}
+        or source["name"] not in EPOCH_GENERATORS
+        or type(source["priority"]) is not int
+        or source["grammar"] not in {"general", "logic", "physics"}
+        or type(source["variants"]) is not int
+        or source["variants"] <= 0
+        for source in generators
+    ):
+        parser.error(
+            f"{config_path}: epoch_generators must be a list of "
+            "name/priority/grammar/variants objects"
+        )
+    args.epoch_generators = tuple(
+        EpochGenerator(
+            source["name"], source["priority"], source["grammar"], source["variants"],
+        )
+        for source in generators
+    )
     extensions = config.get("data_extensions", [])
     if not isinstance(extensions, list) or any(
         not isinstance(suffix, str) or len(suffix) < 2 or not suffix.startswith(".")
@@ -1320,6 +1531,13 @@ def _arguments() -> argparse.Namespace:
 
 def main() -> None:
     args = _arguments()
+    take_fallback_warnings()
+    parser_warnings: list[dict[str, str]] = []
+
+    def drain_parser_warnings(context: str) -> None:
+        for warning in take_fallback_warnings():
+            parser_warnings.append(warning)
+            print(f"parser warning [{context}]: {warning['message']}", file=sys.stderr, flush=True)
     if not 0.0 <= args.min_improvement < 1.0:
         raise ValueError("--min-improvement must be in [0, 1)")
     if args.learning_rate <= 0.0:
@@ -1379,6 +1597,7 @@ def main() -> None:
     train_only_groups = _qa_example_groups(train_only_paths, show_progress=True, required_grammars=required_grammars)
     validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True, required_grammars=required_grammars)
     qa_groups = [*regular_groups, *train_only_groups, *validation_only_groups]
+    drain_parser_warnings("loading data")
     invalid_epochs = sorted({
         example.epoch
         for group in qa_groups
@@ -1394,6 +1613,8 @@ def main() -> None:
     corpus.update(b"qa")
     for group in qa_groups:
         corpus.update(json.dumps([asdict(example) for example in group]).encode())
+    for generator in args.epoch_generators:
+        corpus.update(asdict(generator).__repr__().encode())
     corpus_digest = corpus.hexdigest()
     print(f"Loaded {len(qa_groups)} QA groups.", file=sys.stderr)
     if args.check_data:
@@ -1407,6 +1628,7 @@ def main() -> None:
                     )
                 except ParseError as exc:
                     raise ParseError(f"{example.source}: {exc}") from exc
+        drain_parser_warnings("check-data")
         print(len(qa_groups))
         return
     if len(qa_groups) < 2:
@@ -1473,7 +1695,9 @@ def main() -> None:
 
     def build_graphs(groups: list[list[CompletionExample]], label: str) -> list[ParsedGraph]:
         examples = [example for group in groups for example in group]
-        return [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
+        graphs = [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
+        drain_parser_warnings(label)
+        return graphs
 
     initial_train_groups = [
         [example for example in group if example.epoch in {-1, 0}]
@@ -1575,7 +1799,10 @@ def main() -> None:
                 "peak_allocated_bytes": torch.cuda.max_memory_allocated(device),
                 "peak_reserved_bytes": torch.cuda.max_memory_reserved(device),
             })
-        report: dict[str, Any] = {"gpu_memory_samples": gpu_memory_samples}
+        report: dict[str, Any] = {
+            "gpu_memory_samples": gpu_memory_samples,
+            "parser_warnings": list(parser_warnings),
+        }
         if latest_validation is not None:
             report["latest_validation"] = latest_validation
         if best_diagnostics is not None:
@@ -1625,6 +1852,7 @@ def main() -> None:
             "patience": args.patience,
             "min_improvement": args.min_improvement,
             "seed": args.seed,
+            "epoch_generators": [asdict(generator) for generator in args.epoch_generators],
         },
     }
 
@@ -1731,7 +1959,14 @@ def main() -> None:
         next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 
     def source_priority(item: tuple[str, TensorGraph]) -> int:
-        source = Path(item[1].source.rsplit(":", 1)[0])
+        raw_source = item[1].source
+        if raw_source.startswith("generated:"):
+            name = raw_source.split(":", 2)[1]
+            for generator in args.epoch_generators:
+                if generator.name == name:
+                    return generator.priority
+            raise ValueError(f"no generator priority configured for {raw_source}")
+        source = Path(raw_source.rsplit(":", 1)[0])
         matches = [
             (len(root.parts), priority)
             for root, priority, _, _ in args.data_settings
@@ -1742,7 +1977,8 @@ def main() -> None:
         return max(matches)[1]
 
     priority_levels = sorted({
-        data_setting(path)[0] for path in [*regular_paths, *train_only_paths]
+        *{data_setting(path)[0] for path in [*regular_paths, *train_only_paths]},
+        *{generator.priority for generator in args.epoch_generators},
     }, reverse=True)
 
     def stage_for_epoch(epoch: int) -> int:
@@ -1761,6 +1997,12 @@ def main() -> None:
             for group in train_qa_groups
         ]
         active_train_groups = [group for group in active_train_groups if group]
+        for generator in args.epoch_generators:
+            active_train_groups.extend(
+                _generated_example_groups(generator, epoch, args.seed)
+            )
+        if args.epoch_generators:
+            drain_parser_warnings(f"epoch {epoch} generated data")
         active_train_graphs = build_graphs(
             active_train_groups, f"Building epoch {epoch - 1} training QA graphs",
         )
@@ -1896,7 +2138,7 @@ def main() -> None:
         metric_row = (
                 epoch, finished - training_started, finished - epoch_started,
                 train_loss, validation_loss, train_perplexity, validation_perplexity,
-                validation_accuracy, learning_rate,
+                validation_accuracy, learning_rate, len(parser_warnings),
                 *(value for name in WORKLOADS for value in (
                     train_by_workload[name]["loss"], train_by_workload[name]["targets"],
                     diagnostics["by_workload"][name]["loss"],

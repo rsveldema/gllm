@@ -46,7 +46,15 @@ must stay in charge of equation tokenization. A prose span that does not match
 the English grammar is rejected; training data must extend the grammar rather
 than silently degrading to raw text. The C++ grammar
 covers common declarations, templates, control flow, and expressions used in
-the algorithm examples. It recognizes comments at declaration and statement
+the algorithm examples. C++ `code` context entries are parsed with this BNF
+grammar, so their trees carry `returns_type`, `takes_parameters`, and
+`parameter_type` relations; Python, Rust, and Java code contexts use
+Tree-sitter. If the C++ BNF grammar rejects a `code` entry, parsing falls back
+to Tree-sitter, emits a warning naming the rejected text, appends a JSON-line
+record (timestamp, language, text, error) to `tree_sitter_fallbacks.log`
+(override with `GLLM_TREE_SITTER_FALLBACK_LOG`), and records the warning so
+`train.py` emits it and includes it under `parser_warnings` in the generated
+diagnostics JSON. It recognizes comments at declaration and statement
 boundaries and supports common preprocessor directives. Recognized `/* ... */`
 comments are parsed with the English grammar when it is available. Parsed
 sentences contribute their nodes and relations to the C/C++ tree, and unmatched
@@ -116,7 +124,10 @@ When no parse action accepts the next recognized token, the generated parser
 deletes that token and continues from the following lattice position. Recovered
 parses expose the deleted tokens as `ParseForest.errors` and as
 `tree.meta.parse_errors`; an incomplete parse at end of input still raises
-`ParseError`.
+`ParseError`. A parse that runs longer than five seconds prints a warning to
+stderr including the requested source string and still writes its forest
+response; override the threshold with `parser --timeout SECONDS` (or
+`--timeout=SECONDS`).
 
 ## Graph model
 
@@ -147,6 +158,20 @@ averaging the fan-out from every source token into every prediction slot makes
 the question an unordered bag, and copied operands such as calculator arguments
 get transposed or dropped.
 
+Code records (declared `output_type: code` or carrying a `code` context entry)
+add sparse relations that approximate attention without Q/K/V scores:
+`question_syntax_token` and `context_syntax_token` connect every parsed syntax
+leaf directly to the answer targets, `answer_syntax_token` connects visible
+answer-prefix leaves to later targets, `same_symbol` links matching
+identifiers/literals across input syntax and byte-token nodes, and
+`syntax_relation_forward`/`syntax_relation_backward` add shortcuts across
+grammar relations such as `returns_type`. `symbol_copy` follows the visible
+answer prefix: once it ends in an identifier that matches a question or context
+identifier, the next source token is wired directly into the prediction slot.
+`question_sequence_*` and `context_sequence_*` bidirectional edges let question
+information propagate along token sequences. These relations stay input-scoped
+or forward-only relative to the answer, so they cannot leak future answer tokens.
+
 ## Training
 
 Set the input files or directories under `data` as `path`/`priority` objects
@@ -162,6 +187,14 @@ split and force the source into the selected partition. The same config uses
 `output` for the best-model checkpoint and `omitted_log` for the skipped-sample
 log. Set `omitted_log` to `null` to disable the log. Relative paths are resolved
 from the repository root.
+
+The optional `epoch_generators` array appends freshly generated training groups
+on every epoch without changing the fixed validation split. Each object requires
+`name` (`coding_algorithms`), `priority`, `grammar`, and `variants` (positive
+variants per family). Generated names are seeded from `--seed` and the epoch
+number, and are tokenized with the tokenizer fitted on the static training
+corpus, so their identifiers exercise the same subword segmentation as held-out
+validation names.
 Training inputs must be `.jsonl` QA records with `context`, `question`, and
 `answer` fields. Plain documents and source files are not training inputs.
 The only training objective is predicting the next token in the
@@ -192,7 +225,8 @@ and stops after three
 validation checks without a 0.5% accuracy improvement. It selects the checkpoint
 to save on validation answer-token accuracy, with validation loss as the
 tie-break, and writes a JSON report of validation loss grouped by parent rule
-and relation, including the highest-loss answer tokens.
+and relation, including the highest-loss answer tokens and any captured
+Tree-sitter fallback warnings under `parser_warnings`.
 
 When early stopping detects a plateau, the trainer writes `*.plateau.json`
 beside the checkpoint. It ranks parent grammar rules by mean masked-node
@@ -201,10 +235,12 @@ high-loss examples.
 
 Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
 after each completed epoch. It records elapsed time, epoch duration, loss,
-answer-token perplexity, validation accuracy, and the learning rate used for
-that epoch. Perplexity is the exponential of mean answer-token cross-entropy.
-The CSV also records QA training and validation loss, target counts, and
-validation accuracy. Loss is averaged per answer target token.
+answer-token perplexity, validation accuracy, the learning rate used for that
+epoch, and the cumulative `parser_warnings` count. Perplexity is the exponential
+of mean answer-token cross-entropy. The CSV also records QA training and
+validation loss, target counts, and validation accuracy. Loss is averaged per
+answer target token. `visualize.py` displays a red warning on the chart and
+prints a warning to stderr when any metrics row reports Tree-sitter fallbacks.
 
 The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
 after each validation pass and after a completed batch when the checkpoint
@@ -323,6 +359,9 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt --context source.cpp \
   --question 'Which function returns int?'
 ```
 
+Pass `--output-type code`, `logic`, or `prose` (default) to select the output
+control node used during generation; question wording can still override it.
+
 OpenMP examples train the model to emit a loop number as text.
 
 ### Math questions
@@ -417,13 +456,30 @@ tool name is present in the training corpus.
 
 The coding suite starts with five exact training-set reproduction cases, one
 for each basic pattern in `coding_basics.jsonl`, followed by five unseen cases
-using the same simple patterns. More complex coding patterns should only be
-added after the expert reproduces these basics reliably.
+using the same simple patterns. These cases declare `output_type: code`, and
+the scorer passes it to the CLI with `--output-type` so the model sees the same
+output control token it was trained with. More complex coding patterns should
+only be added after the expert reproduces these basics reliably.
 
 The coding expert also trains on `coding_dynamic_programming.jsonl`: recursive
 and constant-space iterative Fibonacci, followed by eight small dynamic-programming
 variations covering stairs, coin combinations, nonadjacent sums, grid paths,
 maximum subarrays, 0/1 knapsack, and longest common subsequences.
+
+`coding_algorithms_train.jsonl` and `coding_algorithms_validation.jsonl` cover
+quick sort, merge sort, binary search, heap search, breadth-first search,
+depth-first search, B+ leaf search, binary tree, min-heap, and B+ tree in both
+Python and C++. Each family has two static training variants with distinct
+identifier and type names plus a validation variant whose names are disjoint
+from all training names. Every question names the function or class, fields,
+methods, and local variables used by its answer so held-out identifiers can be
+copied rather than guessed. `generate_coding_algorithms.py` regenerates both
+files deterministically and also provides randomized training variants. The
+focused coding config attaches an `epoch_generators` entry for
+`coding_algorithms`, so each epoch adds fresh function, method, class, field,
+and local names that never appear in the validation file or earlier epochs.
+This makes identifier copying the skill under test instead of memorized training
+names.
 
 By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
 trainer only overwrites when validation accuracy improves, so it holds the
@@ -624,7 +680,9 @@ prevents permanently untrained output rows from flattening validation loss;
 the check is not repeated during epochs.
 Scorer records use the same typed context array as training records, such as
 `[{"type":"text","text":"If A holds then B holds."}]` or `[]`.
-The scorer passes this array to the CLI through `--typed-context`.
+The scorer passes this array to the CLI through `--typed-context` and, when a
+record declares `output_type`, passes it through `--output-type` (`prose` by
+default).
 
 Every QA record has one required `output_type`: `code`, `prose`, or `logic`.
 Graph construction represents it with exactly one control node (`<OUTPUT_CODE>`,
@@ -928,7 +986,11 @@ already present in an expert are trained only once, and conflicting split declar
 `base_replay_priority` keeps selected prerequisites active from the first expert curriculum phase;
 its setting wins when an expert repeats the same path. Each specialist also uses its own practice corpus. The coding expert uses
 `coding_python_arithmetic.jsonl` for arithmetic functions that print, log,
-append to a global list, or remove a value from it. To run the workflow:
+append to a global list, or remove a value from it, plus the Python and C++
+algorithm and data-structure pairs in `coding_algorithms_train.jsonl`, with fresh
+randomized identifier variants regenerated every epoch by the coding topic's
+`epoch_generators` entry, held out against
+`coding_algorithms_validation.jsonl`. To run the workflow:
 
 Base stages use an initial learning rate of `1e-3`. Experts inherit the lower
 `1e-4` rate from the manifest's shared training settings, limiting destructive
@@ -948,7 +1010,8 @@ explicit output checkpoint, data, and optional training overrides. The final sta
 an empty list disables replay for that expert. A replay path that is not part of a base stage is
 rejected. The default merge is
 TIES with the final base checkpoint as its base. The manifest's `training` object applies to every
-base stage and topic; stage- or topic-specific `training` objects override it. Paths in the
+base stage and topic; stage- or topic-specific `training` objects override it. A stage or topic
+may also declare `epoch_generators`, which is forwarded to its generated training config. Paths in the
 manifest are relative to the manifest. Generated, fully resolved training configs are retained in
 `<merged output directory>/.focused-configs/` for reproducibility. To repeat only the merge after
 changing its method or parameters, use `--skip-training`.

@@ -216,12 +216,16 @@ class RearleyBackend:
         ranks = {position: rank for rank, position in enumerate(positions)}
         fields = [str(len(positions) - 1), str(len(self.terminals))]
         ends = {}
+        spans = []
         for index, start, end, match_end in matches_by_start:
             relative_start, relative_end = ranks[start], ranks[end]
             if relative_start >= relative_end:
                 continue
-            fields.extend((str(index), str(relative_start), str(relative_end)))
+            spans.extend((str(index), str(relative_start), str(relative_end)))
             ends[index, relative_start, relative_end] = (start, match_end)
+        fields.append(str(len(spans) // 3))
+        fields.extend(spans)
+        fields.append(json.dumps(text, ensure_ascii=False))
         return " ".join(fields) + "\n", ends, positions
 
     def parse_batch(self, binary: Path, sources: list[str]) -> list[dict]:

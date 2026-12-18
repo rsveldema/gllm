@@ -1,3 +1,4 @@
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -53,3 +54,20 @@ class GeneratedRearleyTests(unittest.TestCase):
             tree = backend.tree(records[0], "n + n * n", spans, resolve_ambiguity=False)
             self.assertEqual(tree.data, "_ambig")
             self.assertEqual(len(tree.children), 2)
+
+    def test_timeout_warns_and_still_prints_parse(self) -> None:
+        grammar = load_bnf(ROOT / "grammars/ambiguous_expression.bnf")
+        with TemporaryDirectory() as directory:
+            backend = RearleyBackend(grammar)
+            binary = backend.build(Path(directory))
+            request, _, _ = backend.request("n + n * n")
+            result = subprocess.run(
+                [str(binary), "--timeout", "0"],
+                input=request, capture_output=True, text=True, check=True,
+            )
+
+        self.assertIn("rearley warning", result.stderr)
+        self.assertIn("exceeded 0s", result.stderr)
+        self.assertIn('source="n + n * n"', result.stderr)
+        record = json.loads(result.stdout)
+        self.assertEqual(record["status"], 0)

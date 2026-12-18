@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "cli.py"
 
 
-def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int]]:
+def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int, str]]:
     questions = []
     with path.open(encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -27,22 +27,30 @@ def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int]]
                 record = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
-            if not isinstance(record, dict) or set(record) - {"question", "answer", "context", "fork_depth"}:
-                raise ValueError(f"{path}:{line_number}: expected question, answer, context and optional fork_depth")
+            if not isinstance(record, dict) or set(record) - {
+                "question", "answer", "context", "fork_depth", "output_type",
+            }:
+                raise ValueError(
+                    f"{path}:{line_number}: expected question, answer, context, "
+                    "optional output_type and optional fork_depth"
+                )
             question, answer = record.get("question"), record.get("answer")
             context = record.get("context")
+            output_type = record.get("output_type", "prose")
+            if output_type not in {"prose", "code", "logic"}:
+                raise ValueError(f"{path}:{line_number}: invalid output_type")
             if not isinstance(question, str) or not question.strip():
                 raise ValueError(f"{path}:{line_number}: question must be a nonempty string")
             if not isinstance(answer, str) or not answer:
                 raise ValueError(f"{path}:{line_number}: answer must be a nonempty string")
             try:
-                _parse_qa_record(_qa_jsonl_record(context, question, answer))
+                _parse_qa_record(_qa_jsonl_record(context, question, answer, output_type=output_type))
             except ValueError as exc:
                 raise ValueError(f"{path}:{line_number}: {exc}") from exc
             fork_depth = record.get("fork_depth", 0)
             if type(fork_depth) is not int or not 0 <= fork_depth <= cli.MAX_FORK_DEPTH:
                 raise ValueError(f"{path}:{line_number}: invalid fork_depth")
-            questions.append((question, answer, context, fork_depth))
+            questions.append((question, answer, context, fork_depth, output_type))
     if not questions:
         raise ValueError(f"{path}: no scoring questions")
     return questions
@@ -66,18 +74,26 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         raise pytest.UsageError(f"requested {count} questions, but only {len(questions)} are available")
 
     metafunc.parametrize(
-        ("checkpoint", "question", "expected", "context", "fork_depth"),
+        ("checkpoint", "question", "expected", "context", "fork_depth", "output_type"),
         [
-            pytest.param(checkpoint, question, expected, context, fork_depth, id=f"{index}: {question}")
-            for index, (question, expected, context, fork_depth) in enumerate(questions[:count], 1)
+            pytest.param(
+                checkpoint, question, expected, context, fork_depth, output_type,
+                id=f"{index}: {question}",
+            )
+            for index, (question, expected, context, fork_depth, output_type)
+            in enumerate(questions[:count], 1)
         ],
     )
 
 
 def test_checkpoint_answer(
-    checkpoint: Path, question: str, expected: str, context: list[ContextEntry], fork_depth: int, tmp_path: Path, trace_case,
+    checkpoint: Path, question: str, expected: str, context: list[ContextEntry], fork_depth: int,
+    output_type: str, tmp_path: Path, trace_case,
 ) -> None:
-    command = [sys.executable, str(CLI), str(checkpoint), "--calculator-only", "--question", question]
+    command = [
+        sys.executable, str(CLI), str(checkpoint), "--calculator-only",
+        "--output-type", output_type, "--question", question,
+    ]
     if context:
         context_path = tmp_path / "context.json"
         context_path.write_text(json.dumps(context), encoding="utf-8")

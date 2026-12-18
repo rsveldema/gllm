@@ -72,6 +72,7 @@ parameter ::= parameter_type:type_specifier variable:pack_declarator { edge(para
 pack_declarator ::= pointer_opt "..." identifier { symbol=identifier.head }
 parameter ::= type_specifier pointer_opt default_argument
 parameter ::= type_specifier "(" "&" ")" "[" expression "]"
+parameter ::= result:type_specifier "(" pointer:function_pointer_marker name:identifier ")" "(" parameters:parameter_list_opt ")" { edge(parameter_type, name, result); edge(takes_parameters, name, parameters) }
 parameter ::= parameter_type:type_specifier variable:declarator default_argument { edge(parameter_type, variable, parameter_type) }
 default_argument ::= "=" expression | ε
 type_specifier ::= "decltype" "(" decltype_operand ")" | builtin_type | qualified_name | "const" type_specifier | "typename" qualified_name | "unsigned" | "unsigned" builtin_type

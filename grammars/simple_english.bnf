@@ -1227,7 +1227,7 @@ noun_atom ::= antecedent:noun_atom subject_relative subject:noun_phrase predicat
 # lexicon: genuine closed-class and open-class forms missing from the reachable inventory
 quantifier ::= "both"
 subordinator ::= "until"
-preposition ::= "over"
+preposition ::= "over" | "beyond"
 adjective ::= "expensive"
 transitive_verb ::= "combines" | "pull"
 
@@ -1540,12 +1540,15 @@ noun_atom_base ::= head:noun call:function_call { head=head.head; edge(compound_
 noun_atom_base ::= determiner head:noun call:function_call { head=head.head; edge(determiner, head.head, determiner.head); edge(compound_modifier, head.head, call.head) }
 noun_atom_base ::= modifier:noun head_noun:noun call:function_call { head=head_noun.head; edge(compound_modifier, head_noun.head, modifier.head); edge(compound_modifier, head_noun.head, call.head) }
 noun_atom_base ::= determiner modifier:noun head_noun:noun call:function_call { head=head_noun.head; edge(determiner, head_noun.head, determiner.head); edge(compound_modifier, head_noun.head, modifier.head); edge(compound_modifier, head_noun.head, call.head) }
+noun_atom_base ::= determiner modifier:adjective_phrase first:noun head:noun call:function_call { head=head.head; edge(determiner, head.head, determiner.head); edge(modifier, head.head, modifier.head); edge(compound_modifier, head.head, first.head); edge(compound_modifier, head.head, call.head) }
 # argument list as one token: per-argument tokens are unreliable because the
 # exact "a"/"the" determiner terminals shadow identifier scans in the parens
 function_call ::= name:identifier_word args:argument_list { head=name.head; edge(complement, name.head, args.head) }
 function_call ::= name:identifier_word { head=name.head }
 argument_list ::= /[(][^()]*[)]/
 identifier_word ::= /[a-z_][a-z0-9_]*/
+# list literal and index expression in coding questions: "[14, 21, 28][0]"
+noun ::= /\[[0-9, ]*\](?:\[[0-9]+\])?/
 # a call mention is itself a noun atom: "count_vowels(text) returns an int"
 noun_atom_base ::= head:function_call { head=head.head }
 
@@ -1562,8 +1565,8 @@ arithmetic_word ::= "plus" | "minus" | "times"
 # arithmetic instruction verbs: "multiply the result by 4"
 transitive_verb ::= "multiply" | "multiplies" | "multiplied"
 # linear equations: "solve for x: 2x + 5 = 17?", "solve 3x + 1 = x + 8?"
-math_variable ::= /[a-z]/
-math_equation ::= /[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+/
+math_variable ::= /(?<![a-z0-9])[a-z](?![a-z0-9])/
+math_equation ::= /(?<![a-z0-9])[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+(?![a-z0-9])/
 sentence ::= "solve" "for" variable:math_variable ":" equation:math_equation "?" { head=equation; edge(agent, equation, variable) }
 sentence ::= "solve" equation:math_equation "?" { head=equation }
 arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
@@ -1676,7 +1679,7 @@ transitive_verb ::= "intersect" | "issue" | "launch" | "locate" | "mirror" | "mi
 transitive_verb ::= "request" | "split" | "summarise" | "tally" | "target" | "touch" | "transfer" | "trigger"
 # Flag words used as adjective modifiers.
 adjective ::= "assume-yes" | "compact" | "confirm" | "debug" | "dry-run" | "force" | "ignore" | "json"
-adjective ::= "latest" | "lenient" | "no-color" | "pretty" | "recursive" | "remote" | "reverse" | "silent"
+adjective ::= "latest" | "lenient" | "no-color" | "pretty" | "recursive" | "iterative" | "remote" | "reverse" | "silent"
 adjective ::= "sorted" | "strict" | "trace" | "unique" | "verbose"
 # Ordinals beyond the curated set.
 adjective ::= "eighth" | "eleventh" | "ninth" | "sixth" | "tenth" | "twelfth"
@@ -1731,3 +1734,4 @@ noun_phrase ::= first:number linker:coordinator second:number { head=first.head;
 # Whose-relative: "files whose names match the glob".
 noun_atom ::= antecedent:noun_atom "whose" subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(possessor, subject.head, antecedent.head) }
 transitive_verb ::= "match" | "matches"
+transitive_verb ::= "iterate" | "iterates" | "iterated"

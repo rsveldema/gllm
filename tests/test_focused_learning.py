@@ -150,6 +150,39 @@ class ExpertTrainingTests(TestCase):
             self.assertTrue(all(run["patience"] is None for run in runs[:3]))
             self.assertEqual([str(path) for path in merge.call_args.args[1]], [run["output"] for run in runs[3:]])
 
+    def test_epoch_generators_forward_to_generated_config(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = self.manifest(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["topics"][1]["epoch_generators"] = [{
+                "name": "coding_algorithms",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 2,
+            }]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            (root / "checkpoints/focused-base-basic-prose.pt").write_bytes(b"checkpoint")
+            runs: list[dict] = []
+
+            def record_run(command, **kwargs):
+                runs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
+                return None
+
+            with (
+                mock.patch("sys.argv", ["focused_learning.py", str(manifest_path), "--expert", "math"]),
+                mock.patch.object(focused_learning.subprocess, "run", side_effect=record_run),
+                mock.patch.object(focused_learning, "merge_checkpoints"),
+            ):
+                focused_learning.main()
+
+            self.assertEqual(runs[0]["epoch_generators"], [{
+                "name": "coding_algorithms",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 2,
+            }])
+
     def test_expert_conflicts_with_skip_training(self) -> None:
         with TemporaryDirectory() as directory:
             manifest_path = self.manifest(Path(directory))

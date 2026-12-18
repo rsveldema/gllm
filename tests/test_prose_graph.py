@@ -210,6 +210,60 @@ class StrictEnglishSpanTests(unittest.TestCase):
             english_spans("No worries!"),
             ("there is no problem!",),
         )
+        self.assertEqual(
+            english_spans("The United States of America signed."),
+            ("the usa signed.",),
+        )
+
+    def test_coding_questions_with_expressions_and_code_parse(self) -> None:
+        examples = (
+            "In Python, what does len([7, 1, 8]) return? Reply with just the value.",
+            "In Python, what is the value of [14, 21, 28][0]? Reply with just the value.",
+            "In C++, what value does this function return? int sample_a() { int value = 3; value += 2; return value; } Reply with just the value.",
+            "Which Python keyword iterates over the items of a sequence? Reply with just the keyword.",
+        )
+        for example in examples:
+            with self.subTest(example=example):
+                self.assertEqual(
+                    [tree.data for tree in english_syntax(example)],
+                    ["sentence", "sentence"],
+                )
+
+    def test_dynamic_programming_questions_parse(self) -> None:
+        examples = (
+            "Write a recursive Python function fibonacci_recursive(n) that returns the nth Fibonacci number, with fibonacci_recursive(0) equal to 0 and fibonacci_recursive(1) equal to 1.",
+            "Write an iterative Python function fibonacci_iterative(n) that returns the nth Fibonacci number using constant extra space.",
+            "Write a Python function min_cost_climbing_stairs(cost) that returns the minimum cost to move beyond the final stair when each move climbs one or two stairs.",
+        )
+        for example in examples:
+            with self.subTest(example=example):
+                self.assertEqual(
+                    [tree.data for tree in english_syntax(example)],
+                    ["sentence"],
+                )
+
+    def test_cpp_language_name_is_normalized_for_prose(self) -> None:
+        self.assertEqual(
+            english_spans("Create a C++ class that contains a list of strings."),
+            ("create a cpp class that contains a list of strings.",),
+        )
+        self.assertEqual(
+            [tree.data for tree in english_syntax(
+                "Create a C++ class that contains a list of strings."
+            )],
+            ["sentence"],
+        )
+
+    def test_em_dashes_are_normalized_to_commas(self) -> None:
+        text = (
+            "The estimate still needs defined expense categories—especially housing—"
+            "and a historical source reporting prices in Dutch guilders."
+        )
+        self.assertEqual(english_spans(text), (
+            "the estimate still needs defined expense categories, especially housing, "
+            "and a historical source reporting prices in dutch guilders.",
+        ))
+        self.assertEqual([tree.data for tree in english_syntax(text)], ["sentence"])
 
     def test_calendar_months_share_the_noun_category(self) -> None:
         months = (

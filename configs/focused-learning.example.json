@@ -674,7 +674,15 @@
           "grammar": "general"
         }
       ],
-      "output": "../checkpoints/focused-coding.pt"
+      "output": "../checkpoints/focused-coding.pt",
+      "epoch_generators": [
+        {
+          "name": "coding_algorithms",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 2
+        }
+      ]
     },
     {
       "name": "prose",

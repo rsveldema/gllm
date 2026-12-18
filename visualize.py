@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -52,7 +53,10 @@ def find_expert_metrics(directory: Path) -> dict[str, Path]:
     return dict(sorted(result.items(), key=order))
 
 def read_metrics(path: Path) -> list[dict[str, float | None]]:
-    keys = ("epoch", "elapsed_seconds", *(key for chart in CHARTS for key in chart["series"]))
+    keys = (
+        "epoch", "elapsed_seconds", "parser_warnings",
+        *(key for chart in CHARTS for key in chart["series"]),
+    )
     nullable = {key for chart in CHARTS if chart.get("allow_empty") for key in chart["series"]}
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -90,6 +94,25 @@ def read_completed_metrics(
     return completed, completed_paths
 
 
+def treesitter_warning(rows: list[dict[str, float | None]]) -> str | None:
+    warnings_count = max(
+        (
+            int(row["parser_warnings"]) for row in rows
+            if row.get("parser_warnings") is not None
+        ),
+        default=0,
+    )
+    if warnings_count <= 0:
+        return None
+    return f"WARNING: Tree-sitter fallback was used during training ({warnings_count} warnings)"
+
+
+def _add_warning_text(figure, warning: str | None):
+    if warning is None:
+        return None
+    return figure.text(0.5, 0.02, warning, ha="center", color="#b00020", weight="bold")
+
+
 def plot_metrics(
     rows: list[dict[str, float | None]],
     axis: str,
@@ -114,6 +137,9 @@ def plot_metrics(
         figure = Figure(figsize=(11, 9), layout="constrained")
         FigureCanvasAgg(figure)
     figure.suptitle(title)
+    warning_text = _add_warning_text(figure, treesitter_warning(rows))
+    if warning_text is not None:
+        print(treesitter_warning(rows), file=sys.stderr)
     axes = figure.subplots(3, 2, sharex=True)
     x_values = [row[axis] for row in rows]
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
@@ -134,8 +160,6 @@ def plot_metrics(
     figure.supxlabel(x_label)
     if output is None:
         if reload_path is not None:
-            import sys
-
             from matplotlib.widgets import Button
 
             button_axes = figure.add_axes([0.88, 0.015, 0.1, 0.04])
@@ -155,6 +179,16 @@ def plot_metrics(
                     return
 
                 reload_button.label.set_text("Reload")
+                warning = treesitter_warning(refreshed_rows)
+                if warning_text is not None:
+                    if warning is None:
+                        warning_text.remove()
+                    else:
+                        warning_text.set_text(warning)
+                elif warning is not None:
+                    _add_warning_text(figure, warning)
+                if warning is not None:
+                    print(warning, file=sys.stderr)
                 refreshed_x_values = [row[axis] for row in refreshed_rows]
                 for subplot, chart in zip(axes.flat, CHARTS):
                     for line, key in zip(subplot.lines, chart["series"]):
@@ -203,6 +237,17 @@ def plot_expert_metrics(
         FigureCanvasAgg(figure)
 
     figure.suptitle(title)
+    expert_warnings = [
+        name for name, rows in experts.items()
+        if treesitter_warning(rows) is not None
+    ]
+    warning_message = (
+        "WARNING: Tree-sitter fallback was used during training: " + ", ".join(expert_warnings)
+        if expert_warnings else None
+    )
+    expert_warning_text = _add_warning_text(figure, warning_message)
+    if warning_message is not None:
+        print(warning_message, file=sys.stderr)
     axes = figure.subplots(len(experts), len(CHARTS), squeeze=False, sharex="col")
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
     for row, (expert, rows) in enumerate(experts.items()):
@@ -238,8 +283,6 @@ def plot_expert_metrics(
         from matplotlib import pyplot
 
         if reload_paths is not None:
-            import sys
-
             from matplotlib.widgets import Button
 
             button_axes = figure.add_axes([0.88, 0.015, 0.1, 0.035])
@@ -259,6 +302,24 @@ def plot_expert_metrics(
                     return
 
                 reload_button.label.set_text("Reload")
+                refreshed_warnings = [
+                    expert for expert, rows in refreshed.items()
+                    if treesitter_warning(rows) is not None
+                ]
+                refreshed_warning = (
+                    "WARNING: Tree-sitter fallback was used during training: "
+                    + ", ".join(refreshed_warnings)
+                    if refreshed_warnings else None
+                )
+                if expert_warning_text is not None:
+                    if refreshed_warning is None:
+                        expert_warning_text.remove()
+                    else:
+                        expert_warning_text.set_text(refreshed_warning)
+                elif refreshed_warning is not None:
+                    _add_warning_text(figure, refreshed_warning)
+                if refreshed_warning is not None:
+                    print(refreshed_warning, file=sys.stderr)
                 for row, (expert, rows) in enumerate(refreshed.items()):
                     refreshed_x = [record[axis] for record in rows]
                     for column, chart in enumerate(CHARTS):

@@ -34,6 +34,8 @@ _DOT_SELECTOR = re.compile(r"(?<![\w.-])\.[\w-]+(?:\.[\w-]+)+")
 # spaced arithmetic ("0 * 1") untouched.
 _PATTERN_TOKEN = re.compile(r"\S+")
 _PATTERN_META = re.compile(r"[\\^$|\[\]]|[\w]\*|\*[\w]")
+_INLINE_CALL = re.compile(r"\b[a-z_][a-z0-9_]*\([^()\n]*\)")
+_INLINE_LIST = re.compile(r"\[\s*(?:[0-9]+\s*(?:,\s*[0-9]+\s*)*)?\](?:\[[0-9]+\])?")
 # A URL ("http://host.name.com/foo/bar") is a single mention; the sentence
 # grammar cannot parse its dots, slashes, and colons, so the patcher quotes
 # it like a file name. Trailing punctuation stays outside the quotes.
@@ -148,6 +150,7 @@ def _patch_text(text: str) -> str:
     # lowercase terminals and prose case can never cause a parse failure.
     text = _lower_prose(
         text.replace("’", "'").replace("“", "").replace("”", "").replace('"', "")
+        .replace("—", ", ")
         .replace("`", "'")
     )
     normalizations = _prose_normalizations()
@@ -181,8 +184,85 @@ def _patch_text(text: str) -> str:
     text = _URL_MENTION.sub(_quote_mention, text)
     text = _WINDOWS_PATH.sub(lambda match: _quote_mention(match), text)
     text = _DOT_SELECTOR.sub(_quote_mention, text)
+    text = _quote_code_blocks(text)
     text = _quote_pattern_tokens(text)
-    return _FILE_NAME_MENTION.sub(r"'\g<0>'", text)
+    return _FILE_NAME_MENTION.sub(_quote_file_mention, text)
+
+
+_INITIALISM = re.compile(r"(?:[a-z]\.)+[a-z]")
+
+
+def _quote_file_mention(match: re.Match[str]) -> str:
+    mention = match.group()
+    if (
+        _INITIALISM.fullmatch(mention)
+        and match.end() < len(match.string)
+        and match.string[match.end()] == "."
+    ):
+        return mention
+    return f"'{mention}'"
+
+
+def _inside_single_quotes(text: str, position: int) -> bool:
+    return text.count("'", 0, position) % 2 == 1
+
+
+def _quote_code_blocks(text: str) -> str:
+    parts: list[str] = []
+    position = 0
+    index = 0
+    while True:
+        brace = text.find("{", index)
+        if brace < 0:
+            break
+        depth = 0
+        quote = ""
+        escaped = False
+        end = brace
+        while end < len(text):
+            char = text[end]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = ""
+            elif char in "'\"":
+                quote = char
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        if depth != 0:
+            break
+        inner = text[brace + 1:end]
+        boundary = max(text.rfind(mark, 0, brace) for mark in (".", "!", "?", "\n"))
+        start = boundary + 1
+        while start < brace and text[start].isspace():
+            start += 1
+        header = text[start:brace].strip()
+        code_like = (
+            ";" in inner
+            or "(" in inner
+            or "return" in inner
+            or bool(re.search(r"\b(?:class|struct|def|fn|function)\b", header))
+        )
+        if code_like and not _inside_single_quotes(text, start):
+            code_end = end + 1
+            if code_end < len(text) and text[code_end] == ";":
+                code_end += 1
+            parts.append(text[position:start])
+            parts.append("'" + text[start:code_end] + "'")
+            position = code_end
+            index = code_end
+            continue
+        index = end + 1
+    parts.append(text[position:])
+    return "".join(parts)
 
 
 def _quote_pattern_tokens(text: str) -> str:
@@ -198,7 +278,16 @@ def _quote_pattern_tokens(text: str) -> str:
         head, tail = text[:suffix.start()], text[suffix.start():]
     else:
         head, tail = text, ""
+    protected = [
+        match.span()
+        for pattern in (_INLINE_CALL, _INLINE_LIST)
+        for match in pattern.finditer(head)
+    ]
     for match in _PATTERN_TOKEN.finditer(head):
+        if _inside_single_quotes(head, match.start()):
+            continue
+        if any(start <= match.start() < end for start, end in protected):
+            continue
         token = match.group()
         if "'" in token or not _PATTERN_META.search(token):
             continue

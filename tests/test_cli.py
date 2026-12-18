@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,12 +10,13 @@ import torch
 
 import cli
 from cli import NextWordPredictor, main
-from gllm.completion_syntax import syntax_trees
+from gllm.completion_syntax import syntax_trees, take_fallback_warnings
 from gllm.cpp_recovery import recover_cpp_tree
+from gllm.parser import ParseError
 from gllm.tool_call import ToolReply
 from gllm.tree_sitter_recovery import recover_source_tree
 from train import (
-    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, MASK_LABEL,
+    ANSWER_END, ANSWER_TOKEN_PREFIX, BYTE_TOKENIZER, INPUT_RELATIONS, MASK_LABEL,
     UNKNOWN_LABEL, UNKNOWN_RELATION,
 )
 from train import _qa_jsonl_record, _text_answer_graph
@@ -412,6 +414,33 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             {"type": "tool_reply", "text": reply.envelope()},
         ])
 
+    def test_code_context_tree_sitter_fallback_emits_warning(self) -> None:
+        syntax_trees.cache_clear()
+        take_fallback_warnings()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                log_path = Path(directory) / "tree_sitter_fallbacks.log"
+                with (
+                    patch("gllm.completion_syntax._cpp_parser") as cpp_parser,
+                    patch.dict(os.environ, {"GLLM_TREE_SITTER_FALLBACK_LOG": str(log_path)}),
+                ):
+                    cpp_parser.return_value.parse.side_effect = ParseError("unsupported")
+                    with self.assertWarnsRegex(UserWarning, "reverting to Tree-sitter"):
+                        trees = syntax_trees("int x;", language="code")
+                self.assertTrue(trees)
+                [logged] = [
+                    json.loads(line)
+                    for line in log_path.read_text(encoding="utf-8").splitlines()
+                ]
+                self.assertEqual(logged["language"], "cpp")
+                self.assertIn("reverting to Tree-sitter", logged["message"])
+                self.assertEqual(logged["text"], "int x;")
+                [captured] = take_fallback_warnings()
+                self.assertEqual(captured["message"], logged["message"])
+        finally:
+            take_fallback_warnings()
+            syntax_trees.cache_clear()
+
     def test_incomplete_model_tool_call_is_rejected(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with (
@@ -563,7 +592,13 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         tokens = [int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                   for index in graph.target_nodes[:-1]]
         self.assertEqual(BYTE_TOKENIZER.decode(tokens), markdown)
-        self.assertTrue(all(source < target for _, source, target, _ in graph.edges))
+        first_target = graph.target_nodes[0]
+        self.assertTrue(all(
+            source < target or (
+                relation in INPUT_RELATIONS and max(source, target) < first_target
+            )
+            for relation, source, target, _ in graph.edges
+        ))
 
     def test_grounded_question_passes_context_separately(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import warnings
+from datetime import datetime, timezone
 from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -204,6 +208,8 @@ def _fork_trees(text: str) -> tuple[Tree, ...]:
 def code_language(text: str) -> str | None:
     if re.search(r"(?m)^\s*(?:async\s+def |def |from \S+ import |import \w+\s*$)", text):
         return "python"
+    if re.search(r"(?m)^\s*class\s+\w+(?:\([^)]*\))?\s*:", text):
+        return "python"
     if re.search(r"\b(?:fn\s+\w+\s*\(|let\s+(?:mut\s+)?\w+\s*=)", text):
         return "rust"
     if re.search(r"(?m)^\s*(?:public\s+class |import\s+java\.)", text):
@@ -257,6 +263,47 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
     return tree
 
 
+_FALLBACK_WARNINGS: list[dict[str, str]] = []
+
+
+def take_fallback_warnings() -> list[dict[str, str]]:
+    """Return and clear Tree-sitter fallback warnings recorded in this process."""
+    warnings_found = list(_FALLBACK_WARNINGS)
+    _FALLBACK_WARNINGS.clear()
+    return warnings_found
+
+
+def _fallback_log_path() -> Path:
+    override = os.environ.get("GLLM_TREE_SITTER_FALLBACK_LOG")
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parents[2] / "tree_sitter_fallbacks.log"
+
+
+def _record_tree_sitter_fallback(text: str, exc: Exception) -> str:
+    message = (
+        "C++ code grammar rejected the input; reverting to Tree-sitter "
+        f"for {text.strip()[:80]!r}: {exc}"
+    )
+    warnings.warn(message, UserWarning, stacklevel=3)
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "language": "cpp",
+        "message": message,
+        "text": text,
+        "error": str(exc),
+    }
+    _FALLBACK_WARNINGS.append(record)
+    try:
+        path = _fallback_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    except OSError:
+        pass
+    return message
+
+
 @lru_cache(maxsize=2048)
 def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
     if language == "json":
@@ -280,6 +327,11 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
 
     if language == "code":
         preferred = code_language(text)
+        if preferred == "cpp":
+            try:
+                return syntax_trees(text, language="cpp_bnf")
+            except ParseError as exc:
+                _record_tree_sitter_fallback(text, exc)
         if preferred is not None:
             return syntax_trees(text, language=preferred)
         for candidate in _CODE_LANGUAGES:
