@@ -225,7 +225,7 @@
   "device": "auto",
   "precision": "float16",
   "hidden_dim": 512,
-  "layers": 12,
+  "layers": 10,
   "ffn_multiplier": 2,
   "skip_unparseable": true,
   "data_extensions": [

@@ -57,6 +57,17 @@ class GeneratedRearleyTests(unittest.TestCase):
             self.assertEqual(tree.data, "_ambig")
             self.assertEqual(len(tree.children), 2)
 
+    def test_build_reuses_cached_source_digest(self) -> None:
+        grammar = load_bnf(ROOT / "grammars/ambiguous_expression.bnf")
+        with TemporaryDirectory() as directory:
+            cache = Path(directory)
+            binary = RearleyBackend(grammar).build(cache)
+            with patch.object(
+                RearleyBackend, "generate_source",
+                side_effect=AssertionError("cached digest should avoid source generation"),
+            ):
+                self.assertEqual(RearleyBackend(grammar).build(cache), binary)
+
     def test_timeout_warning_is_recorded_from_parser_stderr(self) -> None:
         with TemporaryDirectory() as directory:
             log_path = Path(directory) / "parser_warnings.log"

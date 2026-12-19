@@ -33,10 +33,21 @@ def _make_path(path: Path) -> str:
     return str(path).replace("$", "$$").replace("#", "\\#").replace(" ", "\\ ").replace(":", "\\:")
 
 
+_GENERATOR_FILES = ("generate_rearley.py", "earley.cpp.in")
+
+
+def _generator_fingerprint() -> str:
+    directory = Path(__file__).resolve().parent
+    digest = sha256()
+    for name in _GENERATOR_FILES:
+        digest.update((directory / name).read_bytes())
+    return digest.hexdigest()
+
+
 def _makefile() -> str:
     directory = Path(__file__).resolve().parent
     sources = " ".join(_make_path(directory / name) for name in (
-        "rearley_backend.py", "generate_rearley.py", "earley.cpp.in",
+        "rearley_backend.py", *_GENERATOR_FILES,
     ))
     python = shlex.quote(sys.executable).replace("$", "$$")
     repo_root = _make_path(directory.parent)
@@ -132,8 +143,28 @@ class RearleyBackend:
         makefile = _makefile()
         if cache is None:
             cache = Path(__file__).resolve().parents[2] / "build" / "rearley"
-        digest = sha256((self.generate_source() + spec + makefile).encode()).hexdigest()
-        work = cache.resolve() / digest
+        cache_root = cache.resolve()
+        key = sha256(
+            (spec + makefile + _generator_fingerprint()).encode(),
+        ).hexdigest()
+        index_dir = cache_root / ".digests"
+        index_dir.mkdir(parents=True, exist_ok=True)
+        index_path = index_dir / f"{key}.sha256"
+        with index_path.with_suffix(".lock").open("a") as lock:
+            flock(lock, LOCK_EX)
+            try:
+                digest = index_path.read_text(encoding="utf-8").strip()
+            except FileNotFoundError:
+                digest = ""
+            if len(digest) != 64:
+                # Generating the C++ source builds the full LALR table in
+                # Python; persist its content digest so new CLI processes can
+                # reuse the cached build without repeating that work.
+                digest = sha256(
+                    (self.generate_source() + spec + makefile).encode(),
+                ).hexdigest()
+                _write_if_changed(index_path, digest + "\n")
+        work = cache_root / digest
         work.mkdir(parents=True, exist_ok=True)
         target = work / "build" / "parser"
         with (work / ".build.lock").open("a") as lock:
