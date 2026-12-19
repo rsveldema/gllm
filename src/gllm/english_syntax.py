@@ -280,6 +280,7 @@ def _quote_code_blocks(text: str) -> str:
             ";" in inner
             or "(" in inner
             or "return" in inner
+            or ";" in header
             or bool(re.search(r"\b(?:class|struct|def|fn|function)\b", header))
         )
         if code_like and not _inside_single_quotes(text, start):

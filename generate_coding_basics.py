@@ -21,7 +21,8 @@ FAMILIES = (
     "len", "len_local", "tuple_len", "tuple_len_local",
     "index", "index_local", "tuple_index", "tuple_index_local",
     "cpp_vector_index", "cpp_vector_size",
-    "range_count", "range_count_local", "range_count_step", "cpp_return",
+    "range_count", "range_count_local", "range_count_step",
+    "cpp_loop", "cpp_loop_local", "cpp_return",
 )
 _RESERVED = frozenset({
     "and", "as", "assert", "break", "class", "continue", "def", "del",
@@ -205,6 +206,48 @@ def _range_count_step_variant(
     }
 
 
+_CPP_LOOP_STARTS = (-1, 0, 1, 2, 3)
+
+
+def _cpp_loop_variant(
+    rng: random.Random, used: set[str], variant_index: int, *, local_limit: bool,
+) -> dict[str, object]:
+    start = _CPP_LOOP_STARTS[variant_index % len(_CPP_LOOP_STARTS)]
+    call_count = variant_index % 4
+    limit = rng.randint(start + 1, 45)
+    index_var = random_identifier(rng, used, reserved=_RESERVED)
+    function_names = [
+        random_identifier(rng, used, reserved=_RESERVED)
+        for _ in range(call_count)
+    ]
+    calls = " ".join(f"{name}({index_var});" for name in function_names)
+    body = f"{{ {calls} }}" if calls else "{ }"
+    if local_limit:
+        limit_local = random_identifier(rng, used, reserved=_RESERVED)
+        setup = f"int {limit_local} = {limit}; "
+        limit_expression = limit_local
+    else:
+        limit_local = None
+        setup = ""
+        limit_expression = str(limit)
+    code = (
+        f"{setup}for (int {index_var} = {start}; "
+        f"{index_var} < {limit_expression}; {index_var}++) {body}"
+    )
+    return {
+        "start": start,
+        "limit": limit,
+        "limit_local": limit_local,
+        "index_var": index_var,
+        "function_names": function_names,
+        "call_count": call_count,
+        "body": body,
+        "code": code,
+        "expression": f"len(range({start}, {limit}))",
+        "answer": str(max(0, limit - start)),
+    }
+
+
 def _cpp_return_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
     left = rng.randint(1, 20)
     right = rng.randint(1, 20)
@@ -288,6 +331,12 @@ def random_variants(
             elif family == "range_count_step":
                 variant = _range_count_step_variant(rng, used_range_pairs)
                 variant["question"] = _ENV.get_template("range_count.question.j2").render(**variant).strip()
+            elif family == "cpp_loop":
+                variant = _cpp_loop_variant(rng, used, variant_index, local_limit=False)
+                variant["question"] = _ENV.get_template("cpp_loop.question.j2").render(**variant).strip()
+            elif family == "cpp_loop_local":
+                variant = _cpp_loop_variant(rng, used, variant_index, local_limit=True)
+                variant["question"] = _ENV.get_template("cpp_loop.question.j2").render(**variant).strip()
             elif family == "cpp_return":
                 variant = _cpp_return_variant(rng, used)
                 variant["question"] = _ENV.get_template("cpp_return.question.j2").render(**variant).strip()

@@ -105,6 +105,12 @@ class GrammarTables:
 
     def emit_cpp(self) -> str:
         flat_syms, sym_offsets = self.flattened(self.prod_syms)
+        terminal_is_regex = [int(is_regex) for _, is_regex in self.terminals]
+        terminal_text: list[int] = []
+        terminal_text_offsets = [0]
+        for text, _ in self.terminals:
+            terminal_text.extend(ord(char) for char in text)
+            terminal_text_offsets.append(len(terminal_text))
 
         def numbers(values: list[int]) -> str:
             return ", ".join(str(value) for value in values) or "0"
@@ -119,6 +125,10 @@ class GrammarTables:
             "@@PROD_OFFSET@@": numbers(sym_offsets),
             "@@PROD_SYM_COUNT@@": str(len(flat_syms)),
             "@@PROD_SYMS@@": numbers(flat_syms),
+            "@@TERM_IS_REGEX@@": numbers(terminal_is_regex),
+            "@@TERM_TEXT_OFFSET@@": numbers(terminal_text_offsets),
+            "@@TERM_TEXT_COUNT@@": str(len(terminal_text)),
+            "@@TERM_TEXT@@": numbers(terminal_text),
         }
         for marker, value in replacements.items():
             template = template.replace(marker, value)

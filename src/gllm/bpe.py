@@ -1,4 +1,4 @@
-"""Reversible byte-level BPE for answer text."""
+"""Reversible byte-level BPE for answer target and copy vocabulary."""
 
 import itertools
 import re

@@ -53,8 +53,7 @@ class GeneratedRearleyTests(unittest.TestCase):
             self.assertEqual((tree.meta.parse_errors[0].start_pos,
                               tree.meta.parse_errors[0].end_pos), (4, 5))
 
-            _, spans, _ = backend.request("n + n * n")
-            tree = backend.tree(records[0], "n + n * n", spans, resolve_ambiguity=False)
+            tree = backend.tree(records[0], "n + n * n", resolve_ambiguity=False)
             self.assertEqual(tree.data, "_ambig")
             self.assertEqual(len(tree.children), 2)
 
@@ -111,7 +110,7 @@ class GeneratedRearleyTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             backend = RearleyBackend(grammar)
             binary = backend.build(Path(directory))
-            request, _, _ = backend.request("n + n * n")
+            request = backend.request("n + n * n")
             result = subprocess.run(
                 [str(binary), "--timeout", "0"],
                 input=request, capture_output=True, text=True, check=True,

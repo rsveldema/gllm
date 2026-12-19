@@ -1,27 +1,24 @@
-"""Python side of the generated Earley parser: lattice, build, forest trees.
+"""Python side of the generated Earley parser: build and forest trees.
 
-Python resolves terminals into a lattice, the generated C++ Earley binary
-resolves syntax over a line protocol, and Python expands the returned packed
-forest into lark trees with ``meta.production`` attached.
+The generated C++ Earley binary tokenizes input with the grammar's embedded
+terminal tables, parses over the resulting terminal token list, and returns a
+packed forest over a line protocol; Python expands that forest into lark trees
+with ``meta.production`` attached.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import shlex
-import signal
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from fcntl import LOCK_EX, flock
 from hashlib import sha256
 from pathlib import Path
-from threading import Lock, current_thread, main_thread
-from time import monotonic
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from lark import Token, Tree
@@ -30,45 +27,6 @@ from .parse_warnings import record_rearley_stderr
 
 if TYPE_CHECKING:
     from gllm.parser import Grammar
-
-
-_WHITESPACE = re.compile(r"[ \t\f\r\n]*")
-TERMINAL_MATCH_TIMEOUT_SECONDS = 5.0
-
-
-@contextmanager
-def _terminal_match_deadline(seconds: float):
-    """Interrupt a terminal regex that fails to return on the main thread."""
-    if (
-        seconds <= 0
-        or current_thread() is not main_thread()
-        or not hasattr(signal, "setitimer")
-    ):
-        yield
-        return
-    from gllm.parser import ParseError
-
-    previous_handler = signal.getsignal(signal.SIGALRM)
-    previous_delay, previous_interval = signal.getitimer(signal.ITIMER_REAL)
-    delay = min(seconds, previous_delay) if previous_delay > 0 else seconds
-    started = monotonic()
-
-    def timed_out(_signum, _frame):
-        raise ParseError(
-            f"terminal regex matching exceeded {seconds:g} seconds; "
-            "check the grammar for ambiguous nested repetition"
-        )
-
-    signal.signal(signal.SIGALRM, timed_out)
-    signal.setitimer(signal.ITIMER_REAL, delay)
-    try:
-        yield
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous_handler)
-        if previous_delay > 0:
-            remaining = max(1e-6, previous_delay - (monotonic() - started))
-            signal.setitimer(signal.ITIMER_REAL, remaining, previous_interval)
 
 
 def _make_path(path: Path) -> str:
@@ -92,7 +50,7 @@ def _makefile() -> str:
         "export TMPDIR := $(abspath build)\n"
         "\n"
         "build/parser: build/grammar.cpp Makefile | build\n"
-        "\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 $< $(LDFLAGS) -o $@\n"
+        "\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 $< $(LDFLAGS) -lpcre2-32 -o $@\n"
         "\n"
         f"build/grammar.cpp: grammar.json Makefile {sources} | build\n"
         f"\t{python} -m gllm.generate_rearley --emit-source $< $@\n"
@@ -120,7 +78,6 @@ class RearleyForest:
     backend: RearleyBackend
     record: dict
     source: str
-    spans: dict[tuple[int, int, int], tuple[int, int]]
 
     @property
     def children(self) -> tuple[int, ...]:
@@ -136,16 +93,14 @@ class RearleyForest:
         return tuple(choices(self.record["root"]))
 
     def tree(self, resolve_ambiguity: bool = False) -> Tree:
-        return self.backend.tree(self.record, self.source, self.spans, resolve_ambiguity)
+        return self.backend.tree(self.record, self.source, resolve_ambiguity)
 
     @property
     def errors(self) -> tuple[Token, ...]:
         """Tokens deleted while recovering from syntax errors."""
-        positions = self.record["positions"]
         tokens = []
-        for start, end in self.record.get("errors", ()):
-            start_pos = positions[start]
-            text = self.source[start_pos:positions[end]].rstrip()
+        for start_pos, end_pos in self.record.get("errors", ()):
+            text = self.source[start_pos:end_pos].rstrip()
             tokens.append(Token(
                 "PARSE_ERROR", text, start_pos=start_pos, end_pos=start_pos + len(text),
             ))
@@ -153,9 +108,7 @@ class RearleyForest:
 
 
 class RearleyBackend:
-    """Parse with the generated Earley binary over the shared lattice protocol."""
-
-    terminal_match_timeout = TERMINAL_MATCH_TIMEOUT_SECONDS
+    """Parse with the generated C++ Earley binary over the line protocol."""
 
     def __init__(self, grammar: Grammar):
         self.grammar = grammar
@@ -165,33 +118,6 @@ class RearleyBackend:
         self._stderr_pending = b""
         self._owner = os.getpid()
         self._lock = Lock()
-        by_head: dict[str, list[int]] = {}
-        for index, rule in enumerate(grammar.productions):
-            by_head.setdefault(rule.lhs, []).append(index)
-        pending = [grammar.start_symbol]
-        reachable: set[str] = set()
-        while pending:
-            name = pending.pop()
-            if name in reachable:
-                continue
-            reachable.add(name)
-            pending.extend(
-                symbol.name
-                for index in by_head.get(name, ())
-                for symbol in grammar.productions[index].rhs
-                if not symbol.terminal
-            )
-        self.rules = [(index, rule) for index, rule in enumerate(grammar.productions) if rule.lhs in reachable]
-        self.terminals = tuple(dict.fromkeys(
-            (symbol.name, symbol.regex)
-            for _, rule in self.rules for symbol in rule.rhs if symbol.terminal
-        ))
-        self.regexes = [(index, re.compile(name))
-                        for index, (name, regex) in enumerate(self.terminals) if regex]
-        self.literals: dict[str, list[tuple[int, str]]] = {}
-        for index, (name, regex) in enumerate(self.terminals):
-            if not regex and name:
-                self.literals.setdefault(name[0], []).append((index, name))
 
     def build(self, cache: Path | None = None) -> Path:
         # Freeze the resolved BNF so a Makefile always rebuilds the exact
@@ -233,53 +159,11 @@ class RearleyBackend:
         }
         return GrammarTables(grammar_from_spec(spec)).emit_cpp()
 
-    def request(self, text: str) -> tuple[str, dict[tuple[int, int, int], tuple[int, int]], list[int]]:
-        with _terminal_match_deadline(self.terminal_match_timeout):
-            return self._request(text)
-
-    def _request(self, text: str) -> tuple[str, dict[tuple[int, int, int], tuple[int, int]], list[int]]:
-        first = _WHITESPACE.match(text).end()
-        matches_by_start = []
-        pending = [first]
-        seen = {first}
-
-        def matches(start):
-            for index, literal in self.literals.get(text[start], ()):
-                if text.startswith(literal, start):
-                    yield index, start + len(literal)
-            for index, pattern in self.regexes:
-                match = pattern.match(text, start)
-                if match is not None and match.end() > start:
-                    yield index, match.end()
-
-        while pending:
-            start = pending.pop()
-            if start == len(text):
-                continue
-            for index, match_end in matches(start):
-                end = _WHITESPACE.match(text, match_end).end()
-                matches_by_start.append((index, start, end, match_end))
-                if end not in seen:
-                    pending.append(end)
-                    seen.add(end)
-        positions = sorted(seen | {len(text)})
-        ranks = {position: rank for rank, position in enumerate(positions)}
-        fields = [str(len(positions) - 1), str(len(self.terminals))]
-        ends = {}
-        spans = []
-        for index, start, end, match_end in matches_by_start:
-            relative_start, relative_end = ranks[start], ranks[end]
-            if relative_start >= relative_end:
-                continue
-            spans.extend((str(index), str(relative_start), str(relative_end)))
-            ends[index, relative_start, relative_end] = (start, match_end)
-        fields.append(str(len(spans) // 3))
-        fields.extend(spans)
-        fields.append(json.dumps(text, ensure_ascii=False))
-        return " ".join(fields) + "\n", ends, positions
+    def request(self, text: str) -> str:
+        return json.dumps(text, ensure_ascii=False) + "\n"
 
     def parse_batch(self, binary: Path, sources: list[str]) -> list[dict]:
-        data = "".join(self.request(source)[0] for source in sources)
+        data = "".join(self.request(source) for source in sources)
         result = subprocess.run([str(binary)], input=data, capture_output=True, text=True, check=True, timeout=60)
         self._record_stderr(result.stderr)
         records = [json.loads(line) for line in result.stdout.splitlines()]
@@ -316,7 +200,7 @@ class RearleyBackend:
             self._process = None
             self._owner = pid
             self._lock = Lock()
-        request, ends, positions = self.request(source)
+        request = self.request(source)
         with self._lock:
             if self._process is None or self._process.poll() is not None:
                 binary = self.build()
@@ -339,15 +223,16 @@ class RearleyBackend:
         if not response:
             raise RuntimeError("rearley parser stopped without returning a result")
         record = json.loads(response)
-        record["positions"] = positions
         if record["status"] == 2:
             raise RuntimeError("rearley parser exceeded its node budget")
+        if record["status"] == 3:
+            raise ParseError(record.get("error", "terminal regex matching failed"))
         if record["status"]:
-            offset = positions[max(0, record.get("cursor", 0) - 1)]
+            offset = record.get("offset", 0)
             line = source.count("\n", 0, offset) + 1
             column = offset - source.rfind("\n", 0, offset)
             raise ParseError(f"input does not match the grammar at line {line}, column {column}")
-        return RearleyForest(self, record, source, ends)
+        return RearleyForest(self, record, source)
 
     def __del__(self):
         owner = getattr(self, "_owner", None)
@@ -363,8 +248,7 @@ class RearleyBackend:
             stream.close()
 
     def tree(
-        self, record: dict, source: str, spans: dict[tuple[int, int, int], tuple[int, int]],
-        resolve_ambiguity: bool,
+        self, record: dict, source: str, resolve_ambiguity: bool,
     ) -> Tree:
         nodes = record["nodes"]
 
@@ -379,8 +263,7 @@ class RearleyBackend:
         def build(index: int) -> Tree | Token:
             kind, *data = nodes[index]
             if kind == 0:
-                terminal, start, end = data
-                start_pos, end_pos = spans[terminal, start, end]
+                terminal, start_pos, end_pos = data
                 return Token(f"TERM_{terminal}", source[start_pos:end_pos], start_pos=start_pos, end_pos=end_pos)
             if kind == 2:
                 alternatives = sorted(dict.fromkeys(choices(index)), key=lambda choice: nodes[choice][1])
@@ -401,11 +284,9 @@ class RearleyBackend:
         tree = build(record["root"])
         if not isinstance(tree, Tree):
             raise TypeError("rearley parser did not return a production tree")
-        positions = record.get("positions", ())
         errors = []
-        for start, end in record.get("errors", ()):
-            start_pos = positions[start]
-            text = source[start_pos:positions[end]].rstrip()
+        for start_pos, end_pos in record.get("errors", ()):
+            text = source[start_pos:end_pos].rstrip()
             errors.append(Token(
                 "PARSE_ERROR", text, start_pos=start_pos, end_pos=start_pos + len(text),
             ))

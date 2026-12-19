@@ -1840,8 +1840,8 @@ int use() {
         self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
         records = generate_coding_basics.random_records(101, 2)
         self.assertEqual(records, generate_coding_basics.random_records(101, 2))
-        self.assertEqual(len(records), 56)
-        self.assertEqual(len(generate_coding_basics.random_records(101)), 84)
+        self.assertEqual(len(records), 64)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 96)
         for call_record, reply_record in zip(records[::2], records[1::2], strict=True):
             self.assertEqual(call_record["context"], [])
             self.assertEqual(call_record["output_type"], "code")
@@ -1856,7 +1856,7 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 28)
+        self.assertEqual(len(groups), 32)
         for group in groups:
             for example in group:
                 example.graphs(BYTE_TOKENIZER)
@@ -2046,6 +2046,86 @@ int use() {
             for key in (
                 ("local",) if family == "tuple_len_local"
                 else (("fn", "local") if family == "tuple_index_local" else ("fn",))
+            )
+        }
+        self.assertFalse(first_names & second_names)
+
+    def test_coding_basics_epochs_generate_cpp_loop_iteration_counts(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            for family in ("cpp_loop", "cpp_loop_local"):
+                variants = generated[family]
+                self.assertEqual(len(variants), 12)
+                self.assertEqual(
+                    {variant["start"] for variant in variants},
+                    {-1, 0, 1, 2, 3},
+                )
+                self.assertEqual(
+                    {variant["call_count"] for variant in variants},
+                    {0, 1, 2, 3},
+                )
+                for variant in variants:
+                    start = variant["start"]
+                    limit = variant["limit"]
+                    index_var = variant["index_var"]
+                    self.assertGreater(limit, start)
+                    self.assertEqual(variant["answer"], str(limit - start))
+                    self.assertEqual(
+                        variant["expression"], f"len(range({start}, {limit}))",
+                    )
+                    self.assertTrue(variant["question"].startswith(
+                        "In C++, how many iterations does this loop have: "
+                    ))
+                    self.assertTrue(variant["question"].endswith(
+                        " Reply with just the number."
+                    ))
+                    self.assertIn(
+                        f"for (int {index_var} = {start};", variant["question"],
+                    )
+                    function_names = variant["function_names"]
+                    self.assertEqual(len(function_names), variant["call_count"])
+                    for name in function_names:
+                        self.assertIn(
+                            f"{name}({index_var});", variant["question"],
+                        )
+                    if variant["call_count"] == 0:
+                        self.assertIn("{ }", variant["question"])
+            for variant in generated["cpp_loop"]:
+                self.assertIsNone(variant["limit_local"])
+                self.assertIn(
+                    f"{variant['index_var']} < {variant['limit']};",
+                    variant["question"],
+                )
+            for variant in generated["cpp_loop_local"]:
+                limit_local = variant["limit_local"]
+                self.assertIsNotNone(limit_local)
+                self.assertIn(
+                    f"int {limit_local} = {variant['limit']};",
+                    variant["question"],
+                )
+                self.assertIn(
+                    f"{variant['index_var']} < {limit_local};",
+                    variant["question"],
+                )
+        first_names = {
+            name
+            for family in ("cpp_loop", "cpp_loop_local")
+            for variant in first[family]
+            for name in (
+                variant["index_var"],
+                *variant["function_names"],
+                *([variant["limit_local"]] if variant["limit_local"] else []),
+            )
+        }
+        second_names = {
+            name
+            for family in ("cpp_loop", "cpp_loop_local")
+            for variant in second[family]
+            for name in (
+                variant["index_var"],
+                *variant["function_names"],
+                *([variant["limit_local"]] if variant["limit_local"] else []),
             )
         }
         self.assertFalse(first_names & second_names)

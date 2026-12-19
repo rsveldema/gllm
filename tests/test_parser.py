@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
 from gllm.english_syntax import english_spans, english_syntax
-from gllm.rearley_backend import RearleyBackend
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "tests" / "examples"
@@ -17,15 +16,20 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
-    def test_terminal_regex_backtracking_has_a_deadline(self) -> None:
-        backend = RearleyBackend.__new__(RearleyBackend)
-        backend.terminal_match_timeout = 0.05
-        backend.literals = {}
-        backend.regexes = [(0, re.compile(r"(a+)+$"))]
-        backend.terminals = ((r"(a+)+$", True),)
-
-        with self.assertRaisesRegex(ParseError, "terminal regex matching exceeded"):
-            backend.request("a" * 30 + "!")
+    def test_terminal_regex_matching_runs_in_the_cpp_parser(self) -> None:
+        with TemporaryDirectory() as directory:
+            grammar_path = Path(directory) / "regex_test.bnf"
+            grammar_path.write_text(
+                'start ::= token\n'
+                'token ::= /(?<![a-z0-9])[a-z]+(?![a-z0-9])/\n',
+                encoding="utf-8",
+            )
+            parser = GrammarParser.from_file(grammar_path)
+            tree = parser.parse("word").to_annotated_tree(resolve_ambiguity=True)
+            self.assertEqual(tree.data, "start")
+            with self.assertRaises(ParseError):
+                parser.parse("123")
+            self.assertFalse(hasattr(parser._parser, "regexes"))
 
     def test_knowledge_fork_questions_and_context_use_full_english_grammar(self) -> None:
         path = ROOT / "curriculum_qa" / "knowledge_fork_qa.jsonl"

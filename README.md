@@ -119,13 +119,14 @@ json_parser = GrammarParser.from_file("grammars/json.bnf")
 json_parser.parse('{"name": "GLLM", "values": [1, true, null]}')
 ```
 
-GNU Make and a C++17 compiler (`g++`) are required to build the parser
-binaries. On first use the trainer writes the resolved BNF input as `grammar.json`
-and generates a Makefile under `build/rearley/<hash>/`. Make creates a local
-`build/` directory and builds `grammar.cpp` and `parser` in
-dependency order. The repository's entire `build/` tree is ignored by Git.
-To prebuild the parsers, run `python -m gllm.generate_rearley`. Python consumes a
-JSON forest from each process and attaches the grammar attributes and relations.
+GNU Make, a C++17 compiler (`g++`), and PCRE2 (`libpcre2-32`) are required to
+build the parser binaries. On first use the trainer writes the resolved BNF
+input as `grammar.json` and generates a Makefile under `build/rearley/<hash>/`.
+Make creates a local `build/` directory and builds `grammar.cpp` and `parser` in
+dependency order. The generated parser embeds the grammar's literal and regex
+terminal tables and tokenizes each input into grammar terminal tokens before
+parsing over that token list; Python consumes a JSON forest from each process
+and attaches the grammar attributes and relations.
 When no parse action accepts the next recognized token, the generated parser
 deletes that token and continues from the following lattice position. Recovered
 parses expose the deleted tokens as `ParseForest.errors` and as
@@ -302,7 +303,9 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt
 
 The CLI parses a JSONL record and extends its answer one byte-level BPE token
 at a time. The trainer learns merges from training answers after the split and
-stores them in the checkpoint. All 256 bytes are available, so held-out
+stores them in the checkpoint. BPE remains the finite vocabulary for answer
+targets and copy labels; grammar parsing and input tokenization come from the
+generated parser's grammar terminals, not from BPE. All 256 bytes are available, so held-out
 identifiers, whitespace, and Unicode remain representable. Chunks that contain a
 digit never take part in a merge, so numbers and digit-bearing identifiers stay
 one token per digit; learned multi-digit number tokens let the model answer an
@@ -602,7 +605,9 @@ epoch, and the stack trace is parsed with `grammars/python_stack_trace.bnf`.
 `generate_coding_basics.py` adds a `coding_basics` epoch generator that emits
 paired `calculate` tool-call and tool-reply records for Python `len`,
 list-index, `range` (with literal bounds, local-variable bounds, and steps),
-and C++ return-value questions, with fresh values and names every epoch.
+C++ for-loop iteration counts (with literal and local limits, varied starts,
+and empty or populated bodies), and C++ return-value questions, with fresh
+values and names every epoch.
 
 `generate_networking.py` uses external Jinja2 templates under
 `templates/networking/` to generate Python and C++ TCP clients that open a
