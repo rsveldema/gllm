@@ -601,8 +601,8 @@ epoch, and the stack trace is parsed with `grammars/python_stack_trace.bnf`.
 
 `generate_coding_basics.py` adds a `coding_basics` epoch generator that emits
 paired `calculate` tool-call and tool-reply records for Python `len`,
-list-index, `range`, and C++ return-value questions, with fresh values and
-names every epoch.
+list-index, `range` (with literal bounds, local-variable bounds, and steps),
+and C++ return-value questions, with fresh values and names every epoch.
 
 `generate_networking.py` uses external Jinja2 templates under
 `templates/networking/` to generate Python and C++ TCP clients that open a

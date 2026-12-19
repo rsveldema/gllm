@@ -1840,8 +1840,8 @@ int use() {
         self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
         records = generate_coding_basics.random_records(101, 2)
         self.assertEqual(records, generate_coding_basics.random_records(101, 2))
-        self.assertEqual(len(records), 48)
-        self.assertEqual(len(generate_coding_basics.random_records(101)), 72)
+        self.assertEqual(len(records), 56)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 84)
         for call_record, reply_record in zip(records[::2], records[1::2], strict=True):
             self.assertEqual(call_record["context"], [])
             self.assertEqual(call_record["output_type"], "code")
@@ -1856,10 +1856,81 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 24)
+        self.assertEqual(len(groups), 28)
         for group in groups:
             for example in group:
                 example.graphs(BYTE_TOKENIZER)
+
+    def test_coding_basics_epochs_generate_range_counts_with_literals_and_locals(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            for family in ("range_count", "range_count_local", "range_count_step"):
+                self.assertEqual(len(generated[family]), 12)
+            for family in ("range_count", "range_count_local"):
+                pairs = [
+                    (variant["start"], variant["stop"])
+                    for variant in generated[family]
+                ]
+                self.assertEqual(len(pairs), len(set(pairs)))
+            for variant in generated["range_count"]:
+                start, stop = variant["start"], variant["stop"]
+                self.assertIn(
+                    f"for step in range({start}, {stop})?",
+                    variant["question"],
+                )
+                self.assertEqual(
+                    variant["expression"], f"len(range({start}, {stop}))",
+                )
+                self.assertEqual(variant["answer"], str(max(0, stop - start)))
+            for variant in generated["range_count_local"]:
+                start, stop = variant["start"], variant["stop"]
+                self.assertIn(f"def {variant['fn']}():", variant["question"])
+                self.assertIn(
+                    f"{variant['start_local']} = {start}", variant["question"],
+                )
+                self.assertIn(
+                    f"{variant['stop_local']} = {stop}", variant["question"],
+                )
+                self.assertIn(
+                    "for step in range("
+                    f"{variant['start_local']}, {variant['stop_local']}):",
+                    variant["question"],
+                )
+                self.assertEqual(
+                    variant["expression"], f"len(range({start}, {stop}))",
+                )
+                self.assertEqual(variant["answer"], str(max(0, stop - start)))
+            for variant in generated["range_count_step"]:
+                start, stop, step = (
+                    variant["start"], variant["stop"], variant["step"],
+                )
+                self.assertIn(
+                    f"for step in range({start}, {stop}, {step})?",
+                    variant["question"],
+                )
+                self.assertEqual(
+                    variant["expression"], f"len(range({start}, {stop}, {step}))",
+                )
+                self.assertEqual(
+                    variant["answer"],
+                    str(max(0, (stop - start + step - 1) // step)),
+                )
+        self.assertNotEqual(
+            [(variant["start"], variant["stop"]) for variant in first["range_count"]],
+            [(variant["start"], variant["stop"]) for variant in second["range_count"]],
+        )
+        first_names = {
+            variant[key]
+            for variant in first["range_count_local"]
+            for key in ("fn", "start_local", "stop_local")
+        }
+        second_names = {
+            variant[key]
+            for variant in second["range_count_local"]
+            for key in ("fn", "start_local", "stop_local")
+        }
+        self.assertFalse(first_names & second_names)
 
     def test_coding_basics_epochs_balance_literal_and_local_list_lengths(self) -> None:
         first = generate_coding_basics.random_variants(101, 12)
