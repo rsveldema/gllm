@@ -1,0 +1,6 @@
+def {{ fn }}({{ capacity }}, {{ weights }}, {{ values }}):
+    {{ best }} = [0] * ({{ capacity }} + 1)
+    for {{ weight }}, {{ value }} in zip({{ weights }}, {{ values }}):
+        for {{ limit }} in range({{ capacity }}, {{ weight }} - 1, -1):
+            {{ best }}[{{ limit }}] = max({{ best }}[{{ limit }}], {{ best }}[{{ limit }} - {{ weight }}] + {{ value }})
+    return {{ best }}[{{ capacity }}]

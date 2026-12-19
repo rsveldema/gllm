@@ -1,0 +1,7 @@
+fn {{ fn }}({{ values }}: &[i64]) -> Vec<i64> {
+    let mut {{ result }} = Vec::new();
+    for &{{ value }} in {{ values }} {
+        {{ result }}.push({{ value }} * 2);
+    }
+    {{ result }}
+}

@@ -178,6 +178,42 @@
       "priority": 0,
       "grammar": "general",
       "variants": 3
+    },
+    {
+      "name": "code_answers",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "code_generation",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "code_translation_examples",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "coding_dynamic_programming",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "coding_functions",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "coding_python_arithmetic",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
     }
   ],
   "output": "checkpoints/focused-coding.pt",
@@ -189,7 +225,7 @@
   "device": "auto",
   "precision": "float16",
   "hidden_dim": 512,
-  "layers": 16,
+  "layers": 12,
   "ffn_multiplier": 2,
   "skip_unparseable": true,
   "data_extensions": [

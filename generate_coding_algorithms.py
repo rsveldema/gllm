@@ -104,7 +104,7 @@ VALIDATION_VARIANTS = {
         _variant(fn="dfs_scan", graph="graph_data", start="begin", seen="done", order="output", pending="todo", node="place", neighbor="nearby"),
     ],
     "bplus_search": [
-        _variant(fn="leaf_search", keys="leaf_items", target="goal", low="begin", high="finish", mid="half", key="key_item"),
+        _variant(fn="leaf_search", keys="leaf_items", target="goal", low="begin", high="finish", mid="midpoint", key="key_item"),
     ],
     "binary_tree": [
         _variant(node="TreeValue", tree="TreeStore", value="tree_value"),
@@ -113,7 +113,7 @@ VALIDATION_VARIANTS = {
         _variant(cls="HeapStore", items="items", value="piece"),
     ],
     "bplus_tree": [
-        _variant(cls="BPlusLeafStore", keys="index_items", value="tree_entry"),
+        _variant(cls="BPlusLeafStore", keys="middle_items", value="tree_entry"),
     ],
 }
 

@@ -1,0 +1,6 @@
+bool {{ fn }}(bool (*{{ cb }})(int)) {
+    if (!{{ cb }}(42)) {
+        return true;
+    }
+    return false;
+}

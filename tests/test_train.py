@@ -14,10 +14,16 @@ from unittest.mock import patch
 
 import torch
 
+import generate_code_answers
+import generate_code_generation
 import generate_code_refactorings
+import generate_code_translation_examples
 import generate_code_translations
 import generate_coding_algorithms
 import generate_coding_basics
+import generate_coding_dynamic_programming
+import generate_coding_functions
+import generate_coding_python_arithmetic
 import generate_design_patterns
 import generate_file_io
 import generate_networking
@@ -1204,6 +1210,46 @@ int use() {
             ),
         )
 
+    def test_static_code_datasets_render_from_templates_and_regenerate_identifiers(self) -> None:
+        datasets = (
+            (generate_code_answers, "code_answers.jsonl"),
+            (generate_code_generation, "code_generation.jsonl"),
+            (generate_code_translation_examples, "code_translation.jsonl"),
+            (generate_coding_dynamic_programming, "coding_dynamic_programming.jsonl"),
+            (generate_coding_functions, "coding_functions.jsonl"),
+            (generate_coding_python_arithmetic, "coding_python_arithmetic.jsonl"),
+        )
+        for module, filename in datasets:
+            with self.subTest(dataset=filename):
+                committed = [
+                    json.loads(line)
+                    for line in (ROOT / "curriculum_qa" / filename).read_text(
+                        encoding="utf-8",
+                    ).splitlines()
+                ]
+                self.assertEqual(module.records(), committed)
+                first = module.random_records(101, 1)
+                second = module.random_records(102, 1)
+                self.assertEqual(first, module.random_records(101, 1))
+                self.assertNotEqual(first, second)
+                self.assertEqual(len(first), len(module.FAMILIES))
+                static_names = {
+                    value.casefold()
+                    for spec in module.FAMILIES.values()
+                    for value in spec["static"].values()
+                }
+                generated_names = {
+                    value.casefold()
+                    for variants in module.random_variants(101, 1).values()
+                    for variant in variants
+                    for value in variant.values()
+                }
+                self.assertFalse(static_names & generated_names)
+                for record in first:
+                    self.assertEqual(record["output_type"], "code")
+                    self.assertTrue(record["question"])
+                    self.assertTrue(record["answer"])
+
     def test_coding_config_regenerates_algorithm_names_each_epoch(self) -> None:
         config = json.loads(
             (ROOT / "configs" / "train-focused-coding.json").read_text(encoding="utf-8")
@@ -1219,7 +1265,7 @@ int use() {
                 "name": "coding_basics",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 12,
+                "variants": 24,
             },
             {
                 "name": "file_io",
@@ -1263,6 +1309,42 @@ int use() {
                 "grammar": "general",
                 "variants": 3,
             },
+            {
+                "name": "code_answers",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
+            {
+                "name": "code_generation",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
+            {
+                "name": "code_translation_examples",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
+            {
+                "name": "coding_dynamic_programming",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
+            {
+                "name": "coding_functions",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
+            {
+                "name": "coding_python_arithmetic",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 1,
+            },
         ])
         self.assertEqual(
             config["bpe_exclude"],
@@ -1279,6 +1361,9 @@ int use() {
             "coding_algorithms", "coding_basics", "file_io",
             "design_patterns", "code_refactorings", "code_translations",
             "networking", "unit_tests", "stack_trace_fixes",
+            "code_answers", "code_generation", "code_translation_examples",
+            "coding_dynamic_programming", "coding_functions",
+            "coding_python_arithmetic",
         ):
             directory = ROOT / "templates" / package
             self.assertTrue(directory.is_dir(), directory)
@@ -1293,6 +1378,12 @@ int use() {
             "generate_networking.py",
             "generate_stack_trace_fixes.py",
             "generate_unit_tests.py",
+            "generate_code_answers.py",
+            "generate_code_generation.py",
+            "generate_code_translation_examples.py",
+            "generate_coding_dynamic_programming.py",
+            "generate_coding_functions.py",
+            "generate_coding_python_arithmetic.py",
         ):
             source = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("from string import Template", source)

@@ -1,0 +1,6 @@
+def {{ fn }}({{ values }}):
+    {{ best_ending }} = {{ best }} = {{ values }}[0]
+    for {{ value }} in {{ values }}[1:]:
+        {{ best_ending }} = max({{ value }}, {{ best_ending }} + {{ value }})
+        {{ best }} = max({{ best }}, {{ best_ending }})
+    return {{ best }}

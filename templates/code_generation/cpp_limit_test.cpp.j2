@@ -1,0 +1,10 @@
+#include <cassert>
+
+void {{ test_fn }}() {
+    {{ fn }}(99);
+    assert({{ flag }});
+    {{ fn }}(100);
+    assert(!{{ flag }});
+    {{ fn }}(101);
+    assert(!{{ flag }});
+}

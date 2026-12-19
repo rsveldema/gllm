@@ -1,0 +1,5 @@
+def {{ fn }}({{ n }}):
+    {{ previous }}, {{ current }} = 0, 1
+    for {{ loop_var }} in range({{ n }}):
+        {{ previous }}, {{ current }} = {{ current }}, {{ previous }} + {{ current }}
+    return {{ previous }}

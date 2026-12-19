@@ -1,0 +1,5 @@
+def {{ fn }}({{ values }}):
+    {{ previous }}, {{ current }} = 0, 0
+    for {{ value }} in {{ values }}:
+        {{ previous }}, {{ current }} = {{ current }}, max({{ current }}, {{ previous }} + {{ value }})
+    return {{ current }}

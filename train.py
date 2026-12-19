@@ -23,10 +23,16 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
+import generate_code_answers
+import generate_code_generation
 import generate_code_refactorings
+import generate_code_translation_examples
 import generate_code_translations
 import generate_coding_algorithms
 import generate_coding_basics
+import generate_coding_dynamic_programming
+import generate_coding_functions
+import generate_coding_python_arithmetic
 import generate_design_patterns
 import generate_file_io
 import generate_networking
@@ -129,6 +135,12 @@ EPOCH_GENERATORS = {
     "networking": generate_networking,
     "stack_trace_fixes": generate_stack_trace_fixes,
     "unit_tests": generate_unit_tests,
+    "code_answers": generate_code_answers,
+    "code_generation": generate_code_generation,
+    "code_translation_examples": generate_code_translation_examples,
+    "coding_dynamic_programming": generate_coding_dynamic_programming,
+    "coding_functions": generate_coding_functions,
+    "coding_python_arithmetic": generate_coding_python_arithmetic,
 }
 
 

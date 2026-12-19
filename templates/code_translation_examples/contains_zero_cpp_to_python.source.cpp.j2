@@ -1,0 +1,6 @@
+bool {{ fn }}(const std::vector<int>& {{ values }}) {
+    for (int {{ value }} : {{ values }}) {
+        if ({{ value }} == 0) return true;
+    }
+    return false;
+}

@@ -1,0 +1,11 @@
+import unittest
+from unittest.mock import Mock
+
+
+class {{ test_cls }}(unittest.TestCase):
+    def {{ test_fn }}(self):
+        for {{ value }} in (False, True):
+            with self.subTest({{ value }}={{ value }}):
+                {{ cb }} = Mock(return_value={{ value }})
+                self.assertEqual({{ fn }}({{ cb }}), not {{ value }})
+                {{ cb }}.assert_called_once_with(42)

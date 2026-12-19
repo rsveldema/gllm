@@ -1,0 +1,11 @@
+#[cfg(test)]
+mod {{ module }} {
+    use super::{{ fn }};
+
+    #[test]
+    fn {{ test_fn }}() {
+        assert!({{ fn }}(99));
+        assert!(!{{ fn }}(100));
+        assert!(!{{ fn }}(101));
+    }
+}

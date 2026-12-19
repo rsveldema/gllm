@@ -760,6 +760,42 @@
           "priority": 0,
           "grammar": "general",
           "variants": 3
+        },
+        {
+          "name": "code_answers",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "code_generation",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "code_translation_examples",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "coding_dynamic_programming",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "coding_functions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "coding_python_arithmetic",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
         }
       ]
     },

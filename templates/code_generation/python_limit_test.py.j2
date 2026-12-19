@@ -1,0 +1,8 @@
+import unittest
+
+
+class {{ test_cls }}(unittest.TestCase):
+    def {{ test_method }}(self):
+        self.assertTrue({{ fn }}(99))
+        self.assertFalse({{ fn }}(100))
+        self.assertFalse({{ fn }}(101))

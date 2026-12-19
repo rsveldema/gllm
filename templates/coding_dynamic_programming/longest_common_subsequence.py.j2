@@ -1,0 +1,9 @@
+def {{ fn }}({{ left }}, {{ right }}):
+    {{ lengths }} = [[0] * (len({{ right }}) + 1) for _ in range(len({{ left }}) + 1)]
+    for {{ i }}, {{ left_item }} in enumerate({{ left }}, 1):
+        for {{ j }}, {{ right_item }} in enumerate({{ right }}, 1):
+            if {{ left_item }} == {{ right_item }}:
+                {{ lengths }}[{{ i }}][{{ j }}] = {{ lengths }}[{{ i }} - 1][{{ j }} - 1] + 1
+            else:
+                {{ lengths }}[{{ i }}][{{ j }}] = max({{ lengths }}[{{ i }} - 1][{{ j }}], {{ lengths }}[{{ i }}][{{ j }} - 1])
+    return {{ lengths }}[-1][-1]

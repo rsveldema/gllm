@@ -1,0 +1,10 @@
+fn {{ fn }}({{ n_param }}: usize) -> u64 {
+    fn {{ inner_fn }}({{ n_param }}: usize, {{ memo }}: &mut [u64]) -> u64 {
+        if {{ n_param }} < 2 { return 1; }
+        if {{ memo }}[{{ n_param }}] == 0 {
+            {{ memo }}[{{ n_param }}] = {{ inner_fn }}({{ n_param }} - 1, {{ memo }}) + {{ inner_fn }}({{ n_param }} - 2, {{ memo }});
+        }
+        {{ memo }}[{{ n_param }}]
+    }
+    {{ inner_fn }}({{ n_param }}, &mut vec![0; {{ n_param }} + 1])
+}

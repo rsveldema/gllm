@@ -1,0 +1,14 @@
+#[cfg(test)]
+mod {{ module }} {
+    use super::{{ fn }};
+
+    #[test]
+    fn {{ test_fn }}() {
+        for {{ value }} in [false, true] {
+            assert_eq!({{ fn }}(|{{ arg_param }}| {
+                assert_eq!({{ arg_param }}, 42);
+                {{ value }}
+            }), !{{ value }});
+        }
+    }
+}

@@ -1,0 +1,7 @@
+std::size_t {{ fn }}(const std::vector<int>& {{ values }}) {
+    std::size_t {{ count }} = 0;
+    for (int {{ value }} : {{ values }}) {
+        if ({{ value }} > 0) ++{{ count }};
+    }
+    return {{ count }};
+}

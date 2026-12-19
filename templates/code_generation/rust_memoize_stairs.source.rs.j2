@@ -1,0 +1,4 @@
+fn {{ fn }}({{ n_param }}: usize) -> u64 {
+    if {{ n_param }} < 2 { return 1; }
+    {{ fn }}({{ n_param }} - 1) + {{ fn }}({{ n_param }} - 2)
+}

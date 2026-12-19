@@ -1,0 +1,8 @@
+fn {{ fn }}({{ values }}: &[i64]) -> bool {
+    for &{{ value }} in {{ values }} {
+        if {{ value }} == 0 {
+            return true;
+        }
+    }
+    false
+}

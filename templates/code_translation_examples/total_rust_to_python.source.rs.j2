@@ -1,0 +1,7 @@
+fn {{ fn }}({{ values }}: &[i64]) -> i64 {
+    let mut {{ result }} = 0;
+    for &{{ value }} in {{ values }} {
+        {{ result }} += {{ value }};
+    }
+    {{ result }}
+}

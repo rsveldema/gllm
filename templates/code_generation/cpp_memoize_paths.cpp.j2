@@ -1,0 +1,13 @@
+#include <vector>
+
+int {{ fn_impl }}(int {{ x_param }}, int {{ y_param }}, std::vector<std::vector<int>>& {{ memo }}) {
+    if ({{ x_param }} == 0 || {{ y_param }} == 0) return 1;
+    int& {{ result }} = {{ memo }}[{{ x_param }}][{{ y_param }}];
+    if ({{ result }} == 0) {{ result }} = {{ fn_impl }}({{ x_param }} - 1, {{ y_param }}, {{ memo }}) + {{ fn_impl }}({{ x_param }}, {{ y_param }} - 1, {{ memo }});
+    return {{ result }};
+}
+
+int {{ fn }}(int {{ x_param }}, int {{ y_param }}) {
+    std::vector<std::vector<int>> {{ memo }}({{ x_param }} + 1, std::vector<int>({{ y_param }} + 1));
+    return {{ fn_impl }}({{ x_param }}, {{ y_param }}, {{ memo }});
+}

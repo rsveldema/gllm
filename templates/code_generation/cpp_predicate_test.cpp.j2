@@ -1,0 +1,6 @@
+#include <cassert>
+
+void {{ test_fn }}() {
+    assert({{ fn }}([](int {{ lambda_param }}) { assert({{ lambda_param }} == 42); return false; }));
+    assert(!{{ fn }}([](int {{ lambda_param }}) { assert({{ lambda_param }} == 42); return true; }));
+}

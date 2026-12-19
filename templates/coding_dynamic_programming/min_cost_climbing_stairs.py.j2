@@ -1,0 +1,5 @@
+def {{ fn }}({{ cost }}):
+    {{ previous }}, {{ current }} = 0, 0
+    for {{ price }} in {{ cost }}:
+        {{ previous }}, {{ current }} = {{ current }}, {{ price }} + min({{ previous }}, {{ current }})
+    return min({{ previous }}, {{ current }})

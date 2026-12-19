@@ -1,0 +1,6 @@
+#include <vector>
+
+int {{ fn }}(int {{ x_param }}, int {{ y_param }}) {
+    if ({{ x_param }} == 0 || {{ y_param }} == 0) return 1;
+    return {{ fn }}({{ x_param }} - 1, {{ y_param }}) + {{ fn }}({{ x_param }}, {{ y_param }} - 1);
+}

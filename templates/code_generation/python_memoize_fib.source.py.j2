@@ -1,0 +1,4 @@
+def {{ fn }}({{ param }}: int) -> int:
+    if {{ param }} < 2:
+        return {{ param }}
+    return {{ fn }}({{ param }} - 1) + {{ fn }}({{ param }} - 2)
