@@ -48,7 +48,7 @@
     {
       "path": "curriculum_qa/coding_basics.jsonl",
       "priority": 0,
-      "split": "random",
+      "split": "train",
       "grammar": "general"
     },
     {
@@ -135,7 +135,7 @@
       "name": "coding_basics",
       "priority": 0,
       "grammar": "general",
-      "variants": 12
+      "variants": 24
     },
     {
       "name": "file_io",
@@ -182,14 +182,14 @@
   ],
   "output": "checkpoints/focused-coding.pt",
   "omitted_log": "checkpoints/focused-coding-omitted.log",
-  "epochs": 16,
+  "epochs": 40,
   "batch_size": 4,
   "patience": 3,
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float16",
   "hidden_dim": 512,
-  "layers": 8,
+  "layers": 16,
   "ffn_multiplier": 2,
   "skip_unparseable": true,
   "data_extensions": [

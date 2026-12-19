@@ -3,8 +3,7 @@
 then a generated answer where the variable/type/class X occurs, and then a follow up question again with X, 
 those X's should be marked 'related' with some grammar level relation via static analysis.
 
-- sometimes the parser takes a loong time to parse
-
+- sometimes the parser takes a long time to parse
 
 - a transformer creates a per-token embedding array.
 
@@ -19,18 +18,8 @@ those X's should be marked 'related' with some grammar level relation via static
     - the scorer fails a lot
     
 
-- we aren't taking advantcge of ambiguous parsing yesterday
+- we aren't taking advantage of ambiguous parsing yesterday
     - spawn a model for each good? alternaative and get 2-3 answers to compare?
 
 
-
-- from decoder-only networks:
-
-    The most promising block would be:
-h = h + α · GraphMessagePassing(RMSNorm(h), grammar_edges)
-h = h + β · GatedFFN(RMSNorm(h))
-This differs from the current implementation in useful ways:
-- Pre-normalization: normalize before each branch. This generally makes deeper residual networks easier to optimize than the current post-normalization layout.
-- Residual scaling: initialize α and β small, or around 1 / sqrt(2 × layers). 
- The newly added FFN then cannot immediately overwhelm graph-derived features.
 

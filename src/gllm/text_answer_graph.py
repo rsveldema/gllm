@@ -877,4 +877,4 @@ def _validate_answer(question: str, answer: str, *, code_hint: str | None = None
     try:
         syntax_trees(answer, language=code_hint or answer_language(question, answer))
     except ParseError as exc:
-        raise ParseError(f"answer: {exc}") from exc
+        raise ParseError(f"answer: {exc}\nInvalid answer string: {answer!r}") from exc

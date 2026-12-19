@@ -23,6 +23,30 @@ FAMILIES = (
     "cpp_vector_index", "cpp_vector_size",
     "range_count", "range_count_local", "range_count_step",
     "cpp_loop", "cpp_loop_local", "cpp_return",
+    "keyword",
+)
+
+_KEYWORDS = (
+    ("def", "begins a function definition"),
+    ("return", "sends a value back from a function"),
+    ("if", "starts a conditional branch"),
+    ("else", "introduces the fallback branch of a conditional"),
+    ("for", "iterates over the items of a sequence"),
+    ("while", "repeats a block while a condition holds"),
+    ("class", "creates a class definition"),
+    ("import", "imports a module"),
+    ("from", "imports specific names from a module"),
+    ("try", "starts a block that handles exceptions"),
+    ("except", "handles a caught exception"),
+    ("raise", "raises an exception"),
+    ("lambda", "defines an anonymous function"),
+    ("break", "immediately exits the innermost loop"),
+    ("continue", "skips directly to the next loop iteration"),
+    ("pass", "does nothing as a placeholder"),
+    ("with", "manages a context resource"),
+    ("yield", "produces a value from a generator"),
+    ("global", "declares a global variable"),
+    ("assert", "checks a condition and raises on failure"),
 )
 _RESERVED = frozenset({
     "and", "as", "assert", "break", "class", "continue", "def", "del",
@@ -261,6 +285,15 @@ def _cpp_return_variant(rng: random.Random, used: set[str]) -> dict[str, object]
     }
 
 
+def _keyword_variant(rng: random.Random) -> dict[str, object]:
+    keyword, description = rng.choice(_KEYWORDS)
+    return {
+        "keyword": keyword,
+        "description": description,
+        "answer": keyword,
+    }
+
+
 def random_variants(
     seed: int, variants_per_family: int = 3,
 ) -> dict[str, list[dict[str, object]]]:
@@ -340,6 +373,9 @@ def random_variants(
             elif family == "cpp_return":
                 variant = _cpp_return_variant(rng, used)
                 variant["question"] = _ENV.get_template("cpp_return.question.j2").render(**variant).strip()
+            elif family == "keyword":
+                variant = _keyword_variant(rng)
+                variant["question"] = _ENV.get_template("keyword.question.j2").render(**variant).strip()
             else:
                 raise ValueError(f"unknown coding basics family: {family}")
             output[family].append(variant)
@@ -355,6 +391,16 @@ def _tool_call(expression: str) -> str:
 
 
 def _records_for_variant(variant: dict[str, object]) -> list[dict[str, object]]:
+    if "keyword" in variant:
+        return [
+            {
+                "context": [],
+                "question": variant["question"],
+                "answer": str(variant["answer"]),
+                "epoch": -1,
+                "output_type": "code",
+            },
+        ]
     reply = (
         f"<reply><stdout>{variant['answer']}</stdout>"
         "<stderr></stderr><code>0</code></reply>"
