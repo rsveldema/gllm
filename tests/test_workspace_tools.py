@@ -27,10 +27,21 @@ class WorkspaceToolTests(unittest.TestCase):
         return cli.ToolPolicy(whitelist_path=path)
 
     def test_calculate_evaluates_bounded_integer_expressions_without_permission(self) -> None:
-        self.assertEqual(
-            run_workspace_tool("calculate", {"expression": "(34 + 56) * 2"}, self.workspace).stdout,
-            "180",
-        )
+        expressions = {
+            "(34 + 56) * 2": "180",
+            "len([2, 4])": "2",
+            "[22, 31, 47, 58][2]": "47",
+            "len(range(3, 12, 3))": "3",
+            "5 + 4": "9",
+        }
+        for expression, expected in expressions.items():
+            with self.subTest(expression=expression):
+                self.assertEqual(
+                    run_workspace_tool(
+                        "calculate", {"expression": expression}, self.workspace,
+                    ).stdout,
+                    expected,
+                )
         policy = cli.ToolPolicy(
             calculator_only=True,
             whitelist_path=self.workspace / "missing.json",
@@ -40,7 +51,9 @@ class WorkspaceToolTests(unittest.TestCase):
         self.assertFalse(policy.authorize("git", {"args": ["status"]}))
 
     def test_calculate_rejects_code_floats_and_unbounded_results(self) -> None:
-        for expression in ("open('secret')", "1.5 + 2", "1 / 0", "2 ** 1001"):
+        for expression in (
+            "open('secret')", "1.5 + 2", "1 / 0", "2 ** 1001", "[1, 2][5]",
+        ):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 run_workspace_tool("calculate", {"expression": expression}, self.workspace)
 

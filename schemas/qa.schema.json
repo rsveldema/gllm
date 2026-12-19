@@ -33,7 +33,7 @@
           "required": ["type", "text"],
           "additionalProperties": false,
           "properties": {
-            "type": {"enum": ["text", "code", "json", "tool_reply"]},
+            "type": {"enum": ["text", "code", "json", "stack_trace", "tool_reply"]},
             "text": {"type": "string"}
           }
         },

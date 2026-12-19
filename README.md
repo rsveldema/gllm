@@ -72,6 +72,11 @@ Python `.py` and Rust `.rs` files use the `tree-sitter-python` and
 `tree-sitter-rust` grammars. Their language-prefixed syntax trees preserve
 source token positions, common control-flow and operand relations, and
 explicit error or missing nodes.
+`grammars/python_stack_trace.bnf` parses pasted Python tracebacks, including
+frame headers, source lines, caret columns, chained-exception notes, and the
+final exception line. `gllm.stack_trace.parse_stack_trace` exposes parsed
+`StackFrame` and `StackTrace` records; a `stack_trace` context entry uses the
+same grammar to add traceback syntax nodes to the model graph.
 
 Production attributes use child aliases, synthesized attributes, and `edge`
 annotations. An edge can have an optional fixed probability, and `$child.attr`
@@ -196,8 +201,9 @@ from the repository root.
 
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
-`name` (`coding_algorithms`, `file_io`, `design_patterns`,
-`code_refactorings`, or `code_translations`), `priority`, `grammar`, and
+`name` (`coding_algorithms`, `coding_basics`, `file_io`, `design_patterns`,
+`code_refactorings`, `code_translations`, `networking`, `unit_tests`, or
+`stack_trace_fixes`), `priority`, `grammar`, and
 `variants`
 (positive variants per family). Generated names are seeded from `--seed` and the
 epoch number, and are tokenized with the tokenizer fitted on the static training
@@ -227,9 +233,9 @@ already trained by the base model. Validation target tokens must occur in traini
 answers or in that record; random-split validation groups with uncovered tokens
 move into training, while explicit validation sources are rejected. `configs/train-config.json` sets the default layer
 count, hidden features per node, maximum epochs, and `dropout` (0.1). Every
-graph layer applies dropout to its GELU update and includes a residual
-feed-forward network with GELU after message passing; set `ffn_multiplier`
-(default 4) in the config to choose its hidden expansion. The flags `--layers`,
+graph layer pre-normalizes its graph and feed-forward branches with RMSNorm,
+uses learnable scaled residuals, and applies a gated SiLU feed-forward network;
+set `ffn_multiplier` (default 2) in the config to choose its hidden expansion. The flags `--layers`,
 `--hidden-dim`, `--ffn-multiplier`, `--epochs`, and `--dropout` override those
 values for a direct `train.py` invocation. Training masks answer prediction slots,
 and stops after three
@@ -349,14 +355,18 @@ contain full prompts, conversation history, and context file contents.
 
 Pass a context file and a question. The CLI puts the file contents in the
 JSONL `context` array as a `text`, `code`, or `json` entry, based on the file extension.
-JSON context files use `grammars/json.bnf`.
+JSON context files use `grammars/json.bnf`. A `stack_trace` entry parses a
+pasted Python traceback with `grammars/python_stack_trace.bnf`; the
+`gllm.stack_trace.parse_stack_trace` helper returns its frames, failing frame,
+exception type, and chained exceptions.
 The prompt goes in `question`. Each prior question and answer is appended as
 an `exchange` entry. After execution, a tool request is replaced by a
 `tool_reply` entry holding the result in `text`; raw requests are not retained
 in context. Related
 examples that share a context stay together in the train or validation split.
 Context entries use the markers `<CONTEXT_TEXT>`, `<CONTEXT_CODE>`, `<CONTEXT_JSON>`,
-`<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, and `<CONTEXT_TOOL_REPLY>`.
+`<CONTEXT_STACK_TRACE>`, `<HISTORY_QUESTION>`, `<HISTORY_ANSWER>`, and
+`<CONTEXT_TOOL_REPLY>`.
 
 ```json
 {"context":[{"type":"code","text":"int x = 1;"},{"type":"exchange","question":"Which variable?","answer":"x"}],"question":"What is its initial value?","answer":"1","output_type":"prose","epoch":-1}
@@ -464,7 +474,8 @@ each run. Use `--score-log PATH` to keep it at a different location.
 Run `./score_experts.sh` to score all focused checkpoints per topic, or use
 `./score_experts.sh --expert math` to score only one checkpoint. `--expert`
 can be combined with `--latest`. Math has
-ten direct-answer and five exact worked-addition cases, coding has ten cases,
+ten direct-answer and five exact worked-addition cases, coding has ten cases
+plus a stack-trace fix check,
 agent and tool orchestration has thirty-three, logic has six, and physics has five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
@@ -479,10 +490,14 @@ tool name is present in the training corpus.
 
 The coding suite starts with five exact training-set reproduction cases, one
 for each basic pattern in `coding_basics.jsonl`, followed by five unseen cases
-using the same simple patterns. These cases declare `output_type: code`, and
-the scorer passes it to the CLI with `--output-type` so the model sees the same
-output control token it was trained with. More complex coding patterns should
-only be added after the expert reproduces these basics reliably.
+using the same simple patterns. Numeric value questions are trained as
+calculator tool calls: the model emits a `calculate` call and the CLI places
+the computed result in the tool reply for scoring. These cases declare
+`output_type: code`, and the scorer passes it to the CLI with `--output-type`
+so the model sees the same output control token it was trained with. More
+complex coding patterns should only be added after the expert reproduces these
+basics reliably. The coding scorer also checks that a pasted Python stack trace
+is recognized and that the answer suggests a dictionary-membership bug fix.
 
 The coding expert also trains on `coding_dynamic_programming.jsonl`: recursive
 and constant-space iterative Fibonacci, followed by eight small dynamic-programming
@@ -548,13 +563,19 @@ body while keeping declarations in the class, changes a C++ parameter,
 field, or local variable type from `int` to `double` or from `char` to the
 `Character` class, flattens a nested C++ loop into a single loop with division
 and modulo index recovery, unrolls a C++ loop by a factor of four with a
-remainder loop, inlines a C++ helper function into its caller, and changes an
-array of C++ structs into a struct of separate field arrays with the matching
+remainder loop, inlines a C++ helper function into its caller, converts a
+Python or C++ for loop over a collection into a for-each call whose lambda
+holds the loop body, converts a Python for loop over a list into a list
+comprehension, splits multiple Python statements on one line onto separate
+lines, and changes an array of C++ structs into a struct of separate
+field arrays with the matching
 `value.field[index]` usage updates, moves a C++ global variable and its
 function into a class with private state and public methods, and changes a C++
 global variable shared by two threads into `std::atomic<int>` while optionally
 surrounding each global access with local-variable updates so the global access
-can appear at an arbitrary position.
+can appear at an arbitrary position, changes a global C++ raw pointer to
+`std::shared_ptr`, and changes a local `new`-allocated C++ raw pointer that is
+passed to another function into `std::unique_ptr` with `std::move`.
 
 `generate_code_translations.py` adds a `code_translations` epoch generator
 whose external Jinja2 templates under `templates/code_translations/` render
@@ -562,6 +583,34 @@ fresh C++ to Python and Python to C++ translation examples every epoch. The
 programs declare int functions, functions over lists of strings, classes with
 int and list-of-string properties and methods, and int and list-of-string
 globals used by simple functions.
+
+`generate_stack_trace_fixes.py` adds a `stack_trace_fixes` epoch generator
+whose external Jinja2 templates under `templates/stack_trace_fixes/` render a
+pasted Python `KeyError` stack trace for an unguarded dictionary lookup and a
+corrected program that checks membership before indexing. Fresh function,
+dictionary, key, missing-key, caller, and filename names are generated every
+epoch, and the stack trace is parsed with `grammars/python_stack_trace.bnf`.
+
+`generate_coding_basics.py` adds a `coding_basics` epoch generator that emits
+paired `calculate` tool-call and tool-reply records for Python `len`,
+list-index, `range`, and C++ return-value questions, with fresh values and
+names every epoch.
+
+`generate_networking.py` uses external Jinja2 templates under
+`templates/networking/` to generate Python and C++ TCP clients that open a
+socket and send a message, Python and C++ TCP servers that receive one message
+and dispatch it to a printing handler, and Python Flask servers that pass a
+posted message to a printing handler. Each epoch changes class, method, field,
+function, parameter, and local names. Deterministic seed records live in
+`coding_networking_train.jsonl`; `coding_networking_validation.jsonl` uses
+disjoint held-out names.
+
+`generate_unit_tests.py` uses Jinja2 templates under `templates/unit_tests/`
+to generate Python linked-list iterators that use `yield`, pytest
+parameterizations for empty and populated lists, and GoogleTest contract tests
+that establish a precondition and check the corresponding postcondition.
+Names are regenerated each epoch, with disjoint static validation names in
+`coding_unit_tests_validation.jsonl`.
 
 By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
 trainer only overwrites when validation accuracy improves, so it holds the
@@ -1073,10 +1122,13 @@ algorithm and data-structure pairs in `coding_algorithms_train.jsonl`, file I/O
 examples in `coding_file_io_train.jsonl`, design patterns in
 `coding_design_patterns_train.jsonl`, code refactorings generated by the
 `code_refactorings` templates, C++/Python translation examples generated by the
-`code_translations` templates, and fresh randomized identifier variants
+`code_translations` templates, TCP/Flask examples generated by the `networking`
+templates, unit-test examples generated by the `unit_tests` templates, and fresh randomized identifier variants
 regenerated every epoch by the coding topic's `epoch_generators` entries, held
 out against `coding_algorithms_validation.jsonl`,
 `coding_file_io_validation.jsonl`, and `coding_design_patterns_validation.jsonl`.
+Networking and unit-test names are held out in
+`coding_networking_validation.jsonl` and `coding_unit_tests_validation.jsonl`.
 To run the workflow:
 
 Base stages use an initial learning rate of `1e-3`. Experts inherit the lower

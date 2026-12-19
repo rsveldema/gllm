@@ -17,14 +17,21 @@ import torch
 import generate_code_refactorings
 import generate_code_translations
 import generate_coding_algorithms
+import generate_coding_basics
 import generate_design_patterns
 import generate_file_io
+import generate_networking
 import generate_prose_grounding
+import generate_stack_trace_fixes
 import generate_tool_routing
+import generate_unit_tests
 from gllm.bpe import ByteBPE
 from gllm.english_syntax import prose_patch_sources
 from gllm.logic_graph import LOGIC_RELATIONS
 from gllm.physics_graph import PHYSICS_RELATIONS
+from gllm.stack_trace import parse_stack_trace
+from gllm.tool_call import parse_tool_call
+from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
     ANSWER_HISTORY_RELATION,
@@ -279,11 +286,11 @@ class TrainingScriptTests(unittest.TestCase):
             config = Path(directory) / "ffn.json"
             config.write_text(json.dumps({"ffn_multiplier": 3}), encoding="utf-8")
             cases = (
-                (["train.py", "--check-data"], 4),
+                (["train.py", "--check-data"], 2),
                 ([
                     "train.py", "--config", str(ROOT / "configs/train-focused-coding.json"),
                     "--check-data",
-                ], 4),
+                ], 2),
                 (["train.py", "--config", str(config), "--check-data"], 3),
                 ([
                     "train.py", "--config", str(config),
@@ -1172,6 +1179,12 @@ int use() {
                 "variants": 3,
             },
             {
+                "name": "coding_basics",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 12,
+            },
+            {
                 "name": "file_io",
                 "priority": 0,
                 "grammar": "general",
@@ -1195,29 +1208,54 @@ int use() {
                 "grammar": "general",
                 "variants": 3,
             },
+            {
+                "name": "networking",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
+                "name": "unit_tests",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
+                "name": "stack_trace_fixes",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
         ])
         self.assertEqual(
             config["bpe_exclude"],
             [
                 "curriculum_qa/coding_file_io_train.jsonl",
                 "curriculum_qa/coding_design_patterns_train.jsonl",
+                "curriculum_qa/coding_networking_train.jsonl",
+                "curriculum_qa/coding_unit_tests_train.jsonl",
             ],
         )
 
     def test_code_generator_templates_are_external_jinja_files(self) -> None:
         for package in (
-            "coding_algorithms", "file_io", "design_patterns",
-            "code_refactorings", "code_translations",
+            "coding_algorithms", "coding_basics", "file_io",
+            "design_patterns", "code_refactorings", "code_translations",
+            "networking", "unit_tests", "stack_trace_fixes",
         ):
             directory = ROOT / "templates" / package
             self.assertTrue(directory.is_dir(), directory)
             self.assertTrue(list(directory.glob("*.j2")), directory)
         for name in (
             "generate_coding_algorithms.py",
+            "generate_coding_basics.py",
             "generate_file_io.py",
             "generate_design_patterns.py",
             "generate_code_refactorings.py",
             "generate_code_translations.py",
+            "generate_networking.py",
+            "generate_stack_trace_fixes.py",
+            "generate_unit_tests.py",
         ):
             source = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("from string import Template", source)
@@ -1308,6 +1346,66 @@ int use() {
             group[0].source.startswith("generated:file_io:1:")
             for group in groups
         ))
+
+    def test_networking_examples_regenerate_names_and_hold_out_validation_names(self) -> None:
+        variants = generate_networking.random_variants(101, 2)
+        self.assertEqual(set(variants), {"tcp_client", "tcp_server", "flask_server"})
+        self.assertEqual(variants, generate_networking.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_networking.random_variants(102, 2))
+        generated_names = {
+            str(value).casefold()
+            for family_variants in variants.values()
+            for variant in family_variants
+            for key, value in variant.items()
+            if key not in {"host", "port", "message", "prefix"}
+        }
+        self.assertFalse(generated_names & generate_networking._FIXED_NAMES)
+        self.assertFalse(generated_names & prose_patch_sources())
+        records = generate_networking.random_records(101, 2)
+        self.assertEqual(len(records), 10)
+        self.assertEqual(len(generate_networking.random_records(101)), 15)
+        answers = "\n".join(record["answer"] for record in records)
+        self.assertIn("socket.create_connection", answers)
+        self.assertIn("send(", answers)
+        self.assertIn("listen(", answers)
+        self.assertIn("recv(", answers)
+        self.assertIn("from flask import Flask, request", answers)
+        self.assertIn("print(", answers)
+        for split in ("train", "validation"):
+            path = ROOT / "curriculum_qa" / f"coding_networking_{split}.jsonl"
+            committed = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(committed, generate_networking.records(split))
+        groups = _generated_example_groups(
+            EpochGenerator("networking", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 5)
+
+    def test_unit_test_examples_regenerate_generator_and_test_identifiers(self) -> None:
+        variants = generate_unit_tests.random_variants(101, 2)
+        self.assertEqual(variants, generate_unit_tests.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_unit_tests.random_variants(102, 2))
+        generated_names = {
+            value.casefold() for variant in variants for value in variant.values()
+        }
+        self.assertFalse(generated_names & generate_unit_tests._FIXED_NAMES)
+        self.assertFalse(generated_names & prose_patch_sources())
+        records = generate_unit_tests.random_records(101, 2)
+        self.assertEqual(len(records), 6)
+        self.assertEqual(len(generate_unit_tests.random_records(101)), 9)
+        answers = "\n".join(record["answer"] for record in records)
+        self.assertIn("yield ", answers)
+        self.assertIn("@pytest.mark.parametrize", answers)
+        self.assertIn("#include <gtest/gtest.h>", answers)
+        self.assertIn("ASSERT_LE", answers)
+        self.assertIn("EXPECT_EQ", answers)
+        for split in ("train", "validation"):
+            path = ROOT / "curriculum_qa" / f"coding_unit_tests_{split}.jsonl"
+            committed = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(committed, generate_unit_tests.records(split))
+        groups = _generated_example_groups(
+            EpochGenerator("unit_tests", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 3)
 
     def test_design_pattern_examples_cover_patterns_validation_and_interface(self) -> None:
         families = {
@@ -1476,7 +1574,9 @@ int use() {
             "change_local_int_to_double", "change_local_char_to_character",
             "flatten_nested_loop", "unroll_loop", "inline_function",
             "array_of_objects_to_arrays", "global_variables_to_object",
-            "global_variable_to_atomic",
+            "global_variable_to_atomic", "for_loop_to_for_each",
+            "raw_pointer_global_to_shared_ptr", "raw_pointer_local_to_unique_ptr",
+            "for_loop_to_list_comprehension", "split_single_line_statements",
         }
         self.assertEqual(set(generate_code_refactorings.FAMILY_LANGUAGES), families)
         variants = generate_code_refactorings.random_variants(101, 2)
@@ -1485,8 +1585,8 @@ int use() {
         records = generate_code_refactorings.random_records(101, 2)
         self.assertEqual(records, generate_code_refactorings.random_records(101, 2))
         self.assertNotEqual(records, generate_code_refactorings.random_records(102, 2))
-        self.assertEqual(len(records), 54)
-        self.assertEqual(len(generate_code_refactorings.random_records(101)), 81)
+        self.assertEqual(len(records), 66)
+        self.assertEqual(len(generate_code_refactorings.random_records(101)), 99)
         self.assertTrue(all(record["output_type"] == "code" for record in records))
         move_records = [record for record in records if "out of the class definition" in record["question"]]
         self.assertEqual(len(move_records), 6)
@@ -1578,14 +1678,163 @@ int use() {
                 self.assertGreaterEqual(source.count("++;"), 5)
             else:
                 self.assertEqual(source.count("++;"), 3)
+        lambda_records = [
+            record for record in records if "call with a lambda" in record["question"]
+        ]
+        self.assertEqual(len(lambda_records), 4)
+        for record in lambda_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            if "Python" in record["question"]:
+                self.assertIn("for ", source)
+                self.assertNotIn("for_each", source)
+                self.assertNotIn("lambda", source)
+                self.assertNotIn("for ", answer)
+                self.assertIn("for_each(", answer)
+                self.assertIn("lambda ", answer)
+                self.assertIn(".append(", answer)
+            else:
+                self.assertIn("for (", source)
+                self.assertNotIn("std::for_each", source)
+                self.assertIn("std::for_each(", answer)
+                self.assertNotIn("for (", answer)
+                self.assertIn("[&](", answer)
+        shared_pointer_records = [
+            record for record in records if "shared pointer" in record["question"]
+        ]
+        self.assertEqual(len(shared_pointer_records), 2)
+        for record in shared_pointer_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn("int*", source)
+            self.assertNotIn("shared_ptr", source)
+            self.assertIn("std::shared_ptr<int>", answer)
+            self.assertNotIn("int*", answer)
+            self.assertIn("global", record["question"])
+        unique_pointer_records = [
+            record for record in records if "unique pointer" in record["question"]
+        ]
+        self.assertEqual(len(unique_pointer_records), 2)
+        for record in unique_pointer_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn("int*", source)
+            self.assertIn("new int(", source)
+            self.assertNotIn("unique_ptr", source)
+            self.assertIn("std::unique_ptr<int>", answer)
+            self.assertIn("std::move(", answer)
+            self.assertNotIn("int*", answer)
+            self.assertIn("allocated with new", record["question"])
+            self.assertIn("passed to", record["question"])
+        comprehension_records = [
+            record for record in records
+            if "list comprehension" in record["question"]
+        ]
+        self.assertEqual(len(comprehension_records), 2)
+        for record in comprehension_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn("for ", source)
+            self.assertIn(".append(", source)
+            self.assertNotIn(".append(", answer)
+            self.assertRegex(answer, r"\[.* for .* in .*\]")
+        split_records = [
+            record for record in records
+            if "on a separate line" in record["question"]
+        ]
+        self.assertEqual(len(split_records), 2)
+        for record in split_records:
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn(";", source)
+            self.assertEqual(source.count(";"), 1)
+            self.assertNotIn(";", answer)
+            self.assertEqual(answer.count("\n"), source.count("\n") + 1)
+            self.assertEqual(answer.count('"distance"'), 1)
+            self.assertEqual(answer.count('"time"'), 1)
         groups = _generated_example_groups(
             EpochGenerator("code_refactorings", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 27)
+        self.assertEqual(len(groups), 33)
         self.assertTrue(all(
             group[0].source.startswith("generated:code_refactorings:1:")
             for group in groups
         ))
+
+    def test_stack_trace_fixes_answer_key_error_with_membership_check(self) -> None:
+        variants = generate_stack_trace_fixes.random_variants(101, 2)
+        self.assertEqual(variants, generate_stack_trace_fixes.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_stack_trace_fixes.random_variants(102, 2))
+        records = generate_stack_trace_fixes.random_records(101, 2)
+        self.assertEqual(records, generate_stack_trace_fixes.random_records(101, 2))
+        self.assertEqual(len(records), 2)
+        self.assertEqual(len(generate_stack_trace_fixes.random_records(101)), 3)
+        for record in records:
+            self.assertEqual(
+                [entry["type"] for entry in record["context"]],
+                ["stack_trace"],
+            )
+            trace = parse_stack_trace(record["context"][0]["text"])
+            self.assertEqual(trace.exception_type, "KeyError")
+            self.assertIsNotNone(trace.failure_frame)
+            assert trace.failure_frame is not None
+            self.assertIn("return ", trace.failure_frame.code or "")
+            self.assertIn(" in ", record["answer"])
+            self.assertIn("if ", record["answer"])
+            self.assertEqual(
+                record["question"], "Fix the bug shown by this Python stack trace.",
+            )
+        groups = _generated_example_groups(
+            EpochGenerator("stack_trace_fixes", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 1)
+        self.assertTrue(
+            groups[0][0].source.startswith("generated:stack_trace_fixes:1:")
+        )
+        for group in groups:
+            for example in group:
+                graph = example.graphs(BYTE_TOKENIZER)[0]
+                self.assertIn("syntax:python_stack_trace", graph.labels)
+                self.assertIn("<CONTEXT_STACK_TRACE>", graph.labels)
+
+    def test_coding_basics_generator_pairs_calculator_calls_with_replies(self) -> None:
+        variants = generate_coding_basics.random_variants(101, 2)
+        self.assertEqual(variants, generate_coding_basics.random_variants(101, 2))
+        self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
+        records = generate_coding_basics.random_records(101, 2)
+        self.assertEqual(records, generate_coding_basics.random_records(101, 2))
+        self.assertEqual(len(records), 16)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 24)
+        for call_record, reply_record in zip(records[::2], records[1::2], strict=True):
+            self.assertEqual(call_record["context"], [])
+            self.assertEqual(call_record["output_type"], "code")
+            self.assertEqual(call_record["question"], reply_record["question"])
+            self.assertEqual(reply_record["output_type"], "prose")
+            self.assertEqual(reply_record["context"][0]["type"], "tool_reply")
+            call = parse_tool_call(call_record["answer"])
+            self.assertEqual(call.name, "calculate")
+            result = run_workspace_tool(call.name, call.arguments, ROOT)
+            self.assertEqual(result.return_code, 0)
+            self.assertEqual(result.stdout.strip(), reply_record["answer"])
+        groups = _generated_example_groups(
+            EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 8)
+        for group in groups:
+            for example in group:
+                example.graphs(BYTE_TOKENIZER)
+
+    def test_static_coding_basics_numeric_examples_use_calculator_calls(self) -> None:
+        path = ROOT / "curriculum_qa" / "coding_basics.jsonl"
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        tool_records = [record for record in records if record["answer"].startswith("<tool>")]
+        self.assertTrue(tool_records)
+        for record in tool_records:
+            call = parse_tool_call(record["answer"])
+            self.assertEqual(call.name, "calculate")
+            result = run_workspace_tool(call.name, call.arguments, ROOT)
+            self.assertEqual(result.return_code, 0)
+            self.assertRegex(result.stdout.strip(), r"^-?[0-9]+$")
 
     def test_dynamic_programming_curriculum_has_fibonacci_and_eight_variations(self) -> None:
         path = ROOT / "curriculum_qa" / "coding_dynamic_programming.jsonl"

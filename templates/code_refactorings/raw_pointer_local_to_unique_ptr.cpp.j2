@@ -1,0 +1,8 @@
+void {{ callee }}(std::unique_ptr<int> {{ param }}) {
+    return;
+}
+
+void {{ fn }}(int {{ value }}) {
+    std::unique_ptr<int> {{ local }}(new int({{ value }}));
+    {{ callee }}(std::move({{ local }}));
+}

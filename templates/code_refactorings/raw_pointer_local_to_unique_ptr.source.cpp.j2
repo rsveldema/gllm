@@ -1,0 +1,8 @@
+void {{ callee }}(int* {{ param }}) {
+    return;
+}
+
+void {{ fn }}(int {{ value }}) {
+    int* {{ local }} = new int({{ value }});
+    {{ callee }}({{ local }});
+}

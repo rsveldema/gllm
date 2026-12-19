@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "{{ filename }}", line 5, in {{ caller }}
+    return {{ fn }}({{ data }}, "{{ missing }}")
+  File "{{ filename }}", line 2, in {{ fn }}
+    return {{ data }}[{{ key }}]
+KeyError: '{{ missing }}'

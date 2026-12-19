@@ -656,6 +656,22 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         markers = ("<CONTEXT_CODE>", "<HISTORY_QUESTION>", "<HISTORY_ANSWER>", "<QUESTION>")
         self.assertEqual([label for label in graph.labels if label in markers], list(markers))
 
+    def test_pasted_stack_trace_is_parsed_and_asked_for_a_fix(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        trace = (
+            "Traceback (most recent call last):\n"
+            '  File "app.py", line 2, in load\n'
+            "    return cache[key]\n"
+            "KeyError: 'missing'"
+        )
+        with patch.object(predictor, "_generate_completion", return_value="fixed") as complete:
+            self.assertEqual(predictor.answer(trace), "fixed")
+        context, question, prefix, _ = complete.call_args.args
+        self.assertEqual(context, [{"type": "stack_trace", "text": trace}])
+        self.assertEqual(question, "Fix the bug shown by this Python stack trace.")
+        self.assertEqual(prefix, "")
+        self.assertEqual(complete.call_args.kwargs["output_type"], "code")
+
     def test_completed_fields_without_a_grammar_raise(self) -> None:
         question = "What is 2 + 3?"
         invalid = "@@@ %%%"

@@ -1,0 +1,11 @@
+class {{ node_class }}:
+    def __init__(self, {{ value_param }}, {{ next_param }}=None):
+        self.{{ value_field }} = {{ value_param }}
+        self.{{ next_field }} = {{ next_param }}
+
+
+def {{ iterator_fn }}({{ head_param }}):
+    {{ current_local }} = {{ head_param }}
+    while {{ current_local }} is not None:
+        yield {{ current_local }}.{{ value_field }}
+        {{ current_local }} = {{ current_local }}.{{ next_field }}

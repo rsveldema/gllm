@@ -1,0 +1,7 @@
+// Precondition: {{ balance_param }} and {{ debit_param }} are nonnegative,
+// and {{ debit_param }} does not exceed {{ balance_param }}.
+// Postcondition: the result equals {{ balance_param }} minus {{ debit_param }}
+// and is nonnegative.
+int {{ contract_fn }}(int {{ balance_param }}, int {{ debit_param }}) {
+    return {{ balance_param }} - {{ debit_param }};
+}

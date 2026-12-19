@@ -46,11 +46,15 @@ class RelationalGraphPredictorTests(unittest.TestCase):
 
     def test_relations_mix_the_same_bases_with_distinct_coefficients(self) -> None:
         layer = RelationalGraphLayer(2, 2, dropout=0.0, relation_bases=2)
-        layer.normalization = torch.nn.Identity()
+        layer.message_normalization = torch.nn.Identity()
         layer.ffn_normalization = torch.nn.Identity()
         with torch.no_grad():
-            for parameter in layer.feed_forward.parameters():
-                parameter.zero_()
+            layer.ffn_value_projection.weight.zero_()
+            layer.ffn_value_projection.bias.zero_()
+            layer.ffn_gate_projection.weight.zero_()
+            layer.ffn_gate_projection.bias.zero_()
+            layer.ffn_output_projection.weight.zero_()
+            layer.ffn_output_projection.bias.zero_()
             layer.self_projection.weight.zero_()
             layer.self_projection.bias.zero_()
             layer.basis_weights.copy_(torch.tensor([[[1., 0.], [0., 1.]], [[0., 1.], [1., 0.]]]))
@@ -92,17 +96,16 @@ class RelationalGraphPredictorTests(unittest.TestCase):
 
     def test_weighted_edges_scale_their_messages(self) -> None:
         layer = RelationalGraphLayer(hidden_dim=2, num_relations=1, dropout=0.0)
+        layer.message_normalization = torch.nn.Identity()
         layer.ffn_normalization = torch.nn.Identity()
         with torch.no_grad():
-            for parameter in layer.feed_forward.parameters():
-                parameter.zero_()
+            layer.ffn_output_projection.weight.zero_()
+            layer.ffn_output_projection.bias.zero_()
             layer.self_projection.weight.zero_()
             layer.self_projection.bias.zero_()
             layer.basis_weights[0] = torch.eye(2)
             layer.relation_coefficients.zero_()
             layer.relation_coefficients[:, 0] = 1
-            layer.normalization.weight.fill_(1)
-            layer.normalization.bias.zero_()
 
         node_features = torch.tensor([[1.0, 0.0], [0.0, 0.0]])
         edges = {0: torch.tensor([[0], [1]])}
@@ -115,17 +118,16 @@ class RelationalGraphPredictorTests(unittest.TestCase):
         layer = RelationalGraphLayer(
             hidden_dim=2, num_relations=2, dropout=0.0, rotary_relation_ids=[1],
         )
+        layer.message_normalization = torch.nn.Identity()
         layer.ffn_normalization = torch.nn.Identity()
         with torch.no_grad():
-            for parameter in layer.feed_forward.parameters():
-                parameter.zero_()
+            layer.ffn_output_projection.weight.zero_()
+            layer.ffn_output_projection.bias.zero_()
             layer.self_projection.weight.zero_()
             layer.self_projection.bias.zero_()
             layer.basis_weights[0] = torch.eye(2)
             layer.relation_coefficients.zero_()
             layer.relation_coefficients[:, 0] = 1
-            layer.normalization.weight.fill_(1)
-            layer.normalization.bias.zero_()
 
         node_features = torch.tensor([[1.0, 0.0], [0.0, 0.0]])
         edges = {1: torch.tensor([[0], [1]])}
@@ -144,31 +146,35 @@ class RelationalGraphPredictorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positional payloads"):
             layer(node_features, edges)
 
-    def test_each_layer_has_residual_ffn_with_expansion(self) -> None:
+    def test_each_layer_has_pre_norm_scaled_residuals_and_gated_ffn(self) -> None:
         layer = RelationalGraphLayer(4, 1, dropout=0.0)
-        self.assertIsInstance(layer.feed_forward[0], torch.nn.Linear)
-        self.assertEqual(layer.feed_forward[0].in_features, 4)
-        self.assertEqual(layer.feed_forward[0].out_features, 16)
-        self.assertIsInstance(layer.feed_forward[1], torch.nn.GELU)
-        self.assertIsInstance(layer.feed_forward[3], torch.nn.Linear)
-        self.assertEqual(layer.feed_forward[3].out_features, 4)
+        self.assertIsInstance(layer.message_normalization, torch.nn.RMSNorm)
+        self.assertIsInstance(layer.ffn_normalization, torch.nn.RMSNorm)
+        self.assertEqual(layer.ffn_value_projection.in_features, 4)
+        self.assertEqual(layer.ffn_value_projection.out_features, 8)
+        self.assertEqual(layer.ffn_gate_projection.out_features, 8)
+        self.assertEqual(layer.ffn_output_projection.in_features, 8)
+        self.assertEqual(layer.ffn_output_projection.out_features, 4)
         model = RelationalGraphPredictor(
             vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2, dropout=0.0,
         )
-        self.assertEqual(model.layers[0].feed_forward[0].out_features, 16)
+        self.assertEqual(model.layers[0].ffn_value_projection.out_features, 8)
+        expected_scale = torch.tensor(0.5)
+        torch.testing.assert_close(model.layers[0].graph_residual_scale, expected_scale)
+        torch.testing.assert_close(model.layers[0].ffn_residual_scale, expected_scale)
         expanded = RelationalGraphPredictor(
             vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2,
-            dropout=0.0, ffn_multiplier=2,
+            dropout=0.0, ffn_multiplier=3,
         )
-        self.assertEqual(expanded.layers[0].feed_forward[0].out_features, 8)
+        self.assertEqual(expanded.layers[0].ffn_value_projection.out_features, 12)
         node_ids = torch.tensor([1, 2, 0])
         edges = {0: torch.tensor([[0, 1], [1, 2]])}
         model(node_ids, edges).sum().backward()
         self.assertGreater(
-            model.layers[0].feed_forward[0].weight.grad.abs().sum().item(), 0,
+            model.layers[0].ffn_gate_projection.weight.grad.abs().sum().item(), 0,
         )
         self.assertGreater(
-            model.layers[-1].feed_forward[-1].weight.grad.abs().sum().item(), 0,
+            model.layers[-1].ffn_output_projection.weight.grad.abs().sum().item(), 0,
         )
 
     def test_predictor_marks_every_listed_relation_rotary(self) -> None:

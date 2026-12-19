@@ -1,6 +1,6 @@
 {
   "layers": 12,
-  "ffn_multiplier": 4,
+  "ffn_multiplier": 2,
   "relation_bases": 8,
   "candidate_loss_weight": 0.0,
   "candidate_objective": "cross_entropy",

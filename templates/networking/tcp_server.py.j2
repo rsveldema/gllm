@@ -1,0 +1,22 @@
+import socket
+
+
+class {{ handler_class }}:
+    def __init__(self, {{ prefix_field }}):
+        self.{{ prefix_field }} = {{ prefix_field }}
+
+    def {{ handler_method }}(self, {{ message_local }}):
+        print(self.{{ prefix_field }}, {{ message_local }})
+
+
+def {{ server_fn }}():
+    {{ handler_local }} = {{ handler_class }}("{{ prefix }}")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as {{ server_socket }}:
+        {{ server_socket }}.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        {{ server_socket }}.bind(("127.0.0.1", {{ port }}))
+        {{ server_socket }}.listen(1)
+        {{ connection_socket }}, {{ address_local }} = {{ server_socket }}.accept()
+        with {{ connection_socket }}:
+            {{ buffer_local }} = {{ connection_socket }}.recv(4096)
+            {{ message_local }} = {{ buffer_local }}.decode("utf-8")
+            {{ handler_local }}.{{ handler_method }}({{ message_local }})

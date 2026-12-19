@@ -1,0 +1,9 @@
+import socket
+
+
+def {{ fn }}():
+    {{ host_local }} = "{{ host }}"
+    {{ port_local }} = {{ port }}
+    {{ message_local }} = "{{ message }}"
+    with socket.create_connection(({{ host_local }}, {{ port_local }})) as {{ socket_local }}:
+        {{ socket_local }}.sendall({{ message_local }}.encode("utf-8"))

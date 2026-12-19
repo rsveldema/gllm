@@ -14,7 +14,7 @@ from time import perf_counter
 
 import torch
 
-from gllm import RelationalGraphPredictor
+from gllm import ParseError, RelationalGraphPredictor, parse_stack_trace
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options
 from gllm.profiling import write_profile
@@ -319,6 +319,26 @@ class NextWordPredictor:
         policy = policy or ToolPolicy()
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
+        pasted_trace = None
+        stripped_question = question.lstrip()
+        if stripped_question.startswith(("Traceback (most recent call last):", 'File "')):
+            try:
+                pasted_trace = parse_stack_trace(question)
+            except ParseError:
+                pasted_trace = None
+        if pasted_trace is not None:
+            context.append({"type": "stack_trace", "text": question})
+            _trace(
+                "stack_trace.parsed",
+                exception_type=pasted_trace.exception_type,
+                exception_message=pasted_trace.exception_message,
+                frames=[
+                    {"file": frame.filename, "line": frame.line, "function": frame.function}
+                    for frame in pasted_trace.frames
+                ],
+            )
+            question = "Fix the bug shown by this Python stack trace."
+            output_type = "code"
         turn_context = list(context)
         remaining_forks = MAX_FORK_QUESTIONS
         fork_lock = threading.Lock()

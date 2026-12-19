@@ -4,11 +4,16 @@ Families cover moving C++ constructors and 1-3 tiny method definitions out of
 the class body, renaming a class property/method/class/local variable/
 parameter/loop variable, changing the type of a C++ parameter/field/local
 from int to double or char to class Character, flattening a nested C++ loop,
-unrolling a C++ loop, inlining a C++ function, changing an array of C++
-structs into separate field arrays with updated usage, moving a global
-variable and its function into a class with private state and public methods,
-and replacing a global variable shared by two threads with an atomic integer.
-Every epoch renders fresh identifiers from external Jinja2 templates.
+unrolling a C++ loop, inlining a C++ function, converting a Python or C++ for
+loop into a for-each call whose lambda holds the loop body, converting a Python
+for loop over a list into a list comprehension, splitting multiple Python
+statements on one line onto separate lines, changing an array of C++ structs
+into separate field arrays with updated usage, moving a global variable and its
+function into a class with private state and public methods, replacing a global
+variable shared by two threads with an atomic integer, changing a global raw
+pointer to std::shared_ptr, and changing a local new'd raw pointer passed to
+another function to std::unique_ptr. Every epoch renders fresh identifiers from
+external Jinja2 templates.
 """
 
 from __future__ import annotations
@@ -51,6 +56,11 @@ FAMILY_LANGUAGES = {
     "array_of_objects_to_arrays": ("C++",),
     "global_variables_to_object": ("C++",),
     "global_variable_to_atomic": ("C++",),
+    "for_loop_to_for_each": ("Python", "C++"),
+    "raw_pointer_global_to_shared_ptr": ("C++",),
+    "raw_pointer_local_to_unique_ptr": ("C++",),
+    "for_loop_to_list_comprehension": ("Python",),
+    "split_single_line_statements": ("Python",),
 }
 _TEMPLATE_FAMILY = {
     **{family: family for family in FAMILY_LANGUAGES},
@@ -194,6 +204,61 @@ def _unroll_loop_variant(rng: random.Random, used: set[str]) -> dict[str, object
     }
 
 
+def _split_single_line_statements_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "numbers": _name(rng, used),
+        "bind": _name(rng, used),
+    }
+
+
+def _for_loop_to_list_comprehension_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "items": _name(rng, used),
+        "item": _name(rng, used),
+        "results": _name(rng, used),
+    }
+
+
+def _raw_pointer_global_to_shared_ptr_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "pointer": _name(rng, used),
+        "fn": _name(rng, used),
+        "value": _name(rng, used),
+    }
+
+
+def _raw_pointer_local_to_unique_ptr_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "local": _name(rng, used),
+        "fn": _name(rng, used),
+        "callee": _name(rng, used),
+        "param": _name(rng, used),
+        "value": _name(rng, used),
+    }
+
+
+def _for_loop_to_for_each_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "items": _name(rng, used),
+        "item": _name(rng, used),
+        "total": _name(rng, used),
+        "results": _name(rng, used),
+    }
+
+
 def _array_of_objects_to_arrays_variant(
     rng: random.Random, used: set[str],
 ) -> dict[str, object]:
@@ -298,6 +363,16 @@ def _random_variant(
         return _unroll_loop_variant(rng, used)
     if family == "inline_function":
         return _inline_function_variant(rng, used)
+    if family == "for_loop_to_for_each":
+        return _for_loop_to_for_each_variant(rng, used)
+    if family == "for_loop_to_list_comprehension":
+        return _for_loop_to_list_comprehension_variant(rng, used)
+    if family == "split_single_line_statements":
+        return _split_single_line_statements_variant(rng, used)
+    if family == "raw_pointer_global_to_shared_ptr":
+        return _raw_pointer_global_to_shared_ptr_variant(rng, used)
+    if family == "raw_pointer_local_to_unique_ptr":
+        return _raw_pointer_local_to_unique_ptr_variant(rng, used)
     if family == "array_of_objects_to_arrays":
         return _array_of_objects_to_arrays_variant(rng, used)
     if family == "global_variables_to_object":

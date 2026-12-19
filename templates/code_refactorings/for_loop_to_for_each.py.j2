@@ -1,0 +1,4 @@
+def {{ fn }}({{ items }}):
+    {{ results }} = []
+    for_each({{ items }}, lambda {{ item }}: {{ results }}.append({{ item }} * 2))
+    return {{ results }}

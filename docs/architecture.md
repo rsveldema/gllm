@@ -172,67 +172,93 @@ The whole layer can be pictured as:
 flowchart TB
     X["Current vectors"]
     EDGES["Grammar edges"]
+    PREGRAPH["RMSNorm"]
     REL["Relationship transform"]
     POOL["Average by destination"]
     SELF["Self transform"]
     ADD["Combine"]
-    NORM1["Activation and normalization"]
-    FFN["Feed-forward network"]
+    ACT["GELU and dropout"]
+    GSCALE["Graph residual scale"]
+    GRAPHADD["Add graph residual"]
+    PREFFN["RMSNorm"]
+    FFN["Gated feed-forward network"]
+    FSCALE["FFN residual scale"]
+    FFNADD["Add FFN residual"]
     OUT["Updated vectors"]
 
     EDGES --> REL
-    X --> REL
+    X --> PREGRAPH
+    PREGRAPH --> REL
     REL --> POOL
-    X --> SELF
+    PREGRAPH --> SELF
     POOL --> ADD
     SELF --> ADD
-    ADD --> NORM1
-    NORM1 --> FFN
-    FFN --> OUT
+    ADD --> ACT
+    ACT --> GSCALE
+    X --> GRAPHADD
+    GSCALE --> GRAPHADD
+    GRAPHADD --> PREFFN
+    PREFFN --> FFN
+    FFN --> FSCALE
+    GRAPHADD --> FFNADD
+    FSCALE --> FFNADD
+    FFNADD --> OUT
 
     classDef supplied fill:#e6f4ea,stroke:#188038,color:#137333
     classDef learned fill:#e8f0fe,stroke:#3367d6,color:#174ea6
     class EDGES supplied
-    class REL,POOL,SELF,ADD,NORM1,FFN learned
+    class PREGRAPH,REL,POOL,SELF,ADD,ACT,GSCALE,PREFFN,FFN,FSCALE learned
 ```
 
 ### 2. Refine the result
 
-The combined information passes through GELU, dropout, a residual connection,
-and layer normalization. A small feed-forward network then refines each node
-independently, followed by another residual connection and normalization.
+RMSNorm is applied before the graph update. The combined graph information
+passes through GELU and dropout, is multiplied by a learned residual scale,
+and is added to the unchanged layer input. A second RMSNorm prepares that
+result for a gated feed-forward network. Its scaled output is added through a
+second residual connection.
 
 Inside that feed-forward stage, each node follows the same path:
 
 ```mermaid
 flowchart LR
-    H["Input node vector<br/>width H"]
-    EXPAND["Linear expansion<br/>H to mH"]
-    GELU["GELU"]
+    INPUT["Graph-updated vector<br/>width H"]
+    NORM["RMSNorm"]
+    H["Normalized vector<br/>width H"]
+    VALUE["Value projection<br/>H to mH"]
+    GATE["Gate projection<br/>H to mH"]
+    SILU["SiLU"]
+    PRODUCT["Elementwise product"]
     INNERDROP["Dropout"]
-    PROJECT["Linear projection<br/>mH to H"]
+    PROJECT["Output projection<br/>mH to H"]
     OUTERDROP["Dropout"]
+    SCALE["Learned residual scale"]
     ADD["Add residual"]
-    NORM["Layer normalization"]
     RESULT["Refined node vector<br/>width H"]
 
-    H --> EXPAND
-    EXPAND --> GELU
-    GELU --> INNERDROP
+    INPUT --> NORM
+    NORM --> H
+    H --> VALUE
+    H --> GATE
+    GATE --> SILU
+    VALUE --> PRODUCT
+    SILU --> PRODUCT
+    PRODUCT --> INNERDROP
     INNERDROP --> PROJECT
     PROJECT --> OUTERDROP
-    OUTERDROP --> ADD
-    H --> ADD
-    ADD --> NORM
-    NORM --> RESULT
+    OUTERDROP --> SCALE
+    SCALE --> ADD
+    INPUT --> ADD
+    ADD --> RESULT
 
     classDef learned fill:#e8f0fe,stroke:#3367d6,color:#174ea6
-    class EXPAND,PROJECT learned
+    class VALUE,GATE,PROJECT,SCALE learned
 ```
 
-Here `H` is `hidden_dim` and `m` is `ffn_multiplier`. The first linear layer
-creates a wider workspace of `mH` features. The second returns to `H`, allowing
-the result to be added to the original input vector.
+Here `H` is `hidden_dim` and `m` is `ffn_multiplier`. Separate projections
+create a value and a SiLU gate in the wider `mH` space. Their elementwise
+product selects which expanded features pass through. The output projection
+returns to `H`, allowing the scaled result to be added to the branch input.
 
 The residual connections preserve the previous vector while new information
 is added. Stacking layers lets information travel farther: after one layer a
@@ -392,7 +418,7 @@ The main implementation is in
 | `hidden_dim` | `1024` | Numbers in each node vector. |
 | `layers` | `12` | Message-passing rounds. |
 | `relation_bases` | `8` | Shared matrices used to build relationship transforms in each layer. |
-| `ffn_multiplier` | `4` | Feed-forward inner width relative to `hidden_dim`. |
+| `ffn_multiplier` | `2` | Gated feed-forward inner width relative to `hidden_dim`. |
 | `dropout` | `0.1` | Regularization used in graph updates and feed-forward networks. |
 
 The focused coding configuration uses `hidden_dim = 512`. These values are
@@ -404,6 +430,6 @@ stored in checkpoint metadata. Training metrics also record `layers`, `dtype`,
 For readers familiar with graph neural networks, this is a residual relational
 graph network. Each layer builds a relation matrix from a learned basis
 decomposition, transforms source features, mean-pools messages per relation and
-destination, and sums the relation results. A self-projection, two layer
-normalizations, and a residual MLP complete the layer. The graph is fixed by
+destination, and sums the relation results. Pre-branch RMSNorm, learned
+residual scales, and a gated SiLU MLP complete the layer. The graph is fixed by
 the grammar pipeline; the feature transformations are learned.

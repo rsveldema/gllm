@@ -177,7 +177,7 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
         if not isinstance(entry, dict) or not all(isinstance(value, str) for value in entry.values()):
             raise ValueError("context entries must be objects with string fields")
         kind = entry.get("type")
-        if kind in {"code", "json", "text"} and entry.keys() == {"type", "text"}:
+        if kind in {"code", "json", "text", "stack_trace"} and entry.keys() == {"type", "text"}:
             continue
         if kind == "exchange" and entry.keys() == {"type", "question", "answer"}:
             continue
@@ -508,7 +508,7 @@ def _text_answer_graph(
 
     add_code_relations = (
         fields["output_type"] == "code"
-        or any(entry["type"] == "code" for entry in fields["context"])
+        or any(entry["type"] in {"code", "stack_trace"} for entry in fields["context"])
     )
     state = _TextAnswerGraphState(
         tokenizer=tokenizer,

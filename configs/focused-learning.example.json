@@ -12,8 +12,8 @@
     "device": "cuda",
     "precision": "float16",
     "hidden_dim": 512,
-    "layers": 12,
-    "ffn_multiplier": 4
+    "layers": 8,
+    "ffn_multiplier": 2
   },
   "base_stages": [
     {
@@ -726,6 +726,12 @@
           "variants": 3
         },
         {
+          "name": "coding_basics",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 12
+        },
+        {
           "name": "file_io",
           "priority": 0,
           "grammar": "general",
@@ -745,6 +751,12 @@
         },
         {
           "name": "code_translations",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "stack_trace_fixes",
           "priority": 0,
           "grammar": "general",
           "variants": 3

@@ -1,0 +1,7 @@
+def {{ fn }}({{ data }}, {{ key }}):
+    if {{ key }} in {{ data }}:
+        return {{ data }}[{{ key }}]
+    return None
+
+def {{ caller }}({{ data }}):
+    return {{ fn }}({{ data }}, "{{ missing }}")

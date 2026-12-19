@@ -1,0 +1,19 @@
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <string>
+
+void {{ fn }}() {
+    const std::string {{ host_local }} = "{{ host }}";
+    const int {{ port_local }} = {{ port }};
+    const std::string {{ message_local }} = "{{ message }}";
+    const int {{ socket_local }} = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in {{ address_local }}{};
+    {{ address_local }}.sin_family = AF_INET;
+    {{ address_local }}.sin_port = htons({{ port_local }});
+    inet_pton(AF_INET, {{ host_local }}.c_str(), &{{ address_local }}.sin_addr);
+    connect({{ socket_local }}, reinterpret_cast<sockaddr*>(&{{ address_local }}), sizeof({{ address_local }}));
+    send({{ socket_local }}, {{ message_local }}.data(), {{ message_local }}.size(), 0);
+    close({{ socket_local }});
+}

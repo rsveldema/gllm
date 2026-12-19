@@ -124,7 +124,7 @@ def run_workspace_tool(
 
 
 def _calculate(expression: str) -> str:
-    """Evaluate bounded integer arithmetic without executing Python code."""
+    """Evaluate bounded Python literal/integer expressions without code execution."""
     if len(expression) > 256:
         raise ValueError("calculate expression exceeds 256 characters")
     try:
@@ -139,34 +139,92 @@ def _calculate(expression: str) -> str:
         ast.FloorDiv: lambda left, right: left // right,
         ast.Mod: lambda left, right: left % right,
     }
+    max_sequence = 256
 
-    def evaluate(node: ast.AST, depth: int = 0) -> int:
+    def check_result(value: object) -> object:
+        if type(value) is int:
+            if value.bit_length() > 4096:
+                raise ValueError("calculate result is too large")
+        elif isinstance(value, str):
+            if len(value) > max_sequence:
+                raise ValueError("calculate string result is too long")
+        elif isinstance(value, (list, tuple)):
+            if len(value) > max_sequence:
+                raise ValueError("calculate sequence result is too long")
+        elif isinstance(value, range):
+            if abs(value.start) > 10**12 or abs(value.stop) > 10**12:
+                raise ValueError("calculate range operands are too large")
+        else:
+            raise ValueError("calculate result has an unsupported type")
+        return value
+
+    def evaluate(node: ast.AST, depth: int = 0) -> object:
         if depth > 32:
             raise ValueError("calculate expression is too deeply nested")
-        if isinstance(node, ast.Constant) and type(node.value) is int:
-            result = node.value
+        if isinstance(node, ast.Constant) and type(node.value) in (int, str):
+            result: object = node.value
+        elif isinstance(node, ast.List):
+            if len(node.elts) > max_sequence:
+                raise ValueError("calculate list is too long")
+            result = [evaluate(element, depth + 1) for element in node.elts]
+        elif isinstance(node, ast.Tuple):
+            if len(node.elts) > max_sequence:
+                raise ValueError("calculate tuple is too long")
+            result = tuple(evaluate(element, depth + 1) for element in node.elts)
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             value = evaluate(node.operand, depth + 1)
+            if type(value) is not int:
+                raise ValueError("calculate unary operators require integers")
             result = value if isinstance(node.op, ast.UAdd) else -value
         elif isinstance(node, ast.BinOp) and type(node.op) in operations:
             left = evaluate(node.left, depth + 1)
             right = evaluate(node.right, depth + 1)
+            if type(left) is not int or type(right) is not int:
+                raise ValueError("calculate arithmetic requires integers")
             if isinstance(node.op, (ast.FloorDiv, ast.Mod)) and right == 0:
                 raise ValueError("calculate cannot divide by zero")
             result = operations[type(node.op)](left, right)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             left = evaluate(node.left, depth + 1)
             right = evaluate(node.right, depth + 1)
+            if type(left) is not int or type(right) is not int:
+                raise ValueError("calculate exponentiation requires integers")
             if right < 0 or right > 1000:
                 raise ValueError("calculate exponent must be between 0 and 1000")
             result = left ** right
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            arguments = [evaluate(argument, depth + 1) for argument in node.args]
+            if node.func.id == "len" and len(arguments) == 1 and isinstance(
+                arguments[0], (list, tuple, str, range),
+            ):
+                result = len(arguments[0])
+            elif node.func.id == "range" and 1 <= len(arguments) <= 3 and all(
+                type(argument) is int for argument in arguments
+            ):
+                result = range(*arguments)
+            else:
+                raise ValueError("calculate supports only len and range calls")
+        elif isinstance(node, ast.Subscript):
+            value = evaluate(node.value, depth + 1)
+            if isinstance(node.slice, ast.Slice):
+                raise ValueError("calculate does not support slicing")
+            index = evaluate(node.slice, depth + 1)
+            if type(index) is not int or not isinstance(value, (list, tuple, str, range)):
+                raise ValueError("calculate indexing requires an integer index")
+            try:
+                result = value[index]
+            except IndexError as exc:
+                raise ValueError("calculate index is out of range") from exc
         else:
-            raise ValueError("calculate accepts integer arithmetic only")
-        if result.bit_length() > 4096:
-            raise ValueError("calculate result is too large")
-        return result
+            raise ValueError("calculate accepts bounded Python literal expressions only")
+        return check_result(result)
 
-    return str(evaluate(tree.body))
+    final = evaluate(tree.body)
+    if type(final) is int:
+        return str(final)
+    if isinstance(final, str):
+        return final
+    raise ValueError("calculate result must be an integer or string")
 
 
 def _wikipedia(query: str) -> ToolReply:

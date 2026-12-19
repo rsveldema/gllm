@@ -26,8 +26,12 @@ from torch.nn import functional as F
 import generate_code_refactorings
 import generate_code_translations
 import generate_coding_algorithms
+import generate_coding_basics
 import generate_design_patterns
 import generate_file_io
+import generate_networking
+import generate_stack_trace_fixes
+import generate_unit_tests
 from gllm import ParseError, RelationalGraphPredictor
 from gllm.bpe import ByteBPE
 from gllm.completion_syntax import (
@@ -117,10 +121,14 @@ class EpochGenerator:
 
 EPOCH_GENERATORS = {
     "coding_algorithms": generate_coding_algorithms,
+    "coding_basics": generate_coding_basics,
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
     "code_refactorings": generate_code_refactorings,
     "code_translations": generate_code_translations,
+    "networking": generate_networking,
+    "stack_trace_fixes": generate_stack_trace_fixes,
+    "unit_tests": generate_unit_tests,
 }
 
 

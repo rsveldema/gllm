@@ -1,0 +1,24 @@
+from flask import Flask, request
+
+
+class {{ handler_class }}:
+    def __init__(self, {{ prefix_field }}):
+        self.{{ prefix_field }} = {{ prefix_field }}
+
+    def {{ handler_method }}(self, {{ message_local }}):
+        print(self.{{ prefix_field }}, {{ message_local }})
+
+
+{{ app_local }} = Flask(__name__)
+{{ handler_local }} = {{ handler_class }}("{{ prefix }}")
+
+
+@{{ app_local }}.post("/message")
+def {{ route_fn }}():
+    {{ message_local }} = request.get_data(as_text=True)
+    {{ handler_local }}.{{ handler_method }}({{ message_local }})
+    return {"status": "received"}, 200
+
+
+if __name__ == "__main__":
+    {{ app_local }}.run(port={{ port }})

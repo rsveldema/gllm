@@ -1,0 +1,7 @@
+int {{ fn }}(const std::vector<int>& {{ items }}) {
+    int {{ total }} = 0;
+    std::for_each({{ items }}.begin(), {{ items }}.end(), [&](int {{ item }}) {
+        {{ total }} = {{ total }} + {{ item }};
+    });
+    return {{ total }};
+}

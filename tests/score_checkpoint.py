@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import logging
 import subprocess
@@ -118,6 +119,47 @@ def test_checkpoint_answer(
                   if event["event"] == "fork.joined" and event["workers"] >= 2}
         assert set(range(1, fork_depth + 1)) <= joined, f"missing multi-worker joins: observed depths {sorted(joined)}"
     assert result.stdout.strip() == expected
+
+
+STACK_TRACE_PROMPT = (
+    "Traceback (most recent call last):\n"
+    '  File "app.py", line 5, in main\n'
+    '    return load(cache, "missing")\n'
+    '  File "app.py", line 2, in load\n'
+    "    return cache[key]\n"
+    "KeyError: 'missing'\n"
+)
+
+
+def _suggests_membership_guard(answer: str) -> bool:
+    try:
+        tree = ast.parse(answer)
+    except SyntaxError:
+        return False
+    return any(
+        isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.test.ops)
+        for node in ast.walk(tree)
+    )
+
+
+def test_checkpoint_stack_trace_fix(tool_predictor, caplog, trace_case) -> None:
+    with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
+        answer = tool_predictor.answer(
+            STACK_TRACE_PROMPT, policy=cli.ToolPolicy(execute=False),
+        )
+    events = [
+        json.loads(record.getMessage()) for record in caplog.records
+        if record.name == "gllm.cli.trace"
+    ]
+    trace_case(STACK_TRACE_PROMPT, events, answer=answer, error=None)
+    parsed = [event for event in events if event.get("event") == "stack_trace.parsed"]
+    assert parsed, "the pasted stack trace was not recognized"
+    assert parsed[0]["exception_type"] == "KeyError"
+    assert _suggests_membership_guard(answer), (
+        f"the bug fix did not check dictionary membership: {answer!r}"
+    )
 
 
 @pytest.fixture(scope="module")

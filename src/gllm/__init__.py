@@ -10,6 +10,7 @@ from .parser import (
     Symbol,
     load_bnf,
 )
+from .stack_trace import StackFrame, StackTrace, parse_stack_trace
 
 __all__ = [
     "Grammar",
@@ -21,6 +22,9 @@ __all__ = [
     "RelationEdge",
     "RelationalGraphLayer",
     "RelationalGraphPredictor",
+    "StackFrame",
+    "StackTrace",
     "Symbol",
     "load_bnf",
+    "parse_stack_trace",
 ]

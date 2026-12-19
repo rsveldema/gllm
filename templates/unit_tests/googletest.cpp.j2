@@ -1,0 +1,14 @@
+#include <gtest/gtest.h>
+
+TEST({{ test_suite }}, {{ test_name }}) {
+    const int {{ balance_param }} = 10;
+    const int {{ debit_param }} = 4;
+    ASSERT_GE({{ balance_param }}, 0);
+    ASSERT_GE({{ debit_param }}, 0);
+    ASSERT_LE({{ debit_param }}, {{ balance_param }});
+
+    const int {{ result_local }} = {{ contract_fn }}({{ balance_param }}, {{ debit_param }});
+
+    EXPECT_EQ({{ result_local }}, {{ balance_param }} - {{ debit_param }});
+    EXPECT_GE({{ result_local }}, 0);
+}

@@ -13,6 +13,7 @@ from tree_sitter import Language, Node, Parser
 from .english_syntax import english_syntax
 from .parse_warnings import record_tree_sitter_fallback
 from .parser import GrammarParser, ParseError
+from .stack_trace import parse_stack_trace_tree
 from .tree_sitter_relations import annotate_tree_sitter
 
 _CODE_LANGUAGES = ("cpp", "c", "python", "rust", "java", "bash")
@@ -266,6 +267,11 @@ def _syntax_node(node: Node, language: str, source: str = "") -> Tree | Token:
 def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
     if language == "json":
         return (_json_parser().parse(text).to_annotated_tree(),)
+    if language == "stack_trace" or (
+        language in {None, "code"}
+        and "Traceback (most recent call last):" in text
+    ):
+        return (parse_stack_trace_tree(text),)
     if not text.strip():
         return ()
     if language == "cpp_excerpt":
