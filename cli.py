@@ -8,6 +8,7 @@ import logging
 import re
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from pickle import UnpicklingError
 from time import perf_counter
@@ -283,9 +284,15 @@ def device_label(device: str = "auto") -> str:
 
 
 class NextWordPredictor:
-    def __init__(self, checkpoint_path: Path, *, device: str = "auto") -> None:
+    def __init__(
+        self, checkpoint_path: Path, *, device: str = "auto",
+        progress: Callable[[str], None] | None = None,
+    ) -> None:
+        progress = progress or (lambda _message: None)
+        self._progress = progress
         self.device = _select_device(device)
         self.checkpoint_path = str(checkpoint_path)
+        progress("2/6 loading checkpoint")
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         if checkpoint.get("training_format") != TRAINING_FORMAT:
             raise ValueError("checkpoint uses an older graph format; retrain with the current trainer")
@@ -293,6 +300,7 @@ class NextWordPredictor:
         self.vocabulary = checkpoint["vocabulary"]
         self.relations = checkpoint["relations"]
         config = checkpoint["config"]
+        progress(f"3/6 initializing model on {_format_device(self.device)}")
         self.model = RelationalGraphPredictor(
             vocab_size=len(self.vocabulary),
             hidden_dim=config["hidden_dim"],
@@ -304,6 +312,7 @@ class NextWordPredictor:
             relation_bases=config["relation_bases"],
             ffn_multiplier=config["ffn_multiplier"],
         )
+        progress("4/6 preparing inference state")
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.to(self.device)
         self.model.eval()
@@ -533,6 +542,10 @@ class NextWordPredictor:
         finally:
             total_seconds = perf_counter() - started
             cpu_seconds = max(0.0, total_seconds - parsing_seconds - gpu_seconds)
+            getattr(self, "_progress", lambda _message: None)(
+                f"5/6 generation finished: {len(generated)} tokens in "
+                f"{total_seconds:.2f}s ({len(generated) / total_seconds:.2f} tokens/sec)"
+            )
             write_profile(
                 "cli.generate",
                 status=status,
@@ -566,6 +579,9 @@ def main() -> None:
         "--device", choices=("auto", "cpu", "cuda"), default="auto",
         help="Inference device (default: auto).",
     )
+    arguments.add_argument(
+        "--score-progress", action="store_true", help=argparse.SUPPRESS,
+    )
     request = arguments.add_mutually_exclusive_group()
     request.add_argument(
         "--question", help="Ask the model a question or request a tool."
@@ -575,8 +591,15 @@ def main() -> None:
         arguments.error("--typed-context requires --question")
 
     torch.set_num_threads(1)
+    def progress(message: str) -> None:
+        if args.score_progress:
+            print(f"[score] {message}", file=sys.stderr, flush=True)
+
+    progress("1/6 starting CLI process")
     try:
-        predictor = NextWordPredictor(args.checkpoint, device=args.device)
+        predictor = NextWordPredictor(
+            args.checkpoint, device=args.device, progress=progress,
+        )
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
     policy = ToolPolicy(execute=not args.no_execute, calculator_only=args.calculator_only)
@@ -601,12 +624,15 @@ def main() -> None:
             arguments.exit(1, f"Could not load typed context {args.typed_context}: {exc}\n")
     if args.question is not None:
         try:
+            progress("5/6 generating answer token by token")
             answer = predictor.answer(
                 args.question, context, source_type=source_type, history=typed_context,
                 policy=policy, output_type=args.output_type,
             )
+            progress("6/6 returning result and exiting")
             print(answer, end="" if answer.endswith("\n") else "\n")
         except ValueError as exc:
+            progress("6/6 reporting failure and exiting")
             arguments.exit(1, f"Could not answer question: {exc}\n")
         return
     interactive = sys.stdin.isatty()

@@ -1695,7 +1695,7 @@ noun ::= "statistics" | "substrings" | "table"
 # first token names a program, later tokens are flag/path shaped, and the
 # last token must carry a flag, path, or assignment so plain word
 # sequences ("find errors in log.txt") stay prose.
-noun ::= /(?:git|ls|grep|find|cat|sed|awk|tar|curl|wget|head|tail|wc|sort|uniq|diff|cmp|du|df|chmod|chown|ps|echo|which|time|make|gcc|g\+\+|cc|python3?|pip3?|ruby|node|npm|cargo|docker)(?: (?:-{1,2}[\w.-]+|[\w\/.=-]*[\w-]+))* (?:-{1,2}[\w.-]+|[\w.-]+\/[\w.\/-]*|[\w.-]+=[\w.]*)/
+noun ::= /(?:git|ls|grep|find|cat|sed|awk|tar|curl|wget|head|tail|wc|sort|uniq|diff|cmp|du|df|chmod|chown|ps|echo|which|time|make|gcc|g\+\+|cc|python3?|pip3?|ruby|node|npm|cargo|docker)(?: [-\w\/.=]+)* (?:-{1,2}[\w.-]+|[\w.-]+\/[\w.\/-]*|[\w.-]+=[\w.]*)/
 # Whitespace layout adjectives from the unix tool templates.
 adjective ::= "whitespace-separated" | "whitespace-delimited"
 # Verb gap fixes: "run the program", "extract field 1".

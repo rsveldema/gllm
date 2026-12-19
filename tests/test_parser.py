@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
 from gllm.english_syntax import english_spans, english_syntax
+from gllm.rearley_backend import RearleyBackend
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "tests" / "examples"
@@ -16,6 +17,16 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_terminal_regex_backtracking_has_a_deadline(self) -> None:
+        backend = RearleyBackend.__new__(RearleyBackend)
+        backend.terminal_match_timeout = 0.05
+        backend.literals = {}
+        backend.regexes = [(0, re.compile(r"(a+)+$"))]
+        backend.terminals = ((r"(a+)+$", True),)
+
+        with self.assertRaisesRegex(ParseError, "terminal regex matching exceeded"):
+            backend.request("a" * 30 + "!")
+
     def test_knowledge_fork_questions_and_context_use_full_english_grammar(self) -> None:
         path = ROOT / "curriculum_qa" / "knowledge_fork_qa.jsonl"
 
@@ -181,6 +192,14 @@ class GrammarParserTests(unittest.TestCase):
         forest = parser.parse(read_example("english_basic.txt"))
 
         self.assertEqual(forest.start_symbol, "sentence")
+
+    def test_command_name_does_not_backtrack_through_plain_prose(self) -> None:
+        trees = english_syntax(
+            "Refactor the C++ class HoSeSiStack with field node by moving its "
+            "constructor HoSeSiStack and methods node_zopiki and desi_input "
+            "out of the class definition."
+        )
+        self.assertEqual([tree.data for tree in trees], ["sentence"])
 
     def test_english_lessons_produce_annotated_trees(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))

@@ -1595,7 +1595,13 @@ def main() -> None:
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
         args.ffn_multiplier = base_config["ffn_multiplier"]
-    del train_qa_graphs, train_graphs
+    initial_train_graph_tensors = _tensorize_graphs(
+        train_qa_graphs, label_to_id, relation_to_id,
+    )
+    cached_train_tensors: dict[str, list[TensorGraph]] = defaultdict(list)
+    for graph in initial_train_graph_tensors:
+        cached_train_tensors[graph.source].append(graph)
+    del initial_train_graph_tensors, train_qa_graphs, train_graphs
     validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
     validation_tensors = [("qa", graph) for graph in validation_graph_tensors]
 
@@ -1798,12 +1804,38 @@ def main() -> None:
             drain_parser_warnings(
                 parser_warnings, f"epoch {epoch} generated data",
             )
-        active_train_graphs = build_graphs(
-            active_train_groups, f"Building epoch {epoch - 1} training QA graphs",
-        )
+        active_train_examples = [
+            example for group in active_train_groups for example in group
+        ]
+        uncached_examples = [
+            example
+            for example in active_train_examples
+            if example.source not in cached_train_tensors
+        ]
+        if uncached_examples:
+            uncached_graphs = build_graphs(
+                [[example] for example in uncached_examples],
+                f"Building epoch {epoch - 1} training QA graphs",
+            )
+            epoch_tensors_by_source: dict[str, list[TensorGraph]] = defaultdict(list)
+            for graph in _tensorize_graphs(
+                uncached_graphs, label_to_id, relation_to_id,
+            ):
+                epoch_tensors_by_source[graph.source].append(graph)
+            for example in uncached_examples:
+                if not example.source.startswith("generated:"):
+                    cached_train_tensors[example.source] = epoch_tensors_by_source[
+                        example.source
+                    ]
+        else:
+            epoch_tensors_by_source = {}
         train_qa_tensors = [
             ("qa", graph)
-            for graph in _tensorize_graphs(active_train_graphs, label_to_id, relation_to_id)
+            for example in active_train_examples
+            for graph in (
+                cached_train_tensors.get(example.source)
+                or epoch_tensors_by_source[example.source]
+            )
         ]
         train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
         train_weight_sums = dict.fromkeys(WORKLOADS, 0.0)

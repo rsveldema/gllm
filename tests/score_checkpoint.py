@@ -5,6 +5,7 @@ import json
 import logging
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,61 @@ from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "cli.py"
+
+
+def _score_observation(events: list[dict]) -> dict[str, object]:
+    completions = [
+        event.get("completion")
+        for event in events
+        if event.get("event") == "model.completed"
+    ]
+    tools = []
+    for event in events:
+        if event.get("event") == "tool.sent":
+            tools.append({
+                "name": event.get("name"),
+                "arguments": event.get("arguments"),
+            })
+        elif event.get("event") == "tool.received":
+            if not tools:
+                tools.append({"name": event.get("name")})
+            tools[-1]["error" if "error" in event else "reply"] = event.get(
+                "error" if "error" in event else "reply"
+            )
+    return {
+        "model_completion": completions[-1] if completions else None,
+        "tools": tools,
+    }
+
+
+def _format_score_observation(observation: dict[str, object]) -> str:
+    return (
+        "model completion and tool activity:\n"
+        + json.dumps(observation, ensure_ascii=False, indent=2)
+    )
+
+
+def _run_cli_with_live_stderr(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    process = subprocess.Popen(
+        command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdout is not None and process.stderr is not None
+    stderr_lines: list[str] = []
+
+    def relay_stderr() -> None:
+        for line in process.stderr:
+            stderr_lines.append(line)
+            print(line, end="", file=sys.stderr, flush=True)
+
+    relay = threading.Thread(target=relay_stderr, daemon=True)
+    relay.start()
+    stdout = process.stdout.read()
+    returncode = process.wait()
+    relay.join()
+    return subprocess.CompletedProcess(
+        command, returncode, stdout, "".join(stderr_lines),
+    )
 
 
 def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int, str]]:
@@ -92,33 +148,34 @@ def test_checkpoint_answer(
 ) -> None:
     command = [
         sys.executable, str(CLI), str(checkpoint), "--calculator-only",
-        "--output-type", output_type, "--question", question,
+        "--score-progress", "--output-type", output_type, "--question", question,
     ]
     if context:
         context_path = tmp_path / "context.json"
         context_path.write_text(json.dumps(context), encoding="utf-8")
         command.extend(("--typed-context", str(context_path)))
-    result = subprocess.run(
-        command,
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = _run_cli_with_live_stderr(command, tmp_path)
     trace_path = tmp_path / "cli.log"
     events = (
         [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()]
         if trace_path.is_file() else []
     )
+    observation = _score_observation(events)
     trace_case(
-        question, events, stdout=result.stdout, stderr=result.stderr, returncode=result.returncode,
+        question, events, **observation, expected=expected, stdout=result.stdout,
+        stderr=result.stderr, returncode=result.returncode,
     )
-    assert result.returncode == 0, f"CLI exited {result.returncode}: {result.stderr.strip()}"
+    details = _format_score_observation(observation)
+    assert result.returncode == 0, (
+        f"CLI exited {result.returncode}: {result.stderr.strip()}\n{details}"
+    )
     if fork_depth:
         joined = {event["depth"] for event in events
                   if event["event"] == "fork.joined" and event["workers"] >= 2}
         assert set(range(1, fork_depth + 1)) <= joined, f"missing multi-worker joins: observed depths {sorted(joined)}"
-    assert result.stdout.strip() == expected
+    assert result.stdout.strip() == expected, (
+        f"expected {expected!r}, got {result.stdout.strip()!r}\n{details}"
+    )
 
 
 STACK_TRACE_PROMPT = (

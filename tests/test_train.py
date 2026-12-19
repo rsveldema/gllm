@@ -1840,8 +1840,8 @@ int use() {
         self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
         records = generate_coding_basics.random_records(101, 2)
         self.assertEqual(records, generate_coding_basics.random_records(101, 2))
-        self.assertEqual(len(records), 16)
-        self.assertEqual(len(generate_coding_basics.random_records(101)), 24)
+        self.assertEqual(len(records), 48)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 72)
         for call_record, reply_record in zip(records[::2], records[1::2], strict=True):
             self.assertEqual(call_record["context"], [])
             self.assertEqual(call_record["output_type"], "code")
@@ -1856,10 +1856,178 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 8)
+        self.assertEqual(len(groups), 24)
         for group in groups:
             for example in group:
                 example.graphs(BYTE_TOKENIZER)
+
+    def test_coding_basics_epochs_balance_literal_and_local_list_lengths(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            for family in ("len", "len_local"):
+                self.assertEqual(
+                    [len(variant["values"]) for variant in generated[family]],
+                    [0, 1, 2] * 4,
+                )
+        first_locals = {variant["local"] for variant in first["len_local"]}
+        second_locals = {variant["local"] for variant in second["len_local"]}
+        self.assertEqual(len(first_locals), 12)
+        self.assertFalse(first_locals & second_locals)
+        self.assertNotEqual(
+            [variant["values"] for variant in first["len_local"]],
+            [variant["values"] for variant in second["len_local"]],
+        )
+        for variant in first["len_local"]:
+            self.assertIn(f"{variant['local']} = {variant['values']}", variant["question"])
+            self.assertIn(f"len({variant['local']})", variant["question"])
+            self.assertEqual(variant["expression"], f"len({variant['values']})")
+
+    def test_coding_basics_epochs_generate_direct_and_local_list_indexing(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            for family in ("index", "index_local"):
+                lengths = {len(variant["values"]) for variant in generated[family]}
+                self.assertGreaterEqual(len(lengths), 3)
+                for variant in generated[family]:
+                    self.assertLess(variant["index"], len(variant["values"]))
+                    self.assertEqual(
+                        variant["answer"], str(variant["values"][variant["index"]]),
+                    )
+                    self.assertIn(f"def {variant['fn']}():", variant["question"])
+                    self.assertEqual(
+                        variant["expression"],
+                        f"{variant['values']}[{variant['index']}]",
+                    )
+            for variant in generated["index_local"]:
+                self.assertIn(
+                    f"{variant['local']} = {variant['values']}", variant["question"],
+                )
+                self.assertIn(
+                    f"return {variant['local']}[{variant['index']}]",
+                    variant["question"],
+                )
+        first_names = {
+            variant[key]
+            for family in ("index", "index_local")
+            for variant in first[family]
+            for key in (("fn", "local") if family == "index_local" else ("fn",))
+        }
+        second_names = {
+            variant[key]
+            for family in ("index", "index_local")
+            for variant in second[family]
+            for key in (("fn", "local") if family == "index_local" else ("fn",))
+        }
+        self.assertFalse(first_names & second_names)
+        self.assertNotEqual(
+            [variant["values"] for variant in first["index_local"]],
+            [variant["values"] for variant in second["index_local"]],
+        )
+
+    def test_coding_basics_epochs_generate_tuple_lengths_and_indexing(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            for family in ("tuple_len", "tuple_len_local"):
+                self.assertEqual(
+                    [len(variant["values"]) for variant in generated[family]],
+                    [0, 1, 2] * 4,
+                )
+                self.assertTrue(all(
+                    isinstance(variant["values"], tuple)
+                    for variant in generated[family]
+                ))
+            for family in ("tuple_index", "tuple_index_local"):
+                lengths = {len(variant["values"]) for variant in generated[family]}
+                self.assertGreaterEqual(len(lengths), 3)
+                for variant in generated[family]:
+                    self.assertIsInstance(variant["values"], tuple)
+                    self.assertLess(variant["index"], len(variant["values"]))
+                    self.assertEqual(
+                        variant["answer"], str(variant["values"][variant["index"]]),
+                    )
+                    self.assertIn(f"def {variant['fn']}():", variant["question"])
+            for family in ("tuple_len_local", "tuple_index_local"):
+                for variant in generated[family]:
+                    self.assertIn(
+                        f"{variant['local']} = {variant['values']!r}",
+                        variant["question"],
+                    )
+        self.assertNotEqual(
+            [variant["values"] for variant in first["tuple_index_local"]],
+            [variant["values"] for variant in second["tuple_index_local"]],
+        )
+        first_names = {
+            variant[key]
+            for family in ("tuple_len_local", "tuple_index", "tuple_index_local")
+            for variant in first[family]
+            for key in (
+                ("local",) if family == "tuple_len_local"
+                else (("fn", "local") if family == "tuple_index_local" else ("fn",))
+            )
+        }
+        second_names = {
+            variant[key]
+            for family in ("tuple_len_local", "tuple_index", "tuple_index_local")
+            for variant in second[family]
+            for key in (
+                ("local",) if family == "tuple_len_local"
+                else (("fn", "local") if family == "tuple_index_local" else ("fn",))
+            )
+        }
+        self.assertFalse(first_names & second_names)
+
+    def test_coding_basics_epochs_generate_cpp_vector_size_and_indexing(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        for generated in (first, second):
+            size_variants = generated["cpp_vector_size"]
+            self.assertEqual(
+                [len(variant["values"]) for variant in size_variants[:7]],
+                list(range(7)),
+            )
+            for variant in size_variants:
+                self.assertEqual(variant["answer"], str(len(variant["values"])))
+                self.assertIn(
+                    f"std::vector<int> {variant['local']} = {variant['initializer']};",
+                    variant["question"],
+                )
+                self.assertIn(
+                    f"{variant['local']}.size()", variant["question"],
+                )
+            for variant in generated["cpp_vector_index"]:
+                self.assertLess(variant["index"], len(variant["values"]))
+                self.assertEqual(
+                    variant["answer"], str(variant["values"][variant["index"]]),
+                )
+                self.assertIn(
+                    f"std::vector<int> {variant['local']} = {variant['initializer']};",
+                    variant["question"],
+                )
+                self.assertIn(
+                    f"return {variant['local']}[{variant['index']}];",
+                    variant["question"],
+                )
+        for family in ("cpp_vector_size", "cpp_vector_index"):
+            self.assertNotEqual(
+                [variant["values"] for variant in first[family]],
+                [variant["values"] for variant in second[family]],
+            )
+        first_names = {
+            variant[key]
+            for family in ("cpp_vector_size", "cpp_vector_index")
+            for variant in first[family]
+            for key in ("fn", "local")
+        }
+        second_names = {
+            variant[key]
+            for family in ("cpp_vector_size", "cpp_vector_index")
+            for variant in second[family]
+            for key in ("fn", "local")
+        }
+        self.assertFalse(first_names & second_names)
 
     def test_static_coding_basics_numeric_examples_use_calculator_calls(self) -> None:
         path = ROOT / "curriculum_qa" / "coding_basics.jsonl"

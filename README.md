@@ -468,7 +468,11 @@ The report goes to `checkpoints/score.junit.xml` by
 default. Pass `--junitxml=PATH` to choose another location.
 Each scoring run also writes `checkpoints/score.trace.jsonl`. It includes
 case IDs, model input records and answer-prefix token IDs, each predicted
-token, raw completions, and CLI or tool results. The trace is replaced on
+token, raw completions, and CLI or tool results. Each final `score.result`
+record repeats the expected answer, model completion, tool arguments and
+tool reply or error so failures can be inspected without reconstructing the
+token stream. Pytest failure messages include the same concise observation.
+The trace is replaced on
 each run. Use `--score-log PATH` to keep it at a different location.
 
 Run `./score_experts.sh` to score all focused checkpoints per topic, or use
@@ -479,7 +483,11 @@ plus a stack-trace fix check,
 agent and tool orchestration has thirty-three, logic has six, and physics has five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
-and exits nonzero if any case fails or a checkpoint is missing.
+and exits nonzero if any case fails or a checkpoint is missing. For every
+direct-answer case it prints six live phases covering CLI startup, checkpoint
+loading, model initialization, inference preparation, token generation, and
+exit. The completed generation phase reports generated tokens, elapsed time,
+and tokens per second.
 
 The tool suite labels exact corpus examples as `reproduction`, held-out
 questions about real commands as `novel`, and held-out paraphrases of invented

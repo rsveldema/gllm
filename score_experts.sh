@@ -78,7 +78,7 @@ score_expert() {
   fi
 
   printf '\nScoring %s (%s)\n' "$expert" "$checkpoint"
-  ./score.sh "$checkpoint" --tb=short --show-capture=no -q \
+  ./score.sh "$checkpoint" --tb=short -s -q \
     --junitxml="checkpoints/score-$expert.junit.xml" \
     --score-log="checkpoints/score-$expert.trace.jsonl" "$@" || status=1
 }

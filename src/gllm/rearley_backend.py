@@ -11,14 +11,17 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from fcntl import LOCK_EX, flock
 from hashlib import sha256
 from pathlib import Path
-from threading import Lock
+from threading import Lock, current_thread, main_thread
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from lark import Token, Tree
@@ -30,6 +33,42 @@ if TYPE_CHECKING:
 
 
 _WHITESPACE = re.compile(r"[ \t\f\r\n]*")
+TERMINAL_MATCH_TIMEOUT_SECONDS = 5.0
+
+
+@contextmanager
+def _terminal_match_deadline(seconds: float):
+    """Interrupt a terminal regex that fails to return on the main thread."""
+    if (
+        seconds <= 0
+        or current_thread() is not main_thread()
+        or not hasattr(signal, "setitimer")
+    ):
+        yield
+        return
+    from gllm.parser import ParseError
+
+    previous_handler = signal.getsignal(signal.SIGALRM)
+    previous_delay, previous_interval = signal.getitimer(signal.ITIMER_REAL)
+    delay = min(seconds, previous_delay) if previous_delay > 0 else seconds
+    started = monotonic()
+
+    def timed_out(_signum, _frame):
+        raise ParseError(
+            f"terminal regex matching exceeded {seconds:g} seconds; "
+            "check the grammar for ambiguous nested repetition"
+        )
+
+    signal.signal(signal.SIGALRM, timed_out)
+    signal.setitimer(signal.ITIMER_REAL, delay)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+        if previous_delay > 0:
+            remaining = max(1e-6, previous_delay - (monotonic() - started))
+            signal.setitimer(signal.ITIMER_REAL, remaining, previous_interval)
 
 
 def _make_path(path: Path) -> str:
@@ -116,6 +155,8 @@ class RearleyForest:
 class RearleyBackend:
     """Parse with the generated Earley binary over the shared lattice protocol."""
 
+    terminal_match_timeout = TERMINAL_MATCH_TIMEOUT_SECONDS
+
     def __init__(self, grammar: Grammar):
         self.grammar = grammar
         self._process = None
@@ -193,6 +234,10 @@ class RearleyBackend:
         return GrammarTables(grammar_from_spec(spec)).emit_cpp()
 
     def request(self, text: str) -> tuple[str, dict[tuple[int, int, int], tuple[int, int]], list[int]]:
+        with _terminal_match_deadline(self.terminal_match_timeout):
+            return self._request(text)
+
+    def _request(self, text: str) -> tuple[str, dict[tuple[int, int, int], tuple[int, int]], list[int]]:
         first = _WHITESPACE.match(text).end()
         matches_by_start = []
         pending = [first]

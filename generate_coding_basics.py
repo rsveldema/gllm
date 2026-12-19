@@ -17,7 +17,12 @@ _ENV = Environment(
     keep_trailing_newline=True,
     autoescape=False,
 )
-FAMILIES = ("len", "index", "range_count", "cpp_return")
+FAMILIES = (
+    "len", "len_local", "tuple_len", "tuple_len_local",
+    "index", "index_local", "tuple_index", "tuple_index_local",
+    "cpp_vector_index", "cpp_vector_size",
+    "range_count", "range_count_local", "range_count_step", "cpp_return",
+)
 _RESERVED = frozenset({
     "and", "as", "assert", "break", "class", "continue", "def", "del",
     "elif", "else", "except", "false", "finally", "for", "from", "global",
@@ -32,8 +37,8 @@ def _values(rng: random.Random, *, minimum: int = 1, maximum: int = 7) -> list[i
     return rng.sample(range(100), size)
 
 
-def _len_variant(rng: random.Random) -> dict[str, object]:
-    values = _values(rng)
+def _len_variant(rng: random.Random, size: int) -> dict[str, object]:
+    values = rng.sample(range(100), size)
     return {
         "values": values,
         "expression": f"len({values})",
@@ -41,10 +46,38 @@ def _len_variant(rng: random.Random) -> dict[str, object]:
     }
 
 
-def _index_variant(rng: random.Random) -> dict[str, object]:
+def _len_local_variant(
+    rng: random.Random, used: set[str], size: int,
+) -> dict[str, object]:
+    variant = _len_variant(rng, size)
+    variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
+    return variant
+
+
+def _tuple_len_variant(rng: random.Random, size: int) -> dict[str, object]:
+    values = tuple(rng.sample(range(100), size))
+    return {
+        "values": values,
+        "expression": f"len({values!r})",
+        "answer": str(len(values)),
+    }
+
+
+def _tuple_len_local_variant(
+    rng: random.Random, used: set[str], size: int,
+) -> dict[str, object]:
+    variant = _tuple_len_variant(rng, size)
+    variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
+    return variant
+
+
+def _index_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
     values = _values(rng, minimum=2, maximum=7)
     index = rng.randrange(len(values))
     return {
+        "fn": random_identifier(rng, used, reserved=_RESERVED),
         "values": values,
         "index": index,
         "expression": f"{values}[{index}]",
@@ -52,17 +85,120 @@ def _index_variant(rng: random.Random) -> dict[str, object]:
     }
 
 
-def _range_count_variant(rng: random.Random) -> dict[str, object]:
-    start = rng.randint(0, 5)
-    stop = rng.randint(start + 1, 14)
-    if rng.random() < 0.5:
-        step = rng.randint(1, 4)
-        count = max(0, (stop - start + step - 1) // step)
-        arguments = f"{start}, {stop}, {step}"
-    else:
-        count = max(0, stop - start)
-        arguments = f"{start}, {stop}"
+def _index_local_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    variant = _index_variant(rng, used)
+    variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
+    return variant
+
+
+def _tuple_index_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    values = tuple(_values(rng, minimum=2, maximum=7))
+    index = rng.randrange(len(values))
     return {
+        "fn": random_identifier(rng, used, reserved=_RESERVED),
+        "values": values,
+        "index": index,
+        "expression": f"{values!r}[{index}]",
+        "answer": str(values[index]),
+    }
+
+
+def _tuple_index_local_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    variant = _tuple_index_variant(rng, used)
+    variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
+    return variant
+
+
+def _cpp_vector_index_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    values = _values(rng, minimum=2, maximum=7)
+    index = rng.randrange(len(values))
+    return {
+        "fn": random_identifier(rng, used, reserved=_RESERVED),
+        "local": random_identifier(rng, used, reserved=_RESERVED),
+        "values": values,
+        "initializer": "{" + ", ".join(map(str, values)) + "}",
+        "index": index,
+        "expression": f"{values}[{index}]",
+        "answer": str(values[index]),
+    }
+
+
+def _cpp_vector_size_variant(
+    rng: random.Random, used: set[str], size: int,
+) -> dict[str, object]:
+    values = rng.sample(range(100), size)
+    return {
+        "fn": random_identifier(rng, used, reserved=_RESERVED),
+        "local": random_identifier(rng, used, reserved=_RESERVED),
+        "values": values,
+        "initializer": "{" + ", ".join(map(str, values)) + "}",
+        "expression": f"len({values})",
+        "answer": str(size),
+    }
+
+
+def _range_pair(
+    rng: random.Random, used: set[tuple[int, ...]],
+) -> tuple[int, int]:
+    while True:
+        start = rng.randint(0, 20)
+        if rng.random() < 0.15:
+            stop = rng.randint(0, start)
+        else:
+            stop = rng.randint(start + 1, 40)
+        if (start, stop) not in used:
+            used.add((start, stop))
+            return start, stop
+
+
+def _range_count_variant(
+    rng: random.Random, used: set[tuple[int, ...]],
+) -> dict[str, object]:
+    start, stop = _range_pair(rng, used)
+    arguments = f"{start}, {stop}"
+    return {
+        "start": start,
+        "stop": stop,
+        "range_arguments": arguments,
+        "expression": f"len(range({arguments}))",
+        "answer": str(max(0, stop - start)),
+    }
+
+
+def _range_count_local_variant(
+    rng: random.Random, used_names: set[str], used_pairs: set[tuple[int, ...]],
+) -> dict[str, object]:
+    variant = _range_count_variant(rng, used_pairs)
+    variant["fn"] = random_identifier(rng, used_names, reserved=_RESERVED)
+    variant["start_local"] = random_identifier(rng, used_names, reserved=_RESERVED)
+    variant["stop_local"] = random_identifier(rng, used_names, reserved=_RESERVED)
+    return variant
+
+
+def _range_count_step_variant(
+    rng: random.Random, used: set[tuple[int, ...]],
+) -> dict[str, object]:
+    while True:
+        start = rng.randint(0, 10)
+        stop = rng.randint(start + 1, 30)
+        step = rng.randint(1, 5)
+        if (start, stop, step) not in used:
+            used.add((start, stop, step))
+            break
+    count = max(0, (stop - start + step - 1) // step)
+    arguments = f"{start}, {stop}, {step}"
+    return {
+        "start": start,
+        "stop": stop,
+        "step": step,
         "range_arguments": arguments,
         "expression": f"len(range({arguments}))",
         "answer": str(count),
@@ -89,19 +225,68 @@ def random_variants(
         raise ValueError("variants_per_family must be a positive integer")
     rng = random.Random(seed)
     used: set[str] = set(_RESERVED)
+    used_range_pairs: set[tuple[int, ...]] = set()
     output: dict[str, list[dict[str, object]]] = {
         family: [] for family in FAMILIES
     }
     for family in FAMILIES:
-        for _ in range(variants_per_family):
+        for variant_index in range(variants_per_family):
             if family == "len":
-                variant = _len_variant(rng)
+                variant = _len_variant(rng, variant_index % 3)
                 variant["question"] = _ENV.get_template("len.question.j2").render(**variant).strip()
+            elif family == "len_local":
+                variant = _len_local_variant(rng, used, variant_index % 3)
+                variant["question"] = _ENV.get_template("len_local.question.j2").render(
+                    **variant
+                ).strip()
+            elif family == "tuple_len":
+                variant = _tuple_len_variant(rng, variant_index % 3)
+                variant["question"] = _ENV.get_template("tuple_len.question.j2").render(
+                    **variant
+                ).strip()
+            elif family == "tuple_len_local":
+                variant = _tuple_len_local_variant(rng, used, variant_index % 3)
+                variant["question"] = _ENV.get_template("len_local.question.j2").render(
+                    **variant
+                ).strip()
             elif family == "index":
-                variant = _index_variant(rng)
+                variant = _index_variant(rng, used)
                 variant["question"] = _ENV.get_template("index.question.j2").render(**variant).strip()
+            elif family == "index_local":
+                variant = _index_local_variant(rng, used)
+                variant["question"] = _ENV.get_template("index_local.question.j2").render(
+                    **variant
+                ).strip()
+            elif family == "tuple_index":
+                variant = _tuple_index_variant(rng, used)
+                variant["question"] = _ENV.get_template("index.question.j2").render(
+                    **variant
+                ).strip()
+            elif family == "tuple_index_local":
+                variant = _tuple_index_local_variant(rng, used)
+                variant["question"] = _ENV.get_template("index_local.question.j2").render(
+                    **variant
+                ).strip()
+            elif family == "cpp_vector_index":
+                variant = _cpp_vector_index_variant(rng, used)
+                variant["question"] = _ENV.get_template(
+                    "cpp_vector_index.question.j2"
+                ).render(**variant).strip()
+            elif family == "cpp_vector_size":
+                variant = _cpp_vector_size_variant(rng, used, variant_index % 7)
+                variant["question"] = _ENV.get_template(
+                    "cpp_vector_size.question.j2"
+                ).render(**variant).strip()
             elif family == "range_count":
-                variant = _range_count_variant(rng)
+                variant = _range_count_variant(rng, used_range_pairs)
+                variant["question"] = _ENV.get_template("range_count.question.j2").render(**variant).strip()
+            elif family == "range_count_local":
+                variant = _range_count_local_variant(rng, used, used_range_pairs)
+                variant["question"] = _ENV.get_template(
+                    "range_count_local.question.j2"
+                ).render(**variant).strip()
+            elif family == "range_count_step":
+                variant = _range_count_step_variant(rng, used_range_pairs)
                 variant["question"] = _ENV.get_template("range_count.question.j2").render(**variant).strip()
             elif family == "cpp_return":
                 variant = _cpp_return_variant(rng, used)
