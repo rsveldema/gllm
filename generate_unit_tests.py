@@ -64,7 +64,7 @@ def random_variants(
 
 
 TRAIN_VARIANTS = random_variants(7213, 2)
-VALIDATION_VARIANTS = random_variants(9221, 1)
+VALIDATION_VARIANTS = random_variants(9000, 1)
 _FIXED_NAMES = frozenset(
     value.casefold()
     for variants in (TRAIN_VARIANTS, VALIDATION_VARIANTS)

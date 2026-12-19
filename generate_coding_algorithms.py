@@ -92,7 +92,7 @@ VALIDATION_VARIANTS = {
         _variant(fn="combine_sort", arr="scores", mid="cut", left="left_side", right="right_side", result="output", i="a_index", j="b_index"),
     ],
     "binary_search": [
-        _variant(fn="locate_sorted", arr="sorted_items", target="goal", low="begin", high="finish", mid="mid_value"),
+        _variant(fn="locate_sorted", arr="ranked_items", target="goal", low="begin", high="finish", mid="mid_value"),
     ],
     "heap_search": [
         _variant(fn="heap_find", arr="heap_data", target="goal", pending="todo", index="item_index"),
@@ -113,7 +113,7 @@ VALIDATION_VARIANTS = {
         _variant(cls="HeapStore", items="items", value="piece"),
     ],
     "bplus_tree": [
-        _variant(cls="BPlusLeafStore", keys="index_items", value="tree_item"),
+        _variant(cls="BPlusLeafStore", keys="index_items", value="tree_entry"),
     ],
 }
 

@@ -116,7 +116,7 @@ def _fixed_variants(seed: int, variants_per_family: int) -> dict[str, list[dict[
 
 
 TRAIN_VARIANTS = _fixed_variants(7101, 2)
-VALIDATION_VARIANTS = _fixed_variants(9109, 1)
+VALIDATION_VARIANTS = _fixed_variants(9018, 1)
 _FIXED_NAMES = frozenset(
     str(value).casefold()
     for split in (TRAIN_VARIANTS, VALIDATION_VARIANTS)

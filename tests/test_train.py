@@ -172,6 +172,43 @@ class TrainingScriptTests(unittest.TestCase):
             groups["train"], groups["validation"], tokenizer,
         )
 
+    def test_focused_coding_config_has_complete_validation_target_coverage(self) -> None:
+        config = json.loads(
+            (ROOT / "configs" / "train-focused-coding.json").read_text(encoding="utf-8")
+        )
+        sources = {
+            split: sorted(
+                ROOT / source["path"]
+                for source in config["data"]
+                if source["split"] == split
+            )
+            for split in ("random", "train", "validation")
+        }
+        random_groups = _qa_example_groups(sources["random"])
+        train_groups, random_validation_groups = _split_graphs(
+            random_groups, 0.2, 42,
+        )
+        train_groups.extend(_qa_example_groups(sources["train"]))
+        excluded = {
+            (ROOT / path).resolve() for path in config["bpe_exclude"]
+        }
+        tokenizer = ByteBPE.fit(
+            example.answer
+            for group in train_groups
+            for example in group
+            if Path(example.source.rsplit(":", 1)[0]).resolve() not in excluded
+        )
+        random_validation_groups = _relocate_uncovered_random_validation_groups(
+            train_groups, random_validation_groups, tokenizer, (),
+        )
+        validation_groups = [
+            *random_validation_groups,
+            *_qa_example_groups(sources["validation"]),
+        ]
+        _validate_validation_answer_vocabulary(
+            train_groups, validation_groups, tokenizer,
+        )
+
     def test_initial_learning_rate_comes_from_config_unless_cli_overrides_it(self) -> None:
         cases = (
             (["train.py", "--check-data"], 0.001),
