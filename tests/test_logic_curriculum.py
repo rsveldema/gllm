@@ -2,9 +2,16 @@ import json
 import unittest
 from pathlib import Path
 
+import generate_logic_expert
 from gllm import GrammarParser
 from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_graph
+from train import (
+    EpochGenerator,
+    _generated_example_groups,
+    _qa_jsonl_record,
+    _text_answer_graph,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -165,16 +172,102 @@ class LogicCurriculumTests(unittest.TestCase):
         self.assertTrue(train_questions.isdisjoint(validation_questions))
 
     def test_reasoning_episodes_are_held_out_as_whole_groups(self) -> None:
-        splits = {}
-        for split, expected_count in (("train", 1288), ("validation", 322)):
-            path = ROOT / "curriculum_qa" / f"logic_reasoning_{split}.jsonl"
-            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(len(rows), expected_count)
-            splits[split] = {
-                (json.dumps(row["context"], sort_keys=True), row["question"])
-                for row in rows
-            }
-        self.assertTrue(splits["train"].isdisjoint(splits["validation"]))
+        train_path = ROOT / "curriculum_qa" / "logic_reasoning_train.jsonl"
+        self.assertFalse(train_path.exists())
+        validation_path = ROOT / "curriculum_qa" / "logic_reasoning_validation.jsonl"
+        validation_rows = [
+            json.loads(line)
+            for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(len(validation_rows), 322)
+        validation_keys = {
+            (json.dumps(row["context"], sort_keys=True), row["question"])
+            for row in validation_rows
+        }
+        train_rows = generate_logic_expert.random_records(101, 1)
+        train_keys = {
+            (json.dumps(row["context"], sort_keys=True), row["question"])
+            for row in train_rows
+        }
+        self.assertTrue(train_keys.isdisjoint(validation_keys))
+
+    def test_logic_reasoning_templates_drive_epoch_variants(self) -> None:
+        template_dir = ROOT / "templates" / "logic_reasoning"
+        self.assertEqual(
+            {path.name for path in template_dir.glob("*.j2")},
+            {f"{family}.json.j2" for family in generate_logic_expert.FAMILIES},
+        )
+        first = generate_logic_expert.random_variants(101, 2)
+        second = generate_logic_expert.random_variants(102, 2)
+        self.assertEqual(first, generate_logic_expert.random_variants(101, 2))
+        self.assertNotEqual(first, second)
+        self.assertEqual(set(first), set(generate_logic_expert.FAMILIES))
+        for variants in (first, second):
+            for family in generate_logic_expert.CHECK_FAMILIES:
+                for variant in variants[family]:
+                    self.assertEqual(
+                        len({variant["a"], variant["b"], variant["c"]}), 3,
+                    )
+            for variant in variants["fork_episode"]:
+                self.assertEqual(len({
+                    variant[key]
+                    for key in ("left", "right", "relay", "first", "second")
+                }), 5)
+
+        records = generate_logic_expert.random_records(101, 1)
+        self.assertEqual(len(records), 14)
+        self.assertEqual(records, generate_logic_expert.random_records(101, 1))
+        self.assertNotEqual(
+            records, generate_logic_expert.random_records(102, 1),
+        )
+        for row in records:
+            self.assertEqual(row["output_type"], "logic")
+            graph = _text_answer_graph(
+                "logic",
+                _qa_jsonl_record(
+                    row["context"], row["question"], row["answer"],
+                    output_type="logic",
+                ),
+            )
+            self.assertTrue(graph.labels)
+        groups = _generated_example_groups(
+            EpochGenerator("logic_reasoning", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 14)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:logic_reasoning:1:")
+            for group in groups
+        ))
+
+        manifest = json.loads(
+            (ROOT / "configs" / "focused-learning.example.json").read_text(
+                encoding="utf-8",
+            )
+        )
+        logic_topic = next(
+            topic for topic in manifest["topics"] if topic["name"] == "logic"
+        )
+        expected_generator = {
+            "name": "logic_reasoning",
+            "priority": 0,
+            "grammar": "general",
+            "variants": 3,
+        }
+        self.assertIn(expected_generator, logic_topic["epoch_generators"])
+        self.assertNotIn(
+            "../curriculum_qa/logic_reasoning_train.jsonl",
+            {source["path"] for source in logic_topic["data"]},
+        )
+        basis_config = json.loads(
+            (ROOT / "configs" / "train-focused-logic.json").read_text(
+                encoding="utf-8",
+            )
+        )
+        self.assertIn(expected_generator, basis_config["epoch_generators"])
+        self.assertNotIn(
+            "curriculum_qa/logic_reasoning_train.jsonl",
+            {source["path"] for source in basis_config["data"]},
+        )
 
 
 if __name__ == "__main__":

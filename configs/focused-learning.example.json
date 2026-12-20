@@ -584,12 +584,6 @@
           "grammar": "general"
         },
         {
-          "path": "../curriculum_qa/logic_reasoning_train.jsonl",
-          "priority": 0,
-          "split": "train",
-          "grammar": "general"
-        },
-        {
           "path": "../curriculum_qa/logic_reasoning_validation.jsonl",
           "priority": 0,
           "split": "validation",
@@ -603,6 +597,14 @@
         }
       ],
       "output": "../checkpoints/focused-logic.pt",
+      "epoch_generators": [
+        {
+          "name": "logic_reasoning",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        }
+      ],
       "training": {
         "batch_size": 4,
         "checkpoint_activations_to_cpu": true,

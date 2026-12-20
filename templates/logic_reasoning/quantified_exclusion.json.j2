@@ -1,0 +1,10 @@
+{% set premise = "Every crate in depot " ~ b ~ " is sealed. No sealed crate can enter bay " ~ c ~ ". Crate " ~ a ~ " is in depot " ~ b ~ "." %}
+{% set question = "Can crate " ~ a ~ " enter bay " ~ c ~ "? Explain step by step." %}
+{% set answer = "1. Crate " ~ a ~ " is in depot " ~ b ~ ", so crate " ~ a ~ " is sealed.\n2. No sealed crate can enter bay " ~ c ~ ".\nConclusion: No." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

@@ -1,0 +1,10 @@
+{% set premise = a ~ " arrived before " ~ b ~ ". " ~ c ~ " arrived after " ~ b ~ "." %}
+{% set question = "Who arrived second among " ~ a ~ ", " ~ b ~ ", and " ~ c ~ "? Explain step by step." %}
+{% set answer = "1. " ~ a ~ " precedes " ~ b ~ ".\n2. " ~ b ~ " precedes " ~ c ~ ", placing " ~ b ~ " between the other arrivals.\nConclusion: " ~ b ~ "." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

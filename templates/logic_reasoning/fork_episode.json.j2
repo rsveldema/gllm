@@ -1,0 +1,25 @@
+{% set condition = "both devices are active" if require_both else "at least one device is active" %}
+{% set context = "Device " ~ left ~ " is active exactly when relay " ~ relay ~ " is active. Relay " ~ relay ~ " is active exactly when both " ~ first ~ " and " ~ second ~ " are active. " ~ first ~ " is " ~ first_status ~ ". " ~ second ~ " is " ~ second_status ~ ". Device " ~ right ~ " is " ~ right_status ~ "." %}
+{% set question = "Use fork and join to test whether " ~ condition ~ ". Check devices " ~ left ~ " and " ~ right ~ " separately." %}
+{% set q_left = "Is device " ~ left ~ " active? Fork separate checks of " ~ first ~ " and " ~ second ~ "." %}
+{% set q_right = "Is device " ~ right ~ " active?" %}
+{% set q_first = "Is " ~ first ~ " active?" %}
+{% set q_second = "Is " ~ second ~ " active?" %}
+{% set a_first = first ~ " is " ~ first_status ~ "." %}
+{% set a_second = second ~ " is " ~ second_status ~ "." %}
+{% set a_right = "Device " ~ right ~ " is " ~ right_status ~ "." %}
+{% set a_left = "1. " ~ first ~ " is " ~ first_status ~ " and " ~ second ~ " is " ~ second_status ~ ".\n2. The relay requires both inputs, so relay " ~ relay ~ " is " ~ left_status ~ ".\nConclusion: Device " ~ left ~ " is " ~ left_status ~ "." %}
+{% set a_parent = "1. Device " ~ left ~ " is " ~ left_status ~ ".\n2. Device " ~ right ~ " is " ~ right_status ~ ".\nConclusion: " ~ verdict %}
+{
+  "context": {{ context | tojson }},
+  "question": {{ question | tojson }},
+  "q_left": {{ q_left | tojson }},
+  "q_right": {{ q_right | tojson }},
+  "q_first": {{ q_first | tojson }},
+  "q_second": {{ q_second | tojson }},
+  "a_first": {{ a_first | tojson }},
+  "a_second": {{ a_second | tojson }},
+  "a_right": {{ a_right | tojson }},
+  "a_left": {{ a_left | tojson }},
+  "a_parent": {{ a_parent | tojson }}
+}

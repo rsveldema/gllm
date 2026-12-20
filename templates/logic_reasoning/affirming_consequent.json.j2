@@ -1,0 +1,10 @@
+{% set premise = "If ticket " ~ a ~ " is valid, its mark is " ~ tag ~ ". Ticket " ~ a ~ " has a mark colored " ~ tag ~ "." %}
+{% set question = "Must ticket " ~ a ~ " be valid? Explain step by step." %}
+{% set answer = "1. A valid ticket has the mark.\n2. The rule allows an invalid ticket to have the same mark.\nConclusion: No, validity is undetermined." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

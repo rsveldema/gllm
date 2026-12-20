@@ -1,18 +1,58 @@
-"""Generate deterministic, supervised logic episodes for the logic expert."""
+"""Generate supervised logic reasoning episodes for the logic expert.
+
+The fixed train/validation corpus and the per-epoch variants are rendered from
+external Jinja2 templates under ``templates/logic_reasoning/``.
+"""
+
+from __future__ import annotations
 
 import json
 import random
 from pathlib import Path
 
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from generator_names import random_identifier
+
 ROOT = Path(__file__).resolve().parent
-TRAIN_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_train.jsonl"
 VALIDATION_OUTPUT = ROOT / "curriculum_qa" / "logic_reasoning_validation.jsonl"
+_ENV = Environment(
+    loader=FileSystemLoader(ROOT / "templates" / "logic_reasoning"),
+    undefined=StrictUndefined,
+    keep_trailing_newline=True,
+    autoescape=False,
+)
+CHECK_FAMILIES = (
+    "sensor_chain",
+    "contrapositive",
+    "affirming_consequent",
+    "quantified_exclusion",
+    "existential_chain",
+    "cardinality_chain",
+    "ordering_chain",
+)
+FAMILIES = (*CHECK_FAMILIES, "fork_episode")
+_TAG_COLORS = ("amber", "green", "violet", "white")
+_RESERVED = frozenset({
+    "active", "after", "all", "and", "arrived", "before", "both", "does",
+    "either", "every", "exactly", "false", "first", "holds", "if", "inactive",
+    "is", "locked", "must", "neither", "no", "not", "one", "or", "second",
+    "some", "then", "third", "true", "who", "which", "yes",
+})
+
+
+def _render_json(template_name: str, **values: object) -> dict[str, object]:
+    return json.loads(_ENV.get_template(template_name).render(**values))
+
+
+def _name(rng: random.Random, used: set[str]) -> str:
+    return random_identifier(rng, used, reserved=_RESERVED)
 
 
 def record(context, question, answer):
     return {
         "context": context, "question": question, "answer": answer,
-        "output_type": "logic", "epoch": -1,
+        "epoch": -1, "output_type": "logic",
     }
 
 
@@ -30,84 +70,49 @@ def worked(steps, conclusion):
 
 def logic_checks(index, names):
     a, b, c = names
-    tag = ["amber", "green", "violet", "white"][index % 4]
-    examples = [
-        (
-            f"If sensor {a} trips, relay {b} closes. If relay {b} closes, lamp {c} lights. Sensor {a} trips.",
-            f"Does lamp {c} light?",
-            [f"Sensor {a} trips, so relay {b} closes.", f"A closed relay {b} lights lamp {c}."],
-            "Yes.",
-        ),
-        (
-            f"If sensor {a} trips, relay {b} closes. If relay {b} closes, lamp {c} lights. Lamp {c} is dark.",
-            f"Did sensor {a} trip?",
-            [f"A closed relay {b} would light lamp {c}, so the relay is not closed.", f"A trip at sensor {a} would close relay {b}."],
-            "No.",
-        ),
-        (
-            f"If ticket {a} is valid, its mark is {tag}. Ticket {a} has a mark colored {tag}.",
-            f"Must ticket {a} be valid?",
-            ["Validity guarantees the mark.", "The rule allows an invalid ticket to carry the same mark."],
-            "No, validity is undetermined.",
-        ),
-        (
-            f"Every crate in depot {b} is sealed. No sealed crate can enter bay {c}. Crate {a} is in depot {b}.",
-            f"Can crate {a} enter bay {c}?",
-            [f"Crate {a} is sealed because it is in depot {b}.", f"Bay {c} excludes sealed crates."],
-            "No.",
-        ),
-        (
-            f"Some trays in lab {a} are {tag}. All {tag} trays are reusable.",
-            f"Must lab {a} contain a reusable tray?",
-            [f"At least one tray in the lab is {tag}.", f"That tray is reusable by the rule for {tag} trays."],
-            "Yes.",
-        ),
-        (
-            f"Exactly one of doors {a} and {b} is locked. Door {a} is unlocked. Every locked door has a tag.",
-            f"Must door {b} have a tag?",
-            [f"Exactly one door is locked and {a} is unlocked, so {b} is locked.", "A locked door has a tag."],
-            "Yes.",
-        ),
-        (
-            f"{a} arrived before {b}. {c} arrived after {b}.",
-            f"Who arrived second among {a}, {b}, and {c}?",
-            [f"{a} precedes {b}.", f"{b} precedes {c}, placing {b} between the other arrivals."],
-            f"{b}.",
-        ),
-    ]
-    for premise, question, steps, conclusion in examples:
-        yield record(
-            [{"type": "text", "text": premise}],
-            f"{question} Explain step by step.",
-            worked(steps, conclusion),
+    tag = _TAG_COLORS[index % len(_TAG_COLORS)]
+    for family in CHECK_FAMILIES:
+        yield _render_json(
+            f"{family}.json.j2", a=a, b=b, c=c, tag=tag,
         )
 
 
-def fork_episode(index, names):
-    left, right, relay = names
-    first, second = f"{relay}-input-A", f"{relay}-input-B"
+def _fork_values(
+    index: int,
+    left: str,
+    right: str,
+    relay: str,
+    first: str,
+    second: str,
+) -> dict[str, object]:
     first_on, second_on, right_on = (bool(index & bit) for bit in (1, 2, 4))
     require_both = bool(index & 8)
     left_on = first_on and second_on
     status = lambda on: "active" if on else "inactive"
-    context = [{"type": "text", "text": (
-        f"Device {left} is active exactly when relay {relay} is active. "
-        f"Relay {relay} is active exactly when both {first} and {second} are active. "
-        f"{first} is {status(first_on)}. {second} is {status(second_on)}. "
-        f"Device {right} is {status(right_on)}."
-    )}]
-    condition = "both devices are active" if require_both else "at least one device is active"
-    question = f"Use fork and join to test whether {condition}. Check devices {left} and {right} separately."
-    q_left = f"Is device {left} active? Fork separate checks of {first} and {second}."
-    q_right = f"Is device {right} active?"
-    q_first, q_second = f"Is {first} active?", f"Is {second} active?"
-    a_first, a_second = f"{first} is {status(first_on)}.", f"{second} is {status(second_on)}."
-    a_right = f"Device {right} is {status(right_on)}."
-    a_left = worked([
-        f"{first} is {status(first_on)} and {second} is {status(second_on)}.",
-        f"The relay requires both inputs, so relay {relay} is {status(left_on)}.",
-    ], f"Device {left} is {status(left_on)}.")
     verdict = (left_on and right_on) if require_both else (left_on or right_on)
+    return {
+        "left": left,
+        "right": right,
+        "relay": relay,
+        "first": first,
+        "second": second,
+        "first_status": status(first_on),
+        "second_status": status(second_on),
+        "right_status": status(right_on),
+        "left_status": status(left_on),
+        "require_both": require_both,
+        "verdict": "Yes." if verdict else "No.",
+    }
+
+
+def _fork_records(values: dict[str, object]) -> list[dict[str, object]]:
+    data = _render_json("fork_episode.json.j2", **values)
+    context = [{"type": "text", "text": data["context"]}]
+    q_left, q_right = data["q_left"], data["q_right"]
+    q_first, q_second = data["q_first"], data["q_second"]
+    a_first, a_second = data["a_first"], data["a_second"]
+    a_right, a_left = data["a_right"], data["a_left"]
+    question = data["question"]
     return [
         record(context, question, fork(q_left) + fork(q_right) + "<join>"),
         record(context, q_left, fork(q_first) + fork(q_second) + "<join>"),
@@ -115,11 +120,72 @@ def fork_episode(index, names):
         record(context, q_first, a_first),
         record(context, q_second, a_second),
         record([*context, exchange(q_first, a_first), exchange(q_second, a_second)], q_left, a_left),
-        record([*context, exchange(q_left, a_left), exchange(q_right, a_right)], question, worked([
-            f"Device {left} is {status(left_on)}.",
-            a_right,
-        ], "Yes." if verdict else "No.")),
+        record([*context, exchange(q_left, a_left), exchange(q_right, a_right)], question, data["a_parent"]),
     ]
+
+
+def fork_episode(index, names):
+    left, right, relay = names
+    first, second = f"{relay}-input-A", f"{relay}-input-B"
+    return _fork_records(_fork_values(index, left, right, relay, first, second))
+
+
+def _check_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
+    return {
+        "a": _name(rng, used),
+        "b": _name(rng, used),
+        "c": _name(rng, used),
+        "tag": rng.choice(_TAG_COLORS),
+    }
+
+
+def random_variants(
+    seed: int, variants_per_family: int = 3,
+) -> dict[str, list[dict[str, object]]]:
+    if type(variants_per_family) is not int or variants_per_family <= 0:
+        raise ValueError("variants_per_family must be a positive integer")
+    rng = random.Random(seed)
+    used: set[str] = set(_RESERVED)
+    variants = {
+        family: [
+            _check_variant(rng, used)
+            for _ in range(variants_per_family)
+        ]
+        for family in CHECK_FAMILIES
+    }
+    variants["fork_episode"] = [
+        {
+            "left": _name(rng, used),
+            "right": _name(rng, used),
+            "relay": _name(rng, used),
+            "first": _name(rng, used),
+            "second": _name(rng, used),
+            "index": rng.randrange(16),
+        }
+        for _ in range(variants_per_family)
+    ]
+    return variants
+
+
+def random_records(
+    seed: int, variants_per_family: int = 3,
+) -> list[dict[str, object]]:
+    variants = random_variants(seed, variants_per_family)
+    output: list[dict[str, object]] = []
+    for family in CHECK_FAMILIES:
+        for variant in variants[family]:
+            output.append(_render_json(f"{family}.json.j2", **variant))
+    for variant in variants["fork_episode"]:
+        values = _fork_values(
+            variant["index"],
+            variant["left"],
+            variant["right"],
+            variant["relay"],
+            variant["first"],
+            variant["second"],
+        )
+        output.extend(_fork_records(values))
+    return output
 
 
 def generate():
@@ -140,7 +206,7 @@ def generate():
 
 
 if __name__ == "__main__":
-    for output, rows in zip((TRAIN_OUTPUT, VALIDATION_OUTPUT), generate(), strict=True):
-        with output.open("w", encoding="utf-8") as stream:
-            for row in rows:
-                print(json.dumps(row, separators=(",", ":")), file=stream)
+    _, rows = generate()
+    with VALIDATION_OUTPUT.open("w", encoding="utf-8") as stream:
+        for row in rows:
+            print(json.dumps(row, separators=(",", ":")), file=stream)

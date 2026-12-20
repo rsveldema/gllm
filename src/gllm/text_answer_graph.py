@@ -127,7 +127,7 @@ class _TextAnswerGraphState:
     )
     question_shape: bytes = b""
     source_identifiers: list[
-        tuple[int, bytes, int, list[int], dict[int, int], list[int]]
+        tuple[int, bytes, int, list[int], dict[int, int], dict[int, int], list[int]]
     ] = field(default_factory=list)
     source_identifier_values: set[bytes] = field(default_factory=set)
     targets: list[int] = field(default_factory=list)
@@ -421,6 +421,28 @@ def answer_memory_keep_targets(
     return tuple(keep)
 
 
+def _append_symbol_copy_edges(state: _TextAnswerGraphState, target: int) -> None:
+    prefix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
+    if prefix_match is None:
+        return
+    prefix = prefix_match.group(0)
+    for _slot, identifier, start, source_nodes, start_to_index, end_to_index, _source_tokens in state.source_identifiers:
+        if identifier == prefix:
+            last_index = end_to_index.get(start + len(prefix))
+            if last_index is not None:
+                state.edges.append((
+                    SYMBOL_COPY_RELATION, source_nodes[last_index], target, 1.0,
+                ))
+            continue
+        if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
+            continue
+        next_index = start_to_index.get(start + len(prefix))
+        if next_index is not None:
+            state.edges.append((
+                SYMBOL_COPY_RELATION, source_nodes[next_index], target, 1.0,
+            ))
+
+
 def record_copy_candidates(state: _TextAnswerGraphState) -> None:
     suffix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
     at_boundary = (
@@ -437,7 +459,7 @@ def record_copy_candidates(state: _TextAnswerGraphState) -> None:
     candidates: list[tuple[int, int]] = []
     if not at_boundary and suffix_match is not None:
         prefix = suffix_match.group(0)
-        for slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
+        for slot, identifier, start, source_nodes, start_to_index, _end_to_index, _source_tokens in state.source_identifiers:
             if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
                 continue
             next_index = start_to_index.get(start + len(prefix))
@@ -694,29 +716,32 @@ def _text_answer_graph(
         )
         question_syntax.append(offset + prose_root)
     source_identifiers: list[
-        tuple[int, bytes, int, list[int], dict[int, int], list[int]]
+        tuple[int, bytes, int, list[int], dict[int, int], dict[int, int], list[int]]
     ] = []
     for source_bytes, source_nodes, source_spans, source_tokens in state.source_token_streams:
         start_to_index = {
             start: index for index, (start, _end) in enumerate(source_spans)
+        }
+        end_to_index = {
+            end: index for index, (_start, end) in enumerate(source_spans)
         }
         for match in _IDENTIFIER_SCAN.finditer(source_bytes):
             if len(source_identifiers) >= COPY_CANDIDATE_SLOTS:
                 break
             source_identifiers.append((
                 len(source_identifiers), match.group(0), match.start(),
-                source_nodes, start_to_index, source_tokens,
+                source_nodes, start_to_index, end_to_index, source_tokens,
             ))
     copy_start_candidates = [
         (slot, source_nodes[first_index])
-        for slot, _identifier, start, source_nodes, start_to_index, _source_tokens
+        for slot, _identifier, start, source_nodes, start_to_index, _end_to_index, _source_tokens
         in source_identifiers
         if (first_index := start_to_index.get(start)) is not None
     ]
     state.source_identifiers = source_identifiers
     state.source_identifier_values = {
         identifier
-        for _slot, identifier, _start, _nodes, _index, _tokens in source_identifiers
+        for _slot, identifier, _start, _nodes, _start_index, _end_index, _tokens in source_identifiers
     }
     state.question_shape = _WORD_SHAPE.sub(b"w", question.encode("utf-8"))
     memory_tokens = [] if answer_memory_tokens is None else list(answer_memory_tokens)
@@ -822,17 +847,7 @@ def _text_answer_graph(
             for node in answer_syntax_tokens
         )
         if add_code_relations:
-            prefix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
-            if prefix_match is not None:
-                prefix = prefix_match.group(0)
-                for _slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
-                    if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
-                        continue
-                    next_index = start_to_index.get(start + len(prefix))
-                    if next_index is not None:
-                        edges.append((
-                            SYMBOL_COPY_RELATION, source_nodes[next_index], target, 1.0,
-                        ))
+            _append_symbol_copy_edges(state, target)
         labels.extend((label, label))
         node = target + 1
         state.visible_tokens.append(node)
@@ -847,6 +862,8 @@ def _text_answer_graph(
             (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
             for node in answer_syntax_tokens
         )
+        if add_code_relations:
+            _append_symbol_copy_edges(state, end_target)
         labels.append(ANSWER_END)
 
     # Every prediction slot comes before its visible token. Answer edges flow

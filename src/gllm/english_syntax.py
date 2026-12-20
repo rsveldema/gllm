@@ -42,7 +42,11 @@ _DOT_SELECTOR = re.compile(r"(?<![\w.-])\.[\w-]+(?:\.[\w-]+)+")
 _PATTERN_TOKEN = re.compile(r"\S+")
 _PATTERN_META = re.compile(r"[\\^$|\[\]]|[\w]\*|\*[\w]")
 _INLINE_CALL = re.compile(r"\b[a-z_][a-z0-9_]*\([^()\n]*\)")
-_INLINE_LIST = re.compile(r"\[\s*(?:[0-9]+\s*(?:,\s*[0-9]+\s*)*)?\](?:\[[0-9]+\])?")
+_INLINE_INTEGER = r"-?(?:0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[0-9]+)"
+_INLINE_LIST = re.compile(
+    r"\[\s*(?:" + _INLINE_INTEGER + r"\s*(?:,\s*" + _INLINE_INTEGER + r"\s*)*)?\]"
+    r"(?:\[" + _INLINE_INTEGER + r"\])?"
+)
 # A URL ("http://host.name.com/foo/bar") is a single mention; the sentence
 # grammar cannot parse its dots, slashes, and colons, so the patcher quotes
 # it like a file name. Trailing punctuation stays outside the quotes.

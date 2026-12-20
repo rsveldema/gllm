@@ -1,0 +1,10 @@
+{% set premise = "Some trays in lab " ~ a ~ " are " ~ tag ~ ". All " ~ tag ~ " trays are reusable." %}
+{% set question = "Must lab " ~ a ~ " contain a reusable tray? Explain step by step." %}
+{% set answer = "1. At least one tray in the lab is " ~ tag ~ ".\n2. That tray is reusable by the rule for " ~ tag ~ " trays.\nConclusion: Yes." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

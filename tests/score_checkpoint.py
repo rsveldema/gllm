@@ -12,6 +12,7 @@ import pytest
 import torch
 
 import cli
+import generate_code_classes
 from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,6 +199,46 @@ def _suggests_membership_guard(answer: str) -> bool:
         and isinstance(node.test, ast.Compare)
         and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.test.ops)
         for node in ast.walk(tree)
+    )
+
+
+def test_checkpoint_long_generation(tool_predictor, caplog, trace_case) -> None:
+    record = generate_code_classes.random_records(101, 1)[0]
+    question = record["question"]
+    assert tool_predictor.max_generated_tokens > 200, (
+        "checkpoint max_generated_tokens must allow more than 200 tokens, "
+        f"got {tool_predictor.max_generated_tokens}"
+    )
+    answer = None
+    error = None
+    generated_tokens = 0
+    try:
+        with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
+            answer = tool_predictor.answer(
+                question, policy=cli.ToolPolicy(execute=False), output_type="code",
+                max_generated_tokens=256,
+            )
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        events = [
+            json.loads(record.getMessage()) for record in caplog.records
+            if record.name == "gllm.cli.trace"
+        ]
+        completed = [
+            event for event in events
+            if event.get("event") == "model.completed"
+        ]
+        generated_tokens = (
+            completed[-1].get("generated_tokens", 0) if completed else 0
+        )
+        trace_case(
+            question, events, answer=answer, expected=record["answer"],
+            error=error, generated_tokens=generated_tokens,
+        )
+    assert generated_tokens > 200, (
+        f"expected more than 200 generated tokens, got {generated_tokens}; "
+        f"answer length={len(answer or '')}; error={error}"
     )
 
 

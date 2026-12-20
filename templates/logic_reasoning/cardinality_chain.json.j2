@@ -1,0 +1,10 @@
+{% set premise = "Exactly one of doors " ~ a ~ " and " ~ b ~ " is locked. Door " ~ a ~ " is unlocked. Every locked door has a tag." %}
+{% set question = "Must door " ~ b ~ " have a tag? Explain step by step." %}
+{% set answer = "1. Exactly one door is locked and " ~ a ~ " is unlocked, so " ~ b ~ " is locked.\n2. A locked door has a tag.\nConclusion: Yes." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

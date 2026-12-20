@@ -59,7 +59,8 @@ class LogicQuestionTests(unittest.TestCase):
         path = GRAMMARS.parent / "tests" / "score_logic.jsonl"
         for line, relation in zip(path.read_text().splitlines(), [
             "logic_candidate", "logic_candidate", "logic_quantified_subject",
-            "logic_quantified_subject", "logic_order_before", "logic_conjunction",
+            "logic_quantified_subject", "logic_order_before", "logic_consequent",
+            "logic_conjunction",
         ], strict=True):
             row = json.loads(line)
             graph = _text_answer_graph("logic", _qa_jsonl_record(

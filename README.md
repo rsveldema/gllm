@@ -220,8 +220,9 @@ from the repository root.
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
 `name` (`coding_algorithms`, `coding_basics`, `file_io`, `design_patterns`,
-`code_classes`, `code_refactorings`, `code_translations`, `networking`,
-`unit_tests`, or `stack_trace_fixes`), `priority`, `grammar`, and
+`code_classes`, `logic_reasoning`, `code_refactorings`, `code_translations`,
+`networking`, `unit_tests`, or `stack_trace_fixes`), `priority`, `grammar`,
+and
 `variants`
 (positive variants per family). Generated names are seeded from `--seed` and the
 epoch number, and are tokenized with the tokenizer fitted on the static training
@@ -495,7 +496,8 @@ The report goes to `checkpoints/score.junit.xml` by
 default. Pass `--junitxml=PATH` to choose another location.
 Each scoring run also writes `checkpoints/score.trace.jsonl`. It includes
 case IDs, model input records and answer-prefix token IDs, each predicted
-token, raw completions, and CLI or tool results. Each final `score.result`
+token, raw completions with their generated token counts, and CLI or tool
+results. Each final `score.result`
 record repeats the expected answer, model completion, tool arguments and
 tool reply or error so failures can be inspected without reconstructing the
 token stream. Pytest failure messages include the same concise observation.
@@ -506,8 +508,9 @@ Run `./score_experts.sh` to score all focused checkpoints per topic, or use
 `./score_experts.sh --expert math` to score only one checkpoint. `--expert`
 can be combined with `--latest`. Math has
 ten direct-answer and five exact worked-addition cases, coding has ten cases
-plus a stack-trace fix check,
-agent and tool orchestration has thirty-three, logic has six, and physics has five exact-answer
+plus a stack-trace fix check and a long-generation check that requires the
+model to generate more than 200 tokens,
+agent and tool orchestration has thirty-three, logic has seven, and physics has five exact-answer
 QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
 `checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing. For every
@@ -650,7 +653,10 @@ bodies), and C++ return-value questions, with fresh values and names every
 epoch. Random numeric literals cycle through decimal, hexadecimal, octal, and
 binary encodings (C++ uses decimal, hexadecimal, and binary), and every
 question literal matches the expression in its calculator call so digit
-copying is trained directly.
+copying is trained directly. Inline `[values][index]` questions and short
+lists mixing single- and multi-digit values are included so copying complete
+list literals, selecting an index, and closing the list after its final item
+are all exercised with the scorer phrasing.
 
 `generate_python_exceptions.py` and `generate_cpp_exceptions.py` use external
 Jinja2 templates under `templates/python_exceptions/` and
@@ -926,10 +932,15 @@ request. This form implicitly joins the worker and the parent tool reply.
 The logic expert also uses `logic_fork_train.jsonl` for nested fork training
 and `logic_fork_validation.jsonl` for fixed, separate validation episodes.
 Its generated reasoning curriculum contains 630 worked logic checks and 140
-seven-record nested fork episodes. Whole families and episodes are assigned to
-`logic_reasoning_train.jsonl` (1,288 records) or the held-out
-`logic_reasoning_validation.jsonl` (322 records), never divided between them.
-Regenerate both with `python generate_logic_expert.py`.
+seven-record nested fork episodes. Training uses the `logic_reasoning` epoch
+generator, which renders these examples every epoch from external Jinja2
+templates under `templates/logic_reasoning/` with fresh premise, entity, and
+device names. No static logic reasoning training file is shipped. The held-out
+`logic_reasoning_validation.jsonl` contains 322 records generated from the same
+templates; regenerate it with `python generate_logic_expert.py`.
+The logic scorer also includes a held-out multi-step chain question whose
+conclusion requires following three implications from a supplied sensor fact to
+the lamp conclusion.
 The fork scorer checks the final answer and requires a completed multi-worker
 join at both depths on held-out problems.
 The main logic expert score also includes a held-out warehouse evacuation

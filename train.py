@@ -37,6 +37,7 @@ import generate_coding_functions
 import generate_coding_python_arithmetic
 import generate_design_patterns
 import generate_file_io
+import generate_logic_expert
 import generate_networking
 import generate_python_exceptions
 import generate_stack_trace_fixes
@@ -138,6 +139,7 @@ EPOCH_GENERATORS = {
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
     "code_classes": generate_code_classes,
+    "logic_reasoning": generate_logic_expert,
     "code_refactorings": generate_code_refactorings,
     "code_translations": generate_code_translations,
     "networking": generate_networking,
@@ -302,7 +304,7 @@ COPY_CONTEXT_LOGIT_SCALE = 10.0
 COPY_CONTEXT_LEARNING_RATE_MULTIPLIER = 300.0
 # Bump whenever graph construction, relation names, or copy-candidate slots change.
 # Checkpoints trained on an earlier layout cannot be loaded or resumed safely.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v40"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v41"
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 

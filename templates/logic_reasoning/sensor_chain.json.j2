@@ -1,0 +1,10 @@
+{% set premise = "If sensor " ~ a ~ " trips, relay " ~ b ~ " closes. If relay " ~ b ~ " closes, lamp " ~ c ~ " lights. Sensor " ~ a ~ " trips." %}
+{% set question = "Does lamp " ~ c ~ " light? Explain step by step." %}
+{% set answer = "1. Sensor " ~ a ~ " trips, so relay " ~ b ~ " closes.\n2. A closed relay " ~ b ~ " lights lamp " ~ c ~ ".\nConclusion: Yes." %}
+{
+  "context": [{"type": "text", "text": {{ premise | tojson }}}],
+  "question": {{ question | tojson }},
+  "answer": {{ answer | tojson }},
+  "epoch": -1,
+  "output_type": "logic"
+}

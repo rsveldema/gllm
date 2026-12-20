@@ -92,9 +92,9 @@ if selected agents; then
   score_expert agents -k test_checkpoint_tool_call
 fi
 if selected logic; then
-  score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 6
+  score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 7
 fi
 if selected coding; then
-  score_expert coding -k "test_checkpoint_answer or test_checkpoint_stack_trace_fix" --questions tests/score_coding.jsonl --count 10
+  score_expert coding -k "test_checkpoint_answer or test_checkpoint_stack_trace_fix or test_checkpoint_long_generation" --questions tests/score_coding.jsonl --count 10
 fi
 exit "$status"

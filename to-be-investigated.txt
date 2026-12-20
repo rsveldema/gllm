@@ -1,4 +1,5 @@
-Yes — learned cache selection is feasible, and it can fit the architecture without turning into attention.
+- leaned cache of output tokens sofar:
+  --> learned cache selection is feasible, and it can fit the architecture without turning into attention.
 A workable design is a hybrid cache:
 Grammar-maintained floor: always keep structurally critical state (open delimiters/scopes, indentation, current syntax roots, active declarations). This guarantees long answers remain well-formed even if the learned gate is noisy.
 Learned optional slots: for remaining entries, compute a per-token salience score from the node’s representation and role (declaration, identifier, literal, loop/function name, etc.). Keep the top-K by score, with a hard capacity and recency/score eviction. The score is a small MLP/gate per node — not query/key dot products across nodes — and cache entries are exposed to prediction slots through a fixed labeled relation, so there is no Q/K/V attention.
@@ -10,6 +11,8 @@ Auxiliary retrieval checks: train the model to answer/copy from the cache on mas
 State consistency: the CLI and training chunk builder must carry the same compact cache state across sliding windows. Otherwise the learned gate sees different cache contents during training and inference.
 Keep a hard capacity and deterministic eviction fallback. The model should learn which optional entries matter among eligible grammar candidates, not whether to bypass the structural floor or retain unbounded raw history. It also helps to measure cache effectiveness separately on tasks with long-range name/value reuse before enabling it globally, since removing structure-critical entries is failure-prone and sparse downstream rewards can make the learned policy unstable.
 
+
+- https://zilliz.com/learn/mitigate-memorization-in-generative-LLMs
 
 - given a context that contains a history mentioning a variable/type/class X in prose and 
 then a generated answer where the variable/type/class X occurs, and then a follow up question again with X, 

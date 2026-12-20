@@ -90,12 +90,6 @@
       "grammar": "general"
     },
     {
-      "path": "curriculum_qa/logic_reasoning_train.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/logic_reasoning_validation.jsonl",
       "priority": 0,
       "split": "validation",
@@ -118,6 +112,14 @@
       "priority": 0,
       "split": "random",
       "grammar": "general"
+    }
+  ],
+  "epoch_generators": [
+    {
+      "name": "logic_reasoning",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
     }
   ]
 }

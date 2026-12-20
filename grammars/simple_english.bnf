@@ -1550,7 +1550,7 @@ function_call ::= name:identifier_word { head=name.head }
 argument_list ::= /[(][^()]*[)]/
 identifier_word ::= /[a-z_][a-z0-9_]*/
 # list literal and index expression in coding questions: "[14, 21, 28][0]"
-noun ::= /\[[0-9, ]*\](?:\[[0-9]+\])?/
+noun ::= /\[(?:[ \t]*-?(?:0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[0-9]+)[ \t]*,?)*[ \t]*\](?:\[[ \t]*-?(?:0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[0-9]+)[ \t]*\])?/
 # a call mention is itself a noun atom: "count_vowels(text) returns an int"
 noun_atom_base ::= head:function_call { head=head.head }
 

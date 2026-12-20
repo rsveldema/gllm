@@ -653,6 +653,30 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertEqual(len(graph.copy_continuation_candidates), len(graph.target_nodes))
         self.assertTrue(any(graph.copy_continuation_candidates))
 
+    def test_symbol_copy_reaches_end_prediction_slot(self) -> None:
+        record = _qa_jsonl_record(
+            [],
+            "In Python, what does len([2, 4]) return? Reply with just the value.",
+            "",
+            output_type="code",
+        )
+        graph = _text_answer_graph(
+            "<test>", record, complete_answer=False,
+            tokenizer=BYTE_TOKENIZER,
+            answer_tokens=BYTE_TOKENIZER.encode("len([2, 4"),
+        )
+        end_target = graph.target_nodes[-1]
+        expected_source = (
+            f"{ANSWER_TOKEN_PREFIX}"
+            f"{BYTE_TOKENIZER.token_label(BYTE_TOKENIZER.encode('4')[0])}"
+        )
+        sources = [
+            graph.labels[source]
+            for relation, source, target, _weight in graph.edges
+            if relation == SYMBOL_COPY_RELATION and target == end_target
+        ]
+        self.assertIn(expected_source, sources)
+
     def test_numeric_literals_are_copy_candidates(self) -> None:
         record = _qa_jsonl_record(
             [],
@@ -2422,8 +2446,8 @@ int use() {
         self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
         records = generate_coding_basics.random_records(101, 2)
         self.assertEqual(records, generate_coding_basics.random_records(101, 2))
-        self.assertEqual(len(records), 74)
-        self.assertEqual(len(generate_coding_basics.random_records(101)), 111)
+        self.assertEqual(len(records), 78)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 117)
         index = 0
         while index < len(records):
             call_record = records[index]
@@ -2445,7 +2469,7 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 37)
+        self.assertEqual(len(groups), 39)
         for group in groups:
             for example in group:
                 example.graphs(BYTE_TOKENIZER)
@@ -2575,6 +2599,24 @@ int use() {
                 self.assertIn(
                     f"return {variant['local']}[{variant['index_literal']}]",
                     variant["question"],
+                )
+            for variant in generated["index_inline"]:
+                self.assertEqual(
+                    variant["question"],
+                    f"In Python, what is the value of "
+                    f"{variant['values_literal']}[{variant['index_literal']}]? "
+                    "Reply with just the value.",
+                )
+                self.assertEqual(
+                    variant["expression"],
+                    f"{variant['values_literal']}[{variant['index_literal']}]",
+                )
+                _text_answer_graph(
+                    "<test>",
+                    _qa_jsonl_record(
+                        [], variant["question"], "", output_type="code",
+                    ),
+                    complete_answer=False,
                 )
         first_names = {
             variant[key]

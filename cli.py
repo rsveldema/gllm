@@ -576,7 +576,10 @@ class NextWordPredictor:
                         memory, token, score, self.answer_memory_slots, self.tokenizer,
                     )
             completion = self.tokenizer.decode(generated)
-            _trace("model.completed", completion=completion)
+            _trace(
+                "model.completed", completion=completion,
+                generated_tokens=len(generated),
+            )
             answer = prefix + completion
             if not prefix and (block := _generated_tool_block(answer)) is not None:
                 answer = block

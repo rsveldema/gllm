@@ -19,7 +19,7 @@ _ENV = Environment(
 )
 FAMILIES = (
     "len", "len_local", "tuple_len", "tuple_len_local",
-    "index", "index_local", "tuple_index", "tuple_index_local",
+    "index", "index_inline", "index_local", "tuple_index", "tuple_index_local",
     "cpp_vector_index", "cpp_vector_size",
     "range_count", "range_count_local", "range_count_step",
     "cpp_loop", "cpp_loop_local", "cpp_return",
@@ -98,15 +98,23 @@ def _cycled_size(variant_index: int) -> int:
     return _LENGTH_CYCLE[variant_index % len(_LENGTH_CYCLE)]
 
 
-def _values(rng: random.Random, *, minimum: int = 1, maximum: int = 10) -> list[int]:
+def _values(
+    rng: random.Random, *, minimum: int = 1, maximum: int = 10,
+    pool_size: int = 100,
+) -> list[int]:
     size = rng.randint(minimum, maximum)
-    return rng.sample(range(100), size)
+    if size > pool_size:
+        pool_size = 100
+    return rng.sample(range(pool_size), size)
 
 
 def _len_variant(
     rng: random.Random, size: int, encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = rng.sample(range(100), size)
+    if size > pool_size:
+        pool_size = 100
+    values = rng.sample(range(pool_size), size)
     values_literal = _sequence_literal(values, encoding)
     return {
         "values": values,
@@ -119,16 +127,20 @@ def _len_variant(
 
 def _len_local_variant(
     rng: random.Random, used: set[str], size: int, encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    variant = _len_variant(rng, size, encoding)
+    variant = _len_variant(rng, size, encoding, pool_size)
     variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
     return variant
 
 
 def _tuple_len_variant(
     rng: random.Random, size: int, encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = tuple(rng.sample(range(100), size))
+    if size > pool_size:
+        pool_size = 100
+    values = tuple(rng.sample(range(pool_size), size))
     values_literal = _sequence_literal(values, encoding, tuple_literal=True)
     return {
         "values": values,
@@ -141,16 +153,18 @@ def _tuple_len_variant(
 
 def _tuple_len_local_variant(
     rng: random.Random, used: set[str], size: int, encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    variant = _tuple_len_variant(rng, size, encoding)
+    variant = _tuple_len_variant(rng, size, encoding, pool_size)
     variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
     return variant
 
 
 def _index_variant(
     rng: random.Random, used: set[str], encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = _values(rng, minimum=2, maximum=10)
+    values = _values(rng, minimum=2, maximum=10, pool_size=pool_size)
     index = rng.randrange(len(values))
     values_literal = _sequence_literal(values, encoding)
     index_literal = _number_literal(index, encoding)
@@ -168,16 +182,18 @@ def _index_variant(
 
 def _index_local_variant(
     rng: random.Random, used: set[str], encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    variant = _index_variant(rng, used, encoding)
+    variant = _index_variant(rng, used, encoding, pool_size)
     variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
     return variant
 
 
 def _tuple_index_variant(
     rng: random.Random, used: set[str], encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = tuple(_values(rng, minimum=2, maximum=10))
+    values = tuple(_values(rng, minimum=2, maximum=10, pool_size=pool_size))
     index = rng.randrange(len(values))
     values_literal = _sequence_literal(values, encoding, tuple_literal=True)
     index_literal = _number_literal(index, encoding)
@@ -195,8 +211,9 @@ def _tuple_index_variant(
 
 def _tuple_index_local_variant(
     rng: random.Random, used: set[str], encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    variant = _tuple_index_variant(rng, used, encoding)
+    variant = _tuple_index_variant(rng, used, encoding, pool_size)
     variant["local"] = random_identifier(rng, used, reserved=_RESERVED)
     return variant
 
@@ -229,8 +246,9 @@ def _string_index_variant(
 
 def _cpp_vector_index_variant(
     rng: random.Random, used: set[str], encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = _values(rng, minimum=2, maximum=10)
+    values = _values(rng, minimum=2, maximum=10, pool_size=pool_size)
     index = rng.randrange(len(values))
     initializer = "{" + ", ".join(_number_literal(value, encoding) for value in values) + "}"
     values_literal = _sequence_literal(values, encoding)
@@ -251,8 +269,11 @@ def _cpp_vector_index_variant(
 
 def _cpp_vector_size_variant(
     rng: random.Random, used: set[str], size: int, encoding: str = "decimal",
+    pool_size: int = 100,
 ) -> dict[str, object]:
-    values = rng.sample(range(100), size)
+    if size > pool_size:
+        pool_size = 100
+    values = rng.sample(range(pool_size), size)
     initializer = "{" + ", ".join(_number_literal(value, encoding) for value in values) + "}"
     values_literal = _sequence_literal(values, encoding)
     return {
@@ -433,45 +454,53 @@ def random_variants(
         for variant_index in range(variants_per_family):
             python_encoding = _encoding(variant_index)
             cpp_encoding = _encoding(variant_index, cpp=True)
+            value_pool = (10, 30, 100)[variant_index % 3]
             if family == "len":
-                variant = _len_variant(rng, _cycled_size(variant_index), python_encoding)
+                variant = _len_variant(
+                    rng, _cycled_size(variant_index), python_encoding, value_pool,
+                )
                 variant["question"] = _ENV.get_template("len.question.j2").render(**variant).strip()
             elif family == "len_local":
                 variant = _len_local_variant(
-                    rng, used, _cycled_size(variant_index), python_encoding,
+                    rng, used, _cycled_size(variant_index), python_encoding, value_pool,
                 )
                 variant["question"] = _ENV.get_template("len_local.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_len":
                 variant = _tuple_len_variant(
-                    rng, _cycled_size(variant_index), python_encoding,
+                    rng, _cycled_size(variant_index), python_encoding, value_pool,
                 )
                 variant["question"] = _ENV.get_template("tuple_len.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_len_local":
                 variant = _tuple_len_local_variant(
-                    rng, used, _cycled_size(variant_index), python_encoding,
+                    rng, used, _cycled_size(variant_index), python_encoding, value_pool,
                 )
                 variant["question"] = _ENV.get_template("len_local.question.j2").render(
                     **variant
                 ).strip()
             elif family == "index":
-                variant = _index_variant(rng, used, python_encoding)
+                variant = _index_variant(rng, used, python_encoding, value_pool)
                 variant["question"] = _ENV.get_template("index.question.j2").render(**variant).strip()
+            elif family == "index_inline":
+                variant = _index_variant(rng, used, python_encoding, value_pool)
+                variant["question"] = _ENV.get_template(
+                    "index_inline.question.j2"
+                ).render(**variant).strip()
             elif family == "index_local":
-                variant = _index_local_variant(rng, used, python_encoding)
+                variant = _index_local_variant(rng, used, python_encoding, value_pool)
                 variant["question"] = _ENV.get_template("index_local.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_index":
-                variant = _tuple_index_variant(rng, used, python_encoding)
+                variant = _tuple_index_variant(rng, used, python_encoding, value_pool)
                 variant["question"] = _ENV.get_template("index.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_index_local":
-                variant = _tuple_index_local_variant(rng, used, python_encoding)
+                variant = _tuple_index_local_variant(rng, used, python_encoding, value_pool)
                 variant["question"] = _ENV.get_template("index_local.question.j2").render(
                     **variant
                 ).strip()
@@ -490,13 +519,13 @@ def random_variants(
                     "string_index_local.question.j2"
                 ).render(**variant).strip()
             elif family == "cpp_vector_index":
-                variant = _cpp_vector_index_variant(rng, used, cpp_encoding)
+                variant = _cpp_vector_index_variant(rng, used, cpp_encoding, value_pool)
                 variant["question"] = _ENV.get_template(
                     "cpp_vector_index.question.j2"
                 ).render(**variant).strip()
             elif family == "cpp_vector_size":
                 variant = _cpp_vector_size_variant(
-                    rng, used, _cycled_size(variant_index), cpp_encoding,
+                    rng, used, _cycled_size(variant_index), cpp_encoding, value_pool,
                 )
                 variant["question"] = _ENV.get_template(
                     "cpp_vector_size.question.j2"
