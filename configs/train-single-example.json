@@ -4,6 +4,8 @@
   "dropout": 0.1,
   "ffn_multiplier": 2,
   "relation_bases": 8,
+  "answer_history_width": 8,
+  "max_generated_tokens": 8192,
   "skip_unparseable": false,
   "output": "checkpoints/english-demo.pt",
   "omitted_log": "checkpoints/english-demo-omitted.log",

@@ -23,6 +23,7 @@ from gllm.tool_call import ToolReply, parse_tool_call
 from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
+    ANSWER_HISTORY_WIDTH,
     ANSWER_TOKEN_PREFIX,
     CODE_SUFFIXES,
     MASK_LABEL,
@@ -39,9 +40,9 @@ from train import (
     _validate_answer,
 )
 
-# Generation budget for one answer. Tool-call answers with 10 parameters run to
-# ~170 BPE tokens under a 221-merge vocabulary, so 128 truncated them mid-argument.
-MAX_GENERATED_TOKENS = 256
+# Default generation budget for one answer; a checkpoint may override it
+# through its max_generated_tokens configuration.
+MAX_GENERATED_TOKENS = 8192
 MAX_TOOL_ROUNDS = 3
 MAX_FORKS = 4
 MAX_FORK_DEPTH = 4
@@ -284,6 +285,9 @@ def device_label(device: str = "auto") -> str:
 
 
 class NextWordPredictor:
+    answer_history_width = ANSWER_HISTORY_WIDTH
+    max_generated_tokens = MAX_GENERATED_TOKENS
+
     def __init__(
         self, checkpoint_path: Path, *, device: str = "auto",
         progress: Callable[[str], None] | None = None,
@@ -300,6 +304,8 @@ class NextWordPredictor:
         self.vocabulary = checkpoint["vocabulary"]
         self.relations = checkpoint["relations"]
         config = checkpoint["config"]
+        self.answer_history_width = config["answer_history_width"]
+        self.max_generated_tokens = config["max_generated_tokens"]
         progress(f"3/6 initializing model on {_format_device(self.device)}")
         self.model = RelationalGraphPredictor(
             vocab_size=len(self.vocabulary),
@@ -323,8 +329,15 @@ class NextWordPredictor:
         self, question: str, source: str | None = None, *,
         source_type: str = "text", history: list[ContextEntry] | None = None,
         policy: ToolPolicy | None = None, output_type: str = "prose",
+        max_generated_tokens: int | None = None,
     ) -> str:
         question = question.strip()
+        generation_limit = (
+            self.max_generated_tokens
+            if max_generated_tokens is None else max_generated_tokens
+        )
+        if type(generation_limit) is not int or generation_limit <= 0:
+            raise ValueError("max_generated_tokens must be a positive integer")
         policy = policy or ToolPolicy()
         context = [{"type": source_type, "text": source}] if source is not None else []
         context.extend(history or [])
@@ -362,7 +375,7 @@ class NextWordPredictor:
         def complete(qa_context: list[ContextEntry], prompt: str, depth: int) -> str:
             nonlocal remaining_forks
             result = self._generate_completion(
-                list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                list(qa_context), prompt, "", generation_limit,
                 output_type=output_type,
             )
             tool_rounds = 0
@@ -391,7 +404,7 @@ class NextWordPredictor:
                 if parent_reply is not None:
                     qa_context.append({"type": "tool_reply", "text": parent_reply.envelope()})
                 result = self._generate_completion(
-                    list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                    list(qa_context), prompt, "", generation_limit,
                     output_type=output_type,
                 )
                 if _fork_questions(result):
@@ -424,7 +437,7 @@ class NextWordPredictor:
                     _trace("tool.terminal", name=name, answer=terminal)
                     return terminal
                 result = self._generate_completion(
-                    list(qa_context), prompt, "", MAX_GENERATED_TOKENS,
+                    list(qa_context), prompt, "", generation_limit,
                     output_type=output_type,
                 )
 
@@ -480,6 +493,7 @@ class NextWordPredictor:
                     graph = _text_answer_graph(
                         "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
                         answer_tokens=tokens,
+                        answer_history_width=self.answer_history_width,
                     )
                 finally:
                     parsing_seconds += perf_counter() - parse_started
@@ -559,6 +573,13 @@ class NextWordPredictor:
                 total_seconds=total_seconds,
             )
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
 def main() -> None:
     arguments = argparse.ArgumentParser(description="Predict the next word or answer a grounded code question.")
     arguments.add_argument("checkpoint", type=Path)
@@ -574,6 +595,10 @@ def main() -> None:
     arguments.add_argument(
         "--output-type", choices=("prose", "code", "logic"), default="prose",
         help="Output control token for the response (default: prose).",
+    )
+    arguments.add_argument(
+        "--max-generated-tokens", type=_positive_int,
+        help="Maximum answer tokens to generate (default: checkpoint max_generated_tokens).",
     )
     arguments.add_argument(
         "--device", choices=("auto", "cpu", "cuda"), default="auto",
@@ -625,9 +650,13 @@ def main() -> None:
     if args.question is not None:
         try:
             progress("5/6 generating answer token by token")
+            answer_options = (
+                {} if args.max_generated_tokens is None
+                else {"max_generated_tokens": args.max_generated_tokens}
+            )
             answer = predictor.answer(
                 args.question, context, source_type=source_type, history=typed_context,
-                policy=policy, output_type=args.output_type,
+                policy=policy, output_type=args.output_type, **answer_options,
             )
             progress("6/6 returning result and exiting")
             print(answer, end="" if answer.endswith("\n") else "\n")
@@ -660,9 +689,13 @@ def main() -> None:
         if not prefix:
             continue
         try:
+            answer_options = (
+                {} if args.max_generated_tokens is None
+                else {"max_generated_tokens": args.max_generated_tokens}
+            )
             answer = predictor.answer(
                 prefix, context, source_type=source_type, history=exchanges, policy=policy,
-                output_type=args.output_type,
+                output_type=args.output_type, **answer_options,
             )
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)

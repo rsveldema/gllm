@@ -188,6 +188,12 @@ class StrictEnglishSpanTests(unittest.TestCase):
         trees = english_syntax("Mary met Dr. Who at 3 p.m. She smiled.")
         self.assertEqual(len(trees), 2)
 
+    def test_prose_patcher_shortens_leading_indentation(self) -> None:
+        self.assertEqual(
+            english_spans("First sentence.\n    second sentence."),
+            ("first sentence.", "\tsecond sentence."),
+        )
+
     def test_typos_from_the_csv_are_patched_before_parsing(self) -> None:
         # "teh" would be an unknown word with no grammar relations; patched to
         # "the" from grammars/typo_fixes.csv the sentence parses normally.

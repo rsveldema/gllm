@@ -289,7 +289,9 @@ COPY_POINTER_LOSS_WEIGHT = 0.5
 COPY_POINTER_LEARNING_RATE_MULTIPLIER = 10.0
 COPY_CONTEXT_LOGIT_SCALE = 10.0
 COPY_CONTEXT_LEARNING_RATE_MULTIPLIER = 300.0
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v38"
+# Bump whenever graph construction, relation names, or copy-candidate slots change.
+# Checkpoints trained on an earlier layout cannot be loaded or resumed safely.
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v39"
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 
@@ -305,7 +307,9 @@ class CompletionExample:
     required_grammar: str = "general"
     code_hint: str | None = None
 
-    def graphs(self, tokenizer: ByteBPE) -> list[ParsedGraph]:
+    def graphs(
+        self, tokenizer: ByteBPE, *, answer_history_width: int = ANSWER_HISTORY_WIDTH,
+    ) -> list[ParsedGraph]:
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
         weights, categories = _answer_target_metadata(self.answer, tokenizer)
@@ -313,20 +317,27 @@ class CompletionExample:
             self.context, self.question, self.answer, self.epoch, self.output_type,
         )
         try:
-            return [
-                _text_answer_graph(
+            graphs: list[ParsedGraph] = []
+            for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW):
+                end = min(start + TEXT_COMPLETION_WINDOW, len(tokens))
+                includes_end = end == len(tokens)
+                target_weights = [*weights[start:end]]
+                target_categories = [*categories[start:end]]
+                if includes_end:
+                    target_weights.append(weights[-1])
+                    target_categories.append(categories[-1])
+                graphs.append(_text_answer_graph(
                     self.source, record, complete_answer=False, code_hint=window_language,
-                    tokenizer=tokenizer, answer_tokens=tokens[start:start + TEXT_COMPLETION_WINDOW],
-                    target_weights=[
-                        *weights[:-1][start:start + TEXT_COMPLETION_WINDOW], weights[-1],
-                    ],
-                    target_categories=[
-                        *categories[:-1][start:start + TEXT_COMPLETION_WINDOW], categories[-1],
-                    ],
+                    tokenizer=tokenizer,
+                    answer_prefix_tokens=tokens[max(0, start - TEXT_COMPLETION_WINDOW):start],
+                    answer_tokens=tokens[start:end],
+                    target_weights=target_weights,
+                    target_categories=target_categories,
                     required_grammar=self.required_grammar,
-                )
-                for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW)
-            ]
+                    answer_history_width=answer_history_width,
+                    include_answer_end=includes_end,
+                ))
+            return graphs
         except ParseError as exc:
             raise ParseError(f"{self.source}: {exc}") from exc
 
@@ -1046,6 +1057,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
     parser.add_argument("--relation-bases", type=_positive_int)
+    parser.add_argument("--answer-history-width", type=_positive_int)
+    parser.add_argument("--max-generated-tokens", type=_positive_int)
     parser.add_argument("--ffn-multiplier", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
@@ -1133,8 +1146,9 @@ def _arguments() -> argparse.Namespace:
     elif not math.isfinite(args.dropout) or not 0.0 <= args.dropout < 1.0:
         parser.error("--dropout must be a finite number in [0, 1)")
     for key in (
-        "layers", "relation_bases", "ffn_multiplier", "hidden_dim",
-        "epochs", "checkpoint_interval_seconds", "batch_size",
+        "layers", "relation_bases", "answer_history_width", "max_generated_tokens",
+        "ffn_multiplier", "hidden_dim", "epochs", "checkpoint_interval_seconds",
+        "batch_size",
     ):
         value = config.get(key)
         if type(value) is not int or value <= 0:
@@ -1470,6 +1484,7 @@ def main() -> None:
                         example.source, _qa_jsonl_record(example.context, example.question, ""),
                         complete_answer=False,
                         required_grammar=example.required_grammar,
+                        answer_history_width=args.answer_history_width,
                     )
                 except ParseError as exc:
                     raise ParseError(f"{example.source}: {exc}") from exc
@@ -1554,7 +1569,13 @@ def main() -> None:
 
     def build_graphs(groups: list[list[CompletionExample]], label: str) -> list[ParsedGraph]:
         examples = [example for group in groups for example in group]
-        graphs = [graph for example in _preprocessing_progress(examples, label) for graph in example.graphs(tokenizer)]
+        graphs = [
+            graph
+            for example in _preprocessing_progress(examples, label)
+            for graph in example.graphs(
+                tokenizer, answer_history_width=args.answer_history_width,
+            )
+        ]
         drain_parser_warnings(parser_warnings, label)
         return graphs
 
@@ -1707,6 +1728,8 @@ def main() -> None:
             "batch_size": args.batch_size,
             "dropout": args.dropout,
             "relation_bases": args.relation_bases,
+            "answer_history_width": args.answer_history_width,
+            "max_generated_tokens": args.max_generated_tokens,
             "ffn_multiplier": args.ffn_multiplier,
             "candidate_loss_weight": args.candidate_loss_weight,
             "candidate_objective": args.candidate_objective,
@@ -1729,11 +1752,16 @@ def main() -> None:
         if snapshot.get("resume_format") != 2:
             raise SystemExit(f"Unsupported resume checkpoint: {resume_path}")
         allowed_changes = {"epochs", "patience", "checkpoint_interval_seconds"}
+        if snapshot["training_format"] != checkpoint_metadata["training_format"]:
+            raise SystemExit(
+                "Cannot resume a checkpoint trained with a different graph format; "
+                "start a fresh training run."
+            )
         if (
             snapshot["corpus_digest"] != corpus_digest
             or snapshot["device_type"] != device.type
             or any(snapshot[key] != checkpoint_metadata[key]
-                   for key in ("training_format", "bpe_merges", "vocabulary", "relations",
+                   for key in ("bpe_merges", "vocabulary", "relations",
                                "trained_answer_tokens"))
             or any(snapshot["config"][key] != value
                    for key, value in checkpoint_metadata["config"].items()

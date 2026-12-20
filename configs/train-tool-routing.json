@@ -28,6 +28,8 @@
   "layers": 8,
   "ffn_multiplier": 2,
   "relation_bases": 8,
+  "answer_history_width": 8,
+  "max_generated_tokens": 8192,
   "hidden_dim": 96,
   "epochs": 100,
   "patience": 3

@@ -20,6 +20,7 @@ from gllm.completion_syntax import (
     parse_tree,
     syntax_trees,
 )
+from gllm.english_syntax import normalize_indentation
 from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.member_resolution import resolve_members
 from gllm.model import COPY_CONTEXT_BUCKETS
@@ -95,6 +96,7 @@ CODE_OUTPUT_REQUEST = re.compile(
 LOGIC_OUTPUT_REQUEST = re.compile(
     r"(?i)(?<![a-z0-9_])answer (?:logically|in logic|formally)(?=$|[\s.,;:!?])"
 )
+_PYTHON_FENCE = re.compile(r"(?m)^[ \t]*```(?:python|py)\b")
 _IDENTIFIER_BYTE = re.compile(rb"[A-Za-z0-9_]")
 _IDENTIFIER_SUFFIX = re.compile(
     rb"(?:0[xX][0-9a-fA-F]*|0[bB][01]*|0[oO][0-7]*|[0-9]+(?:\.[0-9]*)?|[A-Za-z_][A-Za-z0-9_]*)$"
@@ -115,6 +117,7 @@ class _TextAnswerGraphState:
     labels: list[str]
     edges: list[tuple[str, int, int, float]]
     add_code_relations: bool
+    answer_history_width: int = ANSWER_HISTORY_WIDTH
     source_token_streams: list[tuple[bytes, list[int], list[tuple[int, int]], list[int]]] = field(
         default_factory=list,
     )
@@ -158,6 +161,12 @@ def _qa_jsonl_record(
     })
 
 
+def _patch_python_indentation(text: str) -> str:
+    if code_language(text) == "python" or _PYTHON_FENCE.search(text):
+        return normalize_indentation(text)
+    return text
+
+
 def _parse_qa_record(record: str) -> dict[str, Any]:
     parse_tree(record, "json")
     fields = json.loads(record)
@@ -195,6 +204,17 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
             "context entry must be text, code, JSON, a question–answer exchange, "
             "a tool request, or a tool reply"
         )
+    fields["question"] = _patch_python_indentation(fields["question"])
+    fields["answer"] = _patch_python_indentation(fields["answer"])
+    for entry in fields["context"]:
+        kind = entry["type"]
+        if kind == "exchange":
+            entry["question"] = _patch_python_indentation(entry["question"])
+            entry["answer"] = _patch_python_indentation(entry["answer"])
+        elif kind == "stack_trace":
+            entry["text"] = normalize_indentation(entry["text"])
+        elif kind in {"code", "text"}:
+            entry["text"] = _patch_python_indentation(entry["text"])
     return fields
 
 
@@ -373,7 +393,7 @@ def prediction_slot(state: _TextAnswerGraphState) -> int:
     target = len(state.labels)
     state.targets.append(target)
     for offset, source_node in enumerate(
-        reversed(state.visible_tokens[-ANSWER_HISTORY_WIDTH:]), 1,
+        reversed(state.visible_tokens[-state.answer_history_width:]), 1,
     ):
         state.edges.append((
             ANSWER_HISTORY_RELATION, source_node, target, float(offset),
@@ -500,9 +520,14 @@ def _context_member_resolution(
 def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
     tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
+    answer_prefix_tokens: list[int] | None = None,
     target_weights: list[float] | None = None,
     target_categories: list[str] | None = None, required_grammar: str = "general",
+    answer_history_width: int = ANSWER_HISTORY_WIDTH,
+    include_answer_end: bool = True,
 ) -> ParsedGraph:
+    if type(answer_history_width) is not int or answer_history_width <= 0:
+        raise ValueError("answer_history_width must be a positive integer")
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
     edges: list[tuple[str, int, int, float]] = []
@@ -524,6 +549,7 @@ def _text_answer_graph(
         labels=labels,
         edges=edges,
         add_code_relations=add_code_relations,
+        answer_history_width=answer_history_width,
     )
 
     if complete_answer:
@@ -685,19 +711,74 @@ def _text_answer_graph(
     answer_syntax_tokens: list[int] = []
 
     tokens = tokenizer.encode(fields["answer"]) if answer_tokens is None else answer_tokens
+    prefix_tokens = [] if answer_prefix_tokens is None else list(answer_prefix_tokens)
+    expected_targets = len(tokens) + int(include_answer_end)
     if target_weights is None or target_categories is None:
         if answer_tokens is None:
             target_weights, target_categories = _answer_target_metadata(
                 fields["answer"], tokenizer,
             )
+            if not include_answer_end:
+                target_weights = target_weights[:-1]
+                target_categories = target_categories[:-1]
         else:
-            target_weights = [TOOL_CONTENT_WEIGHT] * (len(tokens) + 1)
-            target_categories = ["answer"] * (len(tokens) + 1)
-    if len(target_weights) != len(tokens) + 1 or len(target_categories) != len(tokens) + 1:
+            target_weights = [TOOL_CONTENT_WEIGHT] * expected_targets
+            target_categories = ["answer"] * expected_targets
+    if len(target_weights) != expected_targets or len(target_categories) != expected_targets:
         raise ValueError("target metadata must include every answer token and the end target")
-    for position, token in enumerate(tokens):
-        label = f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+
+    def token_label(token: int) -> str:
+        return f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
+
+    def consume_answer_token(token: int, node: int, position: int) -> None:
+        nonlocal syntax_roots, answer_syntax_tokens
         piece = tokenizer.pieces[token]
+        pending.append(token)
+        state.pending_piece = piece
+        state.pending_node = node
+        state.visible_bytes += piece
+        advance_skeleton(state, piece)
+        # Parse only text already visible to the next prediction. The
+        # bounded fragments keep graph size linear in answer length.
+        unit_ended = (
+            b"\n" in piece
+            or piece in {b".", b"!", b"?", b";", b"}"}
+            or len(pending) >= 16
+        )
+        if unit_ended or (position < 8 and not piece.isspace()):
+            try:
+                fragment = tokenizer.decode(pending)
+            except UnicodeDecodeError:
+                if unit_ended and len(pending) > 19:
+                    pending.clear()
+                return
+            state.language = code_hint or code_language(fragment) or state.language
+            try:
+                trees = syntax_trees(fragment, language=state.language)
+            except ParseError:
+                # This view is a prefix or window of an answer. Keep the
+                # last confirmed syntax until another fragment parses.
+                pass
+            else:
+                parsed = [append_syntax(state, tree) for tree in trees]
+                syntax_roots = [root for root, _ in parsed]
+                answer_syntax_tokens = [
+                    node for _, tokens_found in parsed
+                    for node, _ in tokens_found
+                ]
+            if unit_ended:
+                pending.clear()
+
+    for position, token in enumerate(prefix_tokens):
+        advance_frontier(state)
+        label = token_label(token)
+        node = len(labels)
+        labels.append(label)
+        state.visible_tokens.append(node)
+        consume_answer_token(token, node, position)
+
+    for position, token in enumerate(tokens):
+        label = token_label(token)
         advance_frontier(state)
         target = prediction_slot(state)
         record_copy_candidates(state)
@@ -720,52 +801,20 @@ def _text_answer_graph(
                             SYMBOL_COPY_RELATION, source_nodes[next_index], target, 1.0,
                         ))
         labels.extend((label, label))
-        state.visible_tokens.append(target + 1)
-        pending.append(token)
-        state.pending_piece = piece
-        state.pending_node = target + 1
-        state.visible_bytes += piece
-        advance_skeleton(state, piece)
-        # Parse only text already visible to the next prediction. The
-        # bounded fragments keep graph size linear in answer length.
-        unit_ended = (
-            b"\n" in piece
-            or piece in {b".", b"!", b"?", b";", b"}"}
-            or len(pending) >= 16
+        node = target + 1
+        state.visible_tokens.append(node)
+        consume_answer_token(token, node, len(prefix_tokens) + position)
+    if include_answer_end:
+        advance_frontier(state)
+        end_target = prediction_slot(state)
+        record_copy_candidates(state)
+        add_frontier_edges(state, end_target)
+        edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
+        edges.extend(
+            (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
+            for node in answer_syntax_tokens
         )
-        if unit_ended or (position < 8 and not piece.isspace()):
-            try:
-                fragment = tokenizer.decode(pending)
-            except UnicodeDecodeError:
-                if unit_ended and len(pending) > 19:
-                    pending.clear()
-                continue
-            state.language = code_hint or code_language(fragment) or state.language
-            try:
-                trees = syntax_trees(fragment, language=state.language)
-            except ParseError:
-                # This view is a prefix or window of an answer. Keep the
-                # last confirmed syntax until another fragment parses.
-                pass
-            else:
-                parsed = [append_syntax(state, tree) for tree in trees]
-                syntax_roots = [root for root, _ in parsed]
-                answer_syntax_tokens = [
-                    node for _, tokens_found in parsed
-                    for node, _ in tokens_found
-                ]
-            if unit_ended:
-                pending.clear()
-    advance_frontier(state)
-    end_target = prediction_slot(state)
-    record_copy_candidates(state)
-    add_frontier_edges(state, end_target)
-    edges.extend(("answer_syntax", root, end_target, 1.0) for root in syntax_roots)
-    edges.extend(
-        (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
-        for node in answer_syntax_tokens
-    )
-    labels.append(ANSWER_END)
+        labels.append(ANSWER_END)
 
     # Every prediction slot comes before its visible token. Answer edges flow
     # forward, while the independent input-only logic subgraph can contain cycles.
@@ -775,7 +824,7 @@ def _text_answer_graph(
         (OUTPUT_TYPE_INPUT_RELATION, output_type_node, target, 1.0)
         for target in input_targets
     )
-    question_base = ANSWER_HISTORY_WIDTH
+    question_base = answer_history_width
     context_base = question_base + len(question_tokens)
     edges.extend(
         (QUESTION_INPUT_RELATION, index, target, float(question_base + offset))

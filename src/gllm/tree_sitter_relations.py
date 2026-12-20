@@ -36,6 +36,7 @@ _LANGUAGE_RULES = {
     "python": {
         "for_statement": (("iterates_over", "left", "right"), ("controls", "right", "body")),
         "function_definition": _NAMED_FUNCTION,
+        "subscript": (("indexes", "subscript", "value"),),
     },
     "rust": {"function_item": _NAMED_FUNCTION},
 }

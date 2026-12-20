@@ -3,6 +3,8 @@
   "output": "checkpoints/focused-logic-one-hop.pt",
   "omitted_log": "checkpoints/focused-logic-one-hop-omitted.log",
   "relation_bases": 8,
+  "answer_history_width": 8,
+  "max_generated_tokens": 8192,
   "checkpoint_activations_to_cpu": true,
   "epochs": 20,
   "batch_size": 16,

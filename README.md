@@ -158,12 +158,14 @@ copy edges; parse nodes repeat the same characters at unrelated node indices,
 so their positions would be meaningless, and they reach the prediction slots
 through the ordinary scaled `question_syntax` and `context_syntax` relations
 instead. The rotary payloads share one number line per record so rotations
-never alias: `answer_history` occupies 1..8 (the offset from the prediction
-slot), `question_input` continues after it with the token offset in the
-question, and `context_input` continues after that. Without those positions,
-averaging the fan-out from every source token into every prediction slot makes
-the question an unordered bag, and copied operands such as calculator arguments
-get transposed or dropped.
+never alias: `answer_history` occupies 1..`answer_history_width` (the offset
+from the prediction slot, default 8), `question_input` continues after it with
+the token offset in the question, and `context_input` continues after that.
+Set `answer_history_width` in the training config (or pass
+`--answer-history-width`) to change the answer look-back distance. Without
+those positions, averaging the fan-out from every source token into every
+prediction slot makes the question an unordered bag, and copied operands such
+as calculator arguments get transposed or dropped.
 
 Code records (declared `output_type: code` or carrying a `code` context entry)
 add sparse relations that approximate attention without Q/K/V scores:
@@ -177,8 +179,10 @@ classes to their Jedi-resolved declarations, rather than every same-named
 symbol when resolution succeeds; unresolved names fall back to all same-named
 symbols), and
 `syntax_relation_forward`/`syntax_relation_backward` add shortcuts across
-grammar relations such as `returns_type`. `symbol_copy` follows the visible
-answer prefix: once it ends in an identifier or numeric literal prefix that
+grammar relations such as `returns_type` and `indexes` (C++ BNF and Python
+subscripts link the index expression to the indexed object). `symbol_copy`
+follows the visible answer prefix: once it ends in an identifier or numeric
+literal prefix that
 matches a question or context name/number, the matching source token nodes are
 wired into the prediction slot. Decimal, hexadecimal, octal, and binary literals
 are eligible copy candidates alongside identifiers, so digit-by-digit answer
@@ -307,8 +311,11 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt
 ```
 
 The CLI parses a JSONL record and extends its answer one byte-level BPE token
-at a time. The trainer learns merges from training answers after the split and
-stores them in the checkpoint. BPE remains the finite vocabulary for answer
+at a time. Generation defaults to `max_generated_tokens: 8192` from the
+checkpoint configuration; pass `--max-generated-tokens` to override it for one
+run. Long answers use a 128-token sliding answer window so each generation step
+keeps the graph bounded. The trainer learns merges from training answers after
+the split and stores them in the checkpoint. BPE remains the finite vocabulary for answer
 targets and copy labels; grammar parsing and input tokenization come from the
 generated parser's grammar terminals, not from BPE. All 256 bytes are available, so held-out
 identifiers, whitespace, and Unicode remain representable. Chunks that contain a

@@ -240,6 +240,8 @@
   "layers": 8,
   "ffn_multiplier": 2,
   "relation_bases": 8,
+  "answer_history_width": 16,
+  "max_generated_tokens": 8192,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

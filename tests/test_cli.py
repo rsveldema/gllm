@@ -528,6 +528,23 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(record["cpu_seconds"], 0.5)
         self.assertEqual(record["total_seconds"], 4.5)
 
+    def test_max_generated_tokens_cli_override(self) -> None:
+        with (
+            patch("sys.argv", [
+                "cli.py", "checkpoint.pt", "--question", "What is 2 + 3?",
+                "--max-generated-tokens", "16384",
+            ]),
+            patch("cli.NextWordPredictor") as predictor_class,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            predictor = predictor_class.return_value
+            predictor.answer.return_value = "5"
+            main()
+
+        self.assertEqual(
+            predictor.answer.call_args.kwargs["max_generated_tokens"], 16384,
+        )
+
     def test_interactive_questions_use_answer_path(self) -> None:
         with (
             patch("sys.argv", ["cli.py", "checkpoint.pt"]),
@@ -581,13 +598,13 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertIn("syntax:cpp_function_definition", labels)
         self.assertIn("syntax:prose_fenced_code_block", labels)
 
-    def test_code_answer_keeps_indentation_and_newlines(self) -> None:
+    def test_code_answer_normalizes_indentation_and_keeps_newlines(self) -> None:
         code = 'def f():\n    return "x"\n'
         record = _qa_jsonl_record([], "Complete the code.", code)
         graph = _text_answer_graph("<code>", record)
         tokens = [int(graph.labels[index].removeprefix(ANSWER_TOKEN_PREFIX))
                   for index in graph.target_nodes[:-1]]
-        self.assertEqual(BYTE_TOKENIZER.decode(tokens), code)
+        self.assertEqual(BYTE_TOKENIZER.decode(tokens), 'def f():\n\treturn "x"\n')
         self.assertIn("syntax:python_function_definition", graph.labels)
 
     def test_markdown_translation_question_embeds_python_syntax(self) -> None:
@@ -596,6 +613,15 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         start, end = graph.labels.index("<QUESTION>"), graph.labels.index("<ANSWER>")
         self.assertIn("syntax:python_function_definition", graph.labels[start:end])
         self.assertIn("syntax:prose_fenced_code_block", graph.labels[start:end])
+        question_tokens = [
+            int(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            for label in graph.labels[start:end]
+            if label.startswith(ANSWER_TOKEN_PREFIX)
+        ]
+        self.assertEqual(
+            BYTE_TOKENIZER.decode(question_tokens),
+            question.replace("    ", "\t"),
+        )
 
     def test_markdown_translation_question_embeds_rust_syntax(self) -> None:
         question = "Translate the following Rust function to Python.\n\n```rust\nfn square(x: i64) -> i64 { x * x }\n```"

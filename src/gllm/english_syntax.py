@@ -13,6 +13,14 @@ _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
 _WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
 _NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
 _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
+_LEADING_INDENTATION = re.compile(r"(?m)^[ \t]+")
+
+
+def normalize_indentation(text: str) -> str:
+    """Fold each run of four leading spaces into one tab."""
+    return _LEADING_INDENTATION.sub(
+        lambda match: match.group().replace("    ", "\t"), text,
+    )
 # Dotted identifiers without spaces ("cli.log", "pyproject.toml") are file
 # name mentions. The sentence grammar cannot parse a bare mid-sentence dot,
 # so the patcher quotes them and the quoted-mention noun rule accepts them.
@@ -176,6 +184,7 @@ def _lower_prose(text: str) -> str:
 
 
 def _patch_text(text: str) -> str:
+    text = normalize_indentation(text)
     # Case carries no meaning for the prose grammar, so lower everything
     # except quoted strings, file paths, and globs: the grammar keeps only
     # lowercase terminals and prose case can never cause a parse failure.

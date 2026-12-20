@@ -55,10 +55,12 @@ from train import (
     ROTARY_RELATIONS,
     SAME_SYMBOL_RELATION,
     SYMBOL_COPY_RELATION,
+    TEXT_COMPLETION_WINDOW,
     TOOL_CONTENT_WEIGHT,
     TOOL_TEMPLATE_WEIGHT,
     UNKNOWN_LABEL,
     UNKNOWN_RELATION,
+    CompletionExample,
     EpochGenerator,
     ParseValueError,
     RelationalGraphPredictor,
@@ -326,6 +328,69 @@ class TrainingScriptTests(unittest.TestCase):
             ("layers", "dtype", "hidden_dim", "parameters", "ffn_multiplier"),
         )
 
+    def test_answer_history_width_comes_from_config_unless_cli_overrides_it(self) -> None:
+        focused = json.loads(
+            (ROOT / "configs/train-focused-coding.json").read_text(encoding="utf-8")
+        )
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "history.json"
+            config.write_text(json.dumps({"answer_history_width": 4}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], ANSWER_HISTORY_WIDTH),
+                ([
+                    "train.py", "--config", str(ROOT / "configs/train-focused-coding.json"),
+                    "--check-data",
+                ], focused["answer_history_width"]),
+                (["train.py", "--config", str(config), "--check-data"], 4),
+                ([
+                    "train.py", "--config", str(config),
+                    "--answer-history-width", "6", "--check-data",
+                ], 6),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().answer_history_width, expected)
+
+            config.write_text(json.dumps({"answer_history_width": 0}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("answer_history_width must be a positive integer", stderr.getvalue())
+
+    def test_max_generated_tokens_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "generation.json"
+            config.write_text(json.dumps({"max_generated_tokens": 4096}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], 8192),
+                ([
+                    "train.py", "--config", str(ROOT / "configs/train-focused-coding.json"),
+                    "--check-data",
+                ], 8192),
+                (["train.py", "--config", str(config), "--check-data"], 4096),
+                ([
+                    "train.py", "--config", str(config),
+                    "--max-generated-tokens", "16384", "--check-data",
+                ], 16384),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().max_generated_tokens, expected)
+
+            config.write_text(json.dumps({"max_generated_tokens": 0}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("max_generated_tokens must be a positive integer", stderr.getvalue())
+
     def test_ffn_multiplier_comes_from_config_unless_cli_overrides_it(self) -> None:
         with TemporaryDirectory() as directory:
             config = Path(directory) / "ffn.json"
@@ -467,6 +532,56 @@ class TrainingScriptTests(unittest.TestCase):
             ),
         )
         self.assertTrue(pointer_graph.target_nodes)
+
+    def test_python_subscript_uses_indexes_relation(self) -> None:
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": "x = [10, 20, 30]\ny = x[1]"}],
+                "What is the value of y?",
+                "20",
+            ),
+        )
+        relation_nodes = [
+            index for index, label in enumerate(graph.labels)
+            if label == "grammar_relation:indexes"
+        ]
+        self.assertTrue(relation_nodes)
+        for relation_node in relation_nodes:
+            source = next(
+                source for relation, source, target, _ in graph.edges
+                if relation == "grammar_source" and target == relation_node
+            )
+            target = next(
+                source for relation, source, target, _ in graph.edges
+                if relation == "grammar_target" and target == relation_node
+            )
+            self.assertEqual(graph.labels[source], "syntax:python_integer")
+            self.assertEqual(graph.labels[target], "syntax:python_identifier")
+            shortcuts = {
+                (relation, start, end) for relation, start, end, _ in graph.edges
+                if relation in {"syntax_relation_forward", "syntax_relation_backward"}
+            }
+            self.assertIn(("syntax_relation_forward", source, target), shortcuts)
+            self.assertIn(("syntax_relation_backward", target, source), shortcuts)
+
+    def test_python_code_normalizes_leading_indentation(self) -> None:
+        code = "def value():\n    return 1\n"
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "code", "text": code}],
+                "What does the function return?",
+                "1",
+            ),
+        )
+        context_end = graph.labels.index("<QUESTION>")
+        tokens = [
+            int(label.removeprefix(ANSWER_TOKEN_PREFIX))
+            for label in graph.labels[:context_end]
+            if label.startswith(ANSWER_TOKEN_PREFIX)
+        ]
+        self.assertEqual(BYTE_TOKENIZER.decode(tokens), "def value():\n\treturn 1\n")
 
     def test_code_graph_adds_attention_like_relations(self) -> None:
         graph = _text_answer_graph(
@@ -846,6 +961,65 @@ int use() {
             context_payloads,
             [float(ANSWER_HISTORY_WIDTH + len(question_tokens) + offset)
              for offset in range(1, len(context_tokens) + 1)],
+        )
+
+    def test_answer_history_width_controls_rotary_lookback(self) -> None:
+        context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(context, "What is 34 + 56?", "902"),
+            answer_history_width=3,
+        )
+        history = {
+            weight for relation, _, _, weight in graph.edges
+            if relation == ANSWER_HISTORY_RELATION
+        }
+        self.assertEqual(history, {1.0, 2.0, 3.0})
+        edges = {
+            relation: {source: weight for relation_name, source, _, weight in graph.edges
+                       if relation_name == relation}
+            for relation in (CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
+        }
+        question_tokens = list(edges[QUESTION_INPUT_RELATION])
+        context_tokens = list(edges[CONTEXT_INPUT_RELATION])
+        self.assertEqual(
+            sorted(edges[QUESTION_INPUT_RELATION].values()),
+            [float(3 + offset) for offset in range(1, len(question_tokens) + 1)],
+        )
+        self.assertEqual(
+            sorted(edges[CONTEXT_INPUT_RELATION].values()),
+            [float(3 + len(question_tokens) + offset)
+             for offset in range(1, len(context_tokens) + 1)],
+        )
+        with self.assertRaisesRegex(ValueError, "answer_history_width"):
+            _text_answer_graph(
+                "<test>", _qa_jsonl_record(context, "What is 34 + 56?", "9"),
+                answer_history_width=0,
+            )
+
+    def test_long_answer_graphs_use_prefix_and_train_end_only_once(self) -> None:
+        answer = "x = 1\n" * 30
+        example = CompletionExample(
+            "<test>", [], "What is 2 + 3?", answer, "code", -1,
+        )
+        graphs = example.graphs(BYTE_TOKENIZER)
+        self.assertEqual(len(graphs), 2)
+        self.assertEqual(len(graphs[0].target_nodes), TEXT_COMPLETION_WINDOW)
+        self.assertNotIn(
+            ANSWER_END,
+            (graphs[0].labels[target] for target in graphs[0].target_nodes),
+        )
+        tokens = BYTE_TOKENIZER.encode(answer)
+        self.assertEqual(
+            len(graphs[1].target_nodes),
+            len(tokens) - TEXT_COMPLETION_WINDOW + 1,
+        )
+        self.assertEqual(
+            graphs[1].labels[graphs[1].target_nodes[-1]], ANSWER_END,
+        )
+        self.assertTrue(
+            any(graphs[1].labels[target] == f"{ANSWER_TOKEN_PREFIX}120"
+                for target in graphs[1].target_nodes),
         )
 
     def test_reversed_operands_produce_different_question_positions(self) -> None:
