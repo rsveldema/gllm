@@ -1,0 +1,6 @@
+Write a C++ function {{ fn }} that takes {{ param }} and uses local variable {{ local }}. It calls {% for call in calls %}{{ call }}{% if not loop.last %}, {% endif %}{% endfor %} in a try block, catches the first exception type below as {{ error_local }}, and throws the second.
+
+```cpp
+{{ caught_exception }} caught;
+{{ raised_exception }} raised;
+```

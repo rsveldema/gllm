@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
 from contextlib import nullcontext
+from dataclasses import dataclass
 from math import sqrt
 
 import torch
@@ -10,18 +11,118 @@ from torch.utils.checkpoint import checkpoint
 COPY_CONTEXT_BUCKETS = 65536
 
 
-def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
-    width = messages.shape[-1]
+def _rotation_tables(offsets: Tensor, width: int) -> tuple[Tensor, Tensor]:
     paired_width = width - width % 2
     frequencies = 10000.0 ** (
-        -torch.arange(0, paired_width, 2, device=messages.device, dtype=torch.float32) / width
+        -torch.arange(0, paired_width, 2, device=offsets.device, dtype=torch.float32) / width
     )
     angles = offsets.float().unsqueeze(-1) * frequencies
-    cosine, sine = angles.cos().to(messages.dtype), angles.sin().to(messages.dtype)
+    return angles.cos(), angles.sin()
+
+
+def _apply_rotation(messages: Tensor, cosine: Tensor, sine: Tensor) -> Tensor:
+    paired_width = cosine.shape[-1] * 2
+    cosine = cosine.to(messages.dtype)
+    sine = sine.to(messages.dtype)
     even = messages[:, :paired_width:2]
     odd = messages[:, 1:paired_width:2]
     rotated = torch.stack((even * cosine - odd * sine, even * sine + odd * cosine), dim=-1).flatten(1)
     return torch.cat((rotated, messages[:, paired_width:]), dim=-1)
+
+
+def _rotate_messages(messages: Tensor, offsets: Tensor) -> Tensor:
+    cosine, sine = _rotation_tables(offsets, messages.shape[-1])
+    return _apply_rotation(messages, cosine, sine)
+
+
+def _validate_relation_edges(
+    node_features: Tensor,
+    num_relations: int,
+    relation_id: int,
+    edge_index: Tensor,
+    edge_weights: Tensor | None,
+    *,
+    rotary: bool,
+) -> None:
+    if not 0 <= relation_id < num_relations:
+        raise ValueError(f"relation id {relation_id} is out of range")
+    if edge_index.ndim != 2 or edge_index.shape[0] != 2:
+        raise ValueError("each edge index must have shape [2, num_edges]")
+    if edge_index.dtype != torch.long:
+        raise ValueError("edge indices must use torch.long")
+    if edge_index.device != node_features.device:
+        raise ValueError("edge indices and node features must be on the same device")
+    if rotary and edge_weights is None:
+        raise ValueError("rotary edges require positional payloads")
+    if edge_weights is not None:
+        if edge_weights.ndim != 1 or edge_weights.shape[0] != edge_index.shape[1]:
+            raise ValueError("edge weights must have shape [num_edges]")
+        if not edge_weights.is_floating_point():
+            raise ValueError("edge weights must use a floating-point dtype")
+        if edge_weights.dtype != node_features.dtype:
+            raise ValueError("edge weights and node features must use the same dtype")
+        if edge_weights.device != node_features.device:
+            raise ValueError("edge weights and node features must be on the same device")
+        if not torch.isfinite(edge_weights).all() or (edge_weights < 0).any():
+            raise ValueError("edge weights must be finite and non-negative")
+
+
+@dataclass(frozen=True)
+class _EdgePlan:
+    """Edge layout and rotary tables reused by every layer of one encode call."""
+
+    unique_sources: Tensor
+    inverse: Tensor | None = None
+    cosine: Tensor | None = None
+    sine: Tensor | None = None
+    inv_degree: Tensor | None = None
+    source_weights: Tensor | None = None
+    broadcast_destinations: Tensor | None = None
+
+
+def _build_edge_plan(
+    node_features: Tensor,
+    edge_index: Tensor,
+    edge_weights: Tensor | None,
+    *,
+    rotary: bool,
+) -> _EdgePlan:
+    source, destination = edge_index
+    unique_sources, inverse = torch.unique(source, return_inverse=True)
+    if edge_weights is not None:
+        inverse_weights = edge_weights.new_empty((unique_sources.shape[0],))
+        inverse_weights.scatter_(0, inverse, edge_weights)
+        if torch.equal(inverse_weights[inverse], edge_weights):
+            unique_destinations, inverse_destinations = torch.unique(
+                destination, return_inverse=True,
+            )
+            num_edges = source.shape[0]
+            if (
+                num_edges == unique_sources.shape[0] * unique_destinations.shape[0]
+                and num_edges > unique_sources.shape[0] + unique_destinations.shape[0]
+            ):
+                pairs = inverse * unique_destinations.shape[0] + inverse_destinations
+                if torch.unique(pairs).numel() == num_edges:
+                    cosine = sine = None
+                    if rotary:
+                        cosine, sine = _rotation_tables(
+                            inverse_weights, node_features.shape[-1],
+                        )
+                    return _EdgePlan(
+                        unique_sources,
+                        cosine=cosine,
+                        sine=sine,
+                        source_weights=inverse_weights,
+                        broadcast_destinations=unique_destinations,
+                    )
+    cosine = sine = None
+    if rotary:
+        assert edge_weights is not None
+        cosine, sine = _rotation_tables(edge_weights, node_features.shape[-1])
+    inv_degree = node_features.new_zeros(node_features.shape[0]).index_add(
+        0, destination, node_features.new_ones(destination.shape[0]),
+    ).clamp_min_(1).reciprocal_()
+    return _EdgePlan(unique_sources, inverse, cosine, sine, inv_degree)
 
 
 class RelationalGraphLayer(nn.Module):
@@ -78,6 +179,7 @@ class RelationalGraphLayer(nn.Module):
         node_features: Tensor,
         edge_index_by_relation: Mapping[int, Tensor],
         edge_weight_by_relation: Mapping[int, Tensor] | None = None,
+        edge_plans: Mapping[int, _EdgePlan] | None = None,
     ) -> Tensor:
         if node_features.ndim != 2:
             raise ValueError("node_features must have shape [num_nodes, hidden_dim]")
@@ -90,46 +192,57 @@ class RelationalGraphLayer(nn.Module):
         aggregated = torch.zeros_like(node_features)
         bases = self.basis_weights.flatten(1)
         for relation_id, edge_index in edge_index_by_relation.items():
-            if not 0 <= relation_id < self.num_relations:
-                raise ValueError(f"relation id {relation_id} is out of range")
-            if edge_index.ndim != 2 or edge_index.shape[0] != 2:
-                raise ValueError("each edge index must have shape [2, num_edges]")
-            if edge_index.dtype != torch.long:
-                raise ValueError("edge indices must use torch.long")
-            if edge_index.device != node_features.device:
-                raise ValueError("edge indices and node features must be on the same device")
-
             source, destination = edge_index
-            weight = (self.relation_coefficients[relation_id] @ bases).reshape(hidden_dim, hidden_dim)
-            messages = (normalized_features[source] @ weight).to(node_features.dtype)
             edge_weights = (
                 None
                 if edge_weight_by_relation is None
                 else edge_weight_by_relation.get(relation_id)
             )
-            if relation_id in self.rotary_relation_ids and edge_weights is None:
-                raise ValueError("rotary edges require positional payloads")
+            rotary = relation_id in self.rotary_relation_ids
+            plan = None if edge_plans is None else edge_plans.get(relation_id)
+            if plan is None:
+                _validate_relation_edges(
+                    node_features, self.num_relations, relation_id,
+                    edge_index, edge_weights, rotary=rotary,
+                )
+                plan = _build_edge_plan(
+                    node_features, edge_index, edge_weights, rotary=rotary,
+                )
+            weight = (self.relation_coefficients[relation_id] @ bases).reshape(hidden_dim, hidden_dim)
+            transformed = (
+                normalized_features[plan.unique_sources] @ weight
+            ).to(node_features.dtype)
+            if plan.broadcast_destinations is not None:
+                # A complete bipartite fan-out gives every destination the same
+                # pooled relation message, so compute it once for all of them.
+                if edge_weights is not None:
+                    if rotary:
+                        assert plan.cosine is not None and plan.sine is not None
+                        transformed = _apply_rotation(
+                            transformed, plan.cosine, plan.sine,
+                        )
+                    else:
+                        assert plan.source_weights is not None
+                        transformed = transformed * plan.source_weights.unsqueeze(-1)
+                broadcast = transformed.sum(dim=0, keepdim=True) / plan.unique_sources.shape[0]
+                destinations = plan.broadcast_destinations
+                aggregated = aggregated.index_add(
+                    0, destinations, broadcast.expand(destinations.shape[0], -1),
+                )
+                continue
+            assert plan.inverse is not None and plan.inv_degree is not None
+            messages = transformed[plan.inverse]
             if edge_weights is not None:
-                if edge_weights.ndim != 1 or edge_weights.shape[0] != source.shape[0]:
-                    raise ValueError("edge weights must have shape [num_edges]")
-                if not edge_weights.is_floating_point():
-                    raise ValueError("edge weights must use a floating-point dtype")
-                if edge_weights.dtype != node_features.dtype:
-                    raise ValueError("edge weights and node features must use the same dtype")
-                if edge_weights.device != node_features.device:
-                    raise ValueError("edge weights and node features must be on the same device")
-                if not torch.isfinite(edge_weights).all() or (edge_weights < 0).any():
-                    raise ValueError("edge weights must be finite and non-negative")
-                if relation_id in self.rotary_relation_ids:
+                if rotary:
                     # The payload is the source node's position, not a scale.
-                    messages = _rotate_messages(messages, edge_weights)
+                    if plan.cosine is None or plan.sine is None:
+                        messages = _rotate_messages(messages, edge_weights)
+                    else:
+                        messages = _apply_rotation(messages, plan.cosine, plan.sine)
                 else:
                     messages = messages * edge_weights.unsqueeze(-1)
             relation_sum = torch.zeros_like(node_features).index_add(0, destination, messages)
-            degree = node_features.new_zeros(num_nodes).index_add(
-                0, destination, node_features.new_ones(destination.shape[0])
-            )
-            aggregated = aggregated + relation_sum / degree.clamp_min(1).unsqueeze(-1)
+            aggregated = aggregated + relation_sum * plan.inv_degree.unsqueeze(-1)
 
         update = self.self_projection(normalized_features) + aggregated
         hidden = node_features + self.graph_residual_scale * self.dropout(F.gelu(update))
@@ -173,15 +286,17 @@ class RelationalGraphPredictor(nn.Module):
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
         # Materialize once so a one-shot iterable is not consumed by the first layer.
         rotary_ids = frozenset(rotary_relation_ids)
-        residual_scale = 1 / sqrt(2 * num_layers)
         self.layers = nn.ModuleList(
             RelationalGraphLayer(
                 hidden_dim, num_relations, dropout,
                 rotary_relation_ids=rotary_ids, relation_bases=relation_bases,
-                ffn_multiplier=ffn_multiplier, residual_scale=residual_scale,
+                ffn_multiplier=ffn_multiplier,
             )
             for _ in range(num_layers)
         )
+        # Residual streams grow with depth; normalize the readout so every
+        # layer count presents the heads with the same feature scale.
+        self.output_normalization = nn.RMSNorm(hidden_dim, elementwise_affine=False)
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
         # Start-of-identifier and mid-identifier pointer decisions have very
         # different candidate sets: a start sees every source identifier, while
@@ -206,6 +321,22 @@ class RelationalGraphPredictor(nn.Module):
             raise ValueError("node_ids must have shape [num_nodes]")
 
         features = self.node_embedding(node_ids)
+        rotary_ids = self.layers[0].rotary_relation_ids
+        edge_plans = {}
+        for relation_id, edge_index in edge_index_by_relation.items():
+            edge_weights = (
+                None
+                if edge_weight_by_relation is None
+                else edge_weight_by_relation.get(relation_id)
+            )
+            rotary = relation_id in rotary_ids
+            _validate_relation_edges(
+                features, self.layers[0].num_relations, relation_id,
+                edge_index, edge_weights, rotary=rotary,
+            )
+            edge_plans[relation_id] = _build_edge_plan(
+                features, edge_index, edge_weights, rotary=rotary,
+            )
         checkpoint_layers = self.checkpoint_activations_to_cpu and self.training and torch.is_grad_enabled()
         for layer in self.layers:
             if checkpoint_layers:
@@ -216,11 +347,13 @@ class RelationalGraphPredictor(nn.Module):
                 with offload:
                     features = checkpoint(
                         layer, features, edge_index_by_relation, edge_weight_by_relation,
-                        use_reentrant=False,
+                        edge_plans, use_reentrant=False,
                     )
             else:
-                features = layer(features, edge_index_by_relation, edge_weight_by_relation)
-        return features
+                features = layer(
+                    features, edge_index_by_relation, edge_weight_by_relation, edge_plans,
+                )
+        return self.output_normalization(features)
 
     def forward(
         self,

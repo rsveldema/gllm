@@ -1,0 +1,1 @@
+Write a Python function {{ fn }} that takes {{ param }} and uses local variable {{ local }}. It calls {% for call in calls %}{{ call }}{% if not loop.last %}, {% endif %}{% endfor %} in a try block, catches {{ caught_exception }} as {{ error_local }}, and raises {{ raised_exception }}.

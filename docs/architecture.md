@@ -166,6 +166,14 @@ averaged. Results from different relationship types are then added together.
 The layer also includes a transformed copy of the node's own vector, so a node
 does not depend only on its neighbors.
 
+Each relationship transforms every distinct source node once rather than once
+per edge, and rotary tables are computed once per encode call and reused by
+all layers. When a relationship connects every source to every destination
+with weights that depend only on the source, all destinations receive the same
+pooled message, so the layer computes that sum once and broadcasts it instead
+of scattering one message per edge. This keeps inference forward cost roughly
+constant as an answer prefix grows.
+
 The whole layer can be pictured as:
 
 ```mermaid
@@ -382,8 +390,10 @@ In short:
 
 ## How predictions are produced
 
-After the final graph layer, the model has one encoded vector per node.
-Different readout heads use those vectors:
+After the final graph layer, a parameter-free RMSNorm normalizes each node
+vector. The residual stream grows with the number of layers, so this final
+normalization keeps the readout scale independent of depth. Different readout
+heads use those vectors:
 
 - `output_projection` maps a node vector to one score per vocabulary item. It
   is the normal next-label prediction path.
@@ -430,6 +440,7 @@ stored in checkpoint metadata. Training metrics also record `layers`, `dtype`,
 For readers familiar with graph neural networks, this is a residual relational
 graph network. Each layer builds a relation matrix from a learned basis
 decomposition, transforms source features, mean-pools messages per relation and
-destination, and sums the relation results. Pre-branch RMSNorm, learned
-residual scales, and a gated SiLU MLP complete the layer. The graph is fixed by
-the grammar pipeline; the feature transformations are learned.
+destination, and sums the relation results. Pre-branch RMSNorm, full-strength
+initialized learned residual scales, and a gated SiLU MLP complete the layer;
+a parameter-free RMSNorm normalizes the readout after the stack. The graph is
+fixed by the grammar pipeline; the feature transformations are learned.

@@ -1,0 +1,11 @@
+#include <stdexcept>
+
+int {{ fn }}(int {{ param }}) {
+    int {{ local }} = {{ param }} + 1;
+    try {
+{% for call in calls %}        {{ call }}({{ local }});
+{% endfor %}    } catch (const {{ caught_exception }}& {{ error_local }}) {
+        throw {{ raised_exception }}("failed");
+    }
+    return {{ local }};
+}

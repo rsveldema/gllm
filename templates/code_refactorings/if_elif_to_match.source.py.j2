@@ -1,0 +1,6 @@
+def {{ fn }}({{ param }}):
+{% for value in values %}    {% if loop.first %}if{% else %}elif{% endif %} {{ param }} == {{ value }}:
+        {{ result }} = "{{ outcomes[loop.index0] }}"
+{% endfor %}    else:
+        {{ result }} = "{{ default }}"
+    return {{ result }}

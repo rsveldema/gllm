@@ -15,6 +15,7 @@ from unittest.mock import patch
 import torch
 
 import generate_code_answers
+import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
 import generate_code_translation_examples
@@ -28,6 +29,7 @@ import generate_design_patterns
 import generate_file_io
 import generate_networking
 import generate_prose_grounding
+import generate_python_exceptions
 import generate_stack_trace_fixes
 import generate_tool_routing
 import generate_unit_tests
@@ -1265,7 +1267,7 @@ int use() {
                 "name": "coding_basics",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 24,
+                "variants": 64,
             },
             {
                 "name": "file_io",
@@ -1307,7 +1309,7 @@ int use() {
                 "name": "stack_trace_fixes",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 3,
+                "variants": 24,
             },
             {
                 "name": "code_answers",
@@ -1345,6 +1347,18 @@ int use() {
                 "grammar": "general",
                 "variants": 1,
             },
+            {
+                "name": "python_exceptions",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 16,
+            },
+            {
+                "name": "cpp_exceptions",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 16,
+            },
         ])
         self.assertEqual(
             config["bpe_exclude"],
@@ -1363,7 +1377,7 @@ int use() {
             "networking", "unit_tests", "stack_trace_fixes",
             "code_answers", "code_generation", "code_translation_examples",
             "coding_dynamic_programming", "coding_functions",
-            "coding_python_arithmetic",
+            "coding_python_arithmetic", "python_exceptions", "cpp_exceptions",
         ):
             directory = ROOT / "templates" / package
             self.assertTrue(directory.is_dir(), directory)
@@ -1384,6 +1398,8 @@ int use() {
             "generate_coding_dynamic_programming.py",
             "generate_coding_functions.py",
             "generate_coding_python_arithmetic.py",
+            "generate_python_exceptions.py",
+            "generate_cpp_exceptions.py",
         ):
             source = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("from string import Template", source)
@@ -1705,6 +1721,7 @@ int use() {
             "global_variable_to_atomic", "for_loop_to_for_each",
             "raw_pointer_global_to_shared_ptr", "raw_pointer_local_to_unique_ptr",
             "for_loop_to_list_comprehension", "split_single_line_statements",
+            "use_frozen_dict",
         }
         self.assertEqual(set(generate_code_refactorings.FAMILY_LANGUAGES), families)
         variants = generate_code_refactorings.random_variants(101, 2)
@@ -1713,8 +1730,8 @@ int use() {
         records = generate_code_refactorings.random_records(101, 2)
         self.assertEqual(records, generate_code_refactorings.random_records(101, 2))
         self.assertNotEqual(records, generate_code_refactorings.random_records(102, 2))
-        self.assertEqual(len(records), 66)
-        self.assertEqual(len(generate_code_refactorings.random_records(101)), 99)
+        self.assertEqual(len(records), 68)
+        self.assertEqual(len(generate_code_refactorings.random_records(101)), 102)
         self.assertTrue(all(record["output_type"] == "code" for record in records))
         move_records = [record for record in records if "out of the class definition" in record["question"]]
         self.assertEqual(len(move_records), 6)
@@ -1880,10 +1897,25 @@ int use() {
             self.assertEqual(answer.count("\n"), source.count("\n") + 1)
             self.assertEqual(answer.count('"distance"'), 1)
             self.assertEqual(answer.count('"time"'), 1)
+        frozen_dict_records = [
+            record for record in records if "frozen_dict" in record["question"]
+        ]
+        self.assertEqual(len(frozen_dict_records), 2)
+        for record, variant in zip(
+            frozen_dict_records, variants["use_frozen_dict"], strict=True,
+        ):
+            source = record["context"][0]["text"]
+            answer = record["answer"]
+            self.assertIn(variant["mapping"], record["question"])
+            self.assertIn(variant["fn"], record["question"])
+            self.assertNotIn("frozen_dict", source)
+            self.assertIn("frozen_dict(", answer)
+            self.assertNotIn("= {", answer)
+            self.assertIn(f'{{"{variant["key"]}": "{variant["value"]}"}}', answer)
         groups = _generated_example_groups(
             EpochGenerator("code_refactorings", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 33)
+        self.assertEqual(len(groups), 34)
         self.assertTrue(all(
             group[0].source.startswith("generated:code_refactorings:1:")
             for group in groups
@@ -1924,6 +1956,59 @@ int use() {
                 graph = example.graphs(BYTE_TOKENIZER)[0]
                 self.assertIn("syntax:python_stack_trace", graph.labels)
                 self.assertIn("<CONTEXT_STACK_TRACE>", graph.labels)
+
+    def test_python_and_cpp_exception_generators_vary_names_types_and_calls(self) -> None:
+        cases = (
+            (generate_python_exceptions, "python_exceptions", "try_except", "python", "try", "except", "raise"),
+            (generate_cpp_exceptions, "cpp_exceptions", "try_catch", "cpp", "try", "catch", "throw"),
+        )
+        for module, generator_name, family, language, try_kw, catch_kw, raise_kw in cases:
+            first = module.random_variants(101, 16)
+            second = module.random_variants(102, 16)
+            self.assertEqual(first, module.random_variants(101, 16))
+            self.assertNotEqual(first, second)
+            self.assertEqual(set(first), {family})
+            variants = first[family]
+            self.assertEqual(len(variants), 16)
+            caught = {variant["caught_exception"] for variant in variants}
+            raised = {variant["raised_exception"] for variant in variants}
+            calls = {
+                call for variant in variants for call in variant["calls"]
+            }
+            self.assertGreater(len(caught), 1)
+            self.assertGreater(len(raised), 1)
+            self.assertGreater(len(calls), 4)
+            records = module.random_records(101, 16)
+            self.assertEqual(len(records), 16)
+            for variant, record in zip(variants, records, strict=True):
+                self.assertGreaterEqual(len(variant["calls"]), 2)
+                self.assertLessEqual(len(variant["calls"]), 4)
+                self.assertEqual(len(variant["calls"]), len(set(variant["calls"])))
+                self.assertIn(f"{try_kw}", record["answer"])
+                self.assertIn(f"{catch_kw}", record["answer"])
+                self.assertIn(f"{raise_kw}", record["answer"])
+                self.assertIn(variant["local"], record["answer"])
+                self.assertIn(variant["error_local"], record["answer"])
+                self.assertIn(variant["caught_exception"], record["answer"])
+                self.assertIn(variant["raised_exception"], record["answer"])
+                for call in variant["calls"]:
+                    self.assertIn(f"{call}({variant['local']})", record["answer"])
+                self.assertIn(variant["fn"], record["question"])
+                self.assertIn(variant["local"], record["question"])
+                self.assertIn(variant["error_local"], record["question"])
+                self.assertIn(variant["caught_exception"], record["question"])
+                self.assertIn(variant["raised_exception"], record["question"])
+                for call in variant["calls"]:
+                    self.assertIn(call, record["question"])
+                self.assertEqual(record["output_type"], "code")
+                self.assertEqual(record["context"], [])
+            groups = _generated_example_groups(
+                EpochGenerator(generator_name, 0, "general", 1), 1, 42,
+            )
+            self.assertEqual(len(groups), 1)
+            for group in groups:
+                for example in group:
+                    example.graphs(BYTE_TOKENIZER)
 
     def test_coding_basics_generator_pairs_calculator_calls_with_replies(self) -> None:
         variants = generate_coding_basics.random_variants(101, 2)
@@ -2030,7 +2115,7 @@ int use() {
             for family in ("len", "len_local"):
                 self.assertEqual(
                     [len(variant["values"]) for variant in generated[family]],
-                    [0, 1, 2] * 4,
+                    list(range(12)),
                 )
         first_locals = {variant["local"] for variant in first["len_local"]}
         second_locals = {variant["local"] for variant in second["len_local"]}
@@ -2095,7 +2180,7 @@ int use() {
             for family in ("tuple_len", "tuple_len_local"):
                 self.assertEqual(
                     [len(variant["values"]) for variant in generated[family]],
-                    [0, 1, 2] * 4,
+                    list(range(12)),
                 )
                 self.assertTrue(all(
                     isinstance(variant["values"], tuple)

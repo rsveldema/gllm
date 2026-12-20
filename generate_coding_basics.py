@@ -57,7 +57,14 @@ _RESERVED = frozenset({
 })
 
 
-def _values(rng: random.Random, *, minimum: int = 1, maximum: int = 7) -> list[int]:
+_LENGTH_CYCLE = tuple(range(13))
+
+
+def _cycled_size(variant_index: int) -> int:
+    return _LENGTH_CYCLE[variant_index % len(_LENGTH_CYCLE)]
+
+
+def _values(rng: random.Random, *, minimum: int = 1, maximum: int = 10) -> list[int]:
     size = rng.randint(minimum, maximum)
     return rng.sample(range(100), size)
 
@@ -99,7 +106,7 @@ def _tuple_len_local_variant(
 def _index_variant(
     rng: random.Random, used: set[str],
 ) -> dict[str, object]:
-    values = _values(rng, minimum=2, maximum=7)
+    values = _values(rng, minimum=2, maximum=10)
     index = rng.randrange(len(values))
     return {
         "fn": random_identifier(rng, used, reserved=_RESERVED),
@@ -121,7 +128,7 @@ def _index_local_variant(
 def _tuple_index_variant(
     rng: random.Random, used: set[str],
 ) -> dict[str, object]:
-    values = tuple(_values(rng, minimum=2, maximum=7))
+    values = tuple(_values(rng, minimum=2, maximum=10))
     index = rng.randrange(len(values))
     return {
         "fn": random_identifier(rng, used, reserved=_RESERVED),
@@ -143,7 +150,7 @@ def _tuple_index_local_variant(
 def _cpp_vector_index_variant(
     rng: random.Random, used: set[str],
 ) -> dict[str, object]:
-    values = _values(rng, minimum=2, maximum=7)
+    values = _values(rng, minimum=2, maximum=10)
     index = rng.randrange(len(values))
     return {
         "fn": random_identifier(rng, used, reserved=_RESERVED),
@@ -273,8 +280,8 @@ def _cpp_loop_variant(
 
 
 def _cpp_return_variant(rng: random.Random, used: set[str]) -> dict[str, object]:
-    left = rng.randint(1, 20)
-    right = rng.randint(1, 20)
+    left = rng.randint(1, 40)
+    right = rng.randint(1, 40)
     return {
         "fn": random_identifier(rng, used, reserved=_RESERVED),
         "local": random_identifier(rng, used, reserved=_RESERVED),
@@ -308,20 +315,20 @@ def random_variants(
     for family in FAMILIES:
         for variant_index in range(variants_per_family):
             if family == "len":
-                variant = _len_variant(rng, variant_index % 3)
+                variant = _len_variant(rng, _cycled_size(variant_index))
                 variant["question"] = _ENV.get_template("len.question.j2").render(**variant).strip()
             elif family == "len_local":
-                variant = _len_local_variant(rng, used, variant_index % 3)
+                variant = _len_local_variant(rng, used, _cycled_size(variant_index))
                 variant["question"] = _ENV.get_template("len_local.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_len":
-                variant = _tuple_len_variant(rng, variant_index % 3)
+                variant = _tuple_len_variant(rng, _cycled_size(variant_index))
                 variant["question"] = _ENV.get_template("tuple_len.question.j2").render(
                     **variant
                 ).strip()
             elif family == "tuple_len_local":
-                variant = _tuple_len_local_variant(rng, used, variant_index % 3)
+                variant = _tuple_len_local_variant(rng, used, _cycled_size(variant_index))
                 variant["question"] = _ENV.get_template("len_local.question.j2").render(
                     **variant
                 ).strip()
@@ -349,7 +356,7 @@ def random_variants(
                     "cpp_vector_index.question.j2"
                 ).render(**variant).strip()
             elif family == "cpp_vector_size":
-                variant = _cpp_vector_size_variant(rng, used, variant_index % 7)
+                variant = _cpp_vector_size_variant(rng, used, _cycled_size(variant_index))
                 variant["question"] = _ENV.get_template(
                     "cpp_vector_size.question.j2"
                 ).render(**variant).strip()

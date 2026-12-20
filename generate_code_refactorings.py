@@ -61,6 +61,8 @@ FAMILY_LANGUAGES = {
     "raw_pointer_local_to_unique_ptr": ("C++",),
     "for_loop_to_list_comprehension": ("Python",),
     "split_single_line_statements": ("Python",),
+    "use_frozen_dict": ("Python",),
+    "if_elif_to_match": ("Python",),
 }
 _TEMPLATE_FAMILY = {
     **{family: family for family in FAMILY_LANGUAGES},
@@ -211,6 +213,32 @@ def _split_single_line_statements_variant(
         "fn": _name(rng, used),
         "numbers": _name(rng, used),
         "bind": _name(rng, used),
+    }
+
+
+def _use_frozen_dict_variant(
+    rng: random.Random, used: set[str],
+) -> dict[str, object]:
+    return {
+        "fn": _name(rng, used),
+        "mapping": _name(rng, used),
+        "key": _name(rng, used),
+        "value": _name(rng, used),
+    }
+
+
+def _if_elif_to_match_variant(
+    rng: random.Random, used: set[str], variant_index: int,
+) -> dict[str, object]:
+    elif_count = 2 + variant_index % 5
+    values = rng.sample(range(1, 30), elif_count + 1)
+    return {
+        "fn": _name(rng, used),
+        "param": _name(rng, used),
+        "result": _name(rng, used),
+        "values": values,
+        "outcomes": [f"matched_{value}" for value in values],
+        "default": "no_match",
     }
 
 
@@ -369,6 +397,10 @@ def _random_variant(
         return _for_loop_to_list_comprehension_variant(rng, used)
     if family == "split_single_line_statements":
         return _split_single_line_statements_variant(rng, used)
+    if family == "use_frozen_dict":
+        return _use_frozen_dict_variant(rng, used)
+    if family == "if_elif_to_match":
+        return _if_elif_to_match_variant(rng, used, variant_index)
     if family == "raw_pointer_global_to_shared_ptr":
         return _raw_pointer_global_to_shared_ptr_variant(rng, used)
     if family == "raw_pointer_local_to_unique_ptr":

@@ -235,7 +235,9 @@ answers or in that record; random-split validation groups with uncovered tokens
 move into training, while explicit validation sources are rejected. `configs/train-config.json` sets the default layer
 count, hidden features per node, maximum epochs, and `dropout` (0.1). Every
 graph layer pre-normalizes its graph and feed-forward branches with RMSNorm,
-uses learnable scaled residuals, and applies a gated SiLU feed-forward network;
+uses full-strength initialized learnable residual scales, and applies a gated
+SiLU feed-forward network; a final RMSNorm normalizes the readout so feature
+scale stays independent of depth;
 set `ffn_multiplier` (default 2) in the config to choose its hidden expansion. The flags `--layers`,
 `--hidden-dim`, `--ffn-multiplier`, `--epochs`, and `--dropout` override those
 values for a direct `train.py` invocation. Training masks answer prediction slots,
@@ -583,7 +585,8 @@ holds the loop body, converts a Python for loop over a list into a list
 comprehension, splits multiple Python statements on one line onto separate
 lines, and changes an array of C++ structs into a struct of separate
 field arrays with the matching
-`value.field[index]` usage updates, moves a C++ global variable and its
+`value.field[index]` usage updates, replaces a Python plain dictionary with a
+`frozen_dict`, moves a C++ global variable and its
 function into a class with private state and public methods, and changes a C++
 global variable shared by two threads into `std::atomic<int>` while optionally
 surrounding each global access with local-variable updates so the global access
@@ -611,6 +614,14 @@ list-index, `range` (with literal bounds, local-variable bounds, and steps),
 C++ for-loop iteration counts (with literal and local limits, varied starts,
 and empty or populated bodies), and C++ return-value questions, with fresh
 values and names every epoch.
+
+`generate_python_exceptions.py` and `generate_cpp_exceptions.py` use external
+Jinja2 templates under `templates/python_exceptions/` and
+`templates/cpp_exceptions/` to generate Python `try`/`except`/`raise` and C++
+`try`/`catch`/`throw` examples. Every epoch varies the function, parameter,
+local, and caught-exception variable names, the caught and raised exception
+types, and 2-4 distinct dummy function calls (`foo`, `bar`, `zoo`, `dummy`,
+and others) inside the `try` block.
 
 `generate_networking.py` uses external Jinja2 templates under
 `templates/networking/` to generate Python and C++ TCP clients that open a

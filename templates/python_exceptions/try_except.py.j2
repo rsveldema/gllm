@@ -1,0 +1,7 @@
+def {{ fn }}({{ param }}):
+    {{ local }} = {{ param }} + 1
+    try:
+{% for call in calls %}        {{ call }}({{ local }})
+{% endfor %}    except {{ caught_exception }} as {{ error_local }}:
+        raise {{ raised_exception }}("failed") from {{ error_local }}
+    return {{ local }}

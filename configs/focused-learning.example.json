@@ -729,7 +729,7 @@
           "name": "coding_basics",
           "priority": 0,
           "grammar": "general",
-          "variants": 12
+          "variants": 64
         },
         {
           "name": "file_io",
@@ -759,7 +759,7 @@
           "name": "stack_trace_fixes",
           "priority": 0,
           "grammar": "general",
-          "variants": 3
+          "variants": 24
         },
         {
           "name": "code_answers",
@@ -796,6 +796,18 @@
           "priority": 0,
           "grammar": "general",
           "variants": 1
+        },
+        {
+          "name": "python_exceptions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 16
+        },
+        {
+          "name": "cpp_exceptions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 16
         }
       ]
     },

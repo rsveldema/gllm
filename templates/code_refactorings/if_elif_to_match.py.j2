@@ -1,0 +1,7 @@
+def {{ fn }}({{ param }}):
+    match {{ param }}:
+{% for value in values %}        case {{ value }}:
+            {{ result }} = "{{ outcomes[loop.index0] }}"
+{% endfor %}        case _:
+            {{ result }} = "{{ default }}"
+    return {{ result }}

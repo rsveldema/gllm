@@ -24,6 +24,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 import generate_code_answers
+import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
 import generate_code_translation_examples
@@ -36,6 +37,7 @@ import generate_coding_python_arithmetic
 import generate_design_patterns
 import generate_file_io
 import generate_networking
+import generate_python_exceptions
 import generate_stack_trace_fixes
 import generate_unit_tests
 from gllm import ParseError, RelationalGraphPredictor
@@ -141,6 +143,8 @@ EPOCH_GENERATORS = {
     "coding_dynamic_programming": generate_coding_dynamic_programming,
     "coding_functions": generate_coding_functions,
     "coding_python_arithmetic": generate_coding_python_arithmetic,
+    "python_exceptions": generate_python_exceptions,
+    "cpp_exceptions": generate_cpp_exceptions,
 }
 
 

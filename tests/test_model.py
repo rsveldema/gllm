@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
-from gllm.model import _rotate_messages
+from gllm.model import _build_edge_plan, _rotate_messages
 
 
 class RelationalGraphPredictorTests(unittest.TestCase):
@@ -114,6 +114,40 @@ class RelationalGraphPredictorTests(unittest.TestCase):
 
         self.assertFalse(torch.allclose(zero_weight[1], full_weight[1]))
 
+    def test_complete_bipartite_fanout_pools_once_per_source(self) -> None:
+        layer = RelationalGraphLayer(
+            hidden_dim=2, num_relations=1, dropout=0.0, relation_bases=1,
+        )
+        layer.message_normalization = torch.nn.Identity()
+        layer.ffn_normalization = torch.nn.Identity()
+        with torch.no_grad():
+            for projection in (
+                layer.ffn_value_projection, layer.ffn_gate_projection,
+                layer.ffn_output_projection, layer.self_projection,
+            ):
+                projection.weight.zero_()
+                projection.bias.zero_()
+            layer.basis_weights[0] = torch.eye(2)
+            layer.relation_coefficients.zero_()
+            layer.relation_coefficients[:, 0] = 1.0
+        nodes = torch.tensor([
+            [1.0, 0.0], [0.0, 1.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0],
+        ])
+        edge_index = torch.tensor([[0, 0, 0, 1, 1, 1], [2, 3, 4, 2, 3, 4]])
+        edge_weights = torch.tensor([1.0, 1.0, 1.0, 2.0, 2.0, 2.0])
+        plan = _build_edge_plan(
+            nodes, edge_index, edge_weights, rotary=False,
+        )
+        self.assertIsNotNone(plan.broadcast_destinations)
+        torch.testing.assert_close(
+            plan.broadcast_destinations, torch.tensor([2, 3, 4]),
+        )
+        output = layer(nodes, {0: edge_index}, {0: edge_weights})
+        expected = F.gelu((nodes[0] + 2.0 * nodes[1]) / 2.0)
+        torch.testing.assert_close(output[2], expected)
+        torch.testing.assert_close(output[3], expected)
+        torch.testing.assert_close(output[4], expected)
+
     def test_rotary_relations_rotate_instead_of_scaling(self) -> None:
         layer = RelationalGraphLayer(
             hidden_dim=2, num_relations=2, dropout=0.0, rotary_relation_ids=[1],
@@ -159,9 +193,10 @@ class RelationalGraphPredictorTests(unittest.TestCase):
             vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2, dropout=0.0,
         )
         self.assertEqual(model.layers[0].ffn_value_projection.out_features, 8)
-        expected_scale = torch.tensor(0.5)
-        torch.testing.assert_close(model.layers[0].graph_residual_scale, expected_scale)
-        torch.testing.assert_close(model.layers[0].ffn_residual_scale, expected_scale)
+        torch.testing.assert_close(
+            model.layers[0].graph_residual_scale, torch.tensor(1.0),
+        )
+        torch.testing.assert_close(model.layers[0].ffn_residual_scale, torch.tensor(1.0))
         expanded = RelationalGraphPredictor(
             vocab_size=8, hidden_dim=4, num_relations=1, num_layers=2,
             dropout=0.0, ffn_multiplier=3,
@@ -176,6 +211,28 @@ class RelationalGraphPredictorTests(unittest.TestCase):
         self.assertGreater(
             model.layers[-1].ffn_output_projection.weight.grad.abs().sum().item(), 0,
         )
+
+    def test_readout_scale_does_not_depend_on_depth(self) -> None:
+        nodes = torch.tensor([1, 2, 0])
+        edges = {0: torch.tensor([[0, 1], [1, 2]])}
+        for num_layers in (2, 8, 24):
+            with self.subTest(num_layers=num_layers):
+                torch.manual_seed(3)
+                model = RelationalGraphPredictor(
+                    vocab_size=8, hidden_dim=8, num_relations=1,
+                    num_layers=num_layers, dropout=0.0,
+                )
+                with torch.no_grad():
+                    features = model.encode(nodes, edges)
+                rms = features.pow(2).mean(dim=-1).sqrt()
+                torch.testing.assert_close(rms, torch.ones_like(rms))
+                for layer in model.layers:
+                    torch.testing.assert_close(
+                        layer.graph_residual_scale, torch.tensor(1.0),
+                    )
+                    torch.testing.assert_close(
+                        layer.ffn_residual_scale, torch.tensor(1.0),
+                    )
 
     def test_predictor_marks_every_listed_relation_rotary(self) -> None:
         model = RelationalGraphPredictor(
