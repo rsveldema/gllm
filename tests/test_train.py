@@ -504,6 +504,74 @@ class TrainingScriptTests(unittest.TestCase):
         self.assertEqual(len(graph.copy_continuation_candidates), len(graph.target_nodes))
         self.assertTrue(any(graph.copy_continuation_candidates))
 
+    def test_numeric_literals_are_copy_candidates(self) -> None:
+        record = _qa_jsonl_record(
+            [],
+            "In Python, what is the value of [6, 15, 24][1]? Reply with just the value.",
+            "",
+            output_type="code",
+        )
+        tokens = BYTE_TOKENIZER.encode("[6, 15, 2")
+        graph = _text_answer_graph(
+            "<test>", record, complete_answer=False,
+            tokenizer=BYTE_TOKENIZER, answer_tokens=tokens,
+        )
+        start_tokens = {
+            graph.labels[node]
+            for _slot, node in graph.copy_start_candidates
+        }
+        for digit in "126":
+            label = f"{ANSWER_TOKEN_PREFIX}{BYTE_TOKENIZER.token_label(BYTE_TOKENIZER.encode(digit)[0])}"
+            self.assertIn(label, start_tokens)
+        continuation = graph.copy_continuation_candidates[-1]
+        expected = f"{ANSWER_TOKEN_PREFIX}{BYTE_TOKENIZER.token_label(BYTE_TOKENIZER.encode('4')[0])}"
+        self.assertTrue(
+            any(graph.labels[node] == expected for _slot, node in continuation),
+            continuation,
+        )
+
+        decimal_record = _qa_jsonl_record(
+            [{"type": "text", "text": "The value is 3.5."}],
+            "In Python, what is the value of [3, 2][0]? Reply with just the value.",
+            "",
+            output_type="code",
+        )
+        decimal_graph = _text_answer_graph(
+            "<test>", decimal_record, complete_answer=False,
+            tokenizer=BYTE_TOKENIZER,
+            answer_tokens=BYTE_TOKENIZER.encode("[3."),
+        )
+        decimal_expected = (
+            f"{ANSWER_TOKEN_PREFIX}"
+            f"{BYTE_TOKENIZER.token_label(BYTE_TOKENIZER.encode('5')[0])}"
+        )
+        self.assertTrue(any(
+            decimal_graph.labels[node] == decimal_expected
+            for _slot, node in decimal_graph.copy_continuation_candidates[-1]
+        ))
+
+        for literal in ("0x1f", "0o17", "0b101"):
+            with self.subTest(literal=literal):
+                encoded_record = _qa_jsonl_record(
+                    [{"type": "code", "text": f"value = {literal}\n"}],
+                    "In Python, what is the value of value? Reply with just the value.",
+                    "",
+                    output_type="code",
+                )
+                encoded_graph = _text_answer_graph(
+                    "<test>", encoded_record, complete_answer=False,
+                    tokenizer=BYTE_TOKENIZER,
+                    answer_tokens=BYTE_TOKENIZER.encode(literal[:2]),
+                )
+                expected_digit = (
+                    f"{ANSWER_TOKEN_PREFIX}"
+                    f"{BYTE_TOKENIZER.token_label(BYTE_TOKENIZER.encode(literal[2])[0])}"
+                )
+                self.assertTrue(any(
+                    encoded_graph.labels[node] == expected_digit
+                    for _slot, node in encoded_graph.copy_continuation_candidates[-1]
+                ))
+
     def test_code_graph_resolves_member_accesses_by_class(self) -> None:
         code = """class A {
 public:
@@ -2016,9 +2084,16 @@ int use() {
         self.assertNotEqual(variants, generate_coding_basics.random_variants(102, 2))
         records = generate_coding_basics.random_records(101, 2)
         self.assertEqual(records, generate_coding_basics.random_records(101, 2))
-        self.assertEqual(len(records), 64)
-        self.assertEqual(len(generate_coding_basics.random_records(101)), 96)
-        for call_record, reply_record in zip(records[::2], records[1::2], strict=True):
+        self.assertEqual(len(records), 74)
+        self.assertEqual(len(generate_coding_basics.random_records(101)), 111)
+        index = 0
+        while index < len(records):
+            call_record = records[index]
+            if not call_record["answer"].startswith("<tool>"):
+                index += 1
+                continue
+            reply_record = records[index + 1]
+            index += 2
             self.assertEqual(call_record["context"], [])
             self.assertEqual(call_record["output_type"], "code")
             self.assertEqual(call_record["question"], reply_record["question"])
@@ -2032,7 +2107,7 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("coding_basics", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 32)
+        self.assertEqual(len(groups), 37)
         for group in groups:
             for example in group:
                 example.graphs(BYTE_TOKENIZER)
@@ -2052,21 +2127,24 @@ int use() {
             for variant in generated["range_count"]:
                 start, stop = variant["start"], variant["stop"]
                 self.assertIn(
-                    f"for step in range({start}, {stop})?",
+                    f"for step in range({variant['range_arguments_literal']})?",
                     variant["question"],
                 )
                 self.assertEqual(
-                    variant["expression"], f"len(range({start}, {stop}))",
+                    variant["expression"],
+                    f"len(range({variant['range_arguments_literal']}))",
                 )
                 self.assertEqual(variant["answer"], str(max(0, stop - start)))
             for variant in generated["range_count_local"]:
                 start, stop = variant["start"], variant["stop"]
                 self.assertIn(f"def {variant['fn']}():", variant["question"])
                 self.assertIn(
-                    f"{variant['start_local']} = {start}", variant["question"],
+                    f"{variant['start_local']} = {variant['start_literal']}",
+                    variant["question"],
                 )
                 self.assertIn(
-                    f"{variant['stop_local']} = {stop}", variant["question"],
+                    f"{variant['stop_local']} = {variant['stop_literal']}",
+                    variant["question"],
                 )
                 self.assertIn(
                     "for step in range("
@@ -2074,7 +2152,8 @@ int use() {
                     variant["question"],
                 )
                 self.assertEqual(
-                    variant["expression"], f"len(range({start}, {stop}))",
+                    variant["expression"],
+                    f"len(range({variant['start_literal']}, {variant['stop_literal']}))",
                 )
                 self.assertEqual(variant["answer"], str(max(0, stop - start)))
             for variant in generated["range_count_step"]:
@@ -2082,11 +2161,12 @@ int use() {
                     variant["start"], variant["stop"], variant["step"],
                 )
                 self.assertIn(
-                    f"for step in range({start}, {stop}, {step})?",
+                    f"for step in range({variant['range_arguments_literal']})?",
                     variant["question"],
                 )
                 self.assertEqual(
-                    variant["expression"], f"len(range({start}, {stop}, {step}))",
+                    variant["expression"],
+                    f"len(range({variant['range_arguments_literal']}))",
                 )
                 self.assertEqual(
                     variant["answer"],
@@ -2126,9 +2206,11 @@ int use() {
             [variant["values"] for variant in second["len_local"]],
         )
         for variant in first["len_local"]:
-            self.assertIn(f"{variant['local']} = {variant['values']}", variant["question"])
+            self.assertIn(
+                f"{variant['local']} = {variant['values_literal']}", variant["question"],
+            )
             self.assertIn(f"len({variant['local']})", variant["question"])
-            self.assertEqual(variant["expression"], f"len({variant['values']})")
+            self.assertEqual(variant["expression"], f"len({variant['values_literal']})")
 
     def test_coding_basics_epochs_generate_direct_and_local_list_indexing(self) -> None:
         first = generate_coding_basics.random_variants(101, 12)
@@ -2145,14 +2227,15 @@ int use() {
                     self.assertIn(f"def {variant['fn']}():", variant["question"])
                     self.assertEqual(
                         variant["expression"],
-                        f"{variant['values']}[{variant['index']}]",
+                        f"{variant['values_literal']}[{variant['index_literal']}]",
                     )
             for variant in generated["index_local"]:
                 self.assertIn(
-                    f"{variant['local']} = {variant['values']}", variant["question"],
+                    f"{variant['local']} = {variant['values_literal']}",
+                    variant["question"],
                 )
                 self.assertIn(
-                    f"return {variant['local']}[{variant['index']}]",
+                    f"return {variant['local']}[{variant['index_literal']}]",
                     variant["question"],
                 )
         first_names = {
@@ -2199,7 +2282,7 @@ int use() {
             for family in ("tuple_len_local", "tuple_index_local"):
                 for variant in generated[family]:
                     self.assertIn(
-                        f"{variant['local']} = {variant['values']!r}",
+                        f"{variant['local']} = {variant['values_literal']}",
                         variant["question"],
                     )
         self.assertNotEqual(
@@ -2248,7 +2331,8 @@ int use() {
                     self.assertGreater(limit, start)
                     self.assertEqual(variant["answer"], str(limit - start))
                     self.assertEqual(
-                        variant["expression"], f"len(range({start}, {limit}))",
+                        variant["expression"],
+                        f"len(range({variant['start_literal']}, {variant['limit_literal']}))",
                     )
                     self.assertTrue(variant["question"].startswith(
                         "In C++, how many iterations does this loop have: "
@@ -2257,7 +2341,8 @@ int use() {
                         " Reply with just the number."
                     ))
                     self.assertIn(
-                        f"for (int {index_var} = {start};", variant["question"],
+                        f"for (int {index_var} = {variant['start_literal']};",
+                        variant["question"],
                     )
                     function_names = variant["function_names"]
                     self.assertEqual(len(function_names), variant["call_count"])
@@ -2270,14 +2355,14 @@ int use() {
             for variant in generated["cpp_loop"]:
                 self.assertIsNone(variant["limit_local"])
                 self.assertIn(
-                    f"{variant['index_var']} < {variant['limit']};",
+                    f"{variant['index_var']} < {variant['limit_literal']};",
                     variant["question"],
                 )
             for variant in generated["cpp_loop_local"]:
                 limit_local = variant["limit_local"]
                 self.assertIsNotNone(limit_local)
                 self.assertIn(
-                    f"int {limit_local} = {variant['limit']};",
+                    f"int {limit_local} = {variant['limit_literal']};",
                     variant["question"],
                 )
                 self.assertIn(
@@ -2334,7 +2419,7 @@ int use() {
                     variant["question"],
                 )
                 self.assertIn(
-                    f"return {variant['local']}[{variant['index']}];",
+                    f"return {variant['local']}[{variant['index_literal']}];",
                     variant["question"],
                 )
         for family in ("cpp_vector_size", "cpp_vector_index"):
@@ -2355,6 +2440,45 @@ int use() {
             for key in ("fn", "local")
         }
         self.assertFalse(first_names & second_names)
+
+    def test_coding_basics_generates_encoded_numbers_and_string_indexing(self) -> None:
+        first = generate_coding_basics.random_variants(101, 12)
+        second = generate_coding_basics.random_variants(102, 12)
+        self.assertEqual(
+            {variant["encoding"] for variant in first["index"]},
+            {"decimal", "hex", "octal", "binary"},
+        )
+        self.assertEqual(
+            {variant["encoding"] for variant in first["cpp_loop"]},
+            {"decimal", "hex", "binary"},
+        )
+        for family in ("string_index", "string_index_local"):
+            variants = first[family]
+            self.assertEqual(len(variants), 12)
+            self.assertEqual(len({variant["text"] for variant in variants}), 12)
+            for variant in variants:
+                self.assertEqual(variant["answer"], variant["text"][variant["index"]])
+                self.assertIn(variant["text_literal"], variant["question"])
+                self.assertIn(variant["index_literal"], variant["question"])
+                result = run_workspace_tool(
+                    "calculate",
+                    {"expression": variant["expression"]},
+                    ROOT,
+                )
+                self.assertEqual(result.return_code, 0)
+                self.assertEqual(result.stdout.strip(), variant["answer"])
+        self.assertTrue(all(
+            f"{variant['local']} = {variant['text_literal']}" in variant["question"]
+            for variant in first["string_index_local"]
+        ))
+        self.assertFalse(
+            {variant["local"] for variant in first["string_index_local"]}
+            & {variant["local"] for variant in second["string_index_local"]}
+        )
+        self.assertFalse(
+            {variant["text"] for variant in first["string_index"]}
+            & {variant["text"] for variant in second["string_index"]}
+        )
 
     def test_static_coding_basics_numeric_examples_use_calculator_calls(self) -> None:
         path = ROOT / "curriculum_qa" / "coding_basics.jsonl"

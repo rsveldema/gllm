@@ -178,8 +178,11 @@ symbol when resolution succeeds; unresolved names fall back to all same-named
 symbols), and
 `syntax_relation_forward`/`syntax_relation_backward` add shortcuts across
 grammar relations such as `returns_type`. `symbol_copy` follows the visible
-answer prefix: once it ends in an identifier that matches a question or context
-identifier, the matching source token nodes are wired into the prediction slot.
+answer prefix: once it ends in an identifier or numeric literal prefix that
+matches a question or context name/number, the matching source token nodes are
+wired into the prediction slot. Decimal, hexadecimal, octal, and binary literals
+are eligible copy candidates alongside identifiers, so digit-by-digit answer
+tokens come from the input rather than from memorized training values.
 `question_sequence_*` and `context_sequence_*` bidirectional edges let question
 information propagate along token sequences. These relations stay input-scoped
 or forward-only relative to the answer, so they cannot leak future answer tokens.
@@ -310,8 +313,9 @@ targets and copy labels; grammar parsing and input tokenization come from the
 generated parser's grammar terminals, not from BPE. All 256 bytes are available, so held-out
 identifiers, whitespace, and Unicode remain representable. Chunks that contain a
 digit never take part in a merge, so numbers and digit-bearing identifiers stay
-one token per digit; learned multi-digit number tokens let the model answer an
-unseen question with a familiar number instead of copying the input digits.
+one token per digit. Decimal, hexadecimal, octal, and binary literals are copy
+candidates alongside identifiers, so answers copy digits from the question or
+context instead of recalling familiar numbers from training.
 Tool envelopes, JSON punctuation, and known tool argument keys have reserved
 token IDs whose internal labels use the `gllm_` prefix (for example,
 `gllm_json_key_expression`). Their decoded text remains standard tool-call JSON.
@@ -535,9 +539,10 @@ focused coding config attaches an `epoch_generators` entry for
 and local names that never appear in the validation file or earlier epochs.
 Generated identifiers mix plain, snake_case, camelCase, and PascalCase styles so
 their subword tokenization matches held-out names. Separate candidate-slot copy
-pointers for identifier starts and continuations score source identifier
-occurrences from the question and context and add those scores to the prediction
-logits; a trained no-copy option suppresses matches that merely share a prefix.
+pointers for identifier and number starts and continuations score source
+identifier/numeric occurrences from the question and context and add those
+scores to the prediction logits; a trained no-copy option suppresses matches
+that merely share a prefix.
 The start pointer also has a hashed structural-context embedding keyed by the
 question's word/punctuation shape and the answer prefix with copied source
 identifiers replaced by a marker, so slot choices transfer across freshly named
@@ -610,10 +615,15 @@ epoch, and the stack trace is parsed with `grammars/python_stack_trace.bnf`.
 
 `generate_coding_basics.py` adds a `coding_basics` epoch generator that emits
 paired `calculate` tool-call and tool-reply records for Python `len`,
-list-index, `range` (with literal bounds, local-variable bounds, and steps),
-C++ for-loop iteration counts (with literal and local limits, varied starts,
-and empty or populated bodies), and C++ return-value questions, with fresh
-values and names every epoch.
+list/tuple indexing, constant-string indexing (with different string values,
+local variable names, and indices), `range` (with literal bounds,
+local-variable bounds, and steps), C++ for-loop iteration counts and vector
+indexing (with literal and local limits, varied starts, and empty or populated
+bodies), and C++ return-value questions, with fresh values and names every
+epoch. Random numeric literals cycle through decimal, hexadecimal, octal, and
+binary encodings (C++ uses decimal, hexadecimal, and binary), and every
+question literal matches the expression in its calculator call so digit
+copying is trained directly.
 
 `generate_python_exceptions.py` and `generate_cpp_exceptions.py` use external
 Jinja2 templates under `templates/python_exceptions/` and

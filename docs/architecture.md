@@ -76,7 +76,8 @@ model receives:
 - optional edge values, used as weights or positions.
 
 The model returns vocabulary scores for prediction nodes. Other heads support
-copying identifiers and, when enabled, ranking answer candidates.
+copying identifiers and decimal, hexadecimal, octal, and binary literals and,
+when enabled, ranking answer candidates.
 
 ## Why patch prose before parsing?
 
@@ -173,6 +174,13 @@ with weights that depend only on the source, all destinations receive the same
 pooled message, so the layer computes that sum once and broadcasts it instead
 of scattering one message per edge. This keeps inference forward cost roughly
 constant as an answer prefix grows.
+
+During training, a batched graph's size boundaries let the same broadcast apply
+per graph component. Relation transform matrices are built for all active
+relations in one operation, source transforms share a single normalized-node
+gradient buffer, and weights of one are skipped instead of scaling every
+message. These keep backward memory traffic and gradient allocations far lower
+than scattering gradients per edge or per relation.
 
 The whole layer can be pictured as:
 
@@ -397,10 +405,11 @@ heads use those vectors:
 
 - `output_projection` maps a node vector to one score per vocabulary item. It
   is the normal next-label prediction path.
-- `copy_start_head` chooses a source identifier when a copied identifier
-  begins. `copy_context_head` can adjust that choice using its context.
-- `copy_continuation_head` handles later pieces of a copied identifier, where
-  the visible prefix limits the candidates.
+- `copy_start_head` chooses a source identifier or numeric literal when a
+  copied value begins. `copy_context_head` can adjust that choice using its
+  context.
+- `copy_continuation_head` handles later pieces of a copied identifier or
+  number, where the visible prefix limits the candidates.
 - If `qa_enabled` is true, `answer_projection` scores candidate answers. A
   weighted candidate summary is passed through `candidate_feedback` and added
   to the relevant prediction slots before vocabulary prediction.

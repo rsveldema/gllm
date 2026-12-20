@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
-from gllm.model import _build_edge_plan, _rotate_messages
+from gllm.model import _build_edge_plan, _RelationWeights, _rotate_messages
 
 
 class RelationalGraphPredictorTests(unittest.TestCase):
@@ -113,6 +113,26 @@ class RelationalGraphPredictorTests(unittest.TestCase):
         full_weight = layer(node_features, edges, {0: torch.tensor([1.0])})
 
         self.assertFalse(torch.allclose(zero_weight[1], full_weight[1]))
+
+    def test_relation_weight_function_matches_plain_autograd(self) -> None:
+        torch.manual_seed(5)
+        coefficients = torch.randn(3, 2, requires_grad=True)
+        bases = torch.randn(2, 4, 4, requires_grad=True)
+        targets = torch.randn(3, 4, 4)
+        weights = _RelationWeights.apply(coefficients, bases)
+        loss = sum((weight * target).sum() for weight, target in zip(weights, targets, strict=True))
+        loss.backward()
+
+        coefficients_ref = coefficients.detach().clone().requires_grad_()
+        bases_ref = bases.detach().clone().requires_grad_()
+        weights_ref = (coefficients_ref @ bases_ref.flatten(1)).reshape(3, 4, 4)
+        loss_ref = sum(
+            (weight * target).sum()
+            for weight, target in zip(weights_ref, targets, strict=True)
+        )
+        loss_ref.backward()
+        torch.testing.assert_close(coefficients.grad, coefficients_ref.grad)
+        torch.testing.assert_close(bases.grad, bases_ref.grad)
 
     def test_complete_bipartite_fanout_pools_once_per_source(self) -> None:
         layer = RelationalGraphLayer(

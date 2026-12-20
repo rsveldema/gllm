@@ -105,6 +105,7 @@
   "hidden_dim": 512,
   "layers": 12,
   "ffn_multiplier": 2,
+  "relation_bases": 8,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

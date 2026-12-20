@@ -1,7 +1,8 @@
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from math import sqrt
+from typing import Any
 
 import torch
 from torch import Tensor, nn
@@ -78,6 +79,132 @@ class _EdgePlan:
     inv_degree: Tensor | None = None
     source_weights: Tensor | None = None
     broadcast_destinations: Tensor | None = None
+    source_components: Tensor | None = None
+    destination_components: Tensor | None = None
+    source_counts: Tensor | None = None
+    scale_weights: bool = True
+    scale_degree: bool = True
+
+
+class _RelationWeights(torch.autograd.Function):
+    """Builds per-relation transforms once and backpropagates in one batch."""
+
+    @staticmethod
+    def forward(
+        ctx: Any, coefficients: Tensor, bases: Tensor,
+    ) -> tuple[Tensor, ...]:
+        ctx.save_for_backward(coefficients, bases)
+        weights = (coefficients @ bases.flatten(1)).reshape(
+            coefficients.shape[0], *bases.shape[1:],
+        )
+        return tuple(weights.unbind(0))
+
+    @staticmethod
+    def backward(
+        ctx: Any, *grad_weights: Tensor | None,
+    ) -> tuple[Tensor, Tensor]:
+        coefficients, bases = ctx.saved_tensors
+        if all(gradient is None for gradient in grad_weights) or coefficients.shape[0] == 0:
+            return torch.zeros_like(coefficients), torch.zeros_like(bases)
+        if any(gradient is None for gradient in grad_weights):
+            grad = torch.zeros(
+                (coefficients.shape[0], *bases.shape[1:]),
+                dtype=coefficients.dtype, device=coefficients.device,
+            )
+            for index, gradient in enumerate(grad_weights):
+                if gradient is not None:
+                    grad[index] = gradient.to(grad.dtype)
+        else:
+            grad = torch.stack(grad_weights)
+            if grad.dtype != coefficients.dtype:
+                grad = grad.to(coefficients.dtype)
+        flat_grad = grad.reshape(coefficients.shape[0], -1)
+        bases_flat = bases.flatten(1)
+        grad_coefficients = flat_grad @ bases_flat.t()
+        grad_bases = (coefficients.t() @ flat_grad).reshape_as(bases)
+        return grad_coefficients, grad_bases
+
+
+class _GatherTransforms(torch.autograd.Function):
+    """Applies all relation source transforms with one shared input gradient."""
+
+    @staticmethod
+    def forward(
+        ctx: Any, node_features: Tensor, *inputs: Tensor,
+    ) -> tuple[Tensor, ...]:
+        outputs = []
+        selected_tensors = []
+        weight_tensors = []
+        index_tensors = []
+        for offset in range(0, len(inputs), 2):
+            indices = inputs[offset]
+            weight = inputs[offset + 1]
+            selected = node_features[indices]
+            outputs.append(selected @ weight)
+            selected_tensors.append(selected)
+            weight_tensors.append(weight)
+            index_tensors.append(indices)
+        ctx.input_shape = node_features.shape
+        ctx.input_dtype = node_features.dtype
+        ctx.input_device = node_features.device
+        ctx.save_for_backward(*selected_tensors, *weight_tensors, *index_tensors)
+        return tuple(outputs)
+
+    @staticmethod
+    def backward(
+        ctx: Any, *grad_outputs: Tensor | None,
+    ) -> tuple[Tensor | None, ...]:
+        saved = ctx.saved_tensors
+        count = len(grad_outputs)
+        selected_tensors = saved[:count]
+        weight_tensors = saved[count:2 * count]
+        index_tensors = saved[2 * count:]
+        grad_input = torch.zeros(
+            ctx.input_shape, dtype=ctx.input_dtype, device=ctx.input_device,
+        )
+        grad_arguments: list[Tensor | None] = [grad_input]
+        for selected, weight, indices, grad_output in zip(
+            selected_tensors, weight_tensors, index_tensors, grad_outputs,
+            strict=True,
+        ):
+            if grad_output is None:
+                grad_arguments.extend((None, None))
+                continue
+            working = (
+                grad_output
+                if grad_output.dtype == weight.dtype
+                else grad_output.to(weight.dtype)
+            )
+            grad_selected = working @ weight.t()
+            grad_weight = (
+                selected.to(working.dtype).t() @ working
+                if weight.requires_grad
+                else None
+            )
+            grad_input.index_add_(0, indices, grad_selected.to(grad_input.dtype))
+            grad_arguments.extend((None, grad_weight))
+        return tuple(grad_arguments)
+
+
+def _node_components(
+    node_features: Tensor, graph_sizes: Sequence[int] | None,
+) -> tuple[Tensor, int]:
+    num_nodes = node_features.shape[0]
+    if graph_sizes is None:
+        return node_features.new_zeros(num_nodes, dtype=torch.long), 1
+    sizes = tuple(graph_sizes)
+    if (
+        not sizes
+        or any(type(size) is not int or size <= 0 for size in sizes)
+        or sum(sizes) != num_nodes
+    ):
+        raise ValueError("graph_sizes must be positive integers summing to the node count")
+    device = node_features.device
+    counts = torch.tensor(sizes, dtype=torch.long, device=device)
+    component_ids = torch.repeat_interleave(
+        torch.arange(len(sizes), dtype=torch.long, device=device), counts,
+    )
+    return component_ids, len(sizes)
 
 
 def _build_edge_plan(
@@ -86,34 +213,71 @@ def _build_edge_plan(
     edge_weights: Tensor | None,
     *,
     rotary: bool,
+    node_components: Tensor | None = None,
+    num_components: int = 1,
 ) -> _EdgePlan:
     source, destination = edge_index
     unique_sources, inverse = torch.unique(source, return_inverse=True)
-    if edge_weights is not None:
-        inverse_weights = edge_weights.new_empty((unique_sources.shape[0],))
-        inverse_weights.scatter_(0, inverse, edge_weights)
-        if torch.equal(inverse_weights[inverse], edge_weights):
-            unique_destinations, inverse_destinations = torch.unique(
-                destination, return_inverse=True,
+    skip_weight_scale = (
+        edge_weights is not None
+        and not rotary
+        and not edge_weights.requires_grad
+        and bool(torch.all(edge_weights == 1))
+    )
+    num_edges = source.shape[0]
+    if num_edges > unique_sources.shape[0] + 1 and num_edges > 2 * unique_sources.shape[0]:
+        unique_destinations, inverse_destinations = torch.unique(
+            destination, return_inverse=True,
+        )
+        if num_edges > unique_sources.shape[0] + unique_destinations.shape[0]:
+            if node_components is None:
+                node_components = node_features.new_zeros(
+                    node_features.shape[0], dtype=torch.long,
+                )
+            source_components = node_components[unique_sources]
+            destination_components = node_components[unique_destinations]
+            source_counts = torch.bincount(
+                source_components, minlength=num_components,
             )
-            num_edges = source.shape[0]
-            if (
-                num_edges == unique_sources.shape[0] * unique_destinations.shape[0]
-                and num_edges > unique_sources.shape[0] + unique_destinations.shape[0]
-            ):
+            destination_counts = torch.bincount(
+                destination_components, minlength=num_components,
+            )
+            edge_counts = torch.bincount(
+                node_components[source], minlength=num_components,
+            )
+            structurally_bipartite = (
+                torch.equal(node_components[source], node_components[destination])
+                and torch.equal(edge_counts, source_counts * destination_counts)
+            )
+            if structurally_bipartite:
                 pairs = inverse * unique_destinations.shape[0] + inverse_destinations
-                if torch.unique(pairs).numel() == num_edges:
+                structurally_bipartite = torch.unique(pairs).numel() == num_edges
+            if structurally_bipartite:
+                source_weights = None
+                if edge_weights is not None and not skip_weight_scale:
+                    inverse_weights = edge_weights.new_empty((unique_sources.shape[0],))
+                    inverse_weights.scatter_(0, inverse, edge_weights)
+                    if torch.equal(inverse_weights[inverse], edge_weights):
+                        source_weights = inverse_weights
+                    else:
+                        structurally_bipartite = False
+                if structurally_bipartite:
                     cosine = sine = None
                     if rotary:
+                        assert source_weights is not None
                         cosine, sine = _rotation_tables(
-                            inverse_weights, node_features.shape[-1],
+                            source_weights, node_features.shape[-1],
                         )
                     return _EdgePlan(
                         unique_sources,
                         cosine=cosine,
                         sine=sine,
-                        source_weights=inverse_weights,
+                        source_weights=source_weights,
                         broadcast_destinations=unique_destinations,
+                        source_components=source_components,
+                        destination_components=destination_components,
+                        source_counts=source_counts,
+                        scale_weights=not skip_weight_scale,
                     )
     cosine = sine = None
     if rotary:
@@ -122,7 +286,11 @@ def _build_edge_plan(
     inv_degree = node_features.new_zeros(node_features.shape[0]).index_add(
         0, destination, node_features.new_ones(destination.shape[0]),
     ).clamp_min_(1).reciprocal_()
-    return _EdgePlan(unique_sources, inverse, cosine, sine, inv_degree)
+    scale_degree = bool(torch.any(inv_degree != 1))
+    return _EdgePlan(
+        unique_sources, inverse, cosine, sine, inv_degree,
+        scale_weights=not skip_weight_scale, scale_degree=scale_degree,
+    )
 
 
 class RelationalGraphLayer(nn.Module):
@@ -169,7 +337,7 @@ class RelationalGraphLayer(nn.Module):
         self.ffn_normalization = nn.RMSNorm(hidden_dim)
         self.graph_residual_scale = nn.Parameter(torch.tensor(residual_scale))
         self.ffn_residual_scale = nn.Parameter(torch.tensor(residual_scale))
-        self.dropout = nn.Dropout(dropout)
+        self.dropout = nn.Dropout(dropout, inplace=True)
         for basis in self.basis_weights:
             nn.init.xavier_uniform_(basis)
         nn.init.normal_(self.relation_coefficients, std=1 / sqrt(relation_bases))
@@ -180,6 +348,7 @@ class RelationalGraphLayer(nn.Module):
         edge_index_by_relation: Mapping[int, Tensor],
         edge_weight_by_relation: Mapping[int, Tensor] | None = None,
         edge_plans: Mapping[int, _EdgePlan] | None = None,
+        active_relation_ids: Tensor | None = None,
     ) -> Tensor:
         if node_features.ndim != 2:
             raise ValueError("node_features must have shape [num_nodes, hidden_dim]")
@@ -191,7 +360,20 @@ class RelationalGraphLayer(nn.Module):
         normalized_features = self.message_normalization(node_features)
         aggregated = torch.zeros_like(node_features)
         bases = self.basis_weights.flatten(1)
-        for relation_id, edge_index in edge_index_by_relation.items():
+        active_weights = None
+        if (
+            active_relation_ids is not None
+            and active_relation_ids.shape[0] == len(edge_index_by_relation)
+            and active_relation_ids.shape[0] > 0
+        ):
+            coefficients = self.relation_coefficients[active_relation_ids]
+            if torch.is_grad_enabled():
+                active_weights = _RelationWeights.apply(coefficients, self.basis_weights)
+            else:
+                weight_stack = (coefficients @ bases).reshape(-1, hidden_dim, hidden_dim)
+                active_weights = weight_stack.unbind(0)
+        resolved = []
+        for position, (relation_id, edge_index) in enumerate(edge_index_by_relation.items()):
             source, destination = edge_index
             edge_weights = (
                 None
@@ -208,29 +390,63 @@ class RelationalGraphLayer(nn.Module):
                 plan = _build_edge_plan(
                     node_features, edge_index, edge_weights, rotary=rotary,
                 )
-            weight = (self.relation_coefficients[relation_id] @ bases).reshape(hidden_dim, hidden_dim)
-            transformed = (
-                normalized_features[plan.unique_sources] @ weight
-            ).to(node_features.dtype)
+            weight = (
+                active_weights[position]
+                if active_weights is not None
+                else (self.relation_coefficients[relation_id] @ bases).reshape(
+                    hidden_dim, hidden_dim,
+                )
+            )
+            resolved.append((
+                source, destination, edge_weights, rotary, plan, weight,
+            ))
+        if resolved:
+            if torch.is_grad_enabled():
+                gather_inputs: list[Tensor] = []
+                for _source, _destination, _edge_weights, _rotary, plan, weight in resolved:
+                    gather_inputs.extend((plan.unique_sources, weight))
+                transformed_all = _GatherTransforms.apply(normalized_features, *gather_inputs)
+            else:
+                transformed_all = tuple(
+                    normalized_features[plan.unique_sources] @ weight
+                    for _source, _destination, _edge_weights, _rotary, plan, weight in resolved
+                )
+        else:
+            transformed_all = ()
+        for (
+            (source, destination, edge_weights, rotary, plan, _weight),
+            transformed,
+        ) in zip(resolved, transformed_all, strict=True):
+            transformed = transformed.to(node_features.dtype)
             if plan.broadcast_destinations is not None:
-                # A complete bipartite fan-out gives every destination the same
-                # pooled relation message, so compute it once for all of them.
+                # Complete bipartite components share one pooled relation
+                # message per component, computed once instead of per edge.
                 if edge_weights is not None:
                     if rotary:
                         assert plan.cosine is not None and plan.sine is not None
                         transformed = _apply_rotation(
                             transformed, plan.cosine, plan.sine,
                         )
-                    else:
+                    elif plan.scale_weights:
                         assert plan.source_weights is not None
                         transformed = transformed * plan.source_weights.unsqueeze(-1)
-                broadcast = transformed.sum(dim=0, keepdim=True) / plan.unique_sources.shape[0]
-                destinations = plan.broadcast_destinations
-                aggregated = aggregated.index_add(
-                    0, destinations, broadcast.expand(destinations.shape[0], -1),
+                assert (
+                    plan.source_components is not None
+                    and plan.destination_components is not None
+                    and plan.source_counts is not None
+                )
+                component_messages = transformed.new_zeros(
+                    (plan.source_counts.shape[0], hidden_dim),
+                ).index_add_(0, plan.source_components, transformed)
+                component_messages = component_messages / (
+                    plan.source_counts.clamp_min(1).unsqueeze(-1).to(component_messages.dtype)
+                )
+                aggregated.index_add_(
+                    0, plan.broadcast_destinations,
+                    component_messages[plan.destination_components],
                 )
                 continue
-            assert plan.inverse is not None and plan.inv_degree is not None
+            assert plan.inverse is not None
             messages = transformed[plan.inverse]
             if edge_weights is not None:
                 if rotary:
@@ -239,10 +455,12 @@ class RelationalGraphLayer(nn.Module):
                         messages = _rotate_messages(messages, edge_weights)
                     else:
                         messages = _apply_rotation(messages, plan.cosine, plan.sine)
-                else:
+                elif plan.scale_weights:
                     messages = messages * edge_weights.unsqueeze(-1)
-            relation_sum = torch.zeros_like(node_features).index_add(0, destination, messages)
-            aggregated = aggregated + relation_sum * plan.inv_degree.unsqueeze(-1)
+            if plan.scale_degree:
+                assert plan.inv_degree is not None
+                messages = messages * plan.inv_degree[destination].unsqueeze(-1)
+            aggregated.index_add_(0, destination, messages)
 
         update = self.self_projection(normalized_features) + aggregated
         hidden = node_features + self.graph_residual_scale * self.dropout(F.gelu(update))
@@ -316,11 +534,14 @@ class RelationalGraphPredictor(nn.Module):
         node_ids: Tensor,
         edge_index_by_relation: Mapping[int, Tensor],
         edge_weight_by_relation: Mapping[int, Tensor] | None = None,
+        *,
+        graph_sizes: Sequence[int] | None = None,
     ) -> Tensor:
         if node_ids.ndim != 1:
             raise ValueError("node_ids must have shape [num_nodes]")
 
         features = self.node_embedding(node_ids)
+        components, num_components = _node_components(features, graph_sizes)
         rotary_ids = self.layers[0].rotary_relation_ids
         edge_plans = {}
         for relation_id, edge_index in edge_index_by_relation.items():
@@ -336,7 +557,12 @@ class RelationalGraphPredictor(nn.Module):
             )
             edge_plans[relation_id] = _build_edge_plan(
                 features, edge_index, edge_weights, rotary=rotary,
+                node_components=components if graph_sizes is not None else None,
+                num_components=num_components,
             )
+        active_relation_ids = torch.tensor(
+            list(edge_index_by_relation), dtype=torch.long, device=features.device,
+        )
         checkpoint_layers = self.checkpoint_activations_to_cpu and self.training and torch.is_grad_enabled()
         for layer in self.layers:
             if checkpoint_layers:
@@ -347,11 +573,12 @@ class RelationalGraphPredictor(nn.Module):
                 with offload:
                     features = checkpoint(
                         layer, features, edge_index_by_relation, edge_weight_by_relation,
-                        edge_plans, use_reentrant=False,
+                        edge_plans, active_relation_ids, use_reentrant=False,
                     )
             else:
                 features = layer(
-                    features, edge_index_by_relation, edge_weight_by_relation, edge_plans,
+                    features, edge_index_by_relation, edge_weight_by_relation,
+                    edge_plans, active_relation_ids,
                 )
         return self.output_normalization(features)
 
@@ -360,8 +587,13 @@ class RelationalGraphPredictor(nn.Module):
         node_ids: Tensor,
         edge_index_by_relation: Mapping[int, Tensor],
         edge_weight_by_relation: Mapping[int, Tensor] | None = None,
+        *,
+        graph_sizes: Sequence[int] | None = None,
     ) -> Tensor:
-        return self.output_projection(self.encode(node_ids, edge_index_by_relation, edge_weight_by_relation))
+        return self.output_projection(self.encode(
+            node_ids, edge_index_by_relation, edge_weight_by_relation,
+            graph_sizes=graph_sizes,
+        ))
 
     def decode_answers(
         self,

@@ -13,7 +13,8 @@
     "precision": "float16",
     "hidden_dim": 512,
     "layers": 8,
-    "ffn_multiplier": 2
+    "ffn_multiplier": 2,
+    "relation_bases": 8
   },
   "base_stages": [
     {

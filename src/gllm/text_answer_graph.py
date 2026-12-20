@@ -79,7 +79,9 @@ INPUT_RELATIONS = frozenset({
     CONTEXT_SEQUENCE_FORWARD_RELATION,
     CONTEXT_SEQUENCE_BACKWARD_RELATION,
 })
-_CODE_SYMBOL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+(?:\.[0-9]+)?")
+_CODE_SYMBOL = re.compile(
+    r"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*"
+)
 ROTARY_RELATIONS = (ANSWER_HISTORY_RELATION, CONTEXT_INPUT_RELATION, QUESTION_INPUT_RELATION)
 TOOL_TEMPLATE_WEIGHT = 0.2
 TOOL_CONTENT_WEIGHT = 1.0
@@ -94,8 +96,12 @@ LOGIC_OUTPUT_REQUEST = re.compile(
     r"(?i)(?<![a-z0-9_])answer (?:logically|in logic|formally)(?=$|[\s.,;:!?])"
 )
 _IDENTIFIER_BYTE = re.compile(rb"[A-Za-z0-9_]")
-_IDENTIFIER_SUFFIX = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*$")
-_IDENTIFIER_SCAN = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*")
+_IDENTIFIER_SUFFIX = re.compile(
+    rb"(?:0[xX][0-9a-fA-F]*|0[bB][01]*|0[oO][0-7]*|[0-9]+(?:\.[0-9]*)?|[A-Za-z_][A-Za-z0-9_]*)$"
+)
+_IDENTIFIER_SCAN = re.compile(
+    rb"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*"
+)
 _WORD_SHAPE = re.compile(rb"[A-Za-z0-9_]+")
 _IDENTIFIER_BYTE_VALUES = frozenset(
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
@@ -376,25 +382,27 @@ def prediction_slot(state: _TextAnswerGraphState) -> int:
 
 
 def record_copy_candidates(state: _TextAnswerGraphState) -> None:
+    suffix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
     at_boundary = (
         not state.visible_bytes
-        or _IDENTIFIER_BYTE.fullmatch(state.visible_bytes[-1:]) is None
+        or (
+            _IDENTIFIER_BYTE.fullmatch(state.visible_bytes[-1:]) is None
+            and suffix_match is None
+        )
     )
     state.copy_start_targets.append(at_boundary)
     state.copy_start_contexts.append(
         start_context_key(state) if at_boundary else 0,
     )
     candidates: list[tuple[int, int]] = []
-    if not at_boundary:
-        match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
-        if match is not None:
-            prefix = match.group(0)
-            for slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
-                if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
-                    continue
-                next_index = start_to_index.get(start + len(prefix))
-                if next_index is not None:
-                    candidates.append((slot, source_nodes[next_index]))
+    if not at_boundary and suffix_match is not None:
+        prefix = suffix_match.group(0)
+        for slot, identifier, start, source_nodes, start_to_index, _source_tokens in state.source_identifiers:
+            if len(identifier) <= len(prefix) or not identifier.startswith(prefix):
+                continue
+            next_index = start_to_index.get(start + len(prefix))
+            if next_index is not None:
+                candidates.append((slot, source_nodes[next_index]))
     state.copy_continuation_candidates.append(tuple(candidates))
 
 

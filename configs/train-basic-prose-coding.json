@@ -13,6 +13,7 @@
   "hidden_dim": 512,
   "layers": 12,
   "ffn_multiplier": 2,
+  "relation_bases": 8,
   "data": [
     {
       "path": "curriculum_qa/greetings.jsonl",

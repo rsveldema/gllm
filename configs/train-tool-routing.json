@@ -27,6 +27,7 @@
   "skip_unparseable": false,
   "layers": 8,
   "ffn_multiplier": 2,
+  "relation_bases": 8,
   "hidden_dim": 96,
   "epochs": 100,
   "patience": 3

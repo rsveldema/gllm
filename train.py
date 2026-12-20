@@ -1900,11 +1900,14 @@ def main() -> None:
             batch = shuffled_graphs[start:start + args.batch_size]
             batch_graphs = [graph for _, graph in batch]
             node_ids, edge_index, edge_weights, masked = _move_batch(batch_graphs, device)
+            graph_sizes = [graph.node_ids.numel() for graph in batch_graphs]
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
-                features = model.encode(inputs, edge_index, edge_weights)
+                features = model.encode(
+                    inputs, edge_index, edge_weights, graph_sizes=graph_sizes,
+                )
                 decoded = _decode_qa(
                     model, features, masked, batch_graphs,
                 )
