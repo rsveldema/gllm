@@ -528,6 +528,23 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(record["cpu_seconds"], 0.5)
         self.assertEqual(record["total_seconds"], 4.5)
 
+    def test_answer_memory_update_is_bounded_and_grammar_filtered(self) -> None:
+        memory: list[tuple[int, float]] = []
+        memory = cli._update_answer_memory(
+            memory, ord("a"), 0.2, 2, BYTE_TOKENIZER,
+        )
+        memory = cli._update_answer_memory(
+            memory, ord("b"), 0.9, 2, BYTE_TOKENIZER,
+        )
+        memory = cli._update_answer_memory(
+            memory, ord("c"), 0.1, 2, BYTE_TOKENIZER,
+        )
+        self.assertEqual([token for token, _ in memory], [ord("a"), ord("b")])
+        unchanged = cli._update_answer_memory(
+            memory, ord(" "), 1.0, 2, BYTE_TOKENIZER,
+        )
+        self.assertEqual(unchanged, memory)
+
     def test_max_generated_tokens_cli_override(self) -> None:
         with (
             patch("sys.argv", [

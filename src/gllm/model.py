@@ -516,6 +516,8 @@ class RelationalGraphPredictor(nn.Module):
         # layer count presents the heads with the same feature scale.
         self.output_normalization = nn.RMSNorm(hidden_dim, elementwise_affine=False)
         self.output_projection = nn.Linear(hidden_dim, vocab_size)
+        # Scores whether an answer token should be kept in the bounded memory.
+        self.memory_write_head = nn.Linear(hidden_dim, 1)
         # Start-of-identifier and mid-identifier pointer decisions have very
         # different candidate sets: a start sees every source identifier, while
         # a continuation is restricted to identifiers sharing the visible prefix.

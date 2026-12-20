@@ -150,6 +150,12 @@
       "variants": 3
     },
     {
+      "name": "code_classes",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
+    },
+    {
       "name": "code_refactorings",
       "priority": 0,
       "grammar": "general",
@@ -241,6 +247,7 @@
   "ffn_multiplier": 2,
   "relation_bases": 8,
   "answer_history_width": 16,
+  "answer_memory_slots": 32,
   "max_generated_tokens": 8192,
   "skip_unparseable": true,
   "data_extensions": [

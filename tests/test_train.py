@@ -15,6 +15,7 @@ from unittest.mock import patch
 import torch
 
 import generate_code_answers
+import generate_code_classes
 import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
@@ -44,6 +45,8 @@ from train import (
     ANSWER_END,
     ANSWER_HISTORY_RELATION,
     ANSWER_HISTORY_WIDTH,
+    ANSWER_MEMORY_RELATION,
+    ANSWER_MEMORY_SLOTS,
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
     CONTEXT_INPUT_RELATION,
@@ -71,6 +74,7 @@ from train import (
     _checkpoint_improved,
     _copy_pointer_loss,
     _generated_example_groups,
+    _memory_keep_loss,
     _model_metric_values,
     _move_batch,
     _parse_qa_record,
@@ -390,6 +394,36 @@ class TrainingScriptTests(unittest.TestCase):
             ):
                 _arguments()
             self.assertIn("max_generated_tokens must be a positive integer", stderr.getvalue())
+
+    def test_answer_memory_slots_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "memory.json"
+            config.write_text(json.dumps({"answer_memory_slots": 8}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], ANSWER_MEMORY_SLOTS),
+                (["train.py", "--config", str(config), "--check-data"], 8),
+                ([
+                    "train.py", "--config", str(config),
+                    "--answer-memory-slots", "16", "--check-data",
+                ], 16),
+                ([
+                    "train.py", "--config", str(config),
+                    "--answer-memory-slots", "0", "--check-data",
+                ], 0),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().answer_memory_slots, expected)
+
+            config.write_text(json.dumps({"answer_memory_slots": -1}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("answer_memory_slots must be a nonnegative integer", stderr.getvalue())
 
     def test_ffn_multiplier_comes_from_config_unless_cli_overrides_it(self) -> None:
         with TemporaryDirectory() as directory:
@@ -1002,7 +1036,7 @@ int use() {
         example = CompletionExample(
             "<test>", [], "What is 2 + 3?", answer, "code", -1,
         )
-        graphs = example.graphs(BYTE_TOKENIZER)
+        graphs = example.graphs(BYTE_TOKENIZER, answer_memory_slots=2)
         self.assertEqual(len(graphs), 2)
         self.assertEqual(len(graphs[0].target_nodes), TEXT_COMPLETION_WINDOW)
         self.assertNotIn(
@@ -1021,6 +1055,56 @@ int use() {
             any(graphs[1].labels[target] == f"{ANSWER_TOKEN_PREFIX}120"
                 for target in graphs[1].target_nodes),
         )
+        memory_sources = {
+            source for relation, source, _, _ in graphs[1].edges
+            if relation == ANSWER_MEMORY_RELATION
+        }
+        self.assertTrue(memory_sources)
+        self.assertLessEqual(len(memory_sources), 2)
+
+    def test_answer_memory_uses_rotary_slots_after_context(self) -> None:
+        memory_tokens = BYTE_TOKENIZER.encode("34")
+        graph = _text_answer_graph(
+            "<test>",
+            _qa_jsonl_record(
+                [{"type": "text", "text": "alpha"}],
+                "What is 34 + 56?",
+                "90",
+            ),
+            answer_memory_tokens=memory_tokens,
+        )
+        memory_edges = [
+            (source, target, weight)
+            for relation, source, target, weight in graph.edges
+            if relation == ANSWER_MEMORY_RELATION
+        ]
+        self.assertTrue(memory_edges)
+        self.assertEqual(len({
+            graph.labels[source] for source, _, _ in memory_edges
+        }), len(set(memory_tokens)))
+        context_payloads = [
+            weight for relation, _, _, weight in graph.edges
+            if relation == CONTEXT_INPUT_RELATION
+        ]
+        self.assertTrue(all(
+            weight > max(context_payloads)
+            for _, _, weight in memory_edges
+        ))
+        self.assertEqual(len(graph.memory_keep_targets), len(graph.target_nodes))
+
+    def test_memory_write_head_learns_retention_targets(self) -> None:
+        model = RelationalGraphPredictor(
+            vocab_size=8, hidden_dim=4, num_relations=1, num_layers=1,
+            dropout=0.0,
+        )
+        features = torch.randn(2, 4, requires_grad=True)
+        graph = SimpleNamespace(target_nodes=(0, 1), memory_keep_targets=(True, False))
+        loss = _memory_keep_loss(
+            model, features, torch.tensor([0, 1]), [graph],
+        )
+        loss.backward()
+        self.assertIsNotNone(model.memory_write_head.weight.grad)
+        self.assertGreater(model.memory_write_head.weight.grad.abs().sum().item(), 0.0)
 
     def test_reversed_operands_produce_different_question_positions(self) -> None:
         def digit_positions(question: str) -> dict[int, float]:
@@ -1524,6 +1608,12 @@ int use() {
                 "variants": 3,
             },
             {
+                "name": "code_classes",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
+            },
+            {
                 "name": "code_refactorings",
                 "priority": 0,
                 "grammar": "general",
@@ -1615,7 +1705,7 @@ int use() {
     def test_code_generator_templates_are_external_jinja_files(self) -> None:
         for package in (
             "coding_algorithms", "coding_basics", "file_io",
-            "design_patterns", "code_refactorings", "code_translations",
+            "design_patterns", "code_classes", "code_refactorings", "code_translations",
             "networking", "unit_tests", "stack_trace_fixes",
             "code_answers", "code_generation", "code_translation_examples",
             "coding_dynamic_programming", "coding_functions",
@@ -1629,6 +1719,7 @@ int use() {
             "generate_coding_basics.py",
             "generate_file_io.py",
             "generate_design_patterns.py",
+            "generate_code_classes.py",
             "generate_code_refactorings.py",
             "generate_code_translations.py",
             "generate_networking.py",
@@ -2251,6 +2342,79 @@ int use() {
             for group in groups:
                 for example in group:
                     example.graphs(BYTE_TOKENIZER)
+
+    def test_code_class_generator_reuses_earliest_class_after_window(self) -> None:
+        first = generate_code_classes.random_variants(101, 2)
+        second = generate_code_classes.random_variants(102, 2)
+        self.assertEqual(first, generate_code_classes.random_variants(101, 2))
+        self.assertNotEqual(first, second)
+        self.assertEqual(set(first), {"classes"})
+        records = generate_code_classes.random_records(101, 2)
+        self.assertEqual(len(records), 4)
+        languages = set()
+        for record in records:
+            answer = record["answer"]
+            question = record["question"]
+            class_names = re.findall(r"^class (\w+)", answer, re.M)
+            self.assertEqual(len(class_names), 3)
+            instances = re.findall(
+                r"^\s*(?:\w+\s+)?(\w+)\s*="
+                r"|^\s*" + re.escape(class_names[0]) + r"\s+(\w+)\(",
+                answer,
+                re.M,
+            )
+            self.assertTrue(instances)
+            earliest = class_names[0]
+            declaration_start = answer.index(f"class {earliest}")
+            reuse_positions = [
+                match.start()
+                for match in re.finditer(
+                    rf"\b{re.escape(earliest)}\b", answer,
+                )
+            ]
+            final_reuse = reuse_positions[-1]
+            declaration_tokens = len(BYTE_TOKENIZER.encode(answer[:declaration_start]))
+            reuse_tokens = len(BYTE_TOKENIZER.encode(answer[:final_reuse]))
+            self.assertGreater(
+                reuse_tokens - declaration_tokens,
+                TEXT_COMPLETION_WINDOW,
+            )
+            is_python = "def " in answer
+            for name in class_names:
+                self.assertIn(name, question)
+                if is_python:
+                    instantiations = re.findall(
+                        rf"=\s*{re.escape(name)}\(", answer,
+                    )
+                else:
+                    instantiations = re.findall(
+                        rf"\b{re.escape(name)}\s+\w+\(", answer,
+                    )
+                self.assertEqual(len(instantiations), 2)
+            for name in re.findall(r"instances (.*), result ", question):
+                for instance in name.replace(" and ", ", ").split(", "):
+                    self.assertIn(instance, answer)
+            language = "python" if "class " in answer and "def " in answer else "cpp"
+            languages.add(language)
+            example = CompletionExample(
+                "<test>", [], question, answer, "code", -1,
+            )
+            graphs = example.graphs(BYTE_TOKENIZER, answer_memory_slots=ANSWER_MEMORY_SLOTS)
+            self.assertGreater(len(graphs), 2)
+            self.assertTrue(any(
+                relation == ANSWER_MEMORY_RELATION
+                for graph in graphs[1:]
+                for relation, _, _, _ in graph.edges
+            ))
+        self.assertEqual(languages, {"python", "cpp"})
+        groups = _generated_example_groups(
+            EpochGenerator("code_classes", 0, "general", 1), 1, 42,
+        )
+        self.assertEqual(len(groups), 2)
+        self.assertTrue(all(
+            group[0].source.startswith("generated:code_classes:1:")
+            for group in groups
+        ))
 
     def test_coding_basics_generator_pairs_calculator_calls_with_replies(self) -> None:
         variants = generate_coding_basics.random_variants(101, 2)

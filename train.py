@@ -24,6 +24,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 import generate_code_answers
+import generate_code_classes
 import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
@@ -54,6 +55,8 @@ __all__ = [
     "ANSWER_END",
     "ANSWER_HISTORY_RELATION",
     "ANSWER_HISTORY_WIDTH",
+    "ANSWER_MEMORY_RELATION",
+    "ANSWER_MEMORY_SLOTS",
     "ANSWER_SYNTAX_TOKEN_RELATION",
     "ANSWER_TOKEN_PREFIX",
     "BYTE_TOKENIZER",
@@ -83,6 +86,8 @@ __all__ = [
     "TOOL_TEMPLATE_WEIGHT",
     "ContextEntry",
     "InputFile",
+    "answer_memory_candidate",
+    "answer_memory_keep_targets",
     "ParsedGraph",
     "_answer_target_metadata",
     "_input_files",
@@ -132,6 +137,7 @@ EPOCH_GENERATORS = {
     "coding_basics": generate_coding_basics,
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
+    "code_classes": generate_code_classes,
     "code_refactorings": generate_code_refactorings,
     "code_translations": generate_code_translations,
     "networking": generate_networking,
@@ -246,6 +252,8 @@ from gllm.text_answer_graph import (
     ANSWER_END,
     ANSWER_HISTORY_RELATION,
     ANSWER_HISTORY_WIDTH,
+    ANSWER_MEMORY_RELATION,
+    ANSWER_MEMORY_SLOTS,
     ANSWER_SYNTAX_TOKEN_RELATION,
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
@@ -276,6 +284,8 @@ from gllm.text_answer_graph import (
     ContextEntry,
     ParsedGraph,
     _answer_target_metadata,
+    answer_memory_candidate,
+    answer_memory_keep_targets,
     _parse_qa_record,
     _production_symbol,
     _qa_jsonl_record,
@@ -286,12 +296,13 @@ from gllm.text_answer_graph import (
 
 TEXT_COMPLETION_WINDOW = 128
 COPY_POINTER_LOSS_WEIGHT = 0.5
+MEMORY_KEEP_LOSS_WEIGHT = 0.2
 COPY_POINTER_LEARNING_RATE_MULTIPLIER = 10.0
 COPY_CONTEXT_LOGIT_SCALE = 10.0
 COPY_CONTEXT_LEARNING_RATE_MULTIPLIER = 300.0
 # Bump whenever graph construction, relation names, or copy-candidate slots change.
 # Checkpoints trained on an earlier layout cannot be loaded or resumed safely.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v39"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v40"
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 
@@ -309,34 +320,49 @@ class CompletionExample:
 
     def graphs(
         self, tokenizer: ByteBPE, *, answer_history_width: int = ANSWER_HISTORY_WIDTH,
+        answer_memory_slots: int = ANSWER_MEMORY_SLOTS,
     ) -> list[ParsedGraph]:
+        if type(answer_memory_slots) is not int or answer_memory_slots < 0:
+            raise ValueError("answer_memory_slots must be a nonnegative integer")
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
         weights, categories = _answer_target_metadata(self.answer, tokenizer)
+        keep_all = answer_memory_keep_targets(tokens, tokenizer)
         record = _qa_jsonl_record(
             self.context, self.question, self.answer, self.epoch, self.output_type,
         )
         try:
             graphs: list[ParsedGraph] = []
+            memory: list[int] = []
             for start in range(0, len(tokens), TEXT_COMPLETION_WINDOW):
                 end = min(start + TEXT_COMPLETION_WINDOW, len(tokens))
                 includes_end = end == len(tokens)
                 target_weights = [*weights[start:end]]
                 target_categories = [*categories[start:end]]
+                target_memory_keep = list(keep_all[start:end])
                 if includes_end:
                     target_weights.append(weights[-1])
                     target_categories.append(categories[-1])
+                    target_memory_keep.append(False)
                 graphs.append(_text_answer_graph(
                     self.source, record, complete_answer=False, code_hint=window_language,
                     tokenizer=tokenizer,
                     answer_prefix_tokens=tokens[max(0, start - TEXT_COMPLETION_WINDOW):start],
                     answer_tokens=tokens[start:end],
+                    answer_memory_tokens=memory if answer_memory_slots else None,
                     target_weights=target_weights,
                     target_categories=target_categories,
                     required_grammar=self.required_grammar,
                     answer_history_width=answer_history_width,
                     include_answer_end=includes_end,
+                    memory_keep_targets=target_memory_keep,
                 ))
+                if answer_memory_slots:
+                    for index in range(start, end):
+                        token = tokens[index]
+                        if keep_all[index] and token not in memory:
+                            memory.append(token)
+                    memory = memory[-answer_memory_slots:]
             return graphs
         except ParseError as exc:
             raise ParseError(f"{self.source}: {exc}") from exc
@@ -428,6 +454,7 @@ class TensorGraph:
     copy_start_targets: tuple[bool, ...] = ()
     copy_start_contexts: tuple[int, ...] = ()
     copy_continuation_candidates: tuple[tuple[tuple[int, int], ...], ...] = ()
+    memory_keep_targets: tuple[bool, ...] = ()
 
 
 
@@ -568,6 +595,7 @@ def _tensorize_graphs(
                     )
                     for candidates in graph.copy_continuation_candidates
                 ),
+                graph.memory_keep_targets,
             )
         )
     return result
@@ -831,11 +859,34 @@ def _copy_pointer_loss(
     return torch.stack(losses).mean()
 
 
+def _memory_keep_loss(
+    model: RelationalGraphPredictor,
+    features: Tensor,
+    masked: Tensor,
+    graphs: Sequence[TensorGraph],
+) -> Tensor:
+    head = getattr(model, "memory_write_head", None)
+    if not isinstance(head, torch.nn.Module):
+        return features.new_zeros(())
+    targets: list[bool] = []
+    for graph in graphs:
+        keep = graph.memory_keep_targets
+        if len(keep) != len(graph.target_nodes):
+            keep = (False,) * len(graph.target_nodes)
+        targets.extend(keep)
+    if not targets:
+        return features.new_zeros(())
+    scores = head(features[masked]).squeeze(-1)
+    labels = torch.tensor(targets, dtype=torch.float32, device=scores.device)
+    return F.binary_cross_entropy_with_logits(scores.float(), labels)
+
+
 @dataclass(frozen=True)
 class DecodedQA:
     logits: Tensor
     scores: Tensor | None = None
     labels: Tensor | None = None
+    memory_scores: Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -850,12 +901,17 @@ def _decode_qa(
     graphs: Sequence[TensorGraph], *, last_only: bool = False,
 ) -> DecodedQA:
     prediction_features = features[masked]
+    memory_head = getattr(model, "memory_write_head", None)
+    memory_scores = (
+        None if not isinstance(memory_head, torch.nn.Module)
+        else memory_head(prediction_features).squeeze(-1)
+    )
     if model.answer_projection is None:
         logits = _apply_copy_pointer(
             model, prediction_features, masked,
             model.output_projection(prediction_features), graphs,
         )
-        return DecodedQA(logits=logits)
+        return DecodedQA(logits=logits, memory_scores=memory_scores)
     candidates, slots, groups, labels = [], [], [], []
     node_offset = slot_offset = 0
     for graph in graphs:
@@ -872,7 +928,7 @@ def _decode_qa(
             model, prediction_features, masked,
             model.output_projection(prediction_features), graphs,
         )
-        return DecodedQA(logits=logits)
+        return DecodedQA(logits=logits, memory_scores=memory_scores)
     device = features.device
     logits, scores = model.decode_answers(
         features, masked, torch.tensor(candidates, device=device),
@@ -885,6 +941,7 @@ def _decode_qa(
         logits=logits,
         scores=scores,
         labels=torch.tensor(labels, device=device),
+        memory_scores=memory_scores,
     )
 
 
@@ -1040,6 +1097,13 @@ def _positive_int(value: str) -> int:
     return result
 
 
+def _nonnegative_int(value: str) -> int:
+    result = int(value)
+    if result < 0:
+        raise argparse.ArgumentTypeError("must be a nonnegative integer")
+    return result
+
+
 def _probability(value: str) -> float:
     result = float(value)
     if not 0.0 < result < 1.0:
@@ -1058,6 +1122,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--layers", type=_positive_int)
     parser.add_argument("--relation-bases", type=_positive_int)
     parser.add_argument("--answer-history-width", type=_positive_int)
+    parser.add_argument("--answer-memory-slots", type=_nonnegative_int)
     parser.add_argument("--max-generated-tokens", type=_positive_int)
     parser.add_argument("--ffn-multiplier", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
@@ -1155,6 +1220,11 @@ def _arguments() -> argparse.Namespace:
             parser.error(f"{config_path}: {key} must be a positive integer")
         if getattr(args, key) is None:
             setattr(args, key, value)
+    answer_memory_slots = config.get("answer_memory_slots")
+    if type(answer_memory_slots) is not int or answer_memory_slots < 0:
+        parser.error(f"{config_path}: answer_memory_slots must be a nonnegative integer")
+    if args.answer_memory_slots is None:
+        args.answer_memory_slots = answer_memory_slots
     excluded_dirs = config.get("excluded_dirs", [])
     if not isinstance(excluded_dirs, list) or any(
         not isinstance(path, str) or not path.strip() for path in excluded_dirs
@@ -1574,6 +1644,7 @@ def main() -> None:
             for example in _preprocessing_progress(examples, label)
             for graph in example.graphs(
                 tokenizer, answer_history_width=args.answer_history_width,
+                answer_memory_slots=args.answer_memory_slots,
             )
         ]
         drain_parser_warnings(parser_warnings, label)
@@ -1618,6 +1689,7 @@ def main() -> None:
                     | set(PHYSICS_RELATIONS)
                     | set(PROSE_RELATIONS)
                     | set(ROTARY_RELATIONS)
+                    | ({ANSWER_MEMORY_RELATION} if args.answer_memory_slots else set())
                 ),
             ])
         }
@@ -1629,6 +1701,8 @@ def main() -> None:
             raise ValueError("base checkpoint and training configuration must have the same relation_bases")
         if bool(args.candidate_loss_weight) != bool(base_config["candidate_loss_weight"]):
             raise ValueError("base checkpoint and training configuration must agree on enabling the candidate head")
+        if args.answer_memory_slots != base_config["answer_memory_slots"]:
+            raise ValueError("base checkpoint and training configuration must have the same answer_memory_slots")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
         args.ffn_multiplier = base_config["ffn_multiplier"]
@@ -1649,7 +1723,13 @@ def main() -> None:
         num_layers=args.layers,
         dropout=args.dropout,
         qa_enabled=bool(args.candidate_loss_weight),
-        rotary_relation_ids=[relation_to_id[name] for name in ROTARY_RELATIONS],
+        rotary_relation_ids=[
+            relation_to_id[name]
+            for name in (*ROTARY_RELATIONS, *(
+                (ANSWER_MEMORY_RELATION,) if args.answer_memory_slots else ()
+            ))
+            if name in relation_to_id
+        ],
         relation_bases=args.relation_bases,
         ffn_multiplier=args.ffn_multiplier,
         checkpoint_activations_to_cpu=args.checkpoint_activations_to_cpu,
@@ -1729,6 +1809,7 @@ def main() -> None:
             "dropout": args.dropout,
             "relation_bases": args.relation_bases,
             "answer_history_width": args.answer_history_width,
+            "answer_memory_slots": args.answer_memory_slots,
             "max_generated_tokens": args.max_generated_tokens,
             "ffn_multiplier": args.ffn_multiplier,
             "candidate_loss_weight": args.candidate_loss_weight,
@@ -1942,6 +2023,9 @@ def main() -> None:
                 pointer_loss = _copy_pointer_loss(
                     model, features[masked], masked, batch_graphs, node_ids[masked],
                 )
+                memory_keep_loss = _memory_keep_loss(
+                    model, features, masked, batch_graphs,
+                )
             losses = F.cross_entropy(
                 decoded.logits.float(), node_ids[masked], reduction="none",
             )
@@ -1959,7 +2043,11 @@ def main() -> None:
                     + args.candidate_loss_weight * candidate_loss
                     / decoded.labels.ge(0).sum().clamp_min(1)
                 )
-            loss = loss + COPY_POINTER_LOSS_WEIGHT * pointer_loss.float()
+            loss = (
+                loss
+                + COPY_POINTER_LOSS_WEIGHT * pointer_loss.float()
+                + MEMORY_KEEP_LOSS_WEIGHT * memory_keep_loss.float()
+            )
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)

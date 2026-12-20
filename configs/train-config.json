@@ -3,6 +3,7 @@
   "ffn_multiplier": 2,
   "relation_bases": 8,
   "answer_history_width": 8,
+  "answer_memory_slots": 32,
   "max_generated_tokens": 8192,
   "candidate_loss_weight": 0.0,
   "candidate_objective": "cross_entropy",

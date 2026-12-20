@@ -167,6 +167,16 @@ those positions, averaging the fan-out from every source token into every
 prediction slot makes the question an unordered bag, and copied operands such
 as calculator arguments get transposed or dropped.
 
+Long answers also maintain a bounded, grammar-filtered `answer_memory` cache
+of selected earlier answer tokens. `answer_memory_slots` in the training config
+sets its capacity (default 32; `0` disables it). Cache entries are represented
+as answer-token nodes connected to prediction slots by the rotary
+`answer_memory` relation, after the question/context positions on the shared
+position line. The `memory_write_head` learns a retention score from each
+prediction state, trained with an auxiliary future-reuse objective; inference
+keeps the highest-scoring grammar candidates within the configured capacity.
+Training chunks carry the same compact cache state across sliding windows.
+
 Code records (declared `output_type: code` or carrying a `code` context entry)
 add sparse relations that approximate attention without Q/K/V scores:
 `question_syntax_token` and `context_syntax_token` connect every parsed syntax
@@ -210,8 +220,8 @@ from the repository root.
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
 `name` (`coding_algorithms`, `coding_basics`, `file_io`, `design_patterns`,
-`code_refactorings`, `code_translations`, `networking`, `unit_tests`, or
-`stack_trace_fixes`), `priority`, `grammar`, and
+`code_classes`, `code_refactorings`, `code_translations`, `networking`,
+`unit_tests`, or `stack_trace_fixes`), `priority`, `grammar`, and
 `variants`
 (positive variants per family). Generated names are seeded from `--seed` and the
 epoch number, and are tokenized with the tokenizer fitted on the static training
@@ -333,8 +343,9 @@ and content categories separately.
 Context and questions use the same subword vocabulary alongside their grammar
 nodes.
 Grammar parsing uses the original text or the decoded answer prefix.
-The answer graph connects each prediction to the previous eight visible tokens.
-Their shared relation rotates messages by relative token distance. Grammar and
+The answer graph connects each prediction to the previous
+`answer_history_width` visible tokens (default 8). Their shared relation rotates
+messages by relative token distance. Grammar and
 other graph edges retain their usual weighted aggregation. Checkpoints
 from before this graph change require retraining, including the shared base.
 It adds syntax trees for context entries and the question, and parses visible
@@ -579,6 +590,15 @@ new class, property, method, field, parameter, and contained type names.
 `coding_design_patterns_validation.jsonl` contains the state-pattern validation
 example, while `coding_design_patterns_train.jsonl` contains state and interface
 seed examples and is listed in `bpe_exclude`.
+
+`generate_code_classes.py` adds a `code_classes` epoch generator whose external
+Jinja2 templates under `templates/code_classes/` emit Python and C++ programs
+that declare three classes and instantiate each class twice. Fresh class,
+field, method, label, instance, and result names are generated every epoch.
+The final instantiation reuses the earliest declared class more than
+`TEXT_COMPLETION_WINDOW` (`128`) tokens after its declaration, forcing the
+bounded `answer_memory` cache to carry the earlier class name across graph
+windows.
 
 `generate_code_refactorings.py` adds a `code_refactorings` epoch generator whose
 external Jinja2 templates under `templates/code_refactorings/` render fresh

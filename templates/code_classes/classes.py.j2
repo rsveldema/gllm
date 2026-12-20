@@ -1,0 +1,16 @@
+{% for item in classes %}
+class {{ item.cls }}:
+    def __init__(self, {{ item.field }}: int):
+        self.{{ item.field }} = {{ item.field }}
+
+    def {{ item.method }}(self, {{ offset }}: int) -> int:
+        return self.{{ item.field }} + {{ offset }}
+
+    def {{ item.label }}(self) -> int:
+        return self.{{ item.field }} * {{ item.scale }}
+
+{% endfor %}
+{% for item in instances %}
+{{ item.var }} = {{ item.cls }}({{ item.value }})
+{% endfor %}
+{{ result }} = {% for item in instances %}{{ item.var }}.{{ item.method }}({{ offset }}) + {{ item.var }}.{{ item.label }}(){% if not loop.last %} + {% endif %}{% endfor %}

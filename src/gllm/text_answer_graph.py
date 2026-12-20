@@ -47,12 +47,15 @@ class ParsedGraph:
     copy_start_targets: tuple[bool, ...] = ()
     copy_start_contexts: tuple[int, ...] = ()
     copy_continuation_candidates: tuple[tuple[tuple[int, int], ...], ...] = ()
+    memory_keep_targets: tuple[bool, ...] = ()
 
 
 ANSWER_TOKEN_PREFIX = "answer_token:"
 ANSWER_END = "<ANSWER_END>"
 ANSWER_HISTORY_WIDTH = 8
 ANSWER_HISTORY_RELATION = "answer_history"
+ANSWER_MEMORY_RELATION = "answer_memory"
+ANSWER_MEMORY_SLOTS = 32
 CONTEXT_INPUT_RELATION = "context_input"
 QUESTION_INPUT_RELATION = "question_input"
 OUTPUT_TYPE_INPUT_RELATION = "output_type_input"
@@ -105,6 +108,7 @@ _IDENTIFIER_SCAN = re.compile(
     rb"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*"
 )
 _WORD_SHAPE = re.compile(rb"[A-Za-z0-9_]+")
+_MEMORY_TOKEN_BYTE = re.compile(rb"[A-Za-z0-9_]")
 _IDENTIFIER_BYTE_VALUES = frozenset(
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 )
@@ -401,6 +405,22 @@ def prediction_slot(state: _TextAnswerGraphState) -> int:
     return target
 
 
+def answer_memory_candidate(token: int, tokenizer: ByteBPE) -> bool:
+    return bool(_MEMORY_TOKEN_BYTE.search(tokenizer.pieces[token]))
+
+
+def answer_memory_keep_targets(
+    tokens: list[int], tokenizer: ByteBPE,
+) -> tuple[bool, ...]:
+    keep = [False] * len(tokens)
+    seen: set[int] = set()
+    for index in range(len(tokens) - 1, -1, -1):
+        token = tokens[index]
+        keep[index] = answer_memory_candidate(token, tokenizer) and token in seen
+        seen.add(token)
+    return tuple(keep)
+
+
 def record_copy_candidates(state: _TextAnswerGraphState) -> None:
     suffix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
     at_boundary = (
@@ -521,10 +541,12 @@ def _text_answer_graph(
     source: str, record: str, *, complete_answer: bool = True, code_hint: str | None = None,
     tokenizer: ByteBPE = BYTE_TOKENIZER, answer_tokens: list[int] | None = None,
     answer_prefix_tokens: list[int] | None = None,
+    answer_memory_tokens: list[int] | None = None,
     target_weights: list[float] | None = None,
     target_categories: list[str] | None = None, required_grammar: str = "general",
     answer_history_width: int = ANSWER_HISTORY_WIDTH,
     include_answer_end: bool = True,
+    memory_keep_targets: list[bool] | None = None,
 ) -> ParsedGraph:
     if type(answer_history_width) is not int or answer_history_width <= 0:
         raise ValueError("answer_history_width must be a positive integer")
@@ -697,6 +719,11 @@ def _text_answer_graph(
         for _slot, identifier, _start, _nodes, _index, _tokens in source_identifiers
     }
     state.question_shape = _WORD_SHAPE.sub(b"w", question.encode("utf-8"))
+    memory_tokens = [] if answer_memory_tokens is None else list(answer_memory_tokens)
+    memory_nodes: list[int] = []
+    for token in memory_tokens:
+        memory_nodes.append(len(labels))
+        labels.append(f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}")
     labels.append("<ANSWER>")
     boundary = len(labels) - 1
     output_type_node = len(labels)
@@ -726,6 +753,12 @@ def _text_answer_graph(
             target_categories = ["answer"] * expected_targets
     if len(target_weights) != expected_targets or len(target_categories) != expected_targets:
         raise ValueError("target metadata must include every answer token and the end target")
+    if memory_keep_targets is None:
+        memory_keep_targets = list(answer_memory_keep_targets(tokens, tokenizer))
+        if include_answer_end:
+            memory_keep_targets.append(False)
+    elif len(memory_keep_targets) != expected_targets:
+        raise ValueError("memory metadata must align with prediction targets")
 
     def token_label(token: int) -> str:
         return f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
@@ -836,6 +869,13 @@ def _text_answer_graph(
         for offset, index in enumerate(context_tokens, 1)
         for target in input_targets
     )
+    if memory_nodes:
+        memory_base = context_base + len(context_tokens)
+        edges.extend(
+            (ANSWER_MEMORY_RELATION, node, target, float(memory_base + rank))
+            for rank, node in enumerate(memory_nodes, 1)
+            for target in input_targets
+        )
     edges.extend(
         (QUESTION_SYNTAX_RELATION, root, target, 1.0)
         for root in question_syntax
@@ -927,6 +967,7 @@ def _text_answer_graph(
         tuple(copy_start_candidates), tuple(state.copy_start_targets),
         tuple(state.copy_start_contexts),
         tuple(state.copy_continuation_candidates),
+        tuple(memory_keep_targets),
     )
 
 

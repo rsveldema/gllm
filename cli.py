@@ -24,7 +24,10 @@ from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
     ANSWER_HISTORY_WIDTH,
+    ANSWER_MEMORY_RELATION,
+    ANSWER_MEMORY_SLOTS,
     ANSWER_TOKEN_PREFIX,
+    answer_memory_candidate,
     CODE_SUFFIXES,
     MASK_LABEL,
     ROTARY_RELATIONS,
@@ -284,8 +287,25 @@ def device_label(device: str = "auto") -> str:
     return _format_device(_select_device(device))
 
 
+def _update_answer_memory(
+    memory: list[tuple[int, float]], token: int, score: float, slots: int,
+    tokenizer: ByteBPE,
+) -> list[tuple[int, float]]:
+    if slots <= 0 or not answer_memory_candidate(token, tokenizer):
+        return memory
+    memory = [entry for entry in memory if entry[0] != token]
+    memory.append((token, score))
+    if len(memory) > slots:
+        ranked = sorted(
+            range(len(memory)), key=lambda index: (memory[index][1], index), reverse=True,
+        )[:slots]
+        memory = [memory[index] for index in sorted(ranked)]
+    return memory
+
+
 class NextWordPredictor:
     answer_history_width = ANSWER_HISTORY_WIDTH
+    answer_memory_slots = ANSWER_MEMORY_SLOTS
     max_generated_tokens = MAX_GENERATED_TOKENS
 
     def __init__(
@@ -305,6 +325,7 @@ class NextWordPredictor:
         self.relations = checkpoint["relations"]
         config = checkpoint["config"]
         self.answer_history_width = config["answer_history_width"]
+        self.answer_memory_slots = config["answer_memory_slots"]
         self.max_generated_tokens = config["max_generated_tokens"]
         progress(f"3/6 initializing model on {_format_device(self.device)}")
         self.model = RelationalGraphPredictor(
@@ -314,7 +335,13 @@ class NextWordPredictor:
             num_layers=config["layers"],
             dropout=config["dropout"],
             qa_enabled=bool(config["candidate_loss_weight"]),
-            rotary_relation_ids=[self.relations[name] for name in ROTARY_RELATIONS],
+            rotary_relation_ids=[
+                self.relations[name]
+                for name in (*ROTARY_RELATIONS, *(
+                    (ANSWER_MEMORY_RELATION,) if self.answer_memory_slots else ()
+                ))
+                if name in self.relations
+            ],
             relation_bases=config["relation_bases"],
             ffn_multiplier=config["ffn_multiplier"],
         )
@@ -464,6 +491,7 @@ class NextWordPredictor:
             for label in labels
         ]
         history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
+        memory: list[tuple[int, float]] = []
         generated: list[int] = []
         utf8_tail = b""
         parsing_seconds = 0.0
@@ -493,6 +521,9 @@ class NextWordPredictor:
                     graph = _text_answer_graph(
                         "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
                         answer_tokens=tokens,
+                        answer_memory_tokens=(
+                            [token for token, _score in memory] if memory else None
+                        ),
                         answer_history_width=self.answer_history_width,
                     )
                 finally:
@@ -539,6 +570,11 @@ class NextWordPredictor:
                 assert token is not None and utf8_tail is not None
                 generated.append(token)
                 history.append(token)
+                if decoded.memory_scores is not None and decoded.memory_scores.numel():
+                    score = float(decoded.memory_scores.reshape(-1)[0].item())
+                    memory = _update_answer_memory(
+                        memory, token, score, self.answer_memory_slots, self.tokenizer,
+                    )
             completion = self.tokenizer.decode(generated)
             _trace("model.completed", completion=completion)
             answer = prefix + completion

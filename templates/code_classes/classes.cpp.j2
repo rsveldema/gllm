@@ -1,0 +1,27 @@
+#include <string>
+
+{% for item in classes %}
+class {{ item.cls }} {
+public:
+    explicit {{ item.cls }}(int {{ item.field }}) : {{ item.field }}({{ item.field }}) {}
+
+    int {{ item.method }}(int {{ offset }}) {
+        return {{ item.field }} + {{ offset }};
+    }
+
+    int {{ item.label }}() {
+        return {{ item.field }} * {{ item.scale }};
+    }
+
+private:
+    int {{ item.field }};
+};
+
+{% endfor %}
+int main() {
+{% for item in instances %}
+    {{ item.cls }} {{ item.var }}({{ item.value }});
+{% endfor %}
+    int {{ result }} = {% for item in instances %}{{ item.var }}.{{ item.method }}({{ offset }}) + {{ item.var }}.{{ item.label }}(){% if not loop.last %} + {% endif %}{% endfor %};
+    return {{ result }};
+}
