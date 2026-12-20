@@ -528,6 +528,43 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(record["cpu_seconds"], 0.5)
         self.assertEqual(record["total_seconds"], 4.5)
 
+    def test_answer_memory_only_crosses_completed_windows(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        predictor.vocabulary = {
+            UNKNOWN_LABEL: 0,
+            MASK_LABEL: 1,
+            ANSWER_END: 2,
+            f"{ANSWER_TOKEN_PREFIX}{ord('a')}": 3,
+        }
+        predictor.tokenizer = BYTE_TOKENIZER
+        predictor.relations = {UNKNOWN_RELATION: 0}
+        predictor.model = Mock()
+        predictor.model.answer_projection = None
+        predictor.model.copy_start_head = None
+        predictor.model.copy_continuation_head = None
+        predictor.model.encode.side_effect = lambda nodes, *_: torch.zeros(len(nodes), 1)
+        predictor.model.output_projection.return_value = torch.tensor([[0., 0., 0., 1.]])
+        predictor.model.memory_write_head = torch.nn.Identity()
+        predictor.device = torch.device("cpu")
+        memory_calls: list[list[int] | None] = []
+        original = cli._text_answer_graph
+
+        def graph_without_history(source, record, **kwargs):
+            memory_calls.append(kwargs.get("answer_memory_tokens"))
+            kwargs["answer_tokens"] = []
+            return original(source, record, **kwargs)
+
+        with (
+            patch("cli._text_answer_graph", side_effect=graph_without_history),
+            patch("cli._validate_answer"),
+            patch("cli.TEXT_COMPLETION_WINDOW", 4),
+        ):
+            predictor._generate_completion([], "What is 2 + 3?", "", 6)
+
+        self.assertEqual(len(memory_calls), 6)
+        self.assertTrue(all(memory is None for memory in memory_calls[:4]))
+        self.assertEqual(memory_calls[4:], [[ord("a")], [ord("a")]])
+
     def test_answer_memory_update_is_bounded_and_grammar_filtered(self) -> None:
         memory: list[tuple[int, float]] = []
         memory = cli._update_answer_memory(

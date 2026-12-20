@@ -781,8 +781,21 @@ def _apply_copy_pointer(
         slots = torch.cat(slot_parts)
         columns = torch.cat(token_parts)
         slot_scores = scores_by_mode[is_start][rows, slots]
+        # Several source occurrences can emit the same token; keep the best
+        # occurrence instead of summing their scores into one vocabulary entry.
+        keys = rows * result.shape[1] + columns
+        unique_keys, inverse = torch.unique(keys, return_inverse=True)
+        grouped = slot_scores.new_full(
+            (unique_keys.numel(),), -torch.inf,
+        )
+        grouped = grouped.scatter_reduce(0, inverse, slot_scores, reduce="amax")
         result = result.index_put(
-            (rows, columns), slot_scores.to(result.dtype), accumulate=True,
+            (
+                torch.div(unique_keys, result.shape[1], rounding_mode="floor"),
+                unique_keys % result.shape[1],
+            ),
+            grouped.to(result.dtype),
+            accumulate=True,
         )
     return result
 
@@ -840,8 +853,12 @@ def _copy_pointer_loss(
             target_index_by_token = {
                 int(token): index for index, token in enumerate(unique_ids.tolist())
             }
-            candidate_scores = slot_scores.new_zeros((unique_ids.numel(),))
-            candidate_scores = candidate_scores.index_add(0, inverse, slot_scores)
+            candidate_scores = slot_scores.new_full(
+                (unique_ids.numel(),), -torch.inf,
+            )
+            candidate_scores = candidate_scores.scatter_reduce(
+                0, inverse, slot_scores, reduce="amax",
+            )
             # A zero score is the do-not-copy option.  Training this
             # auxiliary pointer objective directly teaches both the slot
             # choice and when no source identifier should be copied.

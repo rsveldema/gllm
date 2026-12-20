@@ -492,6 +492,7 @@ class NextWordPredictor:
         ]
         history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
         memory: list[tuple[int, float]] = []
+        chunk_memory: list[tuple[int, float]] = []
         generated: list[int] = []
         utf8_tail = b""
         parsing_seconds = 0.0
@@ -522,7 +523,7 @@ class NextWordPredictor:
                         "<completion>", record, complete_answer=False, tokenizer=self.tokenizer,
                         answer_tokens=tokens,
                         answer_memory_tokens=(
-                            [token for token, _score in memory] if memory else None
+                            [token for token, _score in chunk_memory] if chunk_memory else None
                         ),
                         answer_history_width=self.answer_history_width,
                     )
@@ -575,6 +576,9 @@ class NextWordPredictor:
                     memory = _update_answer_memory(
                         memory, token, score, self.answer_memory_slots, self.tokenizer,
                     )
+                # Training only exposes cached tokens after a complete window.
+                if len(generated) % TEXT_COMPLETION_WINDOW == 0:
+                    chunk_memory = list(memory)
             completion = self.tokenizer.decode(generated)
             _trace(
                 "model.completed", completion=completion,

@@ -175,7 +175,9 @@ as answer-token nodes connected to prediction slots by the rotary
 position line. The `memory_write_head` learns a retention score from each
 prediction state, trained with an auxiliary future-reuse objective; inference
 keeps the highest-scoring grammar candidates within the configured capacity.
-Training chunks carry the same compact cache state across sliding windows.
+Training chunks carry the same compact cache state across sliding windows, and
+inference likewise only exposes cached tokens after each completed 128-token
+window to match the training graph.
 
 Code records (declared `output_type: code` or carrying a `code` context entry)
 add sparse relations that approximate attention without Q/K/V scores:
