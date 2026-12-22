@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import fnmatch
 import json
+import math
 import os
 import re
 import subprocess
@@ -111,6 +112,9 @@ def run_workspace_tool(
         _validate_arguments(arguments, {"path"})
         script_path = _string_argument(arguments, "path")
         return _run_python(workspace, script_path)
+    if name == "run":
+        _validate_arguments(arguments, {"code"})
+        return _run_python_source(workspace, _string_argument(arguments, "code"))
     if name == "git":
         _validate_arguments(arguments, {"args"})
         git_arguments = arguments["args"]
@@ -145,6 +149,9 @@ def _calculate(expression: str) -> str:
         if type(value) is int:
             if value.bit_length() > 4096:
                 raise ValueError("calculate result is too large")
+        elif type(value) is float:
+            if not math.isfinite(value) or abs(value) > 10**12:
+                raise ValueError("calculate float result is out of range")
         elif isinstance(value, str):
             if len(value) > max_sequence:
                 raise ValueError("calculate string result is too long")
@@ -161,7 +168,7 @@ def _calculate(expression: str) -> str:
     def evaluate(node: ast.AST, depth: int = 0) -> object:
         if depth > 32:
             raise ValueError("calculate expression is too deeply nested")
-        if isinstance(node, ast.Constant) and type(node.value) in (int, str):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float, str):
             result: object = node.value
         elif isinstance(node, ast.List):
             if len(node.elts) > max_sequence:
@@ -173,8 +180,8 @@ def _calculate(expression: str) -> str:
             result = tuple(evaluate(element, depth + 1) for element in node.elts)
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             value = evaluate(node.operand, depth + 1)
-            if type(value) is not int:
-                raise ValueError("calculate unary operators require integers")
+            if type(value) not in (int, float):
+                raise ValueError("calculate unary operators require numbers")
             result = value if isinstance(node.op, ast.UAdd) else -value
         elif isinstance(node, ast.BinOp) and type(node.op) in operations:
             left = evaluate(node.left, depth + 1)
@@ -202,8 +209,20 @@ def _calculate(expression: str) -> str:
                 type(argument) is int for argument in arguments
             ):
                 result = range(*arguments)
+            elif node.func.id == "sorted" and len(arguments) == 1:
+                value = arguments[0]
+                if type(value) not in (list, tuple):
+                    raise ValueError("calculate sorted requires a list or tuple")
+                if any(type(item) not in (int, float, str) for item in value):
+                    raise ValueError("calculate sorted requires int, float, or string elements")
+                if not (
+                    all(type(item) is str for item in value)
+                    or all(type(item) in (int, float) for item in value)
+                ):
+                    raise ValueError("calculate sorted requires all numbers or all strings")
+                result = sorted(value)
             else:
-                raise ValueError("calculate supports only len and range calls")
+                raise ValueError("calculate supports only len, range, and sorted calls")
         elif isinstance(node, ast.Subscript):
             value = evaluate(node.value, depth + 1)
             if isinstance(node.slice, ast.Slice):
@@ -222,9 +241,13 @@ def _calculate(expression: str) -> str:
     final = evaluate(tree.body)
     if type(final) is int:
         return str(final)
+    if type(final) is float:
+        return json.dumps(final)
     if isinstance(final, str):
         return final
-    raise ValueError("calculate result must be an integer or string")
+    if isinstance(final, (list, tuple)):
+        return json.dumps(list(final), ensure_ascii=False)
+    raise ValueError("calculate result must be a number, string, or sequence")
 
 
 def _wikipedia(query: str) -> ToolReply:
@@ -564,6 +587,30 @@ def _run_python(workspace: Path, path: str) -> ToolReply:
         ) from exc
     except OSError as exc:
         raise ValueError(f"could not run Python script: {exc}") from exc
+
+    return _process_reply(result)
+
+
+def _run_python_source(workspace: Path, code: str) -> ToolReply:
+    if len(code) > MAX_FILE_CHARS:
+        raise ValueError("run source exceeds the input size limit")
+    try:
+        result = subprocess.run(
+            [sys.executable, "-"],
+            cwd=workspace,
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PYTHON_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(
+            f"Python source timed out after {PYTHON_TIMEOUT_SECONDS} seconds"
+        ) from exc
+    except OSError as exc:
+        raise ValueError(f"could not run Python source: {exc}") from exc
 
     return _process_reply(result)
 

@@ -1,0 +1,15 @@
+import ast
+from pathlib import Path
+
+source = Path("{{ filename }}")
+tree = ast.parse(source.read_text(encoding="utf-8"))
+nested = [
+    node
+    for parent in ast.walk(tree)
+    if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef))
+    for node in parent.body
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+]
+for node in nested:
+    target = source.parent / f"{node.name}.py"
+    target.write_text(ast.unparse(node) + "\n", encoding="utf-8")

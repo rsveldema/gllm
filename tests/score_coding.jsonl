@@ -8,3 +8,4 @@
 {"question":"In C++, what value does this function return? int basic_score() { int value = 6; value += 7; return value; } Reply with just the value.","answer":"13","context":[],"output_type":"code"}
 {"question":"In Python, how many times does the loop body run in for step in range(3, 12, 3)? Reply with just the number.","answer":"3","context":[],"output_type":"code"}
 {"question":"Which Python keyword imports a module? Reply with just the keyword.","answer":"import","context":[],"output_type":"code"}
+{"question":"In Python, what does sorting this list produce?\n```python\nvalues = [12, 3, 9, 1, 7]\n```\nReply with just the sorted list.","answer":"[1, 3, 7, 9, 12]","context":[],"output_type":"code"}

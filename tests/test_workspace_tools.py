@@ -53,9 +53,25 @@ class WorkspaceToolTests(unittest.TestCase):
     def test_calculate_rejects_code_floats_and_unbounded_results(self) -> None:
         for expression in (
             "open('secret')", "1.5 + 2", "1 / 0", "2 ** 1001", "[1, 2][5]",
+            'sorted([1, "a"])', "sorted('cba')", "sorted(5)",
         ):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 run_workspace_tool("calculate", {"expression": expression}, self.workspace)
+
+    def test_calculate_sorts_bounded_number_and_string_lists(self) -> None:
+        expressions = {
+            "sorted([5, 3, 4, 1])": "[1, 3, 4, 5]",
+            "sorted([2.5, -1.5, 0.25])": "[-1.5, 0.25, 2.5]",
+            'sorted(["pear", "apple", "fig"])': '["apple", "fig", "pear"]',
+        }
+        for expression, expected in expressions.items():
+            with self.subTest(expression=expression):
+                self.assertEqual(
+                    run_workspace_tool(
+                        "calculate", {"expression": expression}, self.workspace,
+                    ).stdout,
+                    expected,
+                )
 
     def test_wikipedia_returns_a_bounded_plain_text_extract_without_permission(self) -> None:
         response = {
@@ -224,6 +240,21 @@ class WorkspaceToolTests(unittest.TestCase):
         ):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 run_workspace_tool(name, arguments, self.workspace)
+
+    def test_run_executes_python_source_in_workspace(self) -> None:
+        code = (
+            "from pathlib import Path\n"
+            "Path('result.txt').write_text('done\\n', encoding='utf-8')\n"
+            "print('ok')\n"
+        )
+        result = run_workspace_tool("run", {"code": code}, self.workspace)
+        self.assertEqual(result.return_code, 0)
+        self.assertEqual(result.stdout, "ok")
+        self.assertEqual(
+            (self.workspace / "result.txt").read_text(encoding="utf-8"), "done\n",
+        )
+        with self.assertRaises(ValueError):
+            run_workspace_tool("run", {"path": "foo.py"}, self.workspace)
 
     def test_python_rejects_non_python_files(self) -> None:
         (self.workspace / "example.txt").touch()

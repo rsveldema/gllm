@@ -25,9 +25,11 @@ from torch.nn import functional as F
 
 import generate_code_answers
 import generate_code_classes
+import generate_code_composition
 import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
+import generate_code_run_requests
 import generate_code_translation_examples
 import generate_code_translations
 import generate_coding_algorithms
@@ -35,6 +37,7 @@ import generate_coding_basics
 import generate_coding_dynamic_programming
 import generate_coding_functions
 import generate_coding_python_arithmetic
+import generate_coding_sorting
 import generate_design_patterns
 import generate_file_io
 import generate_logic_expert
@@ -136,11 +139,14 @@ class EpochGenerator:
 EPOCH_GENERATORS = {
     "coding_algorithms": generate_coding_algorithms,
     "coding_basics": generate_coding_basics,
+    "coding_sorting": generate_coding_sorting,
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
     "code_classes": generate_code_classes,
+    "code_composition": generate_code_composition,
     "logic_reasoning": generate_logic_expert,
     "code_refactorings": generate_code_refactorings,
+    "code_run_requests": generate_code_run_requests,
     "code_translations": generate_code_translations,
     "networking": generate_networking,
     "stack_trace_fixes": generate_stack_trace_fixes,
@@ -230,6 +236,18 @@ def _checkpoint_improved(
     )
 
 
+def _training_improved(
+    best_train_loss: float, train_loss: float, min_improvement: float,
+) -> bool:
+    return train_loss < best_train_loss * (1.0 - min_improvement)
+
+
+def _next_stale_epochs(
+    stale_epochs: int, training_improved: bool, validation_improved: bool,
+) -> int:
+    return 0 if training_improved or validation_improved else stale_epochs + 1
+
+
 def _model_metric_values(
     model: RelationalGraphPredictor, args: argparse.Namespace,
 ) -> tuple[int, str, int, int, int]:
@@ -304,7 +322,7 @@ COPY_CONTEXT_LOGIT_SCALE = 10.0
 COPY_CONTEXT_LEARNING_RATE_MULTIPLIER = 300.0
 # Bump whenever graph construction, relation names, or copy-candidate slots change.
 # Checkpoints trained on an earlier layout cannot be loaded or resumed safely.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v41"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v42"
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 
@@ -322,10 +340,12 @@ class CompletionExample:
 
     def graphs(
         self, tokenizer: ByteBPE, *, answer_history_width: int = ANSWER_HISTORY_WIDTH,
-        answer_memory_slots: int = ANSWER_MEMORY_SLOTS,
+        answer_memory_slots: int = ANSWER_MEMORY_SLOTS, pause_tokens: int = 0,
     ) -> list[ParsedGraph]:
         if type(answer_memory_slots) is not int or answer_memory_slots < 0:
             raise ValueError("answer_memory_slots must be a nonnegative integer")
+        if type(pause_tokens) is not int or pause_tokens < 0:
+            raise ValueError("pause_tokens must be a nonnegative integer")
         window_language = "cpp" if self.code_hint == "cpp_bnf" else self.code_hint
         tokens = tokenizer.encode(self.answer)
         weights, categories = _answer_target_metadata(self.answer, tokenizer)
@@ -356,6 +376,7 @@ class CompletionExample:
                     target_categories=target_categories,
                     required_grammar=self.required_grammar,
                     answer_history_width=answer_history_width,
+                    pause_tokens=pause_tokens,
                     include_answer_end=includes_end,
                     memory_keep_targets=target_memory_keep,
                 ))
@@ -431,9 +452,14 @@ def _generated_example_groups(
     return groups
 
 
-def _qa_training_groups(paths: list[Path]) -> list[list[ParsedGraph]]:
+def _qa_training_groups(
+    paths: list[Path], *, pause_tokens: int = 0,
+) -> list[list[ParsedGraph]]:
     return [
-        [graph for example in group for graph in example.graphs(BYTE_TOKENIZER)]
+        [
+            graph for example in group
+            for graph in example.graphs(BYTE_TOKENIZER, pause_tokens=pause_tokens)
+        ]
         for group in _qa_example_groups(paths)
     ]
 
@@ -1142,6 +1168,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--relation-bases", type=_positive_int)
     parser.add_argument("--answer-history-width", type=_positive_int)
     parser.add_argument("--answer-memory-slots", type=_nonnegative_int)
+    parser.add_argument("--pause-tokens", type=_nonnegative_int)
     parser.add_argument("--max-generated-tokens", type=_positive_int)
     parser.add_argument("--ffn-multiplier", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
@@ -1244,6 +1271,11 @@ def _arguments() -> argparse.Namespace:
         parser.error(f"{config_path}: answer_memory_slots must be a nonnegative integer")
     if args.answer_memory_slots is None:
         args.answer_memory_slots = answer_memory_slots
+    pause_tokens = config.get("pause_tokens")
+    if type(pause_tokens) is not int or pause_tokens < 0:
+        parser.error(f"{config_path}: pause_tokens must be a nonnegative integer")
+    if args.pause_tokens is None:
+        args.pause_tokens = pause_tokens
     excluded_dirs = config.get("excluded_dirs", [])
     if not isinstance(excluded_dirs, list) or any(
         not isinstance(path, str) or not path.strip() for path in excluded_dirs
@@ -1436,6 +1468,7 @@ def save_snapshot(
     best_epoch: int,
     best_validation_accuracy: float,
     best_validation_loss: float,
+    best_train_loss: float,
     best_diagnostics: dict[str, Any] | None,
     stale_epochs: int,
     gpu_memory_samples: list[dict[str, Any]],
@@ -1466,6 +1499,7 @@ def save_snapshot(
         "best_epoch": best_epoch,
         "best_validation_accuracy": best_validation_accuracy,
         "best_validation_loss": best_validation_loss,
+        "best_train_loss": best_train_loss,
         "best_diagnostics": best_diagnostics,
         "latest_validation": latest_validation,
         "stale_epochs": stale_epochs,
@@ -1664,6 +1698,7 @@ def main() -> None:
             for graph in example.graphs(
                 tokenizer, answer_history_width=args.answer_history_width,
                 answer_memory_slots=args.answer_memory_slots,
+                pause_tokens=args.pause_tokens,
             )
         ]
         drain_parser_warnings(parser_warnings, label)
@@ -1722,6 +1757,8 @@ def main() -> None:
             raise ValueError("base checkpoint and training configuration must agree on enabling the candidate head")
         if args.answer_memory_slots != base_config["answer_memory_slots"]:
             raise ValueError("base checkpoint and training configuration must have the same answer_memory_slots")
+        if args.pause_tokens != base_config["pause_tokens"]:
+            raise ValueError("base checkpoint and training configuration must have the same pause_tokens")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
         args.ffn_multiplier = base_config["ffn_multiplier"]
@@ -1799,6 +1836,7 @@ def main() -> None:
     rng = random.Random(args.seed)
     best_validation_accuracy = -1.0
     best_validation_loss = float("inf")
+    best_train_loss = float("inf")
     best_epoch = 0
     stale_epochs = 0
     best_diagnostics: dict[str, Any] | None = None
@@ -1829,6 +1867,7 @@ def main() -> None:
             "relation_bases": args.relation_bases,
             "answer_history_width": args.answer_history_width,
             "answer_memory_slots": args.answer_memory_slots,
+            "pause_tokens": args.pause_tokens,
             "max_generated_tokens": args.max_generated_tokens,
             "ffn_multiplier": args.ffn_multiplier,
             "candidate_loss_weight": args.candidate_loss_weight,
@@ -1883,6 +1922,7 @@ def main() -> None:
         best_epoch = snapshot["best_epoch"]
         best_validation_accuracy = snapshot["best_validation_accuracy"]
         best_validation_loss = snapshot["best_validation_loss"]
+        best_train_loss = snapshot["best_train_loss"]
         best_diagnostics = snapshot["best_diagnostics"]
         latest_validation = snapshot["latest_validation"]
         stale_epochs = snapshot["stale_epochs"]
@@ -2009,6 +2049,7 @@ def main() -> None:
             )
             best_validation_accuracy = -1.0
             best_validation_loss = float("inf")
+            best_train_loss = float("inf")
             best_epoch = 0
             stale_epochs = 0
             best_diagnostics = None
@@ -2126,6 +2167,7 @@ def main() -> None:
                     best_epoch=best_epoch,
                     best_validation_accuracy=best_validation_accuracy,
                     best_validation_loss=best_validation_loss,
+                    best_train_loss=best_train_loss,
                     best_diagnostics=best_diagnostics,
                     stale_epochs=stale_epochs,
                     gpu_memory_samples=gpu_memory_samples,
@@ -2198,7 +2240,7 @@ def main() -> None:
         with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
             csv.writer(metrics_file).writerow(metric_row)
         scheduler.step(validation_loss)
-        improved = _checkpoint_improved(
+        validation_improved = _checkpoint_improved(
             best_epoch,
             best_validation_accuracy,
             best_validation_loss,
@@ -2206,11 +2248,15 @@ def main() -> None:
             validation_loss,
             args.min_improvement,
         )
-        if improved:
+        training_improved = _training_improved(
+            best_train_loss, train_loss, args.min_improvement,
+        )
+        if training_improved:
+            best_train_loss = train_loss
+        if validation_improved:
             best_validation_accuracy = validation_accuracy
             best_validation_loss = validation_loss
             best_epoch = epoch
-            stale_epochs = 0
             best_diagnostics = diagnostics
             torch.save(
                 checkpoint_payload(
@@ -2219,8 +2265,9 @@ def main() -> None:
                 ),
                 args.output,
             )
-        else:
-            stale_epochs += 1
+        stale_epochs = _next_stale_epochs(
+            stale_epochs, training_improved, validation_improved,
+        )
         write_diagnostics(
             diagnostics_path,
             epoch=epoch,
@@ -2252,6 +2299,7 @@ def main() -> None:
             best_epoch=best_epoch,
             best_validation_accuracy=best_validation_accuracy,
             best_validation_loss=best_validation_loss,
+            best_train_loss=best_train_loss,
             best_diagnostics=best_diagnostics,
             stale_epochs=stale_epochs,
             gpu_memory_samples=gpu_memory_samples,
@@ -2279,9 +2327,11 @@ def main() -> None:
             plateau_path.write_text(
                 json.dumps({
                     "epoch": epoch,
+                    "train_loss": train_loss,
                     "validation_loss": validation_loss,
                     "validation_accuracy": validation_accuracy,
                     "best_epoch": best_epoch,
+                    "best_train_loss": best_train_loss,
                     "best_validation_accuracy": best_validation_accuracy,
                     "best_validation_loss": best_validation_loss,
                     "checks_without_improvement": stale_epochs,
@@ -2294,7 +2344,7 @@ def main() -> None:
                 encoding="utf-8",
             )
             LOGGER.info(
-                "early stopping after %d validation checks without improvement",
+                "early stopping after %d epochs without training or validation improvement",
                 stale_epochs,
             )
             LOGGER.info("plateau report: %s", plateau_path)

@@ -401,6 +401,7 @@ transitive_verb ::= "evaporates" | "returns" | "powers"
 transitive_verb ::= "release" | "feeds" | "lose" | "loses" | "grow" | "grows" | "catalog" | "catalogs" | "display" | "displays" | "inspect" | "inspects" | "protect" | "protects" | "repair" | "repairs" | "store" | "stores" | "study" | "studies" | "transport" | "transports"
 ditransitive_verb ::= "give" | "gives" | "show" | "shows"
 copula ::= "remain" | "remains" | "be" | "being" | "am" | "is" | "are" | "was" | "were"
+copula ::= "get" | "gets"
 adverb ::= "quickly" | "quietly" | "happily" | "slowly" | "today" | "yesterday" | "tomorrow" | "later" | "left" | "here"
 adverb ::= "again" | "now" | "home" | "well" | "carefully" | "independently" | "thus"
 adverb ::= /[a-z][a-z-]*ly\b/

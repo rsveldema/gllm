@@ -72,6 +72,8 @@ from train import (
     _arguments,
     _candidate_loss,
     _checkpoint_improved,
+    _next_stale_epochs,
+    _training_improved,
     _copy_pointer_loss,
     _generated_example_groups,
     _memory_keep_loss,
@@ -424,6 +426,36 @@ class TrainingScriptTests(unittest.TestCase):
             ):
                 _arguments()
             self.assertIn("answer_memory_slots must be a nonnegative integer", stderr.getvalue())
+
+    def test_pause_tokens_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "pause.json"
+            config.write_text(json.dumps({"pause_tokens": 2}), encoding="utf-8")
+            cases = (
+                (["train.py", "--check-data"], 4),
+                (["train.py", "--config", str(config), "--check-data"], 2),
+                ([
+                    "train.py", "--config", str(config),
+                    "--pause-tokens", "6", "--check-data",
+                ], 6),
+                ([
+                    "train.py", "--config", str(config),
+                    "--pause-tokens", "0", "--check-data",
+                ], 0),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments), patch("sys.argv", arguments):
+                    self.assertEqual(_arguments().pause_tokens, expected)
+
+            config.write_text(json.dumps({"pause_tokens": -1}), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                patch("sys.argv", ["train.py", "--config", str(config), "--check-data"]),
+                patch("sys.stderr", stderr),
+                self.assertRaises(SystemExit),
+            ):
+                _arguments()
+            self.assertIn("pause_tokens must be a nonnegative integer", stderr.getvalue())
 
     def test_ffn_multiplier_comes_from_config_unless_cli_overrides_it(self) -> None:
         with TemporaryDirectory() as directory:
@@ -1021,6 +1053,48 @@ int use() {
              for offset in range(1, len(context_tokens) + 1)],
         )
 
+    def test_pause_tokens_are_inserted_at_question_boundary_and_excluded_from_loss(self) -> None:
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": "The answer is 5."}],
+            "What is 2 + 3?",
+            "5",
+        )
+        graph = _text_answer_graph("<test>", record, pause_tokens=3)
+        pause_label = f"{ANSWER_TOKEN_PREFIX}gllm_pause"
+        pause_nodes = [
+            index for index, label in enumerate(graph.labels) if label == pause_label
+        ]
+        self.assertEqual(len(pause_nodes), 3)
+        self.assertLess(graph.labels.index("<QUESTION>"), pause_nodes[0])
+        self.assertLess(pause_nodes[-1], graph.labels.index("<ANSWER>"))
+        self.assertFalse(set(pause_nodes) & set(graph.target_nodes))
+        self.assertNotIn(
+            pause_label,
+            [graph.labels[target] for target in graph.target_nodes],
+        )
+        question_sources = {
+            source for relation, source, _, _ in graph.edges
+            if relation == QUESTION_INPUT_RELATION
+        }
+        self.assertTrue(set(pause_nodes) <= question_sources)
+        question_weights = sorted({
+            weight for relation, source, _, weight in graph.edges
+            if relation == QUESTION_INPUT_RELATION and source in pause_nodes
+        })
+        self.assertEqual(
+            question_weights,
+            [float(ANSWER_HISTORY_WIDTH + offset) for offset in range(
+                len(question_sources) - 2, len(question_sources) + 1,
+            )],
+        )
+        context_weights = sorted(
+            weight for relation, _, _, weight in graph.edges
+            if relation == CONTEXT_INPUT_RELATION
+        )
+        self.assertGreater(context_weights[0], question_weights[-1])
+        with self.assertRaisesRegex(ValueError, "pause_tokens"):
+            _text_answer_graph("<test>", record, pause_tokens=-1)
+
     def test_answer_history_width_controls_rotary_lookback(self) -> None:
         context = [{"type": "tool_reply", "text": "<reply><stdout>7</stdout><stderr></stderr><code>0</code></reply>"}]
         graph = _text_answer_graph(
@@ -1373,13 +1447,15 @@ int use() {
             for record in map(json.loads, path.read_text(encoding="utf-8").splitlines())
         }
 
-        self.assertEqual(len(scorer), 10)
+        self.assertEqual(len(scorer), 11)
         self.assertTrue(all(record.get("output_type") == "code" for record in scorer))
         self.assertTrue(all(
             (record["question"], record["answer"]) in training_pairs
             for record in scorer[:5]
         ))
         self.assertTrue(all(record["question"] not in curriculum_questions for record in scorer[5:]))
+        self.assertIn("sorting", scorer[-1]["question"])
+        self.assertEqual(scorer[-1]["answer"], "[1, 3, 7, 9, 12]")
 
     def test_copy_pointer_scores_start_and_continuation_candidates(self) -> None:
         model = RelationalGraphPredictor(10, 4, 1)
@@ -1620,6 +1696,12 @@ int use() {
                 "variants": 64,
             },
             {
+                "name": "coding_sorting",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 24,
+            },
+            {
                 "name": "file_io",
                 "priority": 0,
                 "grammar": "general",
@@ -1638,10 +1720,22 @@ int use() {
                 "variants": 3,
             },
             {
+                "name": "code_composition",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 10,
+            },
+            {
                 "name": "code_refactorings",
                 "priority": 0,
                 "grammar": "general",
                 "variants": 3,
+            },
+            {
+                "name": "code_run_requests",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 8,
             },
             {
                 "name": "code_translations",
@@ -1723,13 +1817,15 @@ int use() {
                 "curriculum_qa/coding_design_patterns_train.jsonl",
                 "curriculum_qa/coding_networking_train.jsonl",
                 "curriculum_qa/coding_unit_tests_train.jsonl",
+                "curriculum_qa/coding_run_requests.jsonl",
+                "curriculum_qa/coding_composition.jsonl",
             ],
         )
 
     def test_code_generator_templates_are_external_jinja_files(self) -> None:
         for package in (
-            "coding_algorithms", "coding_basics", "file_io",
-            "design_patterns", "code_classes", "code_refactorings", "code_translations",
+            "coding_algorithms", "coding_basics", "coding_sorting", "file_io",
+            "design_patterns", "code_classes", "code_composition", "code_refactorings", "code_run_requests", "code_translations",
             "networking", "unit_tests", "stack_trace_fixes",
             "code_answers", "code_generation", "code_translation_examples",
             "coding_dynamic_programming", "coding_functions",
@@ -1741,10 +1837,13 @@ int use() {
         for name in (
             "generate_coding_algorithms.py",
             "generate_coding_basics.py",
+            "generate_coding_sorting.py",
             "generate_file_io.py",
             "generate_design_patterns.py",
             "generate_code_classes.py",
+            "generate_code_composition.py",
             "generate_code_refactorings.py",
+            "generate_code_run_requests.py",
             "generate_code_translations.py",
             "generate_networking.py",
             "generate_stack_trace_fixes.py",
@@ -3057,6 +3156,17 @@ class CheckpointSelectionTests(unittest.TestCase):
                 validation_accuracy=0.0, validation_loss=float("inf"), min_improvement=0.005,
             )
         )
+
+    def test_training_loss_improves_only_beyond_min_improvement(self) -> None:
+        self.assertTrue(_training_improved(float("inf"), 2.0, 0.005))
+        self.assertTrue(_training_improved(1.0, 0.99, 0.005))
+        self.assertFalse(_training_improved(1.0, 0.995, 0.005))
+        self.assertFalse(_training_improved(1.0, 1.0, 0.005))
+
+    def test_stale_epochs_reset_when_either_metric_improves(self) -> None:
+        self.assertEqual(_next_stale_epochs(2, True, False), 0)
+        self.assertEqual(_next_stale_epochs(2, False, True), 0)
+        self.assertEqual(_next_stale_epochs(2, False, False), 3)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import unittest
 
-from gllm.bpe import ByteBPE
+from gllm.bpe import ByteBPE, PAUSE_TOKEN_LABEL
 from train import (
     ANSWER_HISTORY_RELATION,
     ANSWER_TOKEN_PREFIX,
@@ -32,6 +32,18 @@ class ByteBPETests(unittest.TestCase):
             mixed_tokens = tokenizer.encode(mixed)
             self.assertEqual(mixed_tokens[-len(tokenizer.encode(tool)):], tokenizer.encode(tool))
             self.assertEqual(tokenizer.decode(mixed_tokens), mixed)
+
+    def test_pause_token_is_reserved_as_a_special_token(self) -> None:
+        for tokenizer in (ByteBPE(), ByteBPE.fit(["hello hello <PAUSE>"])):
+            pause = tokenizer.token_id(PAUSE_TOKEN_LABEL)
+            self.assertEqual(tokenizer.token_label(pause), PAUSE_TOKEN_LABEL)
+            self.assertEqual(tokenizer.pieces[pause], b"<PAUSE>")
+            self.assertEqual(tokenizer.encode("<PAUSE>"), [pause])
+            self.assertEqual(tokenizer.decode([pause]), "<PAUSE>")
+            mixed = "hello <PAUSE> world"
+            tokens = tokenizer.encode(mixed)
+            self.assertEqual(tokens.count(pause), 1)
+            self.assertEqual(tokenizer.decode(tokens), mixed)
 
     def test_utf8_tail_accepts_split_characters_and_rejects_bad_continuations(self) -> None:
         tokenizer = ByteBPE()

@@ -5,18 +5,19 @@
   "training": {
     "checkpoint_interval_seconds": 300,
     "epochs": 20,
-    "batch_size": 16,
+    "batch_size": 4,
     "learning_rate": 0.0001,
     "dropout": 0.1,
     "patience": 3,
     "device": "cuda",
     "precision": "float16",
-    "hidden_dim": 512,
+    "hidden_dim": 1536,
     "layers": 8,
     "ffn_multiplier": 2,
     "relation_bases": 8,
-    "answer_history_width": 8,
+    "answer_history_width": 16,
     "answer_memory_slots": 32,
+    "pause_tokens": 4,
     "max_generated_tokens": 8192
   },
   "base_stages": [
@@ -669,6 +670,18 @@
           "grammar": "general"
         },
         {
+          "path": "../curriculum_qa/coding_run_requests.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_composition.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
           "path": "../curriculum_qa/coding_dynamic_programming.jsonl",
           "priority": 0,
           "split": "random",
@@ -721,7 +734,9 @@
       "training": {
         "bpe_exclude": [
           "curriculum_qa/coding_file_io_train.jsonl",
-          "curriculum_qa/coding_design_patterns_train.jsonl"
+          "curriculum_qa/coding_design_patterns_train.jsonl",
+          "curriculum_qa/coding_run_requests.jsonl",
+          "curriculum_qa/coding_composition.jsonl"
         ]
       },
       "epoch_generators": [
@@ -736,6 +751,12 @@
           "priority": 0,
           "grammar": "general",
           "variants": 64
+        },
+        {
+          "name": "coding_sorting",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 24
         },
         {
           "name": "file_io",
@@ -756,10 +777,22 @@
           "variants": 3
         },
         {
+          "name": "code_composition",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 10
+        },
+        {
           "name": "code_refactorings",
           "priority": 0,
           "grammar": "general",
           "variants": 3
+        },
+        {
+          "name": "code_run_requests",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 8
         },
         {
           "name": "code_translations",

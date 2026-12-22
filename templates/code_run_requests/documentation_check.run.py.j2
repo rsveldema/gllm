@@ -1,0 +1,15 @@
+import re
+from pathlib import Path
+
+word = "{{ feature }}"
+readme = next(
+    (
+        path
+        for path in Path(".").iterdir()
+        if path.is_file() and path.name.lower() == "{{ filename }}".lower()
+    ),
+    None,
+)
+text = readme.read_text(encoding="utf-8") if readme is not None else ""
+found = re.search(r"\b" + re.escape(word) + r"\b", text, re.IGNORECASE) is not None
+print("yes" if found else "no")

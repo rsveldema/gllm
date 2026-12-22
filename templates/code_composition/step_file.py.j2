@@ -1,0 +1,6 @@
+from pathlib import Path
+
+source = Path({{ old_file_json }})
+target = Path({{ new_file_json }})
+source.rename(target)
+print({{ stdout_json }})

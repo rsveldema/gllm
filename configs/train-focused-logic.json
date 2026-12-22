@@ -5,6 +5,7 @@
   "relation_bases": 8,
   "answer_history_width": 8,
   "answer_memory_slots": 32,
+  "pause_tokens": 4,
   "max_generated_tokens": 8192,
   "checkpoint_activations_to_cpu": true,
   "epochs": 10,
@@ -15,8 +16,8 @@
   "checkpoint_interval_seconds": 300,
   "device": "auto",
   "precision": "float32",
-  "hidden_dim": 512,
-  "layers": 24,
+  "hidden_dim": 1536,
+  "layers": 8,
   "ffn_multiplier": 2,
   "skip_unparseable": true,
   "data_extensions": [

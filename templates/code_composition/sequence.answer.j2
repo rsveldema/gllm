@@ -1,0 +1,1 @@
+{% for phrase in completed %}{% if loop.index == 1 %}{{ phrase }}{% elif loop.index == 2 %} and then {{ phrase }}.{% else %}{% if loop.index == 3 %} {% endif %}Then {{ phrase }}.{% if not loop.last %} {% endif %}{% endif %}{% endfor %}

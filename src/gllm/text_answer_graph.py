@@ -13,7 +13,7 @@ from typing import Any
 from lark import Token, Tree
 
 from gllm import ParseError, Symbol
-from gllm.bpe import ByteBPE
+from gllm.bpe import ByteBPE, PAUSE_TOKEN_LABEL
 from gllm.completion_syntax import (
     answer_language,
     code_language,
@@ -567,11 +567,14 @@ def _text_answer_graph(
     target_weights: list[float] | None = None,
     target_categories: list[str] | None = None, required_grammar: str = "general",
     answer_history_width: int = ANSWER_HISTORY_WIDTH,
+    pause_tokens: int = 0,
     include_answer_end: bool = True,
     memory_keep_targets: list[bool] | None = None,
 ) -> ParsedGraph:
     if type(answer_history_width) is not int or answer_history_width <= 0:
         raise ValueError("answer_history_width must be a positive integer")
+    if type(pause_tokens) is not int or pause_tokens < 0:
+        raise ValueError("pause_tokens must be a nonnegative integer")
     fields = _parse_qa_record(record)
     labels = ["<CONTEXT>"]
     edges: list[tuple[str, int, int, float]] = []
@@ -744,6 +747,13 @@ def _text_answer_graph(
         for _slot, identifier, _start, _nodes, _start_index, _end_index, _tokens in source_identifiers
     }
     state.question_shape = _WORD_SHAPE.sub(b"w", question.encode("utf-8"))
+    pause_nodes: list[int] = []
+    if pause_tokens:
+        pause_token = tokenizer.token_id(PAUSE_TOKEN_LABEL)
+        pause_label = f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(pause_token)}"
+        for _ in range(pause_tokens):
+            pause_nodes.append(len(labels))
+            labels.append(pause_label)
     memory_tokens = [] if answer_memory_tokens is None else list(answer_memory_tokens)
     memory_nodes: list[int] = []
     for token in memory_tokens:
@@ -870,15 +880,16 @@ def _text_answer_graph(
     # forward, while the independent input-only logic subgraph can contain cycles.
     edges.extend(("next_sibling", index, index + 1, 1.0) for index in range(len(labels) - 1))
     input_targets = (boundary, *targets)
+    question_input_nodes = [*question_tokens, *pause_nodes]
     edges.extend(
         (OUTPUT_TYPE_INPUT_RELATION, output_type_node, target, 1.0)
         for target in input_targets
     )
     question_base = answer_history_width
-    context_base = question_base + len(question_tokens)
+    context_base = question_base + len(question_input_nodes)
     edges.extend(
         (QUESTION_INPUT_RELATION, index, target, float(question_base + offset))
-        for offset, index in enumerate(question_tokens, 1)
+        for offset, index in enumerate(question_input_nodes, 1)
         for target in input_targets
     )
     edges.extend(
@@ -954,7 +965,7 @@ def _text_answer_graph(
         for first_node, second_node in sorted(same_symbol_pairs):
             edges.append((SAME_SYMBOL_RELATION, first_node, second_node, 1.0))
             edges.append((SAME_SYMBOL_RELATION, second_node, first_node, 1.0))
-        for left_node, right_node in itertools.pairwise(question_tokens):
+        for left_node, right_node in itertools.pairwise(question_input_nodes):
             edges.append((QUESTION_SEQUENCE_FORWARD_RELATION, left_node, right_node, 1.0))
             edges.append((QUESTION_SEQUENCE_BACKWARD_RELATION, right_node, left_node, 1.0))
         for left_node, right_node in itertools.pairwise(context_tokens):

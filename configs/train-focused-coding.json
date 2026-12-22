@@ -2,6 +2,34 @@
   "base_checkpoint": null,
   "learning_rate": 0.0003,
   "dropout": 0.1,
+  "output": "checkpoints/focused-coding.pt",
+  "omitted_log": "checkpoints/focused-coding-omitted.log",
+  "epochs": 40,
+  "batch_size": 4,
+  "patience": 3,
+  "checkpoint_interval_seconds": 300,
+  "device": "auto",
+  "precision": "float16",
+  "hidden_dim": 1536,
+  "layers": 8,
+  "ffn_multiplier": 2,
+  "relation_bases": 8,
+  "answer_history_width": 16,
+  "answer_memory_slots": 32,
+  "pause_tokens": 4,
+  "max_generated_tokens": 8192,
+  "skip_unparseable": true,
+  "data_extensions": [
+    ".jsonl"
+  ],
+  "bpe_exclude": [
+    "curriculum_qa/coding_file_io_train.jsonl",
+    "curriculum_qa/coding_design_patterns_train.jsonl",
+    "curriculum_qa/coding_networking_train.jsonl",
+    "curriculum_qa/coding_unit_tests_train.jsonl",
+    "curriculum_qa/coding_run_requests.jsonl",
+    "curriculum_qa/coding_composition.jsonl"
+  ],
   "data": [
     {
       "path": "curriculum_qa/code.jsonl",
@@ -47,6 +75,18 @@
     },
     {
       "path": "curriculum_qa/coding_basics.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/coding_run_requests.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/coding_composition.jsonl",
       "priority": 0,
       "split": "train",
       "grammar": "general"
@@ -138,6 +178,12 @@
       "variants": 64
     },
     {
+      "name": "coding_sorting",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 24
+    },
+    {
       "name": "file_io",
       "priority": 0,
       "grammar": "general",
@@ -156,10 +202,22 @@
       "variants": 3
     },
     {
+      "name": "code_composition",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 10
+    },
+    {
       "name": "code_refactorings",
       "priority": 0,
       "grammar": "general",
       "variants": 3
+    },
+    {
+      "name": "code_run_requests",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 8
     },
     {
       "name": "code_translations",
@@ -233,30 +291,5 @@
       "grammar": "general",
       "variants": 16
     }
-  ],
-  "output": "checkpoints/focused-coding.pt",
-  "omitted_log": "checkpoints/focused-coding-omitted.log",
-  "epochs": 40,
-  "batch_size": 4,
-  "patience": 3,
-  "checkpoint_interval_seconds": 300,
-  "device": "auto",
-  "precision": "float16",
-  "hidden_dim": 1024,
-  "layers": 8,
-  "ffn_multiplier": 2,
-  "relation_bases": 8,
-  "answer_history_width": 16,
-  "answer_memory_slots": 32,
-  "max_generated_tokens": 8192,
-  "skip_unparseable": true,
-  "data_extensions": [
-    ".jsonl"
-  ],
-  "bpe_exclude": [
-    "curriculum_qa/coding_file_io_train.jsonl",
-    "curriculum_qa/coding_design_patterns_train.jsonl",
-    "curriculum_qa/coding_networking_train.jsonl",
-    "curriculum_qa/coding_unit_tests_train.jsonl"
   ]
 }

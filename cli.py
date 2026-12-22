@@ -46,7 +46,7 @@ from train import (
 # Default generation budget for one answer; a checkpoint may override it
 # through its max_generated_tokens configuration.
 MAX_GENERATED_TOKENS = 8192
-MAX_TOOL_ROUNDS = 3
+MAX_TOOL_ROUNDS = 6
 MAX_FORKS = 4
 MAX_FORK_DEPTH = 4
 MAX_FORK_QUESTIONS = 32
@@ -306,6 +306,7 @@ def _update_answer_memory(
 class NextWordPredictor:
     answer_history_width = ANSWER_HISTORY_WIDTH
     answer_memory_slots = ANSWER_MEMORY_SLOTS
+    pause_tokens = 0
     max_generated_tokens = MAX_GENERATED_TOKENS
 
     def __init__(
@@ -326,6 +327,7 @@ class NextWordPredictor:
         config = checkpoint["config"]
         self.answer_history_width = config["answer_history_width"]
         self.answer_memory_slots = config["answer_memory_slots"]
+        self.pause_tokens = config["pause_tokens"]
         self.max_generated_tokens = config["max_generated_tokens"]
         progress(f"3/6 initializing model on {_format_device(self.device)}")
         self.model = RelationalGraphPredictor(
@@ -526,6 +528,7 @@ class NextWordPredictor:
                             [token for token, _score in chunk_memory] if chunk_memory else None
                         ),
                         answer_history_width=self.answer_history_width,
+                        pause_tokens=self.pause_tokens,
                     )
                 finally:
                     parsing_seconds += perf_counter() - parse_started

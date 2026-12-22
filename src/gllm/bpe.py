@@ -33,7 +33,9 @@ FORK_TOKENS = (
     ("gllm_fork_close", b"</fork>"),
     ("gllm_join", b"<join>"),
 )
-_FORK_MARKER = re.compile(r"</?fork>|<join>")
+PAUSE_TOKEN_LABEL = "gllm_pause"
+PAUSE_TOKENS = ((PAUSE_TOKEN_LABEL, b"<PAUSE>"),)
+_FORK_MARKER = re.compile(r"</?fork>|<join>|<PAUSE>")
 
 
 def _has_digit(word: tuple[int, ...]) -> bool:
@@ -78,10 +80,16 @@ class ByteBPE:
             for token, (_, piece) in enumerate(FORK_TOKENS, len(pieces))
         }
         pieces.extend(piece for _, piece in FORK_TOKENS)
+        self._pause_piece_ids = {
+            piece.decode("ascii"): token
+            for token, (_, piece) in enumerate(PAUSE_TOKENS, len(pieces))
+        }
+        pieces.extend(piece for _, piece in PAUSE_TOKENS)
         self._special_labels = {
             token: name
             for token, (name, _) in enumerate(
-                TOOL_TEMPLATE_TOKENS + FORK_TOKENS, self.tool_template_token_start,
+                TOOL_TEMPLATE_TOKENS + FORK_TOKENS + PAUSE_TOKENS,
+                self.tool_template_token_start,
             )
         }
         self._special_token_ids = {name: token for token, name in self._special_labels.items()}
@@ -181,7 +189,10 @@ class ByteBPE:
         start = 0
         for marker in _FORK_MARKER.finditer(text):
             result.extend(self._encode_plain(text[start:marker.start()]))
-            result.append(self._fork_piece_ids[marker[0]])
+            if marker[0] == "<PAUSE>":
+                result.append(self._pause_piece_ids[marker[0]])
+            else:
+                result.append(self._fork_piece_ids[marker[0]])
             start = marker.end()
         result.extend(self._encode_plain(text[start:]))
         return result

@@ -1,0 +1,9 @@
+{% for outer in outers %}
+def {{ outer.name }}({{ outer.param }}):
+{% for fn in outer.nested_functions %}
+    def {{ fn.name }}({{ fn.param }}):
+        return {{ fn.param }} {{ fn.op }} {{ fn.constant }}
+{% endfor %}
+    return {{ outer.nested_functions[0].name }}({{ outer.param }})
+
+{% endfor %}

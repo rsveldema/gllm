@@ -1,0 +1,1 @@
+{% for step in steps %}{% if loop.index == 1 %}{{ step.question }}{% elif loop.index == 2 %} and then {{ step.question }}.{% else %}{% if loop.index == 3 %} {% endif %}Then {{ step.question }}.{% if not loop.last %} {% endif %}{% endif %}{% endfor %}

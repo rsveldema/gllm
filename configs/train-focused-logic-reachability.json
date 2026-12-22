@@ -5,6 +5,7 @@
   "relation_bases": 8,
   "answer_history_width": 8,
   "answer_memory_slots": 32,
+  "pause_tokens": 4,
   "max_generated_tokens": 8192,
   "checkpoint_activations_to_cpu": true,
   "epochs": 16,

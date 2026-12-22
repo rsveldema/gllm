@@ -167,6 +167,13 @@ those positions, averaging the fan-out from every source token into every
 prediction slot makes the question an unordered bag, and copied operands such
 as calculator arguments get transposed or dropped.
 
+`pause_tokens` in the training config inserts that many `<PAUSE>` token nodes
+at the end of each question, before the answer boundary. `<PAUSE>` is a
+reserved special token in the byte BPE tokenizer, and the inserted nodes
+participate in the question-input and question-sequence relations without
+appearing in the prediction targets, so they never contribute to the loss.
+Pass `--pause-tokens` to override the configured count for one run.
+
 Long answers also maintain a bounded, grammar-filtered `answer_memory` cache
 of selected earlier answer tokens. `answer_memory_slots` in the training config
 sets its capacity (default 32; `0` disables it). Cache entries are represented
@@ -221,9 +228,10 @@ from the repository root.
 
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
-`name` (`coding_algorithms`, `coding_basics`, `file_io`, `design_patterns`,
+`name` (`coding_algorithms`, `coding_basics`, `coding_sorting`, `file_io`, `design_patterns`,
 `code_classes`, `logic_reasoning`, `code_refactorings`, `code_translations`,
-`networking`, `unit_tests`, or `stack_trace_fixes`), `priority`, `grammar`,
+`networking`, `unit_tests`, `stack_trace_fixes`, `code_run_requests`, or
+`code_composition`), `priority`, `grammar`,
 and
 `variants`
 (positive variants per family). Generated names are seeded from `--seed` and the
@@ -261,8 +269,8 @@ scale stays independent of depth;
 set `ffn_multiplier` (default 2) in the config to choose its hidden expansion. The flags `--layers`,
 `--hidden-dim`, `--ffn-multiplier`, `--epochs`, and `--dropout` override those
 values for a direct `train.py` invocation. Training masks answer prediction slots,
-and stops after three
-validation checks without a 0.5% accuracy improvement. It selects the checkpoint
+and stops after three epochs in which neither the training loss nor the
+validation checkpoint improves by the configured minimum improvement. It selects the checkpoint
 to save on validation answer-token accuracy, with validation loss as the
 tie-break, and writes a JSON report of validation loss grouped by parent rule
 and relation, including the highest-loss answer tokens and any captured parser
@@ -336,9 +344,10 @@ digit never take part in a merge, so numbers and digit-bearing identifiers stay
 one token per digit. Decimal, hexadecimal, octal, and binary literals are copy
 candidates alongside identifiers, so answers copy digits from the question or
 context instead of recalling familiar numbers from training.
-Tool envelopes, JSON punctuation, and known tool argument keys have reserved
-token IDs whose internal labels use the `gllm_` prefix (for example,
-`gllm_json_key_expression`). Their decoded text remains standard tool-call JSON.
+Tool envelopes, JSON punctuation, fork/join markers, and the `<PAUSE>` token
+have reserved token IDs whose internal labels use the `gllm_` prefix (for
+example, `gllm_json_key_expression` and `gllm_pause`). Their decoded text
+remains standard tool-call JSON or the original marker text.
 During training those template tokens receive `0.2` loss weight,
 while tool names and argument values retain weight `1.0`. Weighted losses are
 normalized by the sum of weights, and validation diagnostics report template
@@ -446,7 +455,8 @@ widths and operator spellings. Multi-digit addition is balanced across 2+1,
 is a structured `calculate` tool request and the second shows the numeric answer
 after the tool reply is added to context. The trainer keeps both records in the
 same train or validation group. The calculator evaluates bounded integer
-expressions (`+`, `-`, `*`, `//`, `%`, and nonnegative powers) without executing
+expressions (`+`, `-`, `*`, `//`, `%`, and nonnegative powers), literal
+sequences, and `sorted(...)` over int, float, or string lists without executing
 Python code. The model must choose and construct the tool call; the CLI only
 validates and executes that request. The CLI returns a successful calculator
 reply as the answer, so the arithmetic result never passes through the model a
@@ -529,8 +539,8 @@ questions do not occur in any curriculum JSONL file, and that every invented
 tool name is present in the training corpus.
 
 The coding suite starts with five exact training-set reproduction cases, one
-for each basic pattern in `coding_basics.jsonl`, followed by five unseen cases
-using the same simple patterns. Numeric value questions are trained as
+for each basic pattern in `coding_basics.jsonl`, followed by five unseen basic
+cases and a held-out concrete-list sorting question. Numeric value questions are trained as
 calculator tool calls: the model emits a `calculate` call and the CLI places
 the computed result in the tool reply for scoring. These cases declare
 `output_type: code`, and the scorer passes it to the CLI with `--output-type`
@@ -605,6 +615,25 @@ The final instantiation reuses the earliest declared class more than
 bounded `answer_memory` cache to carry the earlier class name across graph
 windows.
 
+`generate_code_run_requests.py` adds a `code_run_requests` epoch generator whose
+external Jinja2 templates under `templates/code_run_requests/` train the model
+to answer nested-function extraction requests such as “Given foo.py, write all
+nested functions to their own file.” with a `run` tool request whose payload is
+Python source code that extracts each nested function into its own `.py` file.
+It also renders documentation checks such as “Do we have documentation for the
+dummy feature?” where the payload searches `readme.md` (or `README.md`) for the
+feature word. Fresh file, function, and feature names are rendered every epoch,
+and the static `coding_run_requests.jsonl` corpus contains deterministic
+examples including `foo.py` and the `dummy` documentation question.
+
+`generate_code_composition.py` adds a `code_composition` epoch generator for
+multi-part refactoring requests. Episodes ask for two through six ordered
+refactorings, such as “Rename foo.py to bar.py and then rename its class
+OldClass to NewClass.”, and train one tool request per step with accumulated
+`tool_reply` context followed by a final summary. The static
+`coding_composition.jsonl` corpus includes every length from 2 through 6, and
+fresh file, class, method, parameter, and local names are rendered every epoch.
+
 `generate_code_refactorings.py` adds a `code_refactorings` epoch generator whose
 external Jinja2 templates under `templates/code_refactorings/` render fresh
 class, method, field, property, parameter, local, and loop-variable names every
@@ -659,6 +688,13 @@ copying is trained directly. Inline `[values][index]` questions and short
 lists mixing single- and multi-digit values are included so copying complete
 list literals, selecting an index, and closing the list after its final item
 are all exercised with the scorer phrasing.
+
+`generate_coding_sorting.py` adds a `coding_sorting` epoch generator whose
+external Jinja2 templates under `templates/coding_sorting/` render Python list
+and C++ `std::vector` sorting questions every epoch. Local variable names,
+list lengths, and int, float, or string constants are regenerated each epoch,
+paired with `calculate` tool calls using `sorted([...])` and the resulting tool
+replies.
 
 `generate_python_exceptions.py` and `generate_cpp_exceptions.py` use external
 Jinja2 templates under `templates/python_exceptions/` and
@@ -1017,7 +1053,7 @@ replaces the call with the result as a reply envelope:
 may be negative. The CLI appends the request and the reply to the record
 `context` as a `tool_reply` entry and generates a second answer,
 so the model reports the result or decides the next step. It repeats this at
-most three times. A request the CLI must not run is printed back unchanged
+most six times. A request the CLI must not run is printed back unchanged
 instead of being executed. A successful `calculate` reply is the exception: its
 `<stdout>` value is returned as the answer without a second model pass, because
 regenerating it only gives the model another chance to change the digits.
@@ -1036,6 +1072,11 @@ whitespace-delimited field from each line.
 A `sed` call takes a workspace file `path`, an `old` string, and a `new`
 string. It replaces all literal matches in the UTF-8 file. For example, ask
 “replace foo with bar in foo.txt.”
+The `run` tool takes a Python source string in `code`, executes it with the
+current interpreter in the workspace with a 30-second timeout, and returns its
+standard streams and exit status. Model requests are subject to the same
+approval policy as other non-read-only tools.
+
 The read-only `wikipedia` tool takes a natural-language `query`, searches the
 English Wikipedia API, and returns the leading page's title, URL, and a bounded
 plain-text introduction. It runs without a permission prompt, like the
@@ -1212,7 +1253,10 @@ its setting wins when an expert repeats the same path. Each specialist also uses
 `coding_python_arithmetic.jsonl` for arithmetic functions that print, log,
 append to a global list, or remove a value from it, plus the Python and C++
 algorithm and data-structure pairs in `coding_algorithms_train.jsonl`, file I/O
-examples in `coding_file_io_train.jsonl`, design patterns in
+examples in `coding_file_io_train.jsonl`, concrete-list sorting examples
+generated by the `coding_sorting` templates, nested-function extraction
+run-request examples generated by the `code_run_requests` templates, two-to-six-step
+composition episodes generated by the `code_composition` templates, design patterns in
 `coding_design_patterns_train.jsonl`, code refactorings generated by the
 `code_refactorings` templates, C++/Python translation examples generated by the
 `code_translations` templates, dynamic-programming, code-answer,
@@ -1282,10 +1326,13 @@ training graphs per second before validation.
 Every training config explicitly declares its initial `learning_rate`.
 `--learning-rate` overrides that value for a single run; otherwise the trainer
 uses the merged config value and records it in the checkpoint and metrics log.
+Every training config also sets `pause_tokens` to the number of masked
+`<PAUSE>` tokens inserted at the end of each question.
 Training runs for the configured number of epochs by default and saves the
 best validation checkpoint. Set `"patience": null` in the training config to
 disable early stopping, or set it to a positive integer to stop after that
-many validation checks without sufficient improvement.
+many epochs in which neither training loss nor validation metrics improve
+sufficiently.
 Related QA variants remain in one split to prevent train/validation leakage.
 The `omitted_log` records skipped input files. Set `device` in the config
 to `auto`, `cpu`, or `cuda`.
