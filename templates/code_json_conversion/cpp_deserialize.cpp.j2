@@ -1,0 +1,28 @@
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+int main() {
+    const auto value = nlohmann::json::parse(R"json({{ json_text }})json");
+{% if kind == "integer" %}    const int result = value.get<int>();
+    std::cout << result << '\n';
+{% elif kind == "list" %}    const auto result = value.get<std::vector<int>>();
+    for (const int item : result) {
+        std::cout << item << '\n';
+    }
+{% elif kind == "float" %}    const double result = value.get<double>();
+    std::cout << result << '\n';
+{% elif kind == "string" %}    const auto result = value.get<std::string>();
+    std::cout << result << '\n';
+{% else %}    const int integer_value = value["{{ integer_key }}"].get<int>();
+    const auto list_value = value["{{ list_key }}"].get<std::vector<int>>();
+    const double float_value = value["{{ float_key }}"].get<double>();
+    const auto string_value = value["{{ string_key }}"].get<std::string>();
+    std::cout << integer_value << '\n';
+    for (const int item : list_value) {
+        std::cout << item << '\n';
+    }
+    std::cout << float_value << '\n' << string_value << '\n';
+{% endif %}}

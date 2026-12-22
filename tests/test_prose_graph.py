@@ -227,7 +227,7 @@ class StrictEnglishSpanTests(unittest.TestCase):
             "In Python, what is the value of [0o3, 0o7][0o1]? Reply with just the value.",
             "In Python, what is the value of [0b10, 0b11][0b1]? Reply with just the value.",
             "In C++, what value does this function return? int sample_a() { int value = 3; value += 2; return value; } Reply with just the value.",
-            "Which Python keyword iterates over the items of a sequence? Reply with just the keyword.",
+            "Which Python keyword iterates over the items of a sequence? Reply with the quoted keyword.",
         )
         for example in examples:
             with self.subTest(example=example):

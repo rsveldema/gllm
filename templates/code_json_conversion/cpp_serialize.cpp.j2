@@ -1,0 +1,16 @@
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+int main() {
+{% if kind == "object" %}    nlohmann::json value = {
+        {"{{ integer_key }}", {{ integer_value }}},
+        {"{{ list_key }}", std::vector<int>{ {{ list_values }} }},
+        {"{{ float_key }}", {{ float_value }}},
+        {"{{ string_key }}", "{{ string_value }}"}
+    };
+{% else %}    nlohmann::json value = {{ cpp_literal }};
+{% endif %}    std::cout << value.dump() << '\n';
+}

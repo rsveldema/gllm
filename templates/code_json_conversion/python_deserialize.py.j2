@@ -1,0 +1,11 @@
+import json
+
+text = {{ python_json_literal }}
+value = json.loads(text)
+{% if kind == "object" %}integer_value = value["{{ integer_key }}"]
+list_value = value["{{ list_key }}"]
+float_value = value["{{ float_key }}"]
+string_value = value["{{ string_key }}"]
+print(integer_value, list_value, float_value, string_value)
+{% else %}print(value)
+{% endif %}

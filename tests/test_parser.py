@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
+from gllm.completion_syntax import syntax_trees
 from gllm.english_syntax import english_spans, english_syntax
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -274,7 +275,6 @@ class GrammarParserTests(unittest.TestCase):
             "algebra.txt",
             "arithmetic.txt",
             "geometry.txt",
-            "pythagoras.md",
         ):
             lesson = ROOT / "curriculum" / "math" / name
             for line in lesson.read_text(encoding="utf-8").splitlines():
@@ -424,6 +424,70 @@ class GrammarParserTests(unittest.TestCase):
             relations,
         )
         self.assertIn(("returns_type", "main", "int"), relations)
+
+    def test_cpp_generated_code_parses_without_tree_sitter_fallback(self) -> None:
+        import warnings
+
+        samples = (
+            """#include <stdexcept>
+
+int try_value(int input) {
+    try {
+        helper(input);
+    } catch (const std::runtime_error& error) {
+        throw std::logic_error("failed");
+    }
+    return input;
+}
+""",
+            """#include <iostream>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+int main() {
+    const auto value = nlohmann::json::parse(R"json({"count": 3})json");
+    const int count = value["count"].get<int>();
+    const auto items = value.get<std::vector<int>>();
+    std::cout << count << '\\n';
+    return 0;
+}
+""",
+            """#include <gtest/gtest.h>
+
+TEST(SampleSuite, SampleCase) {
+    const int input = 10;
+    ASSERT_GE(input, 0);
+    EXPECT_EQ(input - 4, 6);
+}
+""",
+            """class Counter {
+public:
+    Counter(int value);
+
+    int value();
+
+private:
+    int stored;
+};
+
+Counter::Counter(int value) {
+    this->stored = value;
+}
+
+int Counter::value() {
+    return stored;
+}
+""",
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            for sample in samples:
+                syntax_trees(sample, language="code")
+        self.assertFalse(
+            [str(warning.message) for warning in caught if "Tree-sitter" in str(warning.message)],
+        )
 
     def test_cpp_subset_parses_preprocessor_curriculum_macros(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")

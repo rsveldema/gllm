@@ -16,6 +16,7 @@ import torch
 
 import generate_code_answers
 import generate_code_classes
+import generate_code_json_conversion
 import generate_cpp_exceptions
 import generate_code_generation
 import generate_code_refactorings
@@ -1643,16 +1644,25 @@ int use() {
             ),
         )
 
-    def test_static_code_datasets_render_from_templates_and_regenerate_identifiers(self) -> None:
-        datasets = (
-            (generate_code_answers, "code_answers.jsonl"),
-            (generate_code_generation, "code_generation.jsonl"),
-            (generate_code_translation_examples, "code_translation.jsonl"),
+    def test_code_datasets_render_from_templates_and_regenerate_identifiers(self) -> None:
+        epoch_only = (
+            generate_code_answers,
+            generate_code_generation,
+            generate_code_translation_examples,
+            generate_code_json_conversion,
+        )
+        for module in epoch_only:
+            with self.subTest(dataset=module.__name__):
+                first = module.random_records(101, 1)
+                second = module.random_records(102, 1)
+                self.assertNotEqual(first, second)
+
+        committed_datasets = (
             (generate_coding_dynamic_programming, "coding_dynamic_programming.jsonl"),
             (generate_coding_functions, "coding_functions.jsonl"),
             (generate_coding_python_arithmetic, "coding_python_arithmetic.jsonl"),
         )
-        for module, filename in datasets:
+        for module, filename in committed_datasets:
             with self.subTest(dataset=filename):
                 committed = [
                     json.loads(line)
@@ -1770,19 +1780,25 @@ int use() {
                 "name": "code_answers",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 1,
+                "variants": 3,
             },
             {
                 "name": "code_generation",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 1,
+                "variants": 3,
             },
             {
                 "name": "code_translation_examples",
                 "priority": 0,
                 "grammar": "general",
-                "variants": 1,
+                "variants": 3,
+            },
+            {
+                "name": "code_json_conversion",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 3,
             },
             {
                 "name": "coding_dynamic_programming",
@@ -1833,6 +1849,7 @@ int use() {
             "design_patterns", "code_classes", "code_composition", "code_refactorings", "code_run_requests", "code_translations",
             "networking", "unit_tests", "stack_trace_fixes",
             "code_answers", "code_generation", "code_translation_examples",
+            "code_json_conversion",
             "coding_dynamic_programming", "coding_functions",
             "coding_python_arithmetic", "python_exceptions", "cpp_exceptions",
         ):
@@ -1856,6 +1873,7 @@ int use() {
             "generate_code_answers.py",
             "generate_code_generation.py",
             "generate_code_translation_examples.py",
+            "generate_code_json_conversion.py",
             "generate_coding_dynamic_programming.py",
             "generate_coding_functions.py",
             "generate_coding_python_arithmetic.py",

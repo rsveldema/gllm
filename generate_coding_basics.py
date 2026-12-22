@@ -434,7 +434,7 @@ def _keyword_variant(rng: random.Random) -> dict[str, object]:
     return {
         "keyword": keyword,
         "description": description,
-        "answer": keyword,
+        "answer": json.dumps(keyword),
     }
 
 

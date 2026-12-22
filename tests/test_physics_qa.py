@@ -69,6 +69,36 @@ class PhysicsQuestionTests(unittest.TestCase):
         self.assertTrue(all(example.epoch == 0 for example in train_records))
         self.assertTrue(all(example.epoch == -1 for example in validation_records))
 
+    def test_large_physics_context_answers_unit_conversions(self) -> None:
+        path = ROOT / "curriculum_qa" / "physics_context.jsonl"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(
+            row["question"],
+            "What is 25 lightseconds, how many milliliters in 30 liters, and how many seconds in a year?",
+        )
+        context = row["context"][0]["text"]
+        for line in (
+            "In physics, mass measures inertia.",
+            "Unit conversion: 1 liter equals 1000 milliliters.",
+            "Unit conversion: 1 lightsecond equals 299792.458 kilometers.",
+            "Unit conversion: 1 Julian year equals 365.25 days.",
+        ):
+            self.assertIn(line, context)
+        self.assertIn("7494811.45", row["answer"])
+        self.assertIn("30000", row["answer"])
+        self.assertIn("31557600", row["answer"])
+        self.assertFalse((ROOT / "curriculum" / "physics.txt").exists())
+        self.assertEqual(len(_qa_training_groups([path])), 1)
+        config = json.loads(
+            (ROOT / "configs" / "train-focused-math.json").read_text(encoding="utf-8")
+        )
+        self.assertIn(
+            "curriculum_qa/physics_context.jsonl",
+            {source["path"] for source in config["data"]},
+        )
+
     def test_measurement_files_are_read_then_reasoned_over(self) -> None:
         path = ROOT / "curriculum_qa" / "physics_file_measurements_train.jsonl"
         records = [json.loads(line) for line in path.read_text().splitlines()]

@@ -26,6 +26,30 @@
       "priority": 100,
       "grammar": "general",
       "variants": 40
+    },
+    {
+      "name": "math_identities",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 8
+    },
+    {
+      "name": "math_fractions",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 24
+    },
+    {
+      "name": "math_signed_arithmetic",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 24
+    },
+    {
+      "name": "math_statistics",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 24
     }
   ],
   "data": [
@@ -64,6 +88,36 @@
       "priority": 100,
       "split": "validation",
       "grammar": "physics"
+    },
+    {
+      "path": "curriculum_qa/physics_context.jsonl",
+      "priority": 100,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/pythagoras_context.jsonl",
+      "priority": 100,
+      "split": "random",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/linear_equations_context.jsonl",
+      "priority": 100,
+      "split": "random",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/geometry_context.jsonl",
+      "priority": 100,
+      "split": "random",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/commutativity_context.jsonl",
+      "priority": 100,
+      "split": "random",
+      "grammar": "general"
     },
     {
       "path": "curriculum_qa/arithmetic_language.jsonl",

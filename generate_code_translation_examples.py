@@ -2,13 +2,7 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from static_code_generator import CodeTemplateDataset
-
-ROOT = Path(__file__).resolve().parent
-TRAIN_PATH = ROOT / "curriculum_qa" / "code_translation.jsonl"
 
 FAMILIES = {
     "square_cpp_to_python": {"suffix": "py", "source_suffix": "cpp", "context": True, "question_template": "cpp_to_python.question.j2", "placeholders": ("fn", "param"), "static": {"fn": "square", "param": "x"}},
@@ -54,15 +48,3 @@ def random_variants(seed: int, variants_per_family: int = 3):
 def random_records(seed: int, variants_per_family: int = 3) -> list[dict[str, object]]:
     return DATASET.random_records(seed, variants_per_family)
 
-
-def main() -> None:
-    rows = records()
-    TRAIN_PATH.write_text(
-        "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
-        encoding="utf-8",
-    )
-    print(f"wrote {len(rows)} records to {TRAIN_PATH}")
-
-
-if __name__ == "__main__":
-    main()

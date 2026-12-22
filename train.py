@@ -31,6 +31,7 @@ import generate_code_generation
 import generate_code_refactorings
 import generate_code_run_requests
 import generate_code_translation_examples
+import generate_code_json_conversion
 import generate_code_translations
 import generate_coding_algorithms
 import generate_coding_basics
@@ -43,6 +44,10 @@ import generate_file_io
 import generate_logic_chain_of_thought
 import generate_logic_expert
 import generate_math_practice
+import generate_math_identities
+import generate_math_fractions
+import generate_math_signed_arithmetic
+import generate_math_statistics
 import generate_measurement_file_physics
 import generate_networking
 import generate_physics_expert
@@ -152,6 +157,10 @@ EPOCH_GENERATORS = {
     "logic_reasoning": generate_logic_expert,
     "logic_chain_of_thought": generate_logic_chain_of_thought,
     "math_practice": generate_math_practice,
+    "math_identities": generate_math_identities,
+    "math_fractions": generate_math_fractions,
+    "math_signed_arithmetic": generate_math_signed_arithmetic,
+    "math_statistics": generate_math_statistics,
     "physics_expert": generate_physics_expert,
     "physics_narrative": generate_physics_narrative,
     "physics_file_measurements": generate_measurement_file_physics,
@@ -164,6 +173,7 @@ EPOCH_GENERATORS = {
     "code_answers": generate_code_answers,
     "code_generation": generate_code_generation,
     "code_translation_examples": generate_code_translation_examples,
+    "code_json_conversion": generate_code_json_conversion,
     "coding_dynamic_programming": generate_coding_dynamic_programming,
     "coding_functions": generate_coding_functions,
     "coding_python_arithmetic": generate_coding_python_arithmetic,

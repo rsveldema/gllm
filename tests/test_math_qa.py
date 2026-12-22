@@ -2,11 +2,14 @@ import json
 import math
 import re
 import unittest
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 from gllm.workspace_tools import run_workspace_tool
+import generate_math_fractions
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
@@ -23,6 +26,33 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MathQuestionTests(unittest.TestCase):
+    def test_fraction_generator_uses_exact_fraction_and_decimal_answers(self) -> None:
+        records = generate_math_fractions.random_records(101, 40)
+        self.assertEqual(records, generate_math_fractions.random_records(101, 40))
+        self.assertNotEqual(records, generate_math_fractions.random_records(102, 40))
+        decimal_records = [
+            record for record in records if record["question"].endswith("as a decimal number?")
+        ]
+        fraction_records = [record for record in records if record not in decimal_records]
+        self.assertEqual(len(decimal_records), 40)
+        self.assertEqual(len(fraction_records), 120)
+        for record in fraction_records:
+            answer = record["answer"].removeprefix("The result is ").removesuffix(".")
+            numerator, denominator = map(int, answer.split("/"))
+            self.assertGreater(denominator, 1)
+            self.assertEqual(math.gcd(numerator, denominator), 1)
+            self.assertEqual(str(Fraction(numerator, denominator)), answer)
+        for record in decimal_records:
+            match = re.fullmatch(
+                r"What is the value of (\d+)/(\d+) as a decimal number\?",
+                record["question"],
+            )
+            self.assertIsNotNone(match)
+            numerator, denominator = map(int, match.groups())
+            value = record["answer"].removeprefix("The value is ").removesuffix(".")
+            self.assertRegex(value, r"^0\.\d+$")
+            self.assertEqual(Decimal(numerator) / Decimal(denominator), Decimal(value))
+
     def test_percentage_score_questions_are_held_out_and_calculator_correct(self) -> None:
         scorer = [
             json.loads(line)
@@ -375,6 +405,10 @@ class MathQuestionTests(unittest.TestCase):
                 "physics_narrative",
                 "physics_file_measurements",
                 "math_practice",
+                "math_identities",
+                "math_fractions",
+                "math_signed_arithmetic",
+                "math_statistics",
             },
         )
         for generator in generators:

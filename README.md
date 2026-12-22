@@ -722,8 +722,8 @@ that establish a precondition and check the corresponding postcondition.
 Names are regenerated each epoch, with disjoint static validation names in
 `coding_unit_tests_validation.jsonl`.
 
-`static_code_generator.py` provides shared Jinja2 rendering for the remaining
-static code-answer datasets, with one template per family under
+`static_code_generator.py` provides shared Jinja2 rendering for code-answer
+families, with one template per family under
 `templates/<package>/`. `generate_code_answers.py` renders contextual Python
 and C++ answers from `templates/code_answers/`; `generate_code_generation.py`
 renders C++, Python, and Rust test and memoization programs from
@@ -733,10 +733,15 @@ C++/Python and Rust/Python translations from
 renders the dynamic-programming families; `generate_coding_functions.py` renders
 small function examples; and `generate_coding_python_arithmetic.py` renders
 arithmetic functions that print, log, append to a global list, or remove a
-value from it. Each generator reproduces its committed JSONL with deterministic
-seed records and registers an `epoch_generators` entry with one variant per
-family so every epoch renders fresh function, parameter, class, field, and
-local names while the fixed static files remain unchanged.
+value from it. `generate_code_json_conversion.py` renders Python standard-library
+and C++ nlohmann/json examples that serialize and deserialize integers, integer
+lists, floating-point values, strings, and mixed-type objects. Its values, list
+lengths, strings, object keys, and fields change each epoch. The `code_answers`,
+`code_generation`, and
+`code_translation_examples` datasets exist only as epoch generators; no static
+`curriculum_qa/code*` corpus is retained. Each generator uses deterministic
+epoch seeds and multiple variants per family so every epoch renders fresh
+function, parameter, class, field, and local names.
 
 By default each expert is scored from `checkpoints/focused-<expert>.pt`, which the
 trainer only overwrites when validation accuracy improves, so it holds the
@@ -787,22 +792,22 @@ source Wikipedia passages and original question IDs are listed below.
 - [Nanjing](https://en.wikipedia.org/wiki/Nanjing) · `56e791fe37bdd419002c4167`, `56e791fe37bdd419002c4169`
 - [Daylight saving time](https://en.wikipedia.org/wiki/Daylight_saving_time) · `56e793ad00c9c71400d772f7`, `56e793ad00c9c71400d772fa`
 
-Code-answer samples use the same QA schema. Save them in
-`code_answers.jsonl`, with an explicit request in `"question"` and the full source snippet in `"answer"`.
-Escape line breaks as `\n` in the file. The training encoder preserves code
-punctuation, indentation, and line breaks. See `curriculum_qa/code_answers.jsonl`.
+Code-answer samples use the same QA schema. The coding expert renders them from
+Jinja2 templates on every epoch, with an explicit request in `"question"` and
+the full source snippet in `"answer"`. The training encoder preserves code
+punctuation, indentation, and line breaks.
 Questions can include Markdown. A fenced block tagged `cpp`, `c++`, or
 `cxx` contributes C++ syntax, `python` or `py` contributes Python syntax, and
 `rust` or `rs` contributes Rust syntax. The surrounding prose contributes
 English grammar features.
-See `curriculum_qa/code_translation.jsonl`.
+Translation samples are likewise rendered from Jinja2 templates every epoch.
 
 All training inputs are JSONL QA records. Retrain before using the CLI with
 this format. Enter `/help` or `/?` to list the interactive commands. Ordinary
 input, including greetings and requests without a question mark, goes to the
 model as a question.
 
-The focused math run also uses `curriculum_qa/math_gsm8k.jsonl`, with 100 distinct
+The focused math run also uses `curriculum_qa/math_gsm8k.jsonl`, with 200 distinct
 short problems from the same training split and numeric final-answer targets.
 The selection covers fractions and percentages, money, time and rates, measurement,
 and counting.
@@ -815,8 +820,13 @@ occur in this file.
 `python generate_math_practice.py`, covering addition, fractions, linear
 equations, percentages, and rectangle perimeters with varied operands. The
 focused math configuration also registers epoch generators for fresh
-`math_practice`, physics formula, physics narrative, and measurement-file
-examples, so every epoch adds new operands, subjects, and paths; generated
+`math_practice`, Jinja-rendered fraction arithmetic, signed addition and
+multiplication expressions, variable-length mean, average, and median sets,
+scalar and matrix identity examples, physics formula, physics narrative, and
+measurement-file examples, so every epoch adds new operands, set sizes,
+expression lengths, wording, subjects, matrices, and paths; fraction answers
+are always reduced fractions for arithmetic questions, while fraction-conversion
+questions have exact terminating decimal answers, and generated
 physics values avoid the fixed validation holdouts.
 
 ### Physics curriculum
@@ -841,6 +851,10 @@ It also contains paired file-tool examples: the model first requests a measureme
 file with `cat`, then the returned bindings and formula are parsed by the physics
 grammar graph before it produces a numerical conclusion. The held-out file cases
 use paths and measurements absent from training.
+`physics_context.jsonl` holds one large-context training example containing the
+physics formulas, units, and conversion reference text. Its question asks for
+25 lightseconds in kilometers and meters, 30 liters in milliliters, and a
+Julian year in seconds.
 
 ### Logic curriculum
 

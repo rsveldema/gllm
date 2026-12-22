@@ -413,6 +413,12 @@
           "priority": 0,
           "split": "random",
           "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/tool_curriculum.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
         }
       ],
       "output": "../checkpoints/focused-agents.pt"
@@ -504,6 +510,36 @@
           "priority": 100,
           "split": "validation",
           "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_context.jsonl",
+          "priority": 100,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/pythagoras_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/linear_equations_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/geometry_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/commutativity_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
         }
       ],
       "output": "../checkpoints/focused-math.pt",
@@ -531,6 +567,30 @@
           "priority": 100,
           "grammar": "general",
           "variants": 40
+        },
+        {
+          "name": "math_identities",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 8
+        },
+        {
+          "name": "math_fractions",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "math_signed_arithmetic",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "math_statistics",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
         }
       ]
     },
@@ -654,31 +714,13 @@
       ],
       "data": [
         {
-          "path": "../curriculum_qa/code.jsonl",
+          "path": "../curriculum_qa/programming_fundamentals.jsonl",
           "priority": 0,
           "split": "random",
           "grammar": "general"
         },
         {
-          "path": "../curriculum_qa/code_answers.jsonl",
-          "priority": 0,
-          "split": "random",
-          "grammar": "general"
-        },
-        {
-          "path": "../curriculum_qa/code_generation.jsonl",
-          "priority": 0,
-          "split": "random",
-          "grammar": "general"
-        },
-        {
-          "path": "../curriculum_qa/code_revisions.jsonl",
-          "priority": 0,
-          "split": "random",
-          "grammar": "general"
-        },
-        {
-          "path": "../curriculum_qa/code_translation.jsonl",
+          "path": "../curriculum_qa/programming_concepts.jsonl",
           "priority": 0,
           "split": "random",
           "grammar": "general"
@@ -842,19 +884,25 @@
           "name": "code_answers",
           "priority": 0,
           "grammar": "general",
-          "variants": 1
+          "variants": 3
         },
         {
           "name": "code_generation",
           "priority": 0,
           "grammar": "general",
-          "variants": 1
+          "variants": 3
         },
         {
           "name": "code_translation_examples",
           "priority": 0,
           "grammar": "general",
-          "variants": 1
+          "variants": 3
+        },
+        {
+          "name": "code_json_conversion",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
         },
         {
           "name": "coding_dynamic_programming",
@@ -904,7 +952,14 @@
         "../curriculum_qa/prose_bridges_train.jsonl",
         "../curriculum_qa/prose_bridges_validation.jsonl"
       ],
-      "data": [],
+      "data": [
+        {
+          "path": "../curriculum_qa/prose_explanations.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        }
+      ],
       "output": "../checkpoints/focused-prose.pt"
     }
   ],

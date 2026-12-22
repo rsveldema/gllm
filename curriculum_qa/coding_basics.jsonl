@@ -1,8 +1,8 @@
-{"context":[],"question":"Which Python keyword immediately exits the innermost loop? Reply with just the keyword.","answer":"break","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword skips directly to the next loop iteration? Reply with just the keyword.","answer":"continue","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword begins a function definition? Reply with just the keyword.","answer":"def","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword sends a value back from a function? Reply with just the keyword.","answer":"return","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword starts a conditional branch? Reply with just the keyword.","answer":"if","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword introduces the fallback branch of a conditional? Reply with just the keyword.","answer":"else","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword iterates over the items of a sequence? Reply with just the keyword.","answer":"for","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Which Python keyword creates a class definition? Reply with just the keyword.","answer":"class","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword immediately exits the innermost loop? Reply with the quoted keyword.","answer":"\"break\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword skips directly to the next loop iteration? Reply with the quoted keyword.","answer":"\"continue\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword begins a function definition? Reply with the quoted keyword.","answer":"\"def\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword sends a value back from a function? Reply with the quoted keyword.","answer":"\"return\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword starts a conditional branch? Reply with the quoted keyword.","answer":"\"if\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword introduces the fallback branch of a conditional? Reply with the quoted keyword.","answer":"\"else\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword iterates over the items of a sequence? Reply with the quoted keyword.","answer":"\"for\"","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Which Python keyword creates a class definition? Reply with the quoted keyword.","answer":"\"class\"","epoch":-1,"output_type":"code"}
