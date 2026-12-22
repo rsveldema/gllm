@@ -2,6 +2,7 @@
 """Generate grouped physics formula examples with disjoint held-out values."""
 
 import json
+import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -23,7 +24,7 @@ FORMULA_KNOWLEDGE = (
     ("Linear momentum equals mass times velocity.",
      "Which formula defines linear momentum?", "p = mv"),
     ("Kinetic energy equals one half times mass times velocity squared.",
-     "Which formula defines kinetic energy?", "K = 1/2 mv^2"),
+     "Which formula defines kinetic energy?", "K = 1/2 * m * v^2"),
     ("Gravitational potential energy near Earth's surface equals mass times gravitational acceleration times height.",
      "Which formula gives near-surface gravitational potential energy?", "U = mgh"),
     ("Planck's relation states that photon energy equals Planck's constant times frequency.",
@@ -49,6 +50,32 @@ def records(start: int, count: int, epoch: int) -> list[dict]:
                 "epoch": epoch,
             })
     return output
+
+
+def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
+    rng = random.Random(seed)
+    holdout = set(range(211, 231))
+    values = [value for value in range(102, 1000) if value not in holdout]
+    sampled = rng.sample(values, min(len(values), variants_per_family * len(FAMILIES)))
+    rows = []
+    index = 0
+    for result, left, right, operator in FAMILIES:
+        for _ in range(variants_per_family):
+            a = sampled[index % len(sampled)]
+            index += 1
+            b = rng.randint(2, 12)
+            if operator == "times":
+                first, second, answer = a, b, a * b
+            else:
+                first, second, answer = a * b, b, a
+            rows.append({
+                "context": [{"type": "text", "text": f"{result} equals {left} {operator} {right}."}],
+                "question": f"Given {left} is {first} and {right} is {second}, what is {result}?",
+                "answer": str(answer),
+                "output_type": "prose",
+                "epoch": -1,
+            })
+    return rows
 
 
 def knowledge_records(epoch: int) -> list[dict]:

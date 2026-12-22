@@ -1,11 +1,11 @@
 {"context":[],"question":"Display the complete contents of CHANGELOG.md.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"CHANGELOG.md\"}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Print the text stored in scripts/release.sh.","answer":"<tool>{\"name\":\"cat\",\"arguments\":{\"path\":\"scripts/release.sh\"}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"For every row in inventory.txt, output its third whitespace-delimited field.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"inventory.txt\",\"field\":3}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Read `inventory.txt`. Print field 3.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"inventory.txt\",\"field\":3}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Extract column 4 from each whitespace-separated line in data/report.txt.","answer":"<tool>{\"name\":\"awk\",\"arguments\":{\"path\":\"data/report.txt\",\"field\":4}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Find occurrences of the regular expression ^class  in src/models.py.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"src/models.py\",\"pattern\":\"^class \"}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Search docs/guide.md for lines matching the regex TODO|FIXME.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"docs/guide.md\",\"pattern\":\"TODO|FIXME\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Search `docs/guide.md` with the pattern `TODO|FIXME`.","answer":"<tool>{\"name\":\"grep\",\"arguments\":{\"path\":\"docs/guide.md\",\"pattern\":\"TODO|FIXME\"}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Look below src for files whose names match *_test.go.","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"path\":\"src\",\"name\":\"*_test.go\"}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Find every package-*.json file beneath examples.","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"path\":\"examples\",\"name\":\"package-*.json\"}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Find files in `examples` matching `package-*.json`.","answer":"<tool>{\"name\":\"find\",\"arguments\":{\"path\":\"examples\",\"name\":\"package-*.json\"}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Ask git for machine-readable status using porcelain version 2.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"status\",\"--porcelain=v2\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Show the five most recent commits in compact one-line form.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"-n\",\"5\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Prefix each distinct line in the sorted file colors.txt with its occurrence count.","answer":"<tool>{\"name\":\"uniq\",\"arguments\":{\"args\":[\"-c\",\"colors.txt\"]}}</tool>","epoch":-1,"output_type":"code"}
@@ -26,7 +26,7 @@
 {"context":[],"question":"Show printable strings embedded in firmware.bin.","answer":"<tool>{\"name\":\"strings\",\"arguments\":{\"args\":[\"firmware.bin\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Format widget.cc to stdout according to the LLVM style.","answer":"<tool>{\"name\":\"clang-format\",\"arguments\":{\"args\":[\"--style=LLVM\",\"widget.cc\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Print service.cpp formatted with the Chromium preset, without editing the file.","answer":"<tool>{\"name\":\"clang-format\",\"arguments\":{\"args\":[\"--style=Chromium\",\"service.cpp\"]}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Tell me how the shell resolves the command alias ll.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"ll\"]}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Show the type of `ll`.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"ll\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Show whether printf is a builtin, alias, function, or executable.","answer":"<tool>{\"name\":\"type\",\"arguments\":{\"args\":[\"printf\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Print the executable path that would be used for node.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"node\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Locate the ruby executable on PATH.","answer":"<tool>{\"name\":\"which\",\"arguments\":{\"args\":[\"ruby\"]}}</tool>","epoch":-1,"output_type":"code"}

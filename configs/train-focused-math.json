@@ -2,6 +2,32 @@
   "base_checkpoint": null,
   "learning_rate": 0.0001,
   "dropout": 0.1,
+  "epoch_generators": [
+    {
+      "name": "physics_expert",
+      "priority": 100,
+      "grammar": "physics",
+      "variants": 30
+    },
+    {
+      "name": "physics_narrative",
+      "priority": 100,
+      "grammar": "physics",
+      "variants": 24
+    },
+    {
+      "name": "physics_file_measurements",
+      "priority": 100,
+      "grammar": "physics",
+      "variants": 6
+    },
+    {
+      "name": "math_practice",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 40
+    }
+  ],
   "data": [
     {
       "path": "curriculum_qa/physics_expert_train.jsonl",

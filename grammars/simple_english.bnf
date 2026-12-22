@@ -1570,8 +1570,8 @@ transitive_verb ::= "multiply" | "multiplies" | "multiplied"
 # linear equations: "solve for x: 2x + 5 = 17?", "solve 3x + 1 = x + 8?"
 math_variable ::= /(?<![a-z0-9])[a-z](?![a-z0-9])/
 math_equation ::= /(?<![a-z0-9])[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+(?![a-z0-9])/
-sentence ::= "solve" "for" variable:math_variable ":" equation:math_equation "?" { head=equation; edge(agent, equation, variable) }
-sentence ::= "solve" equation:math_equation "?" { head=equation }
+sentence ::= "solve" "for" variable:math_variable ":" equation:math_equation end_mark { head=equation; edge(agent, equation, variable) }
+sentence ::= "solve" equation:math_equation end_mark { head=equation }
 arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
 arithmetic_expression ::= operand:arithmetic_operand { head=operand.head }
 arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand { head=next.head; edge(conjunction, next.head, operator.head) }
@@ -1738,3 +1738,12 @@ noun_phrase ::= first:number linker:coordinator second:number { head=first.head;
 noun_atom ::= antecedent:noun_atom "whose" subject:noun_phrase predicate:verb_phrase { head=antecedent.head; edge(relative_clause, antecedent.head, predicate.head); edge(agent, predicate.head, subject.head); edge(possessor, subject.head, antecedent.head) }
 transitive_verb ::= "match" | "matches"
 transitive_verb ::= "iterate" | "iterates" | "iterated"
+
+# === arithmetic word-problem vocabulary ===
+transitive_verb ::= "spent" | "wants" | "buys" | "bought" | "cost" | "costs" | "sold" | "bakes" | "bake" | "washes" | "biked" | "milks" | "finished" | "collected" | "sandwiches" | "owns" | "got" | "pass" | "passed" | "plans" | "buy" | "pay" | "collect" | "pit" | "start"
+intransitive_verb ::= "went" | "biked" | "sold" | "owns" | "plans" | "start" | "got"
+infinitive_verb ::= "wants" | "plans" | "needs"
+prefix_adverb ::= "hand"
+
+# Worked arithmetic equation as a transitive object: "they had 23 - 20 = 3."
+verb_phrase ::= verb:transitive_verb object:math_equation { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }

@@ -506,7 +506,33 @@
           "grammar": "physics"
         }
       ],
-      "output": "../checkpoints/focused-math.pt"
+      "output": "../checkpoints/focused-math.pt",
+      "epoch_generators": [
+        {
+          "name": "physics_expert",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 30
+        },
+        {
+          "name": "physics_narrative",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 24
+        },
+        {
+          "name": "physics_file_measurements",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 6
+        },
+        {
+          "name": "math_practice",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 40
+        }
+      ]
     },
     {
       "name": "logic",
@@ -604,6 +630,12 @@
           "priority": 0,
           "grammar": "general",
           "variants": 3
+        },
+        {
+          "name": "logic_chain_of_thought",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 12
         }
       ],
       "training": {

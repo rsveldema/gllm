@@ -11,6 +11,8 @@ usage() {
   printf '                    "focused-math.pt" both select the math expert. The existing\n'
   printf '                    base checkpoint is reused, never retrained.\n'
   printf '  --skip-training  Merge the existing expert checkpoints without training.\n'
+  printf '  --resume         Resume stages with training snapshots, reuse completed stages,\n'
+  printf '                    and continue with stages that have not started.\n'
   printf '  -h, --help       Show this message.\n'
   printf '\nThe manifest defaults to configs/focused-learning.example.json.\n'
 }

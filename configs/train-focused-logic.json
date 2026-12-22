@@ -121,6 +121,12 @@
       "priority": 0,
       "grammar": "general",
       "variants": 3
+    },
+    {
+      "name": "logic_chain_of_thought",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 12
     }
   ]
 }

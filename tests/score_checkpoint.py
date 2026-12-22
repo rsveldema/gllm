@@ -3,9 +3,6 @@ from __future__ import annotations
 import ast
 import json
 import logging
-import subprocess
-import sys
-import threading
 from pathlib import Path
 
 import pytest
@@ -16,7 +13,6 @@ import generate_code_classes
 from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "cli.py"
 
 
 def _score_observation(events: list[dict]) -> dict[str, object]:
@@ -48,29 +44,6 @@ def _format_score_observation(observation: dict[str, object]) -> str:
     return (
         "model completion and tool activity:\n"
         + json.dumps(observation, ensure_ascii=False, indent=2)
-    )
-
-
-def _run_cli_with_live_stderr(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    process = subprocess.Popen(
-        command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True,
-    )
-    assert process.stdout is not None and process.stderr is not None
-    stderr_lines: list[str] = []
-
-    def relay_stderr() -> None:
-        for line in process.stderr:
-            stderr_lines.append(line)
-            print(line, end="", file=sys.stderr, flush=True)
-
-    relay = threading.Thread(target=relay_stderr, daemon=True)
-    relay.start()
-    stdout = process.stdout.read()
-    returncode = process.wait()
-    relay.join()
-    return subprocess.CompletedProcess(
-        command, returncode, stdout, "".join(stderr_lines),
     )
 
 
@@ -131,10 +104,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         raise pytest.UsageError(f"requested {count} questions, but only {len(questions)} are available")
 
     metafunc.parametrize(
-        ("checkpoint", "question", "expected", "context", "fork_depth", "output_type"),
+        ("question", "expected", "context", "fork_depth", "output_type"),
         [
             pytest.param(
-                checkpoint, question, expected, context, fork_depth, output_type,
+                question, expected, context, fork_depth, output_type,
                 id=f"{index}: {question}",
             )
             for index, (question, expected, context, fork_depth, output_type)
@@ -144,38 +117,42 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 def test_checkpoint_answer(
-    checkpoint: Path, question: str, expected: str, context: list[ContextEntry], fork_depth: int,
-    output_type: str, tmp_path: Path, trace_case,
+    predictor, question: str, expected: str, context: list[ContextEntry], fork_depth: int,
+    output_type: str, caplog, trace_case,
 ) -> None:
-    command = [
-        sys.executable, str(CLI), str(checkpoint), "--calculator-only",
-        "--score-progress", "--output-type", output_type, "--question", question,
-    ]
-    if context:
-        context_path = tmp_path / "context.json"
-        context_path.write_text(json.dumps(context), encoding="utf-8")
-        command.extend(("--typed-context", str(context_path)))
-    result = _run_cli_with_live_stderr(command, tmp_path)
-    trace_path = tmp_path / "cli.log"
-    events = (
-        [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()]
-        if trace_path.is_file() else []
+    history = (
+        _parse_qa_record(_qa_jsonl_record(context, question, ""))["context"]
+        if context else None
     )
-    observation = _score_observation(events)
-    trace_case(
-        question, events, **observation, expected=expected, stdout=result.stdout,
-        stderr=result.stderr, returncode=result.returncode,
-    )
+    answer = None
+    error = None
+    try:
+        with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
+            answer = predictor.answer(
+                question,
+                history=history,
+                policy=cli.ToolPolicy(execute=True, calculator_only=True),
+                output_type=output_type,
+            )
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        events = [
+            json.loads(record.getMessage()) for record in caplog.records
+            if record.name == "gllm.cli.trace"
+        ]
+        observation = _score_observation(events)
+        trace_case(
+            question, events, **observation, expected=expected, answer=answer, error=error,
+        )
     details = _format_score_observation(observation)
-    assert result.returncode == 0, (
-        f"CLI exited {result.returncode}: {result.stderr.strip()}\n{details}"
-    )
+    assert error is None, f"answering failed: {error}\n{details}"
     if fork_depth:
         joined = {event["depth"] for event in events
                   if event["event"] == "fork.joined" and event["workers"] >= 2}
         assert set(range(1, fork_depth + 1)) <= joined, f"missing multi-worker joins: observed depths {sorted(joined)}"
-    assert result.stdout.strip() == expected, (
-        f"expected {expected!r}, got {result.stdout.strip()!r}\n{details}"
+    assert answer is not None and answer.strip() == expected, (
+        f"expected {expected!r}, got {answer!r}\n{details}"
     )
 
 
@@ -202,19 +179,19 @@ def _suggests_membership_guard(answer: str) -> bool:
     )
 
 
-def test_checkpoint_long_generation(tool_predictor, caplog, trace_case) -> None:
+def test_checkpoint_long_generation(predictor, caplog, trace_case) -> None:
     record = generate_code_classes.random_records(101, 1)[0]
     question = record["question"]
-    assert tool_predictor.max_generated_tokens > 200, (
+    assert predictor.max_generated_tokens > 200, (
         "checkpoint max_generated_tokens must allow more than 200 tokens, "
-        f"got {tool_predictor.max_generated_tokens}"
+        f"got {predictor.max_generated_tokens}"
     )
     answer = None
     error = None
     generated_tokens = 0
     try:
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
-            answer = tool_predictor.answer(
+            answer = predictor.answer(
                 question, policy=cli.ToolPolicy(execute=False), output_type="code",
                 max_generated_tokens=256,
             )
@@ -242,9 +219,9 @@ def test_checkpoint_long_generation(tool_predictor, caplog, trace_case) -> None:
     )
 
 
-def test_checkpoint_stack_trace_fix(tool_predictor, caplog, trace_case) -> None:
+def test_checkpoint_stack_trace_fix(predictor, caplog, trace_case) -> None:
     with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
-        answer = tool_predictor.answer(
+        answer = predictor.answer(
             STACK_TRACE_PROMPT, policy=cli.ToolPolicy(execute=False),
         )
     events = [
@@ -284,7 +261,7 @@ def trace_case(score_log, request: pytest.FixtureRequest):
 
 
 @pytest.fixture(scope="module")
-def tool_predictor(pytestconfig: pytest.Config):
+def predictor(pytestconfig: pytest.Config):
     checkpoint = ROOT / pytestconfig.getoption("--checkpoint")
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(1)
@@ -463,10 +440,10 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
     ],
 )
 def test_checkpoint_tool_call(
-    tool_predictor, provenance, question, tool, arguments, caplog, trace_case,
+    predictor, provenance, question, tool, arguments, caplog, trace_case,
 ) -> None:
     # Scoring compares the tool request the model produced. The policy never
-    # executes anything, so the CLI reports the request instead of running it.
+    # executes anything, so the request comes back as answer text instead of running.
     examples = _curriculum_tool_examples()
     matches = examples.get(question, set())
     expected = (tool, json.dumps(arguments, sort_keys=True), "tool_routing_generalization.jsonl")
@@ -492,7 +469,7 @@ def test_checkpoint_tool_call(
     error = None
     try:
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
-            answer = tool_predictor.answer(question, policy=cli.ToolPolicy(execute=False))
+            answer = predictor.answer(question, policy=cli.ToolPolicy(execute=False))
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         raise

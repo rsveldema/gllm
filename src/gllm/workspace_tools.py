@@ -140,6 +140,7 @@ def _calculate(expression: str) -> str:
         ast.Add: lambda left, right: left + right,
         ast.Sub: lambda left, right: left - right,
         ast.Mult: lambda left, right: left * right,
+        ast.Div: lambda left, right: left / right,
         ast.FloorDiv: lambda left, right: left // right,
         ast.Mod: lambda left, right: left % right,
     }
@@ -188,7 +189,7 @@ def _calculate(expression: str) -> str:
             right = evaluate(node.right, depth + 1)
             if type(left) is not int or type(right) is not int:
                 raise ValueError("calculate arithmetic requires integers")
-            if isinstance(node.op, (ast.FloorDiv, ast.Mod)) and right == 0:
+            if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
                 raise ValueError("calculate cannot divide by zero")
             result = operations[type(node.op)](left, right)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
@@ -242,6 +243,8 @@ def _calculate(expression: str) -> str:
     if type(final) is int:
         return str(final)
     if type(final) is float:
+        if final.is_integer():
+            return str(int(final))
         return json.dumps(final)
     if isinstance(final, str):
         return final

@@ -7,9 +7,28 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import torch
+
 from merge_checkpoints import merge_checkpoints
 
 ROOT = Path(__file__).resolve().parent
+
+
+def snapshot_completed(path: Path, settings: dict[str, Any]) -> bool:
+    """Return whether a resumable snapshot already reached this run's stopping point."""
+    snapshot = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+    if snapshot.get("resume_format") != 2 or snapshot.get("epoch_progress") is not None:
+        return False
+    snapshot_config = snapshot.get("config", {})
+    epochs = settings.get("epochs", snapshot_config.get("epochs"))
+    if isinstance(epochs, int) and snapshot.get("epoch", 0) >= epochs:
+        return True
+    patience = settings.get("patience", snapshot_config.get("patience"))
+    return (
+        isinstance(patience, int)
+        and patience > 0
+        and snapshot.get("stale_epochs", 0) >= patience
+    )
 
 
 def _path(value: str, manifest_dir: Path) -> Path:
@@ -80,12 +99,18 @@ def main() -> None:
     )
     parser.add_argument("--skip-training", action="store_true", help="merge existing topic outputs")
     parser.add_argument(
+        "--resume", action="store_true",
+        help="resume interrupted stages from snapshots and continue the remaining workflow",
+    )
+    parser.add_argument(
         "--expert", metavar="NAME",
         help="train only this expert, reusing the existing base checkpoint and skipping the merge",
     )
     args = parser.parse_args()
     if args.expert and args.skip_training:
         parser.error("--expert cannot be combined with --skip-training")
+    if args.resume and args.skip_training:
+        parser.error("--resume cannot be combined with --skip-training")
     manifest_path = args.manifest.resolve()
     manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest_dir = manifest_path.parent
@@ -143,9 +168,30 @@ def main() -> None:
         config_dir.mkdir(parents=True, exist_ok=True)
         config_path = config_dir / f"{name}.json"
         config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-        print(f"training {name}" + (f" from {initial}" if initial else " from scratch"), flush=True)
+        snapshots = sorted(output.parent.glob(f"{output.name}.resume-*.pt"))
+        completed_snapshot = bool(
+            args.resume and snapshots and snapshot_completed(snapshots[-1], settings)
+        )
+        if args.resume and (completed_snapshot or (not snapshots and output.is_file())):
+            print(f"reusing completed {name}: {output}", flush=True)
+            return
+        resume_arguments = ["--resume"] if args.resume and snapshots else []
+        action = "resuming" if resume_arguments else "training"
+        if args.resume:
+            print(f"preflighting {name}", flush=True)
+            subprocess.run(
+                [
+                    sys.executable, "-u", str(ROOT / "train.py"),
+                    "--check-data", "--config", str(config_path),
+                ],
+                cwd=ROOT, check=True,
+            )
+        print(f"{action} {name}" + (f" from {initial}" if initial else " from scratch"), flush=True)
         subprocess.run(
-            [sys.executable, "-u", str(ROOT / "train.py"), "--config", str(config_path)],
+            [
+                sys.executable, "-u", str(ROOT / "train.py"),
+                *resume_arguments, "--config", str(config_path),
+            ],
             cwd=ROOT, check=True,
         )
 

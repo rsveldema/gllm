@@ -11,8 +11,12 @@ from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
     BYTE_TOKENIZER,
+    EpochGenerator,
+    _generated_example_groups,
     _qa_example_groups,
+    _qa_jsonl_record,
     _qa_training_groups,
+    _text_answer_graph,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -353,6 +357,73 @@ class MathQuestionTests(unittest.TestCase):
                     for label in target_labels
                 )
             self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), example.answer)
+
+    def test_focused_math_epoch_generators_refresh_examples_and_build_graphs(self) -> None:
+        config = json.loads(
+            (ROOT / "configs" / "train-focused-math.json").read_text(encoding="utf-8")
+        )
+        manifest = json.loads(
+            (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
+        )
+        math_topic = next(topic for topic in manifest["topics"] if topic["name"] == "math")
+        self.assertEqual(config["epoch_generators"], math_topic["epoch_generators"])
+        generators = [EpochGenerator(**entry) for entry in config["epoch_generators"]]
+        self.assertEqual(
+            {generator.name for generator in generators},
+            {
+                "physics_expert",
+                "physics_narrative",
+                "physics_file_measurements",
+                "math_practice",
+            },
+        )
+        for generator in generators:
+            first = [
+                example
+                for group in _generated_example_groups(generator, 1, 7)
+                for example in group
+            ]
+            second = [
+                example
+                for group in _generated_example_groups(generator, 2, 7)
+                for example in group
+            ]
+            self.assertGreater(len(first), 0, generator.name)
+            self.assertNotEqual(
+                {(example.question, example.answer) for example in first},
+                {(example.question, example.answer) for example in second},
+                generator.name,
+            )
+            for example in first:
+                _text_answer_graph(
+                    example.source,
+                    _qa_jsonl_record(example.context, example.question, ""),
+                    complete_answer=False,
+                    required_grammar=example.required_grammar,
+                )
+                if generator.name == "physics_file_measurements" and example.output_type == "code":
+                    call = parse_tool_call(example.answer)
+                    self.assertEqual(call.name, "cat")
+                    self.assertIn(call.arguments["path"], example.question)
+
+    def test_measurement_epoch_generator_pairs_calls_with_replies(self) -> None:
+        generator = EpochGenerator(
+            "physics_file_measurements", 0, "physics", 2,
+        )
+        examples = [
+            example
+            for group in _generated_example_groups(generator, 1, 11)
+            for example in group
+        ]
+        self.assertEqual(len(examples) % 2, 0)
+        for request, conclusion in zip(examples[::2], examples[1::2], strict=True):
+            call = parse_tool_call(request.answer)
+            reply = parse_tool_reply(conclusion.context[0]["text"])
+            self.assertEqual(call.name, "cat")
+            self.assertEqual(request.question, conclusion.question)
+            self.assertIn(call.arguments["path"], request.question)
+            self.assertTrue(reply.stdout)
+            self.assertEqual(reply.return_code, 0)
 
     def test_training_keeps_labeled_answers_without_calculating_them(self) -> None:
         with TemporaryDirectory() as directory:

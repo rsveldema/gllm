@@ -13,7 +13,5 @@ if [[ -x .venv/bin/python ]]; then
 else
   python_command=(uv run --no-sync python)
 fi
-device_label="$("${python_command[@]}" -c 'import cli; print(cli.device_label())')"
-printf 'Using device: %s\n' "$device_label"
 exec "${python_command[@]}" -m pytest tests/score_checkpoint.py \
   --junitxml=checkpoints/score.junit.xml "${checkpoint_args[@]}" "$@"

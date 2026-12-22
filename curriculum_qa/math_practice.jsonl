@@ -48,3 +48,253 @@
 {"context":[],"question":"Solve 7 * x + 13 = 153. Give only the value of x.","answer":"20","epoch":-1,"output_type":"prose"}
 {"context":[],"question":"An amount of 1100 is reduced by 55 percent. What is the new amount?","answer":"495","epoch":-1,"output_type":"prose"}
 {"context":[],"question":"A rectangular mat is 31 centimeters long and 16 centimeters wide. What is its perimeter in centimeters?","answer":"94","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 390 + 463?","answer":"853","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/10 of 1300? Give the result as a number.","answer":"650","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 4 = 724. Give only the value of x.","answer":"80","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 600 is reduced by 3 percent. What is the new amount?","answer":"582","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 36 centimeters long and 23 centimeters wide. What is its perimeter in centimeters?","answer":"118","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 901 + 706?","answer":"1607","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/3 of 36? Give the result as a number.","answer":"24","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 24 = 60. Give only the value of x.","answer":"18","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 400 is reduced by 89 percent. What is the new amount?","answer":"44","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 54 centimeters long and 35 centimeters wide. What is its perimeter in centimeters?","answer":"178","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 136 + 378?","answer":"514","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/5 of 60? Give the result as a number.","answer":"24","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 8 * x + 11 = 123. Give only the value of x.","answer":"14","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 380 is reduced by 15 percent. What is the new amount?","answer":"323","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 25 centimeters long and 3 centimeters wide. What is its perimeter in centimeters?","answer":"56","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 837 + 295?","answer":"1132","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/9 of 1323? Give the result as a number.","answer":"1029","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 17 = 284. Give only the value of x.","answer":"89","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 100 is reduced by 3 percent. What is the new amount?","answer":"97","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 60 centimeters long and 21 centimeters wide. What is its perimeter in centimeters?","answer":"162","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 881 + 447?","answer":"1328","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/10 of 500? Give the result as a number.","answer":"250","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 1 = 35. Give only the value of x.","answer":"17","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 200 is reduced by 64 percent. What is the new amount?","answer":"72","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 50 centimeters long and 8 centimeters wide. What is its perimeter in centimeters?","answer":"116","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 508 + 851?","answer":"1359","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/9 of 540? Give the result as a number.","answer":"120","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 4 * x + 14 = 306. Give only the value of x.","answer":"73","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 6 percent. What is the new amount?","answer":"470","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 68 centimeters long and 29 centimeters wide. What is its perimeter in centimeters?","answer":"194","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 788 + 967?","answer":"1755","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/11 of 1188? Give the result as a number.","answer":"432","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 9 = 576. Give only the value of x.","answer":"81","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 705 is reduced by 80 percent. What is the new amount?","answer":"141","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 57 centimeters long and 34 centimeters wide. What is its perimeter in centimeters?","answer":"182","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 882 + 462?","answer":"1344","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/4 of 148? Give the result as a number.","answer":"74","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 24 = 276. Give only the value of x.","answer":"28","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 395 is reduced by 60 percent. What is the new amount?","answer":"158","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 95 centimeters long and 8 centimeters wide. What is its perimeter in centimeters?","answer":"206","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 181 + 394?","answer":"575","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/5 of 285? Give the result as a number.","answer":"114","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 4 = 244. Give only the value of x.","answer":"48","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 200 is reduced by 79 percent. What is the new amount?","answer":"42","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 90 centimeters long and 47 centimeters wide. What is its perimeter in centimeters?","answer":"274","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 207 + 810?","answer":"1017","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 8/12 of 396? Give the result as a number.","answer":"264","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 20 = 206. Give only the value of x.","answer":"93","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 200 is reduced by 49 percent. What is the new amount?","answer":"102","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 80 centimeters long and 46 centimeters wide. What is its perimeter in centimeters?","answer":"252","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 529 + 340?","answer":"869","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 9/10 of 550? Give the result as a number.","answer":"495","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 4 * x + 21 = 157. Give only the value of x.","answer":"34","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 13 percent. What is the new amount?","answer":"609","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 67 centimeters long and 47 centimeters wide. What is its perimeter in centimeters?","answer":"228","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 109 + 849?","answer":"958","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/12 of 1428? Give the result as a number.","answer":"595","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 4 = 178. Give only the value of x.","answer":"58","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 47 percent. What is the new amount?","answer":"371","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 40 centimeters long and 49 centimeters wide. What is its perimeter in centimeters?","answer":"178","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 223 + 449?","answer":"672","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/12 of 288? Give the result as a number.","answer":"24","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 5 = 586. Give only the value of x.","answer":"83","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 27 percent. What is the new amount?","answer":"365","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 73 centimeters long and 26 centimeters wide. What is its perimeter in centimeters?","answer":"198","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 308 + 118?","answer":"426","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/7 of 1001? Give the result as a number.","answer":"143","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 8 * x + 4 = 676. Give only the value of x.","answer":"84","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 400 is reduced by 48 percent. What is the new amount?","answer":"208","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 45 centimeters long and 48 centimeters wide. What is its perimeter in centimeters?","answer":"186","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 815 + 474?","answer":"1289","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/10 of 610? Give the result as a number.","answer":"305","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 16 = 58. Give only the value of x.","answer":"14","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 78 percent. What is the new amount?","answer":"154","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 31 centimeters long and 26 centimeters wide. What is its perimeter in centimeters?","answer":"114","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 369 + 675?","answer":"1044","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/8 of 552? Give the result as a number.","answer":"414","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 14 = 152. Give only the value of x.","answer":"46","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 300 is reduced by 13 percent. What is the new amount?","answer":"261","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 90 centimeters long and 35 centimeters wide. What is its perimeter in centimeters?","answer":"250","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 964 + 110?","answer":"1074","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 8/10 of 350? Give the result as a number.","answer":"280","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 9 = 153. Give only the value of x.","answer":"16","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 600 is reduced by 53 percent. What is the new amount?","answer":"282","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 37 centimeters long and 33 centimeters wide. What is its perimeter in centimeters?","answer":"140","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 840 + 613?","answer":"1453","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/2 of 98? Give the result as a number.","answer":"49","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 13 = 337. Give only the value of x.","answer":"36","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 800 is reduced by 2 percent. What is the new amount?","answer":"784","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 20 centimeters long and 25 centimeters wide. What is its perimeter in centimeters?","answer":"90","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 750 + 940?","answer":"1690","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/7 of 210? Give the result as a number.","answer":"150","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 5 = 415. Give only the value of x.","answer":"82","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 900 is reduced by 37 percent. What is the new amount?","answer":"567","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 19 centimeters long and 8 centimeters wide. What is its perimeter in centimeters?","answer":"54","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 179 + 229?","answer":"408","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/7 of 406? Give the result as a number.","answer":"116","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 2 = 767. Give only the value of x.","answer":"85","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 900 is reduced by 48 percent. What is the new amount?","answer":"468","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 11 centimeters long and 39 centimeters wide. What is its perimeter in centimeters?","answer":"100","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 219 + 206?","answer":"425","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/9 of 432? Give the result as a number.","answer":"192","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 4 * x + 16 = 336. Give only the value of x.","answer":"80","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 200 is reduced by 72 percent. What is the new amount?","answer":"56","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 62 centimeters long and 15 centimeters wide. What is its perimeter in centimeters?","answer":"154","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 370 + 244?","answer":"614","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/5 of 120? Give the result as a number.","answer":"48","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 14 = 140. Give only the value of x.","answer":"14","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 230 is reduced by 30 percent. What is the new amount?","answer":"161","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 91 centimeters long and 18 centimeters wide. What is its perimeter in centimeters?","answer":"218","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 805 + 674?","answer":"1479","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 2/9 of 423? Give the result as a number.","answer":"94","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 8 * x + 5 = 637. Give only the value of x.","answer":"79","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 150 is reduced by 42 percent. What is the new amount?","answer":"87","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 31 centimeters long and 50 centimeters wide. What is its perimeter in centimeters?","answer":"162","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 996 + 736?","answer":"1732","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/4 of 356? Give the result as a number.","answer":"89","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 2 = 422. Give only the value of x.","answer":"60","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 550 is reduced by 82 percent. What is the new amount?","answer":"99","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 24 centimeters long and 12 centimeters wide. What is its perimeter in centimeters?","answer":"72","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 267 + 648?","answer":"915","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/12 of 636? Give the result as a number.","answer":"265","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 8 * x + 17 = 401. Give only the value of x.","answer":"48","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 875 is reduced by 56 percent. What is the new amount?","answer":"385","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 76 centimeters long and 5 centimeters wide. What is its perimeter in centimeters?","answer":"162","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 802 + 279?","answer":"1081","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/11 of 1639? Give the result as a number.","answer":"745","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 9 = 63. Give only the value of x.","answer":"18","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 87 percent. What is the new amount?","answer":"91","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 63 centimeters long and 14 centimeters wide. What is its perimeter in centimeters?","answer":"154","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 717 + 912?","answer":"1629","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/8 of 288? Give the result as a number.","answer":"252","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 9 = 276. Give only the value of x.","answer":"89","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 13 percent. What is the new amount?","answer":"435","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 26 centimeters long and 34 centimeters wide. What is its perimeter in centimeters?","answer":"120","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 668 + 969?","answer":"1637","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/12 of 1716? Give the result as a number.","answer":"715","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 15 = 492. Give only the value of x.","answer":"53","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 3 percent. What is the new amount?","answer":"679","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 97 centimeters long and 37 centimeters wide. What is its perimeter in centimeters?","answer":"268","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 327 + 330?","answer":"657","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/6 of 588? Give the result as a number.","answer":"490","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 13 = 478. Give only the value of x.","answer":"93","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 150 is reduced by 88 percent. What is the new amount?","answer":"18","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 29 centimeters long and 38 centimeters wide. What is its perimeter in centimeters?","answer":"134","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 752 + 914?","answer":"1666","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/9 of 252? Give the result as a number.","answer":"196","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 16 = 174. Give only the value of x.","answer":"79","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 400 is reduced by 81 percent. What is the new amount?","answer":"76","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 26 centimeters long and 50 centimeters wide. What is its perimeter in centimeters?","answer":"152","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 129 + 302?","answer":"431","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/10 of 590? Give the result as a number.","answer":"354","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 1 = 341. Give only the value of x.","answer":"68","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 325 is reduced by 4 percent. What is the new amount?","answer":"312","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 83 centimeters long and 4 centimeters wide. What is its perimeter in centimeters?","answer":"174","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 250 + 222?","answer":"472","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/10 of 120? Give the result as a number.","answer":"48","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 9 * x + 15 = 285. Give only the value of x.","answer":"30","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 775 is reduced by 36 percent. What is the new amount?","answer":"496","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 58 centimeters long and 35 centimeters wide. What is its perimeter in centimeters?","answer":"186","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 513 + 652?","answer":"1165","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/12 of 636? Give the result as a number.","answer":"371","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 4 * x + 7 = 219. Give only the value of x.","answer":"53","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 900 is reduced by 93 percent. What is the new amount?","answer":"63","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 85 centimeters long and 17 centimeters wide. What is its perimeter in centimeters?","answer":"204","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 163 + 623?","answer":"786","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/7 of 868? Give the result as a number.","answer":"744","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 20 = 375. Give only the value of x.","answer":"71","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 9 percent. What is the new amount?","answer":"637","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 46 centimeters long and 29 centimeters wide. What is its perimeter in centimeters?","answer":"150","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 303 + 950?","answer":"1253","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/10 of 1320? Give the result as a number.","answer":"924","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 15 = 121. Give only the value of x.","answer":"53","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 400 is reduced by 29 percent. What is the new amount?","answer":"284","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 76 centimeters long and 20 centimeters wide. What is its perimeter in centimeters?","answer":"192","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 958 + 739?","answer":"1697","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/11 of 275? Give the result as a number.","answer":"100","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 8 * x + 7 = 439. Give only the value of x.","answer":"54","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 122 is reduced by 50 percent. What is the new amount?","answer":"61","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 93 centimeters long and 39 centimeters wide. What is its perimeter in centimeters?","answer":"264","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 114 + 566?","answer":"680","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/5 of 260? Give the result as a number.","answer":"208","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 19 = 286. Give only the value of x.","answer":"89","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 170 is reduced by 80 percent. What is the new amount?","answer":"34","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 78 centimeters long and 44 centimeters wide. What is its perimeter in centimeters?","answer":"244","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 147 + 747?","answer":"894","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 7/10 of 890? Give the result as a number.","answer":"623","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 8 = 547. Give only the value of x.","answer":"77","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 725 is reduced by 48 percent. What is the new amount?","answer":"377","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 25 centimeters long and 32 centimeters wide. What is its perimeter in centimeters?","answer":"114","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 596 + 794?","answer":"1390","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/8 of 1088? Give the result as a number.","answer":"816","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 9 = 306. Give only the value of x.","answer":"99","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 69 percent. What is the new amount?","answer":"155","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 99 centimeters long and 9 centimeters wide. What is its perimeter in centimeters?","answer":"216","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 920 + 949?","answer":"1869","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/10 of 1040? Give the result as a number.","answer":"624","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 2 = 26. Give only the value of x.","answer":"8","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 400 is reduced by 47 percent. What is the new amount?","answer":"212","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 53 centimeters long and 5 centimeters wide. What is its perimeter in centimeters?","answer":"116","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 962 + 379?","answer":"1341","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 3/12 of 408? Give the result as a number.","answer":"102","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 22 = 106. Give only the value of x.","answer":"12","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 600 is reduced by 9 percent. What is the new amount?","answer":"546","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 45 centimeters long and 20 centimeters wide. What is its perimeter in centimeters?","answer":"130","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 880 + 621?","answer":"1501","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 6/9 of 252? Give the result as a number.","answer":"168","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 13 = 447. Give only the value of x.","answer":"62","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 33 percent. What is the new amount?","answer":"335","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 43 centimeters long and 36 centimeters wide. What is its perimeter in centimeters?","answer":"158","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 476 + 402?","answer":"878","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 5/10 of 1150? Give the result as a number.","answer":"575","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 4 * x + 19 = 239. Give only the value of x.","answer":"55","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 460 is reduced by 10 percent. What is the new amount?","answer":"414","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 54 centimeters long and 26 centimeters wide. What is its perimeter in centimeters?","answer":"160","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 395 + 391?","answer":"786","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/5 of 725? Give the result as a number.","answer":"145","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 7 * x + 23 = 366. Give only the value of x.","answer":"49","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 42 percent. What is the new amount?","answer":"290","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 90 centimeters long and 10 centimeters wide. What is its perimeter in centimeters?","answer":"200","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 825 + 891?","answer":"1716","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 9/11 of 858? Give the result as a number.","answer":"702","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 15 = 195. Give only the value of x.","answer":"90","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 700 is reduced by 5 percent. What is the new amount?","answer":"665","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 19 centimeters long and 42 centimeters wide. What is its perimeter in centimeters?","answer":"122","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 501 + 957?","answer":"1458","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/6 of 144? Give the result as a number.","answer":"96","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 21 = 145. Give only the value of x.","answer":"62","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 140 is reduced by 95 percent. What is the new amount?","answer":"7","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 44 centimeters long and 30 centimeters wide. What is its perimeter in centimeters?","answer":"148","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 895 + 511?","answer":"1406","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 1/11 of 1507? Give the result as a number.","answer":"137","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 3 * x + 19 = 73. Give only the value of x.","answer":"18","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 715 is reduced by 80 percent. What is the new amount?","answer":"143","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 49 centimeters long and 7 centimeters wide. What is its perimeter in centimeters?","answer":"112","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 516 + 361?","answer":"877","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 8/11 of 242? Give the result as a number.","answer":"176","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 8 = 133. Give only the value of x.","answer":"25","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 884 is reduced by 75 percent. What is the new amount?","answer":"221","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 72 centimeters long and 28 centimeters wide. What is its perimeter in centimeters?","answer":"200","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 356 + 989?","answer":"1345","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 4/9 of 1161? Give the result as a number.","answer":"516","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 5 * x + 19 = 84. Give only the value of x.","answer":"13","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 790 is reduced by 80 percent. What is the new amount?","answer":"158","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 61 centimeters long and 32 centimeters wide. What is its perimeter in centimeters?","answer":"186","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 113 + 571?","answer":"684","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"What is 8/11 of 792? Give the result as a number.","answer":"576","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"Solve 2 * x + 10 = 96. Give only the value of x.","answer":"43","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"An amount of 500 is reduced by 94 percent. What is the new amount?","answer":"30","epoch":-1,"output_type":"prose"}
+{"context":[],"question":"A rectangular mat is 82 centimeters long and 26 centimeters wide. What is its perimeter in centimeters?","answer":"216","epoch":-1,"output_type":"prose"}

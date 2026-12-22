@@ -40,8 +40,13 @@ import generate_coding_python_arithmetic
 import generate_coding_sorting
 import generate_design_patterns
 import generate_file_io
+import generate_logic_chain_of_thought
 import generate_logic_expert
+import generate_math_practice
+import generate_measurement_file_physics
 import generate_networking
+import generate_physics_expert
+import generate_physics_narrative
 import generate_python_exceptions
 import generate_stack_trace_fixes
 import generate_unit_tests
@@ -145,6 +150,11 @@ EPOCH_GENERATORS = {
     "code_classes": generate_code_classes,
     "code_composition": generate_code_composition,
     "logic_reasoning": generate_logic_expert,
+    "logic_chain_of_thought": generate_logic_chain_of_thought,
+    "math_practice": generate_math_practice,
+    "physics_expert": generate_physics_expert,
+    "physics_narrative": generate_physics_narrative,
+    "physics_file_measurements": generate_measurement_file_physics,
     "code_refactorings": generate_code_refactorings,
     "code_run_requests": generate_code_run_requests,
     "code_translations": generate_code_translations,
@@ -419,7 +429,10 @@ def _qa_example_groups(
                     key = ("question", first.get("question") or first["text"])
                 else:
                     key = ("context", json.dumps(base_context, sort_keys=True))
-                _validate_answer(question, answer)
+                _validate_answer(
+                    question, answer,
+                    code_hint="code" if record["output_type"] == "code" else None,
+                )
                 groups.setdefault(key, []).append(
                     CompletionExample(
                         source, context, question, answer, record["output_type"], record["epoch"],
@@ -444,7 +457,10 @@ def _generated_example_groups(
         line = json.dumps(record, separators=(",", ":"))
         fields = _parse_qa_record(line)
         context, question, answer = fields["context"], fields["question"], fields["answer"]
-        _validate_answer(question, answer)
+        _validate_answer(
+            question, answer,
+            code_hint="code" if fields["output_type"] == "code" else None,
+        )
         groups.append([CompletionExample(
             source, context, question, answer, fields["output_type"],
             -1, generator.grammar,
@@ -1600,6 +1616,7 @@ def main() -> None:
     corpus_digest = corpus.hexdigest()
     STDERR_LOGGER.info("Loaded %d QA groups.", len(qa_groups))
     if args.check_data:
+        graph_errors: list[str] = []
         for group in qa_groups:
             for example in group:
                 try:
@@ -1610,7 +1627,12 @@ def main() -> None:
                         answer_history_width=args.answer_history_width,
                     )
                 except ParseError as exc:
-                    raise ParseError(f"{example.source}: {exc}") from exc
+                    graph_errors.append(f"{example.source}: {exc}")
+        if graph_errors:
+            details = "\n\n".join(graph_errors)
+            raise ParseError(
+                f"{len(graph_errors)} QA records failed graph validation:\n\n{details}"
+            )
         drain_parser_warnings(parser_warnings, "check-data")
         LOGGER.info("%d", len(qa_groups))
         return

@@ -585,6 +585,17 @@ def _text_answer_graph(
     )
     if required_grammar == "logic" and logic is None:
         raise ParseError("required logic grammar did not parse the context and question")
+    physics_premises = []
+    for entry in fields["context"]:
+        if entry["type"] == "text":
+            physics_premises.append(entry["text"])
+        elif entry["type"] == "tool_reply":
+            reply = parse_tool_reply(entry["text"])
+            if reply.return_code == 0 and reply.stdout.strip():
+                physics_premises.append(reply.stdout.strip())
+    physics = physics_graph(physics_premises, question, tokenizer)
+    if required_grammar == "physics" and physics is None:
+        raise ParseError("required physics grammar did not parse the context and question")
 
     add_code_relations = (
         fields["output_type"] == "code"
@@ -638,7 +649,7 @@ def _text_answer_graph(
             tokens, roots, syntax_tokens = append_text(
                 state, f"context {kind}", entry["text"],
                 language=None if kind == "text" else kind,
-                represented_by_logic=logic is not None and kind == "text",
+                represented_by_logic=(logic is not None or physics is not None) and kind == "text",
             )
             context_tokens.extend(tokens)
             context_syntax.extend(roots)
@@ -654,7 +665,8 @@ def _text_answer_graph(
     )
     labels.append("<QUESTION>")
     question_tokens, question_syntax, question_syntax_tokens = append_text(
-        state, "question", question, represented_by_logic=logic is not None,
+        state, "question", question,
+        represented_by_logic=logic is not None or physics is not None,
     )
     candidate_nodes = ()
     candidate_target = -1
@@ -676,17 +688,6 @@ def _text_answer_graph(
             answer = fields["answer"].strip()
             if answer in options:
                 candidate_target = options.index(answer)
-    physics_premises = []
-    for entry in fields["context"]:
-        if entry["type"] == "text":
-            physics_premises.append(entry["text"])
-        elif entry["type"] == "tool_reply":
-            reply = parse_tool_reply(entry["text"])
-            if reply.return_code == 0 and reply.stdout.strip():
-                physics_premises.append(reply.stdout.strip())
-    physics = physics_graph(physics_premises, question, tokenizer)
-    if required_grammar == "physics" and physics is None:
-        raise ParseError("required physics grammar did not parse the context and question")
     if physics is not None:
         physics_labels, physics_edges, physics_root = physics
         offset = len(labels)

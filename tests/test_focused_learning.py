@@ -147,6 +147,56 @@ class ExpertTrainingTests(TestCase):
             self.assertTrue(all(run["patience"] is None for run in runs[:3]))
             self.assertEqual([str(path) for path in merge.call_args.args[1]], [run["output"] for run in runs[3:]])
 
+    def test_resume_reuses_completed_outputs_resumes_snapshots_and_starts_later_stages(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = self.manifest(root)
+            checkpoints = root / "checkpoints"
+            stage_1 = checkpoints / "focused-base-prerequisites.pt"
+            stage_2 = checkpoints / "focused-base-basic-math.pt"
+            stage_1.write_bytes(b"completed")
+            stage_2.with_name(f"{stage_2.name}.resume-20260101T000000000000Z.pt").write_bytes(
+                b"snapshot"
+            )
+            runs: list[tuple[list[str], dict]] = []
+
+            def record_run(command, **kwargs):
+                runs.append((command, json.loads(Path(command[-1]).read_text(encoding="utf-8"))))
+
+            with (
+                mock.patch("sys.argv", ["focused_learning.py", str(manifest_path), "--resume"]),
+                mock.patch.object(focused_learning, "snapshot_completed", return_value=False),
+                mock.patch.object(focused_learning.subprocess, "run", side_effect=record_run),
+                mock.patch.object(focused_learning, "merge_checkpoints"),
+            ):
+                focused_learning.main()
+
+            self.assertEqual(len(runs), 8)
+            preflights = [run for run in runs if "--check-data" in run[0]]
+            training = [run for run in runs if "--check-data" not in run[0]]
+            self.assertEqual(len(preflights), 4)
+            self.assertEqual(training[0][1]["output"], str(stage_2))
+            self.assertIn("--resume", training[0][0])
+            self.assertTrue(
+                all("--resume" not in command for command, _config in training[1:])
+            )
+
+    def test_completed_snapshot_is_reused_without_launching_training(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            snapshot = root / "model.pt.resume-20260101T000000000000Z.pt"
+            torch_snapshot = {
+                "resume_format": 2,
+                "epoch": 6,
+                "epoch_progress": None,
+                "stale_epochs": 0,
+                "config": {"epochs": 6, "patience": None},
+            }
+            focused_learning.torch.save(torch_snapshot, snapshot)
+
+            self.assertTrue(focused_learning.snapshot_completed(snapshot, {"epochs": 6}))
+            self.assertFalse(focused_learning.snapshot_completed(snapshot, {"epochs": 7}))
+
     def test_epoch_generators_forward_to_generated_config(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)

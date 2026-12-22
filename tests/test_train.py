@@ -154,6 +154,11 @@ class TrainingScriptTests(unittest.TestCase):
 
         self.assertEqual(requested_output_type("Explain Java in prose.", "prose"), "prose")
 
+    def test_code_output_request_validates_answer_with_code_grammar(self) -> None:
+        groups = _qa_example_groups([ROOT / "curriculum_qa" / "tool_python.jsonl"])
+        self.assertEqual(sum(map(len, groups)), 7)
+        self.assertTrue(all(example.output_type == "code" for group in groups for example in group))
+
     def test_logic_answer_phrases_force_one_logic_output_token(self) -> None:
         for phrase in ("answer logically", "Answer in logic.", "Please answer formally!"):
             with self.subTest(phrase=phrase):

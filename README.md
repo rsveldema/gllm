@@ -229,7 +229,9 @@ from the repository root.
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
 `name` (`coding_algorithms`, `coding_basics`, `coding_sorting`, `file_io`, `design_patterns`,
-`code_classes`, `logic_reasoning`, `code_refactorings`, `code_translations`,
+`code_classes`, `logic_reasoning`, `logic_chain_of_thought`, `math_practice`,
+`physics_expert`, `physics_narrative`, `physics_file_measurements`,
+`code_refactorings`, `code_translations`,
 `networking`, `unit_tests`, `stack_trace_fixes`, `code_run_requests`, or
 `code_composition`), `priority`, `grammar`,
 and
@@ -809,6 +811,14 @@ and counting.
 no-carry, carry, and mixed-width addition. The held-out score operands do not
 occur in this file.
 
+`math_practice.jsonl` contains 300 short arithmetic problems generated with
+`python generate_math_practice.py`, covering addition, fractions, linear
+equations, percentages, and rectangle perimeters with varied operands. The
+focused math configuration also registers epoch generators for fresh
+`math_practice`, physics formula, physics narrative, and measurement-file
+examples, so every epoch adds new operands, subjects, and paths; generated
+physics values avoid the fixed validation holdouts.
+
 ### Physics curriculum
 
 The combined mathematics and physics expert uses 507 explicit physics training
@@ -976,6 +986,15 @@ templates under `templates/logic_reasoning/` with fresh premise, entity, and
 device names. No static logic reasoning training file is shipped. The held-out
 `logic_reasoning_validation.jsonl` contains 322 records generated from the same
 templates; regenerate it with `python generate_logic_expert.py`.
+Logic training also uses the `logic_chain_of_thought` epoch generator, which
+renders step-by-step arithmetic word-problem episodes from
+`templates/logic_chain_of_thought/` with fresh places, purposes, items,
+containers, people, prices, percentages, and numbers every epoch. Episodes
+cover cafeteria inventory (subtract then add), grouped-item purchases (multiply
+then add), and sequential percentage increase/discount problems that reconsider
+whether the changes cancel out. Each episode routes its intermediate arithmetic
+through `calculate` tool calls with accumulated replies, then finishes with a
+chain-of-thought prose answer that states the intermediate results.
 The logic scorer also includes a held-out multi-step chain question whose
 conclusion requires following three implications from a supplied sensor fact to
 the lamp conclusion.
@@ -1281,8 +1300,14 @@ stages explicitly disable early stopping and complete their six curriculum epoch
 ```bash
 uv sync
 ./train_MoE.sh
+./train_MoE.sh --resume
 ./cli.sh checkpoints/focused_merged.pt
 ```
+
+After an interrupted run, `--resume` restores stages and experts that have training snapshots,
+reuses existing outputs without snapshots, and trains later targets that have not started. It then
+performs the merge normally. The manifest and training settings must remain compatible with the
+snapshots under the same restrictions as `train.py --resume`.
 
 The optional `base_stages` array supplies the ordered base curriculum. Each stage has a name, an
 explicit output checkpoint, data, and optional training overrides. The final stage output must equal
@@ -1309,7 +1334,8 @@ the agent-and-tool orchestration expert. The run reuses the existing base
 checkpoint instead of retraining it, trains only that topic, and skips the merge,
 leaving `checkpoints/focused-<expert>.pt` for `./score_experts.sh`. It fails if
 the base checkpoint is missing; run the full workflow first. `--expert` cannot be
-combined with `--skip-training`.
+combined with `--skip-training`. Use `--resume --expert NAME` to resume only one expert.
+`--resume` cannot be combined with `--skip-training`.
 
 The merged `.pt` is a normal GLLM inference checkpoint. It records the MergeKit method, base,
 inputs, and parameters under its `merge` metadata key. MergeKit combines model weights only; the

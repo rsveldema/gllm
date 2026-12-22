@@ -12,7 +12,7 @@
 {"context":[],"question":"Show my unstaged patch.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"What is staged for the next commit? Show the diff.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"diff\",\"--staged\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"List the current branch's commit history starting with the newest commit.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\"]}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Draw the current branch's commit graph with one line per commit.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--graph\"]}}</tool>","epoch":-1,"output_type":"code"}
-{"context":[],"question":"Draw a compact commit graph across all refs and label it with branch and tag names.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--decorate\",\"--all\",\"--graph\"]}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Show a compact commit graph. Use one line per commit.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--graph\"]}}</tool>","epoch":-1,"output_type":"code"}
+{"context":[],"question":"Show a compact commit graph. Include all references and labels.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"log\",\"--oneline\",\"--decorate\",\"--all\",\"--graph\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Show local branches and remote-tracking branches.","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--all\"]}}</tool>","epoch":-1,"output_type":"code"}
 {"context":[],"question":"Which Git branch am I on?","answer":"<tool>{\"name\":\"git\",\"arguments\":{\"args\":[\"branch\",\"--show-current\"]}}</tool>","epoch":-1,"output_type":"code"}

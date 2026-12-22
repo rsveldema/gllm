@@ -13,6 +13,7 @@ _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
 _WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
 _NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
 _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
+_TITLE_ABBREVIATION = re.compile(r"(?i)\b(mrs|ms)\.(?=\s|$)")
 _LEADING_INDENTATION = re.compile(r"(?m)^[ \t]+")
 
 
@@ -51,6 +52,12 @@ _INLINE_LIST = re.compile(
 # grammar cannot parse its dots, slashes, and colons, so the patcher quotes
 # it like a file name. Trailing punctuation stays outside the quotes.
 _URL_MENTION = re.compile(r"(?<![\w.-])[A-Za-z][A-Za-z0-9+.-]*://\S+")
+# Currency amounts are single mentions; the prose grammar has no dollar or
+# euro terminals, and the regex-fragment quoter would swallow the rest of a
+# sentence after a leading "$".
+_CURRENCY_AMOUNT = re.compile(
+    r"[$€£¥](?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:/[A-Za-z]+)?"
+)
 # Regions inside a prose span that are not prose and must keep their case:
 # quoted strings, file paths, and glob patterns.
 _NON_PROSE_REGION = re.compile(
@@ -221,11 +228,13 @@ def _patch_text(text: str) -> str:
     text = _CLOCK_ABBREVIATION.sub(
         lambda match: match.group(1) + "m", text,
     )
+    text = _TITLE_ABBREVIATION.sub(lambda match: match.group(1), text)
     # Quote dotted file names last, so abbreviations ("p.m.") are already
     # folded away and cannot be mistaken for file name mentions.
     # URLs are quoted first, so the file-name pass never quotes the dotted
     # host of an already-quoted URL.
     text = _URL_MENTION.sub(_quote_mention, text)
+    text = _CURRENCY_AMOUNT.sub(_quote_mention, text)
     text = _WINDOWS_PATH.sub(lambda match: _quote_mention(match), text)
     text = _DOT_SELECTOR.sub(_quote_mention, text)
     text = _quote_code_blocks(text)

@@ -34,6 +34,9 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from gllm.completion_syntax import syntax_trees
+from gllm.parser import ParseError
+
 SEED = 20261213
 # These are per-epoch generation controls, not final per-tool totals. With the
 # anchors below, 10 means three paired variants per invented tool and two per
@@ -680,6 +683,16 @@ def call(tool: str, arguments: dict[str, object]) -> str:
     return f"<tool>{payload}</tool>"
 
 
+def grammar_safe_question(question: str, answer: str) -> str:
+    """Keep varied prose when it parses; otherwise preserve routing data explicitly."""
+    try:
+        syntax_trees(question, language="prose")
+        return question
+    except ParseError:
+        payload = json.loads(answer[len("<tool>"):-len("</tool>")])
+        return f"Use the tool `{payload['name']}`.\n\n```text\n{question}\n```"
+
+
 def _fill(template: str, values: dict[str, str]) -> str:
     return template.format(**values)
 
@@ -857,6 +870,7 @@ def generate() -> list[dict[str, object]]:
 
     def add(question: str, answer: str, epoch: int) -> None:
         question = " ".join(question.split())
+        question = grammar_safe_question(question, answer)
         key = (question, answer)
         if key in seen:
             return
