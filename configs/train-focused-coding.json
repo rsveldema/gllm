@@ -24,9 +24,6 @@
   ],
   "bpe_exclude": [
     "curriculum_qa/coding_file_io_train.jsonl",
-    "curriculum_qa/coding_design_patterns_train.jsonl",
-    "curriculum_qa/coding_networking_train.jsonl",
-    "curriculum_qa/coding_unit_tests_train.jsonl",
     "curriculum_qa/coding_run_requests.jsonl",
     "curriculum_qa/coding_composition.jsonl"
   ],
@@ -98,21 +95,9 @@
       "grammar": "general"
     },
     {
-      "path": "curriculum_qa/coding_design_patterns_train.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/coding_design_patterns_validation.jsonl",
       "priority": 0,
       "split": "validation",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/coding_networking_train.jsonl",
-      "priority": 0,
-      "split": "train",
       "grammar": "general"
     },
     {
@@ -122,21 +107,9 @@
       "grammar": "general"
     },
     {
-      "path": "curriculum_qa/coding_unit_tests_train.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/coding_unit_tests_validation.jsonl",
       "priority": 0,
       "split": "validation",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/coding_algorithms_train.jsonl",
-      "priority": 0,
-      "split": "train",
       "grammar": "general"
     },
     {

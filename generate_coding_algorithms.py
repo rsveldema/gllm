@@ -2,10 +2,10 @@
 
 The same families are instantiated with disjoint identifier and type names in
 train and validation so the coding expert must learn code patterns rather than
-specific symbol names. Static files are deterministic; `random_records` builds
-fresh identifier sets for per-epoch regeneration. Questions name every
-identifier used by the answer so unseen identifiers can be copied from the
-prompt instead of guessed.
+specific symbol names. The validation file is deterministic; `random_records`
+renders fresh class, method, and parameter names for per-epoch training. Questions
+name every identifier used by the answer so unseen identifiers can be copied
+from the prompt instead of guessed.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from generator_names import random_identifier
 
 ROOT = Path(__file__).resolve().parent
-TRAIN_PATH = ROOT / "curriculum_qa" / "coding_algorithms_train.jsonl"
 VALIDATION_PATH = ROOT / "curriculum_qa" / "coding_algorithms_validation.jsonl"
 _ENV = Environment(
     loader=FileSystemLoader(ROOT / "templates" / "coding_algorithms"),
@@ -287,13 +286,12 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict[str, ob
 
 
 def main() -> None:
-    for path, split in ((TRAIN_PATH, "train"), (VALIDATION_PATH, "validation")):
-        rows = records(split)
-        path.write_text(
-            "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
-            encoding="utf-8",
-        )
-        print(f"wrote {len(rows)} records to {path}")
+    rows = records("validation")
+    VALIDATION_PATH.write_text(
+        "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    print(f"wrote {len(rows)} records to {VALIDATION_PATH}")
 
 
 if __name__ == "__main__":

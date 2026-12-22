@@ -225,7 +225,7 @@ class ExpertTrainingTests(TestCase):
             manifest["topics"][1]["training"] = {
                 "bpe_exclude": [
                     "curriculum_qa/coding_file_io_train.jsonl",
-                    "curriculum_qa/coding_design_patterns_train.jsonl",
+                    "curriculum_qa/coding_run_requests.jsonl",
                 ],
             }
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -266,7 +266,7 @@ class ExpertTrainingTests(TestCase):
                 runs[0]["bpe_exclude"],
                 [
                     "curriculum_qa/coding_file_io_train.jsonl",
-                    "curriculum_qa/coding_design_patterns_train.jsonl",
+                    "curriculum_qa/coding_run_requests.jsonl",
                 ],
             )
 

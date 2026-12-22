@@ -11,7 +11,6 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from generator_names import random_identifier
 
 ROOT = Path(__file__).resolve().parent
-TRAIN_PATH = ROOT / "curriculum_qa" / "coding_unit_tests_train.jsonl"
 VALIDATION_PATH = ROOT / "curriculum_qa" / "coding_unit_tests_validation.jsonl"
 _ENV = Environment(
     loader=FileSystemLoader(ROOT / "templates" / "unit_tests"),
@@ -124,13 +123,12 @@ def random_records(
 
 
 def main() -> None:
-    for path, split in ((TRAIN_PATH, "train"), (VALIDATION_PATH, "validation")):
-        rows = records(split)
-        path.write_text(
-            "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
-            encoding="utf-8",
-        )
-        print(f"wrote {len(rows)} records to {path}")
+    rows = records("validation")
+    VALIDATION_PATH.write_text(
+        "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    print(f"wrote {len(rows)} records to {VALIDATION_PATH}")
 
 
 if __name__ == "__main__":

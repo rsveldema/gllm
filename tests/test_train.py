@@ -1578,17 +1578,18 @@ int use() {
             for value in variant.values()
         }
         self.assertFalse(train_names & validation_names)
-        for split, split_records in (
-            ("train", train_records),
-            ("validation", validation_records),
-        ):
-            path = ROOT / "curriculum_qa" / f"coding_algorithms_{split}.jsonl"
-            committed = [
-                json.loads(line)
-                for line in path.read_text(encoding="utf-8").splitlines()
-            ]
-            self.assertEqual(committed, split_records)
-            self.assertTrue(_qa_training_groups([path]))
+        self.assertFalse(
+            (ROOT / "curriculum_qa" / "coding_algorithms_train.jsonl").exists()
+        )
+        validation_path = (
+            ROOT / "curriculum_qa" / "coding_algorithms_validation.jsonl"
+        )
+        committed = [
+            json.loads(line)
+            for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(committed, validation_records)
+        self.assertTrue(_qa_training_groups([validation_path]))
 
     def test_randomized_coding_algorithms_hold_out_names_each_epoch(self) -> None:
         variants = generate_coding_algorithms.random_variants(101, 2)
@@ -1697,6 +1698,9 @@ int use() {
         config = json.loads(
             (ROOT / "configs" / "train-focused-coding.json").read_text(encoding="utf-8")
         )
+        data_paths = {source["path"] for source in config["data"]}
+        self.assertNotIn("curriculum_qa/coding_algorithms_train.jsonl", data_paths)
+        self.assertIn("curriculum_qa/coding_algorithms_validation.jsonl", data_paths)
         self.assertEqual(config["epoch_generators"], [
             {
                 "name": "coding_algorithms",
@@ -1835,13 +1839,23 @@ int use() {
             config["bpe_exclude"],
             [
                 "curriculum_qa/coding_file_io_train.jsonl",
-                "curriculum_qa/coding_design_patterns_train.jsonl",
-                "curriculum_qa/coding_networking_train.jsonl",
-                "curriculum_qa/coding_unit_tests_train.jsonl",
                 "curriculum_qa/coding_run_requests.jsonl",
                 "curriculum_qa/coding_composition.jsonl",
             ],
         )
+        data_paths = {source["path"] for source in config["data"]}
+        for removed in (
+            "curriculum_qa/coding_design_patterns_train.jsonl",
+            "curriculum_qa/coding_networking_train.jsonl",
+            "curriculum_qa/coding_unit_tests_train.jsonl",
+        ):
+            self.assertNotIn(removed, data_paths)
+        for kept in (
+            "curriculum_qa/coding_design_patterns_validation.jsonl",
+            "curriculum_qa/coding_networking_validation.jsonl",
+            "curriculum_qa/coding_unit_tests_validation.jsonl",
+        ):
+            self.assertIn(kept, data_paths)
 
     def test_code_generator_templates_are_external_jinja_files(self) -> None:
         for package in (
@@ -1994,10 +2008,17 @@ int use() {
         self.assertIn("recv(", answers)
         self.assertIn("from flask import Flask, request", answers)
         self.assertIn("print(", answers)
-        for split in ("train", "validation"):
-            path = ROOT / "curriculum_qa" / f"coding_networking_{split}.jsonl"
-            committed = [json.loads(line) for line in path.read_text().splitlines()]
-            self.assertEqual(committed, generate_networking.records(split))
+        self.assertFalse(
+            (ROOT / "curriculum_qa" / "coding_networking_train.jsonl").exists()
+        )
+        validation_path = (
+            ROOT / "curriculum_qa" / "coding_networking_validation.jsonl"
+        )
+        committed = [
+            json.loads(line)
+            for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(committed, generate_networking.records("validation"))
         groups = _generated_example_groups(
             EpochGenerator("networking", 0, "general", 1), 1, 42,
         )
@@ -2021,10 +2042,17 @@ int use() {
         self.assertIn("#include <gtest/gtest.h>", answers)
         self.assertIn("ASSERT_LE", answers)
         self.assertIn("EXPECT_EQ", answers)
-        for split in ("train", "validation"):
-            path = ROOT / "curriculum_qa" / f"coding_unit_tests_{split}.jsonl"
-            committed = [json.loads(line) for line in path.read_text().splitlines()]
-            self.assertEqual(committed, generate_unit_tests.records(split))
+        self.assertFalse(
+            (ROOT / "curriculum_qa" / "coding_unit_tests_train.jsonl").exists()
+        )
+        validation_path = (
+            ROOT / "curriculum_qa" / "coding_unit_tests_validation.jsonl"
+        )
+        committed = [
+            json.loads(line)
+            for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(committed, generate_unit_tests.records("validation"))
         groups = _generated_example_groups(
             EpochGenerator("unit_tests", 0, "general", 1), 1, 42,
         )
@@ -2043,17 +2071,18 @@ int use() {
         validation_records = generate_design_patterns.records("validation")
         self.assertEqual(len(train_records), 4)
         self.assertEqual(len(validation_records), 2)
-        for split, split_records in (
-            ("train", train_records),
-            ("validation", validation_records),
-        ):
-            path = ROOT / "curriculum_qa" / f"coding_design_patterns_{split}.jsonl"
-            committed = [
-                json.loads(line)
-                for line in path.read_text(encoding="utf-8").splitlines()
-            ]
-            self.assertEqual(committed, split_records)
-            self.assertTrue(_qa_training_groups([path]))
+        self.assertFalse(
+            (ROOT / "curriculum_qa" / "coding_design_patterns_train.jsonl").exists()
+        )
+        validation_path = (
+            ROOT / "curriculum_qa" / "coding_design_patterns_validation.jsonl"
+        )
+        committed = [
+            json.loads(line)
+            for line in validation_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(committed, validation_records)
+        self.assertTrue(_qa_training_groups([validation_path]))
         self.assertTrue(any(
             "state pattern" in record["question"] for record in validation_records
         ))
