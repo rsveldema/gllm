@@ -17,7 +17,7 @@
     "dropout": 0.1,
     "patience": 3,
     "device": "cuda",
-    "precision": "float16",
+    "precision": "bfloat16",
     "hidden_dim": 1536,
     "layers": 12,
     "ffn_multiplier": 2,

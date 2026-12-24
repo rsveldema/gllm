@@ -1217,7 +1217,7 @@ def _evaluate(
     device: torch.device,
     unknown_id: int,
     candidate_objective: str,
-    mixed_precision: bool = False,
+    autocast_dtype: torch.dtype | None = None,
 ) -> EvaluationResult:
     model.eval()
     loss_sum = 0.0
@@ -1240,7 +1240,9 @@ def _evaluate(
             masked = torch.tensor(graph.target_nodes, dtype=torch.long, device=device)
             inputs = node_ids.clone()
             inputs[masked] = mask_id
-            with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
+            with torch.autocast(
+                device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None,
+            ):
                 features = model.encode(inputs, edge_index, edge_weights)
                 decoded = _decode_qa(model, features, masked, [graph])
             if decoded.scores is not None and graph.candidate_target >= 0:
@@ -1429,8 +1431,8 @@ def _arguments() -> argparse.Namespace:
         parser.error(f"{config_path}: device must be auto, cpu, or cuda")
     args.device = device
     precision = config["precision"]
-    if precision not in ("float32", "float16"):
-        parser.error(f"{config_path}: precision must be float32 or float16")
+    if precision not in ("float32", "float16", "bfloat16"):
+        parser.error(f"{config_path}: precision must be float32, float16, or bfloat16")
     args.precision = precision
     skip_unparseable = config.get("skip_unparseable")
     if not isinstance(skip_unparseable, bool):
@@ -1782,10 +1784,13 @@ def main() -> None:
         device = torch.device("cuda")
     else:
         device = torch.device("cpu")
-    mixed_precision = args.precision == "float16"
-    if mixed_precision and device.type != "cuda" and not args.check_data:
+    autocast_dtype = {
+        "float16": torch.float16,
+        "bfloat16": torch.bfloat16,
+    }.get(args.precision)
+    if autocast_dtype is not None and device.type != "cuda" and not args.check_data:
         raise ValueError(
-            "float16 training requires a CUDA or ROCm GPU; "
+            f"{args.precision} training requires a CUDA or ROCm GPU; "
             "run ./install.sh to install a GPU-enabled PyTorch"
         )
     random.seed(args.seed)
@@ -2110,7 +2115,7 @@ def main() -> None:
         optimizer = Muon(parameter_groups)
     else:
         optimizer = torch.optim.AdamW(parameter_groups)
-    scaler = torch.amp.GradScaler("cuda", enabled=mixed_precision)
+    scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
         mode="min",
@@ -2325,6 +2330,7 @@ def main() -> None:
         train_loss_sums = {name: torch.zeros((), device=device) for name in WORKLOADS}
         train_weight_sums = dict.fromkeys(WORKLOADS, 0.0)
         train_target_counts = dict.fromkeys(WORKLOADS, 0)
+        skipped_nonfinite = 0
         step = 0
         if resume_progress is not None:
             rng.setstate(resume_progress["epoch_shuffle_rng"])
@@ -2374,7 +2380,9 @@ def main() -> None:
             inputs = node_ids.clone()
             inputs[masked] = mask_id
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device.type, dtype=torch.float16, enabled=mixed_precision):
+            with torch.autocast(
+                device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None,
+            ):
                 features = model.encode(
                     inputs, edge_index, edge_weights, graph_sizes=graph_sizes,
                 )
@@ -2409,6 +2417,13 @@ def main() -> None:
                 + COPY_POINTER_LOSS_WEIGHT * pointer_loss.float()
                 + MEMORY_KEEP_LOSS_WEIGHT * memory_keep_loss.float()
             )
+            if not bool(torch.isfinite(loss)):
+                skipped_nonfinite += 1
+                LOGGER.warning(
+                    "epoch=%d batch=%d skipping non-finite loss (%s)",
+                    epoch, batch_step, loss.detach().item(),
+                )
+                continue
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -2493,13 +2508,18 @@ def main() -> None:
                     continue
                 optimizer.zero_grad(set_to_none=True)
                 with torch.autocast(
-                    device.type, dtype=torch.float16, enabled=mixed_precision,
+                    device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None,
                 ):
                     log_probabilities = torch.stack([
                         _answer_log_probability(model, graphs, mask_id, device)
                         for graphs, _reward in group
                     ])
                     preference_loss = -(advantages * log_probabilities.float()).mean()
+                if not bool(torch.isfinite(preference_loss)):
+                    LOGGER.warning(
+                        "epoch=%d skipping non-finite preference loss", epoch,
+                    )
+                    continue
                 scaler.scale(preference_loss).backward()
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -2507,6 +2527,10 @@ def main() -> None:
                 scaler.update()
 
         train_totals = dict(zip(WORKLOADS, torch.stack(list(train_loss_sums.values())).tolist()))
+        if not sum(train_weight_sums.values()):
+            raise ValueError(
+                f"epoch {epoch} had no finite training batches; training has diverged"
+            )
         train_loss = sum(train_totals.values()) / sum(train_weight_sums.values())
         train_by_workload = {
             name: {
@@ -2530,7 +2554,7 @@ def main() -> None:
             device,
             label_to_id[UNKNOWN_LABEL],
             args.candidate_objective,
-            mixed_precision,
+            autocast_dtype,
         )
         validation_loss = evaluation.loss
         validation_accuracy = evaluation.accuracy
@@ -2642,11 +2666,11 @@ def main() -> None:
             "epoch=%d batch_size=%d graphs_per_second=%.1f "
             "train_loss=%.4f validation_loss=%.4f "
             "train_perplexity=%.3f validation_perplexity=%.3f "
-            "validation_accuracy=%.3f learning_rate=%.2e",
+            "validation_accuracy=%.3f learning_rate=%.2e skipped_nonfinite=%d",
             epoch, args.batch_size, graphs_per_second,
             train_loss, validation_loss,
             train_perplexity, validation_perplexity,
-            validation_accuracy, learning_rate,
+            validation_accuracy, learning_rate, skipped_nonfinite,
         )
         if (
             args.patience is not None
