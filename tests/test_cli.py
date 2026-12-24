@@ -27,6 +27,9 @@ from train import (
     _qa_jsonl_record,
     _text_answer_graph,
 )
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):

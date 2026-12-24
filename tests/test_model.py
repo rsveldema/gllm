@@ -5,6 +5,9 @@ import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
 from gllm.model import _build_edge_plan, _RelationWeights, _rotate_messages
+import pytest
+
+pytestmark = pytest.mark.comprehensive
 
 
 class RelationalGraphPredictorTests(unittest.TestCase):

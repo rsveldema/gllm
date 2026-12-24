@@ -5,6 +5,9 @@ from gllm import GrammarParser, ParseError
 from gllm.stack_trace import parse_stack_trace
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class StackTraceParserTests(unittest.TestCase):

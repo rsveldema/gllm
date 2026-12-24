@@ -18,6 +18,9 @@ from train import (
 
 ROOT = Path(__file__).resolve().parents[1]
 _PATH = ROOT / "curriculum_qa" / "coding_composition.jsonl"
+import pytest
+
+pytestmark = pytest.mark.comprehensive
 
 
 class CodeCompositionTests(unittest.TestCase):

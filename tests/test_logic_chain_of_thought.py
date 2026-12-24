@@ -8,6 +8,9 @@ from gllm.workspace_tools import run_workspace_tool
 from train import BYTE_TOKENIZER, EpochGenerator, _generated_example_groups
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.comprehensive
 
 
 class LogicChainOfThoughtTests(unittest.TestCase):

@@ -10,6 +10,9 @@ from gllm.prose_graph import PROSE_RELATIONS, prose_graph
 from train import BYTE_TOKENIZER, _qa_jsonl_record, _text_answer_graph
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 def _prose_record(question: str, answer: str = "Mary.", epoch: int = -1) -> str:

@@ -7,9 +7,11 @@ from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from gllm.parse_warnings import take_parser_warnings
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 from gllm.workspace_tools import run_workspace_tool
 import generate_math_fractions
+import generate_math_simplification
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
@@ -23,6 +25,9 @@ from train import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.comprehensive
 
 
 class MathQuestionTests(unittest.TestCase):
@@ -52,6 +57,58 @@ class MathQuestionTests(unittest.TestCase):
             value = record["answer"].removeprefix("The value is ").removesuffix(".")
             self.assertRegex(value, r"^0\.\d+$")
             self.assertEqual(Decimal(numerator) / Decimal(denominator), Decimal(value))
+
+    def test_simplification_generator_teaches_rules_with_symbolic_and_numeric_letters(self) -> None:
+        records = generate_math_simplification.random_records(101, 40)
+        self.assertEqual(records, generate_math_simplification.random_records(101, 40))
+        self.assertNotEqual(records, generate_math_simplification.random_records(102, 40))
+        self.assertEqual(len(records), 40 * len(generate_math_simplification.FAMILIES))
+        patterns = (
+            (r"([a-z0-9]+)/([a-z0-9]+) \+ ([a-z0-9]+)/\2",
+             lambda m: f"({m[1]} + {m[3]})/{m[2]}"),
+            (r"([a-z0-9]+)/([a-z0-9]+) - ([a-z0-9]+)/\2",
+             lambda m: f"({m[1]} - {m[3]})/{m[2]}"),
+            (r"([a-z0-9]+)/([a-z0-9]+) \+ ([a-z0-9]+)/([a-z0-9]+)",
+             lambda m: f"({m[1]} * {m[4]} + {m[3]} * {m[2]})/({m[2]} * {m[4]})"),
+            (r"([a-z0-9]+)/([a-z0-9]+) - ([a-z0-9]+)/([a-z0-9]+)",
+             lambda m: f"({m[1]} * {m[4]} - {m[3]} * {m[2]})/({m[2]} * {m[4]})"),
+            (r"([a-z0-9]+)/([a-z0-9]+) \* ([a-z0-9]+)/([a-z0-9]+)",
+             lambda m: f"({m[1]} * {m[3]})/({m[2]} * {m[4]})"),
+            (r"([a-z0-9]+)\^2 ([+-]) \1",
+             lambda m: f"{m[1]}*({m[1]} {m[2]} 1)"),
+        )
+        renderings = set()
+        for record in records:
+            self.assertEqual(record["context"], [])
+            self.assertEqual(record["epoch"], -1)
+            self.assertEqual(record["output_type"], "prose")
+            expression = re.search(r"`([^`]+)`", record["question"]).group(1)
+            result = re.search(r"`([^`]+)`", record["answer"]).group(1)
+            for pattern, expected in patterns:
+                match = re.fullmatch(pattern, expression)
+                if match:
+                    self.assertEqual(result, expected(match), expression)
+                    for group in match.groups():
+                        if group.isalnum():
+                            renderings.add("number" if group.isdigit() else "symbol")
+                    break
+            else:
+                self.fail(f"unrecognized simplification expression: {expression}")
+        self.assertEqual(renderings, {"number", "symbol"})
+
+    def test_simplification_records_build_graphs_without_parser_warnings(self) -> None:
+        take_parser_warnings()
+        try:
+            for epoch in (1, 2):
+                records = generate_math_simplification.random_records(epoch, 4)
+                for index, record in enumerate(records, 1):
+                    _text_answer_graph(
+                        f"generated:math_simplification:{epoch}:{index}",
+                        json.dumps(record),
+                    )
+            self.assertEqual(take_parser_warnings(), [])
+        finally:
+            take_parser_warnings()
 
     def test_percentage_score_questions_are_held_out_and_calculator_correct(self) -> None:
         scorer = [
@@ -393,7 +450,7 @@ class MathQuestionTests(unittest.TestCase):
             (ROOT / "configs" / "train-focused-math.json").read_text(encoding="utf-8")
         )
         manifest = json.loads(
-            (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
+            (ROOT / "configs" / "focused-learning-MoE.json").read_text(encoding="utf-8")
         )
         math_topic = next(topic for topic in manifest["topics"] if topic["name"] == "math")
         self.assertEqual(config["epoch_generators"], math_topic["epoch_generators"])
@@ -411,6 +468,7 @@ class MathQuestionTests(unittest.TestCase):
                 "math_identities",
                 "math_fractions",
                 "math_signed_arithmetic",
+                "math_simplification",
                 "math_statistics",
             },
         )

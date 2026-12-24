@@ -18,6 +18,9 @@ from visualize import (
     read_completed_metrics,
     read_metrics,
 )
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class VisualizeTests(unittest.TestCase):

@@ -10,6 +10,9 @@ import cli
 from cli import NextWordPredictor
 from gllm.tool_call import ToolReply
 from gllm.workspace_tools import run_workspace_tool
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class WorkspaceToolTests(unittest.TestCase):

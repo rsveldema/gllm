@@ -3,6 +3,9 @@ import unittest
 import torch
 
 from gllm.muon import Muon, zeropower_via_newtonschulz5
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class ZeropowerTests(unittest.TestCase):

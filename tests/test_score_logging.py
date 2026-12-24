@@ -2,6 +2,9 @@ from tests.score_checkpoint import (
     _format_score_observation,
     _score_observation,
 )
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 def test_score_observation_reports_model_completion_and_failed_tool() -> None:

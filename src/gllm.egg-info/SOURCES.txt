@@ -10,6 +10,7 @@ src/gllm/input_files.py
 src/gllm/logic_graph.py
 src/gllm/member_resolution.py
 src/gllm/model.py
+src/gllm/muon.py
 src/gllm/output_frontier.py
 src/gllm/parse_warnings.py
 src/gllm/parser.py
@@ -31,13 +32,19 @@ src/gllm.egg-info/requires.txt
 src/gllm.egg-info/top_level.txt
 tests/test_bpe.py
 tests/test_cli.py
+tests/test_code_composition.py
+tests/test_code_run_requests.py
+tests/test_coding_sorting.py
 tests/test_focused_learning.py
 tests/test_generate_rearley.py
+tests/test_grpo_rewards.py
+tests/test_logic_chain_of_thought.py
 tests/test_logic_curriculum.py
 tests/test_logic_qa.py
 tests/test_math_qa.py
 tests/test_merge_checkpoints.py
 tests/test_model.py
+tests/test_muon.py
 tests/test_output_frontier.py
 tests/test_parser.py
 tests/test_physics_qa.py
@@ -48,4 +55,5 @@ tests/test_stack_trace.py
 tests/test_tool_call.py
 tests/test_train.py
 tests/test_visualize.py
+tests/test_wikipedia_generator.py
 tests/test_workspace_tools.py

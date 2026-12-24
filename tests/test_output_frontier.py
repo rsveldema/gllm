@@ -6,6 +6,9 @@ from train import (
     _qa_jsonl_record,
     _text_answer_graph,
 )
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 def feed(frontier: OutputFrontier, text: str) -> None:

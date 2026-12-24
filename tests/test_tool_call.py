@@ -2,6 +2,9 @@ import unittest
 
 from gllm import ParseError
 from gllm.tool_call import ToolCall, ToolReply, parse_tool_call, parse_tool_reply
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class ToolCallTests(unittest.TestCase):

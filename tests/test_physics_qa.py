@@ -17,6 +17,9 @@ from gllm.tool_call import parse_tool_call, parse_tool_reply
 from train import _qa_jsonl_record, _qa_training_groups, _text_answer_graph
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class PhysicsQuestionTests(unittest.TestCase):

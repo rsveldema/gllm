@@ -50,6 +50,7 @@ import generate_math_practice
 import generate_math_identities
 import generate_math_fractions
 import generate_math_signed_arithmetic
+import generate_math_simplification
 import generate_math_statistics
 import generate_measurement_file_physics
 import generate_networking
@@ -204,6 +205,7 @@ EPOCH_GENERATORS = {
     "math_identities": generate_math_identities,
     "math_fractions": generate_math_fractions,
     "math_signed_arithmetic": generate_math_signed_arithmetic,
+    "math_simplification": generate_math_simplification,
     "math_statistics": generate_math_statistics,
     "physics_expert": generate_physics_expert,
     "physics_narrative": generate_physics_narrative,
@@ -542,7 +544,11 @@ def _qa_example_groups(
 
 def _generated_example_groups(
     generator: EpochGenerator, epoch: int, seed: int,
+    cache: dict[tuple[EpochGenerator, int, int], list[list[CompletionExample]]] | None = None,
 ) -> list[list[CompletionExample]]:
+    key = (generator, epoch, seed)
+    if cache is not None and key in cache:
+        return cache[key]
     module = EPOCH_GENERATORS[generator.name]
     records = module.random_records(
         seed * 100003 + epoch, generator.variants,
@@ -561,19 +567,31 @@ def _generated_example_groups(
             source, context, question, answer, fields["output_type"],
             -1, generator.grammar,
         )])
+    if cache is not None:
+        cache[key] = groups
     return groups
 
 
 def _generated_answer_tokens(
     generators: Sequence[EpochGenerator], epochs: int, seed: int, tokenizer: ByteBPE,
+    cache: dict[tuple[EpochGenerator, int, int], list[list[CompletionExample]]] | None = None,
+    parser_warnings: list[dict[str, str]] | None = None,
 ) -> set[int]:
-    """Return target tokens supplied by every configured epoch generator."""
+    """Return target tokens supplied by every configured epoch generator.
+
+    Groups are cached when a cache is provided so the training epoch loop can
+    reuse them instead of regenerating and revalidating every record.
+    """
     tokens: set[int] = set()
     for epoch in range(1, epochs + 1):
         for generator in generators:
             tokens.update(
-                _answer_tokens(_generated_example_groups(generator, epoch, seed), tokenizer)
+                _answer_tokens(
+                    _generated_example_groups(generator, epoch, seed, cache), tokenizer,
+                )
             )
+        if parser_warnings is not None and generators:
+            drain_parser_warnings(parser_warnings, f"epoch {epoch} generated data")
     return tokens
 
 
@@ -1900,8 +1918,12 @@ def main() -> None:
             "Phase 1/2: reusing %d BPE merges from %s.",
             len(tokenizer.merges), args.base_checkpoint,
         )
+    generated_groups_cache: dict[
+        tuple[EpochGenerator, int, int], list[list[CompletionExample]]
+    ] = {}
     generated_answer_tokens = _generated_answer_tokens(
         args.epoch_generators, args.epochs, args.seed, tokenizer,
+        generated_groups_cache, parser_warnings,
     )
     preference_answer_tokens = _answer_tokens(
         [[candidate.example for candidate in group] for group in preference_groups],
@@ -2240,7 +2262,7 @@ def main() -> None:
         generated_train_groups: list[list[CompletionExample]] = []
         for generator in args.epoch_generators:
             generated_train_groups.extend(
-                _generated_example_groups(generator, epoch, args.seed)
+                _generated_example_groups(generator, epoch, args.seed, generated_groups_cache)
             )
         if args.epoch_generators:
             drain_parser_warnings(

@@ -10,6 +10,9 @@ from gllm.english_syntax import english_spans, english_syntax
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "tests" / "examples"
+import pytest
+
+pytestmark = pytest.mark.comprehensive
 
 
 def read_example(name: str) -> str:

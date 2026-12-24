@@ -3,7 +3,7 @@
 {%- elif kind == "hist_unstaged_status" -%}
 [{"type": "exchange", "question": "git status", "answer": "{{ file_a }} has unstaged changes on branch main."}]
 {%- elif kind == "hist_short_untracked" -%}
-[{"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+[{"type": "exchange", "question": "git status --short", "answer": "{{ file_a }} has unstaged changes and {{ file_b }} is untracked."}]
 {%- elif kind == "hist_clean_branch" -%}
 [{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}]
 {%- elif kind == "hist_branches_status" -%}
@@ -47,11 +47,11 @@
 {%- elif kind == "hist_rust_hello_prose" -%}
 [{"type": "exchange", "question": "Does the project contain Rust code?", "answer": "{{ dir_a }}/{{ file_a }}\n{{ dir_a }}/{{ file_b }}"}, {"type": "exchange", "question": "What is 4 squared?", "answer": "16"}]
 {%- elif kind == "cubed_untracked_status" -%}
-[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": "{{ file_a }} has unstaged changes and {{ file_b }} is untracked."}]
 {%- elif kind == "cubed_untracked_status_short" -%}
-[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": "{{ file_a }} has unstaged changes and {{ file_b }} is untracked."}]
 {%- elif kind == "cubed_untracked_hello_prose" -%}
-[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": "{{ file_a }} has unstaged changes and {{ file_b }} is untracked."}]
 {%- elif kind == "triangle_mass_status" -%}
 [{"type": "exchange", "question": "How many sides does a triangle have?", "answer": "3"}, {"type": "exchange", "question": "Which unit measures mass?", "answer": "kilogram"}]
 {%- elif kind == "triangle_mass_status_short" -%}

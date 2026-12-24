@@ -11,6 +11,9 @@ from gllm.qa import (
 )
 
 GRAMMARS = Path(__file__).resolve().parents[1] / "grammars"
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class OpenMPQuestionTests(unittest.TestCase):

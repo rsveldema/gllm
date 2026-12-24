@@ -35,6 +35,9 @@ _FILE_NAME_MENTION = re.compile(
 # extensionless names such as Makefile and directory names such as
 # rearley/examples/prose_reading_1/questions. Match the complete token so a
 # dotfile at the end is quoted together with its parent directories.
+# A slash token that starts with a digit ("2/3") is a fraction, not a path;
+# _quote_path_mention leaves it unquoted so the grammar parses it as
+# arithmetic. Paths start with a file name, "/", or "./".
 _PATH_MENTION = re.compile(
     r"(?<![\w.'-\\/])(?:[A-Za-z]:)?[\\/]?"
     r"(?:[A-Za-z0-9_.-]+[\\/])+[A-Za-z0-9_.-]+"
@@ -131,7 +134,9 @@ def _word_forms() -> tuple[tuple[re.Pattern[str], str], ...] | None:
 
 
 @lru_cache(maxsize=1)
-def _prose_normalizations() -> tuple[re.Pattern[str], dict[str, str]] | None:
+def _prose_normalizations() -> (
+    tuple[re.Pattern[str], dict[str, str], frozenset[str], tuple[str, ...]] | None
+):
     """Load contractions, informal phrases, and synonyms for pre-parse rewriting."""
     if not _NORMALIZATIONS_CSV.exists():
         return None
@@ -151,7 +156,12 @@ def _prose_normalizations() -> tuple[re.Pattern[str], dict[str, str]] | None:
         suffix = r"(?![a-z0-9])" if source[-1].isalnum() else ""
         alternatives.append(prefix + re.escape(source) + suffix)
     pattern = re.compile("|".join(f"(?:{alternative})" for alternative in alternatives))
-    return pattern, replacements
+    # Prefilters for _patch_text: a substitution can only fire when a source
+    # appears in the text as a substring, and only when its first word does,
+    # so both checks are necessary conditions that skip the expensive
+    # 1800-alternative pattern for texts no source can match.
+    triggers = frozenset(source.split()[0] for source in replacements)
+    return pattern, replacements, triggers, tuple(replacements)
 
 
 @lru_cache(maxsize=1)
@@ -220,8 +230,11 @@ def _patch_text(text: str) -> str:
     )
     normalizations = _prose_normalizations()
     if normalizations is not None:
-        pattern, replacements = normalizations
-        text = pattern.sub(lambda match: replacements[match.group()], text)
+        pattern, replacements, triggers, sources = normalizations
+        if any(trigger in text for trigger in triggers) and any(
+            source in text for source in sources
+        ):
+            text = pattern.sub(lambda match: replacements[match.group()], text)
     # Canonical word forms (synonym folds from word_forms.csv) come next so
     # the grammar needs one terminal per concept.
     forms = _word_forms()
@@ -256,12 +269,21 @@ def _patch_text(text: str) -> str:
     # Otherwise only the final component is quoted, leaving the parent path
     # outside the mention and producing malformed text such as
     # "build/hash/'.build.lock'".
-    text = _sub_unquoted(_PATH_MENTION, _quote_mention, text)
+    text = _sub_unquoted(_PATH_MENTION, _quote_path_mention, text)
     text = _FILE_NAME_MENTION.sub(_quote_file_mention, text)
     return _sub_unquoted(_DOT_SELECTOR, _quote_mention, text)
 
 
 _INITIALISM = re.compile(r"(?:[a-z]\.)+[a-z]")
+
+
+def _quote_path_mention(match: re.Match[str]) -> str:
+    # A slash token that starts with a digit ("2/3", "12/18") is a fraction,
+    # not a path: paths start with a file name, "/", or "./". Leave fractions
+    # unquoted so the grammar parses them as arithmetic expressions.
+    if match.group()[0].isdigit():
+        return match.group()
+    return _quote_mention(match)
 
 
 def _quote_file_mention(match: re.Match[str]) -> str:

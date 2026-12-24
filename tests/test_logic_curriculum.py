@@ -14,6 +14,9 @@ from train import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class LogicCurriculumTests(unittest.TestCase):

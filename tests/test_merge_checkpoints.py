@@ -10,6 +10,9 @@ import torch
 
 from merge_checkpoints import merge_checkpoints
 from train import TRAINING_FORMAT
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 def _checkpoint(weight: float) -> dict:

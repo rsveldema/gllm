@@ -65,6 +65,12 @@
       "variants": 24
     },
     {
+      "name": "math_simplification",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 12
+    },
+    {
       "name": "math_statistics",
       "priority": 100,
       "grammar": "general",

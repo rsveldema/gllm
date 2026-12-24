@@ -2,4 +2,4 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-exec uv run --no-sync python -m unittest discover -s tests "$@"
+exec uv run --no-sync pytest "$@"

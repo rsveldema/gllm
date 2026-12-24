@@ -1,6 +1,9 @@
 import unittest
 
 from grpo_rewards import answer_reward
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
 class GrpoRewardTests(unittest.TestCase):

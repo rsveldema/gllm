@@ -5,6 +5,8 @@ import pytest
 import generate_wikipedia
 from gllm.tool_call import parse_tool_call
 
+pytestmark = pytest.mark.smoke
+
 
 def _query(record: dict) -> str:
     call = parse_tool_call(record["answer"])
