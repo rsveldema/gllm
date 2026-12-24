@@ -9,7 +9,7 @@ import focused_learning
 
 TOPICS = [
     {"name": "tool use", "base_replay": ["../curriculum_qa/tool_routing.jsonl"], "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-tools.pt"},
-    {"name": "math", "base_replay_priority": 0, "base_replay": ["../curriculum_qa/math.jsonl"], "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-math.pt"},
+    {"name": "math", "base_replay_priority": 0, "base_replay": ["../curriculum_qa/math_practice.jsonl"], "data": [{"path": "../curriculum_qa/math_practice.jsonl", "priority": 10, "split": "random", "grammar": "general"}], "output": "../checkpoints/focused-math.pt"},
 ]
 import pytest
 
@@ -50,7 +50,7 @@ class ExpertTrainingTests(TestCase):
                 {
                     "name": "basic math",
                     "output": "../checkpoints/focused-base-basic-math.pt",
-                    "data": [{"path": "../curriculum_qa/math.jsonl", "priority": 10, "split": "random", "grammar": "general"}],
+                    "data": [{"path": "../curriculum_qa/math_practice.jsonl", "priority": 10, "split": "random", "grammar": "general"}],
                     "training": {"epochs": 3, "learning_rate": 0.001, "patience": None},
                 },
                 {
@@ -91,7 +91,7 @@ class ExpertTrainingTests(TestCase):
             self.assertEqual(runs[0]["base_checkpoint"], str(base.resolve()))
             self.assertEqual(runs[0]["data"], [
                 {
-                    "path": str((root / "curriculum_qa/math.jsonl").resolve()),
+                    "path": str((root / "curriculum_qa/math_practice.jsonl").resolve()),
                     "priority": 0,
                     "split": "random",
                     "grammar": "general",

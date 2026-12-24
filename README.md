@@ -229,7 +229,7 @@ from the repository root.
 The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
 `name` (`coding_algorithms`, `coding_basics`, `coding_sorting`, `file_io`, `design_patterns`,
-`code_classes`, `logic_reasoning`, `logic_chain_of_thought`, `math_practice`,
+`code_classes`, `logic_reasoning`, `logic_chain_of_thought`, `math`, `math_practice`,
 `physics_expert`, `physics_narrative`, `physics_file_measurements`, `physics_mechanics`,
 `physics_predictions`, `physics_practice`, `code_refactorings`, `code_translations`,
 `networking`, `unit_tests`, `stack_trace_fixes`, `code_run_requests`, or
@@ -448,7 +448,15 @@ Math questions can be answered without a source file. Example training targets i
 - `Solve for x: 2x + 5 = 17` → `x = 6`
 - `What is the area of a triangle with base 6 and height 4?` → `12`
 
-Math question–answer examples live in `curriculum_qa/math.jsonl`; the
+Basic math question–answer examples are rendered fresh each epoch from
+Jinja2 templates under `templates/math/` by the `math` epoch generator in
+`generate_math.py`, which varies operands, wording, distractor contexts, and
+equation variable names (`x`, `y`, `z`, and others). Every arithmetic question
+is paired: the first record targets a structured `calculate` tool request and
+the second shows the tool's reply as the answer after the reply is added to
+context; only shape facts such as side counts stay direct prose. Circle
+circumferences use the symbolic `pi` support, so `2 * 3 * pi` replies
+`6 * pi`; the
 `curriculum_qa/arithmetic_addition.jsonl` file adds every ordered pair of
 single-digit addends, with both punctuation forms and no context, irrelevant
 prose context, or unrelated numeric context. The same sums are used in each.
@@ -460,9 +468,10 @@ widths and operator spellings. Multi-digit addition is balanced across 2+1,
 is a structured `calculate` tool request and the second shows the numeric answer
 after the tool reply is added to context. The trainer keeps both records in the
 same train or validation group. The calculator evaluates bounded integer
-expressions (`+`, `-`, `*`, `//`, `%`, and nonnegative powers), literal
+expressions (`+`, `-`, `*`, `/`, `//`, `%`, and nonnegative powers), literal
 sequences, and `sorted(...)` over int, float, or string lists without executing
-Python code. The model must choose and construct the tool call; the CLI only
+Python code. The constant `pi` stays symbolic: `2 * 3 * pi` replies `6 * pi`,
+and pi terms support `+`, `-`, `*`, and `/` with numbers or other pi terms. The model must choose and construct the tool call; the CLI only
 validates and executes that request. The CLI returns a successful calculator
 reply as the answer, so the arithmetic result never passes through the model a
 second time. Arithmetic scoring enables this calculator
@@ -532,8 +541,10 @@ ten direct-answer and five exact worked-addition cases, coding has ten cases
 plus a stack-trace fix check and a long-generation check that requires the
 model to generate more than 200 tokens,
 agent and tool orchestration has thirty-three, logic has seven, and physics has five exact-answer
-QA cases. Reports and traces go to `checkpoints/score-<expert>.junit.xml` and
-`checkpoints/score-<expert>.trace.jsonl`. The launcher runs all available suites
+QA cases. Reports and traces go to `checkpoints/score-<suite>.junit.xml` and
+`checkpoints/score-<suite>.trace.jsonl`, where the suite is the expert name
+except for math, which writes separate `score-math-questions` and
+`score-math-physics` reports so its two runs do not overwrite each other. The launcher runs all available suites
 and exits nonzero if any case fails or a checkpoint is missing. For every
 direct-answer case it prints six live phases covering CLI startup, checkpoint
 loading, model initialization, inference preparation, token generation, and
@@ -824,7 +835,8 @@ occur in this file.
 `math_practice.jsonl` contains 300 short arithmetic problems generated with
 `python generate_math_practice.py`, covering addition, fractions, linear
 equations, percentages, and rectangle perimeters with varied operands. The
-focused math configuration also registers epoch generators for fresh
+focused math configuration also registers epoch generators for fresh basic
+math questions with varied operands and equation variable names (`math`),
 `math_practice`, Jinja-rendered fraction arithmetic, signed addition and
 multiplication expressions, variable-length mean, average, and median sets,
 scalar and matrix identity examples, physics formula, physics narrative,
@@ -833,7 +845,11 @@ examples, so every epoch adds new operands, set sizes, expression lengths,
 wording, subjects, matrices, and paths; fraction answers are always reduced
 fractions for arithmetic questions, while fraction-conversion questions have
 exact terminating decimal answers, and generated physics values avoid the fixed
-validation holdouts. `physics_practice` generates 50 general-prose examples per
+validation holdouts. Signed arithmetic, mean/average/median, and decimal
+fraction-conversion examples are paired `calculate` tool calls whose reply
+records carry the tool's stdout as the answer; mean questions evaluate
+`(a + b + ...) / n` and median questions evaluate `sorted([...])[i]`
+expressions. `physics_practice` generates 50 general-prose examples per
 epoch from Jinja2 templates with fresh distance, force, energy, voltage, and
 kinetic-energy operands. `physics_narrative` generates 403 records per epoch,
 `physics_file_measurements` generates 200 paired records, and the mechanics and
@@ -1343,7 +1359,7 @@ To retrain one expert without touching the others, pass `--expert`:
 
 ```bash
 ./train_MoE.sh --expert math
-./train_MoE.sh configs/focused-learning.example.json --expert agents
+./train_MoE.sh configs/focused-learning-MoE.json --expert agents
 ```
 
 The name may be the manifest topic name or the checkpoint name, so `math`,
@@ -1409,3 +1425,12 @@ python -m pip install -e .
 ```
 
 For GPU support, install the PyTorch build matching your CUDA setup instead.
+
+For GPU training on this machine, run `./install.sh`: it syncs the uv
+environment while skipping PyTorch (`uv sync --no-install-package torch`) and
+then installs a GPU-enabled build separately — the ROCm nightly by default, or
+the backend named by `ROCM_TORCH_BACKEND` — and verifies HIP/CUDA support.
+PyTorch is deliberately installed outside the uv lockfile: never run a bare
+`uv sync` or `uv run`, which would reinstall the lockfile's PyPI wheel over
+the GPU build. Use `uv run --no-sync` or `.venv/bin/python` for one-off
+commands, and re-run `./install.sh` after dependency changes.

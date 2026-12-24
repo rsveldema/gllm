@@ -30,4 +30,5 @@ testpaths = ["tests"]
 markers = [
   "smoke: cheap tests that run in seconds without training a model",
   "comprehensive: heavy tests that build grammars, graphs, or train models",
+  "math: tests for the math curriculum, generators, and arithmetic tool use",
 ]

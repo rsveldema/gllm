@@ -20,41 +20,46 @@ ENV = Environment(
 
 def _record(
     rng: random.Random, statistic: str, values: list[int], result: int,
-) -> dict[str, object]:
+) -> list[dict[str, object]]:
     question = ENV.get_template("question.j2").render(
         wording=rng.randrange(2),
         statistic=statistic,
         noun=rng.choice(("numbers", "values")),
         values=", ".join(map(str, values)),
     )
+    listed = ", ".join(map(str, values))
     if statistic in {"mean", "average"}:
-        answer = ENV.get_template("mean.answer.j2").render(
-            statistic=statistic,
-            total=sum(values),
-            count=len(values),
-            result=result,
-        )
+        expression = f"({' + '.join(map(str, values))}) / {len(values)}"
     else:
-        ordered = sorted(values)
-        middle_index = len(ordered) // 2
-        odd = len(ordered) % 2 == 1
-        answer = ENV.get_template("median.answer.j2").render(
-            sorted_values=", ".join(map(str, ordered)),
-            odd=odd,
-            middle=result,
-            left_middle=None if odd else ordered[middle_index - 1],
-            right_middle=None if odd else ordered[middle_index],
-        )
-    return {
-        "context": [],
-        "question": question,
-        "answer": answer,
-        "epoch": -1,
-        "output_type": "prose",
-    }
+        middle = len(values) // 2
+        if len(values) % 2:
+            expression = f"sorted([{listed}])[{middle}]"
+        else:
+            expression = (
+                f"(sorted([{listed}])[{middle - 1}] + sorted([{listed}])[{middle}]) / 2"
+            )
+    return [
+        {
+            "context": [],
+            "question": question,
+            "answer": f'<tool>{{"name":"calculate","arguments":{{"expression":"{expression}"}}}}</tool>',
+            "epoch": -1,
+            "output_type": "code",
+        },
+        {
+            "context": [{
+                "type": "tool_reply",
+                "text": f"<reply><stdout>{result}</stdout><stderr></stderr><code>0</code></reply>",
+            }],
+            "question": question,
+            "answer": str(result),
+            "epoch": -1,
+            "output_type": "prose",
+        },
+    ]
 
 
-def _mean_record(rng: random.Random, statistic: str) -> dict[str, object]:
+def _mean_record(rng: random.Random, statistic: str) -> list[dict[str, object]]:
     while True:
         count = rng.randint(3, 10)
         target = rng.randint(12, 88)
@@ -68,7 +73,7 @@ def _mean_record(rng: random.Random, statistic: str) -> dict[str, object]:
     return _record(rng, statistic, values, target)
 
 
-def _median_record(rng: random.Random) -> dict[str, object]:
+def _median_record(rng: random.Random) -> list[dict[str, object]]:
     while True:
         count = rng.randint(3, 10)
         values = sorted(rng.sample(range(0, 101), count))
@@ -97,9 +102,9 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict[str, ob
     for _ in range(variants_per_family):
         for builder in builders:
             while True:
-                row = builder()
-                if row["question"] not in seen:
+                records = builder()
+                if records[0]["question"] not in seen:
                     break
-            seen.add(row["question"])
-            rows.append(row)
+            seen.add(records[0]["question"])
+            rows.extend(records)
     return rows

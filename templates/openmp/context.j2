@@ -1,0 +1,7 @@
+void {{ function }}(int {{ size }}, int* {{ array }}) {
+    int {{ total }} = 0;
+{% if array_first %}    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ array }}[{{ index }}]++; }
+    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ total }}++; }
+{% else %}    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ total }}++; }
+    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ array }}[{{ index }}]++; }
+{% endif %}}

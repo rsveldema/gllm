@@ -317,12 +317,6 @@
       "grammar": "general"
     },
     {
-      "path": "curriculum_qa/math.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/arithmetic_addition.jsonl",
       "priority": 0,
       "split": "random",
@@ -551,6 +545,12 @@
       "priority": 0,
       "grammar": "general",
       "variants": 10
+    },
+    {
+      "name": "math",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 3
     },
     {
       "name": "math_practice",
@@ -788,6 +788,12 @@
     },
     {
       "name": "wikipedia",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 8
+    },
+    {
+      "name": "openmp",
       "priority": 0,
       "grammar": "general",
       "variants": 8

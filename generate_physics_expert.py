@@ -54,17 +54,49 @@ def _record(context: str, question: str, answer: str, epoch: int) -> dict:
     }
 
 
-def _numeric_record(
+def _tool_records(
+    context: str, question: str, expression: str, answer: str, epoch: int,
+) -> list[dict]:
+    """Emit a calculate tool call plus the reply record carrying its result."""
+    return [
+        {
+            "context": [{"type": "text", "text": context}],
+            "question": question,
+            "answer": f'<tool>{{"name":"calculate","arguments":{{"expression":"{expression}"}}}}</tool>',
+            "epoch": epoch,
+            "output_type": "code",
+        },
+        {
+            "context": [
+                {"type": "text", "text": context},
+                {
+                    "type": "tool_reply",
+                    "text": f"<reply><stdout>{answer}</stdout><stderr></stderr><code>0</code></reply>",
+                },
+            ],
+            "question": question,
+            "answer": answer,
+            "epoch": epoch,
+            "output_type": "prose",
+        },
+    ]
+
+
+def _numeric_records(
     result: str, left: str, right: str, operator: str,
     first: int, second: int, answer: int, epoch: int,
-) -> dict:
+) -> list[dict]:
     values = {
         "result": result, "left": left, "right": right, "operator": operator,
         "first": first, "second": second, "answer": answer,
     }
-    return _record(
+    expression = (
+        f"{first} * {second}" if operator == "times" else f"{first} // {second}"
+    )
+    return _tool_records(
         _render("numeric/context.j2", **values),
         _render("numeric/question.j2", **values),
+        expression,
         _render("numeric/answer.j2", **values),
         epoch,
     )
@@ -80,7 +112,7 @@ def records(start: int, count: int, epoch: int) -> list[dict]:
                 first, second, answer = a, b, a * b
             else:
                 first, second, answer = a * b, b, a
-            output.append(_numeric_record(
+            output.extend(_numeric_records(
                 result, left, right, operator, first, second, answer, epoch,
             ))
     return output
@@ -104,7 +136,7 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
                 first, second, answer = a, b, a * b
             else:
                 first, second, answer = a * b, b, a
-            rows.append(_numeric_record(
+            rows.extend(_numeric_records(
                 result, left, right, operator, first, second, answer, -1,
             ))
     # Keep the training phrasing distinct from the validation knowledge records.

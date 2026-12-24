@@ -76,6 +76,33 @@ class WorkspaceToolTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_calculate_keeps_pi_symbolic(self) -> None:
+        expressions = {
+            "pi": "pi",
+            "2 * 3 * pi": "6 * pi",
+            "pi * 4": "4 * pi",
+            "-pi": "-pi",
+            "pi + pi": "2 * pi",
+            "3 * pi - pi": "2 * pi",
+            "pi - pi": "0",
+            "pi / 2": "0.5 * pi",
+            "4 * pi / 2": "2 * pi",
+        }
+        for expression, expected in expressions.items():
+            with self.subTest(expression=expression):
+                self.assertEqual(
+                    run_workspace_tool(
+                        "calculate", {"expression": expression}, self.workspace,
+                    ).stdout,
+                    expected,
+                )
+        for expression in (
+            "pi * pi", "pi ** 2", "2 ** pi", "pi + 1", "1 + pi",
+            "6 / pi", "pi // 2", "pi % 2", "[pi]", "sorted([pi])",
+        ):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                run_workspace_tool("calculate", {"expression": expression}, self.workspace)
+
     def test_wikipedia_returns_a_bounded_plain_text_extract_without_permission(self) -> None:
         response = {
             "query": {"pages": [{

@@ -110,7 +110,7 @@ def _logic_grammar(rng: random.Random, used: set[str]) -> dict[str, str]:
 
 
 def _manifest(rng: random.Random, used: set[str]) -> dict[str, str]:
-    """configs/focused-learning.example.json path."""
+    """configs/focused-learning-MoE.json path."""
     return {"dir_a": bare_name(rng, used), "file_a": file_name(rng, used, "json")}
 
 

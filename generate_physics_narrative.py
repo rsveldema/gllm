@@ -37,16 +37,47 @@ def _record(family: str, answer: object, epoch: int, **values: object) -> dict:
     }
 
 
+def _tool_records(question: str, expression: str, result: int, epoch: int) -> list[dict]:
+    """Emit a calculate tool call plus the reply record carrying its result."""
+    return [
+        {
+            "context": [], "question": question,
+            "answer": f'<tool>{{"name":"calculate","arguments":{{"expression":"{expression}"}}}}</tool>',
+            "epoch": epoch, "output_type": "code",
+        },
+        {
+            "context": [{
+                "type": "tool_reply",
+                "text": f"<reply><stdout>{result}</stdout><stderr></stderr><code>0</code></reply>",
+            }],
+            "question": question, "answer": str(result),
+            "epoch": epoch, "output_type": "prose",
+        },
+    ]
+
+
 def _numerical_cases(value: int, other: int, subject: str, epoch: int) -> tuple[dict, ...]:
-    return (
-        _record("speed", value, epoch, subject=subject, distance=value * other, time=other),
-        _record("force", value * other, epoch, subject=subject, mass=value, acceleration=other),
-        _record("conversion", value * 1000, epoch, subject=subject, mass=value),
-        _record(
-            "acceleration", 3, epoch, subject=subject,
+    rows = []
+    rows.extend(_tool_records(
+        _render("speed.question.j2", subject=subject, distance=value * other, time=other),
+        f"{value * other} // {other}", value, epoch,
+    ))
+    rows.extend(_tool_records(
+        _render("force.question.j2", subject=subject, mass=value, acceleration=other),
+        f"{value} * {other}", value * other, epoch,
+    ))
+    rows.extend(_tool_records(
+        _render("conversion.question.j2", subject=subject, mass=value),
+        f"{value} * 1000", value * 1000, epoch,
+    ))
+    rows.extend(_tool_records(
+        _render(
+            "acceleration.question.j2", subject=subject,
             initial=value, final=value + other * 3, time=other,
         ),
-    )
+        f"({value + other * 3} - {value}) // {other}", 3, epoch,
+    ))
+    return tuple(rows)
 
 
 def numerical(start: int, count: int, epoch: int, subjects: tuple[str, ...]) -> list[dict]:

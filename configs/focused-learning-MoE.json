@@ -102,12 +102,6 @@
       "output": "../checkpoints/focused-base-tool-backed-mathematics.pt",
       "data": [
         {
-          "path": "../curriculum_qa/math.jsonl",
-          "priority": 0,
-          "split": "random",
-          "grammar": "general"
-        },
-        {
           "path": "../curriculum_qa/arithmetic_language.jsonl",
           "priority": 0,
           "split": "random",
@@ -118,7 +112,15 @@
         "epochs": 6,
         "learning_rate": 0.001,
         "patience": null
-      }
+      },
+      "epoch_generators": [
+        {
+          "name": "math",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        }
+      ]
     },
     {
       "name": "basic prose and coding",
@@ -209,8 +211,7 @@
       "name": "agent and tool orchestration",
       "base_replay": [
         "../curriculum_qa/logic_fork_train.jsonl",
-        "../curriculum_qa/logic_fork_validation.jsonl",
-        "../curriculum_qa/math.jsonl"
+        "../curriculum_qa/logic_fork_validation.jsonl"
       ],
       "data": [
         {
@@ -437,7 +438,6 @@
     {
       "name": "math",
       "base_replay": [
-        "../curriculum_qa/math.jsonl",
         "../curriculum_qa/arithmetic_language.jsonl",
         "../curriculum_qa/coding_functions.jsonl"
       ],
@@ -572,6 +572,12 @@
           "variants": 10
         },
         {
+          "name": "math",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 8
+        },
+        {
           "name": "math_practice",
           "priority": 100,
           "grammar": "general",
@@ -615,7 +621,6 @@
         "../curriculum_qa/logic_two_hop_train.jsonl",
         "../curriculum_qa/logic_two_hop_validation.jsonl",
         "../curriculum_qa/logic_boolean_basics_train.jsonl",
-        "../curriculum_qa/math.jsonl",
         "../curriculum_qa/arithmetic_language.jsonl"
       ],
       "data": [
@@ -723,7 +728,6 @@
     {
       "name": "coding",
       "base_replay": [
-        "../curriculum_qa/math.jsonl",
         "../curriculum_qa/arithmetic_language.jsonl",
         "../curriculum_qa/coding_functions.jsonl"
       ],
@@ -935,6 +939,12 @@
           "priority": 0,
           "grammar": "general",
           "variants": 16
+        },
+        {
+          "name": "openmp",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 8
         }
       ]
     },

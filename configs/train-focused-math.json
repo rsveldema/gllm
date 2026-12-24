@@ -41,6 +41,12 @@
       "variants": 10
     },
     {
+      "name": "math",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 8
+    },
+    {
       "name": "math_practice",
       "priority": 100,
       "grammar": "general",
@@ -129,12 +135,6 @@
     {
       "path": "curriculum_qa/arithmetic_language.jsonl",
       "priority": 100,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/math.jsonl",
-      "priority": 60,
       "split": "random",
       "grammar": "general"
     },

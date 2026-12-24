@@ -46,6 +46,7 @@ import generate_hf_nl2bash_2
 import generate_hf_nl2bash_regex
 import generate_logic_chain_of_thought
 import generate_logic_expert
+import generate_math
 import generate_math_practice
 import generate_math_identities
 import generate_math_fractions
@@ -54,6 +55,7 @@ import generate_math_simplification
 import generate_math_statistics
 import generate_measurement_file_physics
 import generate_networking
+import generate_openmp
 import generate_physics_expert
 import generate_physics_mechanics
 import generate_physics_narrative
@@ -202,6 +204,7 @@ EPOCH_GENERATORS = {
     "logic_reasoning": generate_logic_expert,
     "logic_chain_of_thought": generate_logic_chain_of_thought,
     "math_practice": generate_math_practice,
+    "math": generate_math,
     "math_identities": generate_math_identities,
     "math_fractions": generate_math_fractions,
     "math_signed_arithmetic": generate_math_signed_arithmetic,
@@ -228,6 +231,7 @@ EPOCH_GENERATORS = {
     "coding_python_arithmetic": generate_coding_python_arithmetic,
     "python_exceptions": generate_python_exceptions,
     "cpp_exceptions": generate_cpp_exceptions,
+    "openmp": generate_openmp,
     "routing_synthetic": generate_tool_routing,
     "routing_generalization": generate_routing_generalization,
     "routing_linux_readonly": generate_routing_linux_readonly,
@@ -1769,7 +1773,10 @@ def main() -> None:
         raise ValueError("--learning-rate must be positive")
     if args.device == "cuda":
         if not torch.cuda.is_available():
-            raise ValueError("CUDA was requested but is not available")
+            raise ValueError(
+                "CUDA was requested but is not available; "
+                "run ./install.sh to install a GPU-enabled PyTorch"
+            )
         device = torch.device("cuda")
     elif args.device == "auto" and torch.cuda.is_available():
         device = torch.device("cuda")
@@ -1777,7 +1784,10 @@ def main() -> None:
         device = torch.device("cpu")
     mixed_precision = args.precision == "float16"
     if mixed_precision and device.type != "cuda" and not args.check_data:
-        raise ValueError("float16 training requires a CUDA or ROCm GPU")
+        raise ValueError(
+            "float16 training requires a CUDA or ROCm GPU; "
+            "run ./install.sh to install a GPU-enabled PyTorch"
+        )
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 

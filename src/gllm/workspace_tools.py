@@ -127,8 +127,15 @@ def run_workspace_tool(
     return _run_command(workspace, name, arguments)
 
 
+class _PiTerm:
+    """A symbolic multiple of pi, such as 6 * pi."""
+
+    def __init__(self, coefficient: int | float) -> None:
+        self.coefficient = coefficient
+
+
 def _calculate(expression: str) -> str:
-    """Evaluate bounded Python literal/integer expressions without code execution."""
+    """Evaluate bounded literal expressions without code execution; pi stays symbolic."""
     if len(expression) > 256:
         raise ValueError("calculate expression exceeds 256 characters")
     try:
@@ -146,8 +153,39 @@ def _calculate(expression: str) -> str:
     }
     max_sequence = 256
 
+    def evaluate_pi(operator: ast.operator, left: object, right: object) -> _PiTerm:
+        """Combine symbolic pi terms with numbers or other pi terms."""
+        left_pi = isinstance(left, _PiTerm)
+        right_pi = isinstance(right, _PiTerm)
+        if isinstance(operator, ast.Mult):
+            if left_pi and right_pi:
+                raise ValueError("calculate cannot multiply two pi terms")
+            term, number = (left, right) if left_pi else (right, left)
+            if type(number) not in (int, float):
+                raise ValueError("calculate pi multiplication requires a number")
+            return _PiTerm(term.coefficient * number)
+        if isinstance(operator, (ast.Add, ast.Sub)):
+            if not (left_pi and right_pi):
+                raise ValueError("calculate cannot add a pi term to a plain number")
+            sign = 1 if isinstance(operator, ast.Add) else -1
+            return _PiTerm(left.coefficient + sign * right.coefficient)
+        if isinstance(operator, ast.Div):
+            if not left_pi or right_pi or type(right) not in (int, float):
+                raise ValueError("calculate pi division requires a pi term divided by a number")
+            if right == 0:
+                raise ValueError("calculate cannot divide by zero")
+            return _PiTerm(left.coefficient / right)
+        raise ValueError("calculate supports only +, -, *, and / with pi")
+
     def check_result(value: object) -> object:
-        if type(value) is int:
+        if isinstance(value, _PiTerm):
+            coefficient = value.coefficient
+            if type(coefficient) is int:
+                if coefficient.bit_length() > 4096:
+                    raise ValueError("calculate result is too large")
+            elif not math.isfinite(coefficient) or abs(coefficient) > 10**12:
+                raise ValueError("calculate float result is out of range")
+        elif type(value) is int:
             if value.bit_length() > 4096:
                 raise ValueError("calculate result is too large")
         elif type(value) is float:
@@ -159,6 +197,8 @@ def _calculate(expression: str) -> str:
         elif isinstance(value, (list, tuple)):
             if len(value) > max_sequence:
                 raise ValueError("calculate sequence result is too long")
+            if any(isinstance(item, _PiTerm) for item in value):
+                raise ValueError("calculate sequences cannot contain pi terms")
         elif isinstance(value, range):
             if abs(value.start) > 10**12 or abs(value.stop) > 10**12:
                 raise ValueError("calculate range operands are too large")
@@ -181,25 +221,36 @@ def _calculate(expression: str) -> str:
             result = tuple(evaluate(element, depth + 1) for element in node.elts)
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             value = evaluate(node.operand, depth + 1)
-            if type(value) not in (int, float):
-                raise ValueError("calculate unary operators require numbers")
-            result = value if isinstance(node.op, ast.UAdd) else -value
+            if isinstance(value, _PiTerm):
+                coefficient = value.coefficient
+                result = _PiTerm(coefficient if isinstance(node.op, ast.UAdd) else -coefficient)
+            else:
+                if type(value) not in (int, float):
+                    raise ValueError("calculate unary operators require numbers")
+                result = value if isinstance(node.op, ast.UAdd) else -value
         elif isinstance(node, ast.BinOp) and type(node.op) in operations:
             left = evaluate(node.left, depth + 1)
             right = evaluate(node.right, depth + 1)
-            if type(left) is not int or type(right) is not int:
-                raise ValueError("calculate arithmetic requires integers")
-            if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
-                raise ValueError("calculate cannot divide by zero")
-            result = operations[type(node.op)](left, right)
+            if isinstance(left, _PiTerm) or isinstance(right, _PiTerm):
+                result = evaluate_pi(node.op, left, right)
+            else:
+                if type(left) is not int or type(right) is not int:
+                    raise ValueError("calculate arithmetic requires integers")
+                if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
+                    raise ValueError("calculate cannot divide by zero")
+                result = operations[type(node.op)](left, right)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             left = evaluate(node.left, depth + 1)
             right = evaluate(node.right, depth + 1)
+            if isinstance(left, _PiTerm) or isinstance(right, _PiTerm):
+                raise ValueError("calculate does not support pi in powers")
             if type(left) is not int or type(right) is not int:
                 raise ValueError("calculate exponentiation requires integers")
             if right < 0 or right > 1000:
                 raise ValueError("calculate exponent must be between 0 and 1000")
             result = left ** right
+        elif isinstance(node, ast.Name) and node.id == "pi":
+            result = _PiTerm(1)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
             arguments = [evaluate(argument, depth + 1) for argument in node.args]
             if node.func.id == "len" and len(arguments) == 1 and isinstance(
@@ -240,6 +291,19 @@ def _calculate(expression: str) -> str:
         return check_result(result)
 
     final = evaluate(tree.body)
+    if isinstance(final, _PiTerm):
+        coefficient = final.coefficient
+        if type(coefficient) is float and coefficient.is_integer():
+            coefficient = int(coefficient)
+        if coefficient == 0:
+            return "0"
+        if coefficient == 1:
+            return "pi"
+        if coefficient == -1:
+            return "-pi"
+        if type(coefficient) is float:
+            return f"{json.dumps(coefficient)} * pi"
+        return f"{coefficient} * pi"
     if type(final) is int:
         return str(final)
     if type(final) is float:

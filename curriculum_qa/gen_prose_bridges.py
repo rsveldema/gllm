@@ -8,7 +8,7 @@ them stated only through a pronoun, so prose_coreference carries the path.
 """
 import json
 
-# (passage, [(question, answer) x 4])
+# (passage, [(question, answer) x 4 or 5])
 TRAIN_DATA = [
     ("The violin is a string instrument played with a bow. It has four strings tuned in perfect fifths. A player rests the instrument under the chin and draws the bow across the strings. The violin family also includes the viola and the cello.",
      [("What does a violin player draw across the strings?", "A bow."),
@@ -24,7 +24,8 @@ TRAIN_DATA = [
      [("How many strings does a normal guitar have?", "Six."),
       ("What amplifies the sound of an acoustic guitar?", "A hollow body."),
       ("What does an electric guitar send to an amplifier?", "Signals."),
-      ("How is a guitar usually played?", "With the fingers or a pick.")]),
+      ("How is a guitar usually played?", "With the fingers or a pick."),
+      ("What kind of instrument is the guitar?", "A fretted string instrument.")]),
     ("Drums are percussion instruments that produce sound by being struck. A drum kit combines several drums with cymbals. A drummer plays the kit with sticks and foot pedals. Drums appear in almost every musical tradition in the world.",
      [("How is a drum kit played?", "With sticks and foot pedals."),
       ("What does a drum kit combine?", "Several drums with cymbals."),
@@ -298,16 +299,17 @@ for data, records in ((TRAIN_DATA, records_train), (VALIDATION_DATA, records_val
                 "question": q,
                 "answer": a,
                 "epoch": -1,
+                "output_type": "prose",
             })
 
-assert len(records_train) == 164, len(records_train)
+assert len(records_train) == 165, len(records_train)
 assert len(records_validation) == 48, len(records_validation)
 
 for records, name in ((records_train, "prose_bridges_train"), (records_validation, "prose_bridges_validation")):
     path = f"/projects/gllm/curriculum_qa/{name}.jsonl"
     with open(path, "w", encoding="utf-8") as f:
         for rec in records:
-            line = json.dumps(rec, ensure_ascii=False)
+            line = json.dumps(rec, ensure_ascii=False, separators=(",", ":"))
             assert not line.endswith(" ")
             f.write(line + "\n")
     print("wrote", len(records), "records to", path)

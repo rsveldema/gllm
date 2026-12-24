@@ -60,11 +60,23 @@ class PhysicsQuestionTests(unittest.TestCase):
         train = generate_physics_narrative.random_records(123, 100)
         validation_path = ROOT / "curriculum_qa" / "physics_narrative_validation.jsonl"
         validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
-        self.assertEqual((len(train), len(validation)), (403, 83))
+        self.assertEqual((len(train), len(validation)), (803, 163))
         self.assertTrue(all(row["epoch"] == -1 for row in train + validation))
         self.assertEqual(train, generate_physics_narrative.random_records(123, 100))
         self.assertNotEqual(train, generate_physics_narrative.random_records(456, 100))
         self.assertFalse({row["question"] for row in train} & {row["question"] for row in validation})
+        for records in (train, validation):
+            for index, row in enumerate(records):
+                if row["output_type"] != "code":
+                    continue
+                call = parse_tool_call(row["answer"])
+                conclusion = records[index + 1]
+                reply = parse_tool_reply(conclusion["context"][0]["text"])
+                self.assertEqual(call.name, "calculate")
+                self.assertEqual(row["question"], conclusion["question"])
+                self.assertEqual(conclusion["output_type"], "prose")
+                self.assertEqual(reply.return_code, 0)
+                self.assertEqual(reply.stdout, conclusion["answer"])
 
     def test_required_physics_grammar_rejects_prose_fallback(self) -> None:
         record = _qa_jsonl_record([], "Describe a cart in ordinary prose.", "A cart.")
@@ -75,11 +87,24 @@ class PhysicsQuestionTests(unittest.TestCase):
         train = generate_physics_expert.random_records(123, 100)
         validation_path = ROOT / "curriculum_qa" / "physics_expert_validation.jsonl"
         validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
-        self.assertEqual((len(train), len(validation)), (507, 107))
+        self.assertEqual((len(train), len(validation)), (1007, 207))
         self.assertTrue(all(row["epoch"] == -1 for row in train + validation))
         self.assertEqual(train, generate_physics_expert.random_records(123, 100))
         self.assertNotEqual(train, generate_physics_expert.random_records(456, 100))
         self.assertFalse({row["question"] for row in train} & {row["question"] for row in validation})
+        for records in (train, validation):
+            for index, row in enumerate(records):
+                if row["output_type"] != "code":
+                    continue
+                call = parse_tool_call(row["answer"])
+                conclusion = records[index + 1]
+                reply = parse_tool_reply(conclusion["context"][1]["text"])
+                self.assertEqual(call.name, "calculate")
+                self.assertEqual(row["question"], conclusion["question"])
+                self.assertEqual(row["context"], conclusion["context"][:1])
+                self.assertEqual(conclusion["output_type"], "prose")
+                self.assertEqual(reply.return_code, 0)
+                self.assertEqual(reply.stdout, conclusion["answer"])
 
     def test_practice_physics_generates_fresh_deterministic_values(self) -> None:
         first = generate_physics_practice.random_records(123, 10)

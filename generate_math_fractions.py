@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import math
 import random
-from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
@@ -19,18 +18,18 @@ ENV = Environment(
 )
 
 
-def _record(question: str, result: Fraction) -> dict[str, object]:
+def _record(question: str, result: Fraction) -> list[dict[str, object]]:
     answer = ENV.get_template("answer.j2").render(
         numerator=result.numerator,
         denominator=result.denominator,
     )
-    return {
+    return [{
         "context": [],
         "question": question,
         "answer": answer,
         "epoch": -1,
         "output_type": "prose",
-    }
+    }]
 
 
 def _proper_fraction(rng: random.Random) -> Fraction:
@@ -39,7 +38,7 @@ def _proper_fraction(rng: random.Random) -> Fraction:
     return Fraction(numerator, denominator)
 
 
-def _operation_record(rng: random.Random, operator: str) -> dict[str, object]:
+def _operation_record(rng: random.Random, operator: str) -> list[dict[str, object]]:
     template = ENV.get_template("operation.question.j2")
     while True:
         left = _proper_fraction(rng)
@@ -64,7 +63,7 @@ def _operation_record(rng: random.Random, operator: str) -> dict[str, object]:
     return _record(question, result)
 
 
-def _simplification_record(rng: random.Random) -> dict[str, object]:
+def _simplification_record(rng: random.Random) -> list[dict[str, object]]:
     template = ENV.get_template("simplify.question.j2")
     while True:
         denominator = rng.randint(3, 20)
@@ -80,25 +79,38 @@ def _simplification_record(rng: random.Random) -> dict[str, object]:
     return _record(question, result)
 
 
-def _decimal_record(rng: random.Random) -> dict[str, object]:
+def _decimal_record(rng: random.Random) -> list[dict[str, object]]:
     question_template = ENV.get_template("decimal.question.j2")
-    answer_template = ENV.get_template("decimal.answer.j2")
     denominator = rng.choice((10, 100, 1000, 10000))
     while True:
         numerator = rng.randint(1, denominator - 1)
         if numerator % 10:
             break
-    value = format(Decimal(numerator) / Decimal(denominator), "f")
-    return {
-        "context": [],
-        "question": question_template.render(
-            numerator=numerator,
-            denominator=denominator,
-        ),
-        "answer": answer_template.render(value=value),
-        "epoch": -1,
-        "output_type": "prose",
-    }
+    question = question_template.render(
+        numerator=numerator,
+        denominator=denominator,
+    )
+    expression = f"{numerator} / {denominator}"
+    result = repr(numerator / denominator)
+    return [
+        {
+            "context": [],
+            "question": question,
+            "answer": f'<tool>{{"name":"calculate","arguments":{{"expression":"{expression}"}}}}</tool>',
+            "epoch": -1,
+            "output_type": "code",
+        },
+        {
+            "context": [{
+                "type": "tool_reply",
+                "text": f"<reply><stdout>{result}</stdout><stderr></stderr><code>0</code></reply>",
+            }],
+            "question": question,
+            "answer": result,
+            "epoch": -1,
+            "output_type": "prose",
+        },
+    ]
 
 
 def random_records(seed: int, variants_per_family: int = 3) -> list[dict[str, object]]:
@@ -116,9 +128,9 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict[str, ob
     for _ in range(variants_per_family):
         for builder in builders:
             while True:
-                row = builder()
-                if row["question"] not in seen:
+                records = builder()
+                if records[0]["question"] not in seen:
                     break
-            seen.add(row["question"])
-            rows.append(row)
+            seen.add(records[0]["question"])
+            rows.extend(records)
     return rows

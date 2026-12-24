@@ -10,8 +10,11 @@ from tempfile import TemporaryDirectory
 from gllm.parse_warnings import take_parser_warnings
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 from gllm.workspace_tools import run_workspace_tool
+import generate_math
 import generate_math_fractions
+import generate_math_signed_arithmetic
 import generate_math_simplification
+import generate_math_statistics
 from train import (
     ANSWER_END,
     ANSWER_TOKEN_PREFIX,
@@ -27,7 +30,7 @@ from train import (
 ROOT = Path(__file__).resolve().parents[1]
 import pytest
 
-pytestmark = pytest.mark.comprehensive
+pytestmark = [pytest.mark.comprehensive, pytest.mark.math]
 
 
 class MathQuestionTests(unittest.TestCase):
@@ -35,11 +38,12 @@ class MathQuestionTests(unittest.TestCase):
         records = generate_math_fractions.random_records(101, 40)
         self.assertEqual(records, generate_math_fractions.random_records(101, 40))
         self.assertNotEqual(records, generate_math_fractions.random_records(102, 40))
-        decimal_records = [
-            record for record in records if record["question"].endswith("as a decimal number?")
+        decimal_calls = [record for record in records if record["output_type"] == "code"]
+        fraction_records = [
+            record for record in records
+            if record["output_type"] == "prose" and not record["context"]
         ]
-        fraction_records = [record for record in records if record not in decimal_records]
-        self.assertEqual(len(decimal_records), 40)
+        self.assertEqual(len(decimal_calls), 40)
         self.assertEqual(len(fraction_records), 120)
         for record in fraction_records:
             answer = record["answer"].removeprefix("The result is ").removesuffix(".")
@@ -47,16 +51,41 @@ class MathQuestionTests(unittest.TestCase):
             self.assertGreater(denominator, 1)
             self.assertEqual(math.gcd(numerator, denominator), 1)
             self.assertEqual(str(Fraction(numerator, denominator)), answer)
-        for record in decimal_records:
+        for index, record in enumerate(records):
+            if record["output_type"] != "code":
+                continue
             match = re.fullmatch(
                 r"What is the value of (\d+)/(\d+) as a decimal number\?",
                 record["question"],
             )
             self.assertIsNotNone(match)
             numerator, denominator = map(int, match.groups())
-            value = record["answer"].removeprefix("The value is ").removesuffix(".")
-            self.assertRegex(value, r"^0\.\d+$")
-            self.assertEqual(Decimal(numerator) / Decimal(denominator), Decimal(value))
+            call = parse_tool_call(record["answer"])
+            self.assertEqual(call.name, "calculate")
+            self.assertEqual(call.arguments["expression"], f"{numerator} / {denominator}")
+            result = run_workspace_tool(call.name, call.arguments, ROOT)
+            self.assertRegex(result.stdout, r"^0\.\d+$")
+            self.assertEqual(Decimal(numerator) / Decimal(denominator), Decimal(result.stdout))
+            reply = records[index + 1]
+            self.assertEqual(reply["question"], record["question"])
+            self.assertEqual(reply["answer"], result.stdout)
+            self.assertEqual(parse_tool_reply(reply["context"][-1]["text"]), result)
+
+    def test_signed_arithmetic_and_statistics_generators_route_through_calculator(self) -> None:
+        for module in (generate_math_signed_arithmetic, generate_math_statistics):
+            for seed in range(1, 6):
+                records = module.random_records(seed, 3)
+                self.assertEqual(len(records) % 2, 0)
+                for request, reply in zip(records[::2], records[1::2], strict=True):
+                    self.assertEqual(request["output_type"], "code")
+                    self.assertEqual(reply["output_type"], "prose")
+                    call = parse_tool_call(request["answer"])
+                    self.assertEqual(call.name, "calculate")
+                    result = run_workspace_tool(call.name, call.arguments, ROOT)
+                    self.assertEqual(reply["question"], request["question"])
+                    self.assertEqual(reply["answer"], result.stdout)
+                    self.assertEqual(reply["context"][:-1], request["context"])
+                    self.assertEqual(parse_tool_reply(reply["context"][-1]["text"]), result)
 
     def test_simplification_generator_teaches_rules_with_symbolic_and_numeric_letters(self) -> None:
         records = generate_math_simplification.random_records(101, 40)
@@ -430,11 +459,14 @@ class MathQuestionTests(unittest.TestCase):
                 for contexts in questions.values()
             ))
 
-    def test_math_jsonl_examples_supervise_answer_tokens(self) -> None:
-        path = ROOT / "curriculum_qa" / "math.jsonl"
-        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        examples = [example for group in _qa_example_groups([path]) for example in group]
-        self.assertEqual(len(examples), len(records))
+    def test_math_generator_examples_supervise_answer_tokens(self) -> None:
+        generator = EpochGenerator("math", 0, "general", 3)
+        examples = [
+            example
+            for group in _generated_example_groups(generator, 1, 7)
+            for example in group
+        ]
+        self.assertGreater(len(examples), 0)
         for example in examples:
             target_tokens = []
             for graph in example.graphs(BYTE_TOKENIZER):
@@ -444,6 +476,41 @@ class MathQuestionTests(unittest.TestCase):
                     for label in target_labels
                 )
             self.assertEqual(BYTE_TOKENIZER.decode(target_tokens), example.answer)
+
+    def test_math_generator_refreshes_values_and_variable_names(self) -> None:
+        records = generate_math.random_records(101, 4)
+        self.assertEqual(records, generate_math.random_records(101, 4))
+        self.assertNotEqual(records, generate_math.random_records(102, 4))
+        variables = set()
+        for seed in range(1, 31):
+            for record in generate_math.random_records(seed, 4):
+                if record["question"].startswith("Solve"):
+                    match = re.match(r"Solve(?: for)? \(?\d*([a-z])", record["question"])
+                    self.assertIsNotNone(match, record["question"])
+                    variables.add(match.group(1))
+        self.assertEqual(variables, set(generate_math.VARIABLE_NAMES))
+        for record in records:
+            self.assertEqual(record["epoch"], -1)
+            self.assertIn(record["output_type"], {"code", "prose"})
+
+    def test_math_generator_routes_arithmetic_through_calculator(self) -> None:
+        for seed in range(1, 11):
+            records = generate_math.random_records(seed, 4)
+            index = 0
+            while index < len(records):
+                record = records[index]
+                if record["output_type"] == "prose":
+                    index += 1
+                    continue
+                call = parse_tool_call(record["answer"])
+                self.assertEqual(call.name, "calculate")
+                result = run_workspace_tool(call.name, call.arguments, ROOT)
+                reply = records[index + 1]
+                self.assertEqual(reply["question"], record["question"])
+                self.assertEqual(reply["answer"], result.stdout)
+                self.assertEqual(reply["context"][:-1], record["context"])
+                self.assertEqual(parse_tool_reply(reply["context"][-1]["text"]), result)
+                index += 2
 
     def test_focused_math_epoch_generators_refresh_examples_and_build_graphs(self) -> None:
         config = json.loads(
@@ -464,6 +531,7 @@ class MathQuestionTests(unittest.TestCase):
                 "physics_mechanics",
                 "physics_predictions",
                 "physics_practice",
+                "math",
                 "math_practice",
                 "math_identities",
                 "math_fractions",

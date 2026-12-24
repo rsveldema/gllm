@@ -95,12 +95,14 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             "",
         ))
 
+    @pytest.mark.math
     def test_arithmetic_question_uses_model_generation(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         with patch.object(predictor, "_generate_completion", return_value="5") as complete:
             self.assertEqual(predictor.answer("What is 2 plus 3?"), "5")
         self.assertEqual(complete.call_args.args[:3], ([], "What is 2 plus 3?", ""))
 
+    @pytest.mark.math
     def test_calculator_reply_is_the_answer_without_a_second_model_pass(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         request = '<tool>{"name":"calculate","arguments":{"expression":"34 + 56"}}</tool>'
@@ -108,6 +110,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             self.assertEqual(predictor.answer("What is 34 + 56?"), "90")
         complete.assert_called_once()
 
+    @pytest.mark.math
     def test_failed_calculator_reply_still_goes_back_to_the_model(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         request = '<tool>{"name":"calculate","arguments":{"expression":"34 +"}}</tool>'

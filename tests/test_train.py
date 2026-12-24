@@ -1429,7 +1429,7 @@ int use() {
             for line in (ROOT / "tests" / "score_coding.jsonl").read_text(encoding="utf-8").splitlines()
         ]
         manifest = json.loads(
-            (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
+            (ROOT / "configs" / "focused-learning-MoE.json").read_text(encoding="utf-8")
         )
         topic = next(topic for topic in manifest["topics"] if topic["name"] == "coding")
         random_paths = [
@@ -1834,6 +1834,12 @@ int use() {
                 "priority": 0,
                 "grammar": "general",
                 "variants": 16,
+            },
+            {
+                "name": "openmp",
+                "priority": 0,
+                "grammar": "general",
+                "variants": 8,
             },
         ])
         self.assertEqual(

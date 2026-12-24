@@ -94,7 +94,7 @@ def main() -> None:
     )
     parser.add_argument(
         "manifest", nargs="?", type=Path,
-        default=ROOT / "configs/focused-learning.example.json",
+        default=ROOT / "configs/focused-learning-MoE.json",
         help="manifest of base, topics, and merge settings",
     )
     parser.add_argument("--skip-training", action="store_true", help="merge existing topic outputs")

@@ -16,7 +16,7 @@ usage() {
   printf '  --resume         Resume stages with training snapshots, reuse completed stages,\n'
   printf '                    and continue with stages that have not started.\n'
   printf '  -h, --help       Show this message.\n'
-  printf '\nThe manifest defaults to configs/focused-learning.example.json.\n'
+  printf '\nThe manifest defaults to configs/focused-learning-MoE.json.\n'
 }
 
 for argument in "$@"; do

@@ -9,3 +9,5 @@ When addressing overfitting or poor generalization, prioritize the graph-based L
 The project explores whether a grammar-driven graph architecture can improve on Transformers. Use grammars to define structure and relationships for graph computation. Do not introduce query/key/value (Q/K/V) attention.
 
 Normalize recognized contractions, informal surface forms, and synonyms with the CSV-backed prose patcher before parsing. Extend `grammars/prose_normalizations.csv` for lexical equivalence; reserve grammar productions for structural language relationships.
+
+PyTorch is installed by `./install.sh` outside the uv lockfile (ROCm build by default, or the backend named by `ROCM_TORCH_BACKEND`). Never run bare `uv sync` or `uv run`: they reinstall the lockfile's PyPI wheel over the GPU build. Use `uv run --no-sync` or `.venv/bin/python` for commands, and re-run `./install.sh` after dependency changes.

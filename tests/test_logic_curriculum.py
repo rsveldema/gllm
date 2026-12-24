@@ -236,7 +236,7 @@ class LogicCurriculumTests(unittest.TestCase):
         ))
 
         manifest = json.loads(
-            (ROOT / "configs" / "focused-learning.example.json").read_text(
+            (ROOT / "configs" / "focused-learning-MoE.json").read_text(
                 encoding="utf-8",
             )
         )

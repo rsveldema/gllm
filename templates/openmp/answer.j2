@@ -1,0 +1,9 @@
+void {{ function }}(int {{ size }}, int* {{ array }}) {
+    int {{ total }} = 0;
+{% if array_first %}    #pragma omp parallel for
+    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ array }}[{{ index }}]++; }
+    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ total }}++; }
+{% else %}    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ total }}++; }
+    #pragma omp parallel for
+    for (int {{ index }} = 0; {{ index }} < {{ size }}; {{ index }}++) { {{ array }}[{{ index }}]++; }
+{% endif %}}

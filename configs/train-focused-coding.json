@@ -254,6 +254,12 @@
       "priority": 0,
       "grammar": "general",
       "variants": 16
+    },
+    {
+      "name": "openmp",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 8
     }
   ]
 }

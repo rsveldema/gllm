@@ -60,9 +60,13 @@ latest_snapshot() {
   printf '%s\n' "${snapshots[-1]}"
 }
 
+# score_expert EXPERT SUITE [score.sh options]: EXPERT selects the checkpoint,
+# SUITE names the report and trace files so multiple suites sharing one
+# expert checkpoint do not overwrite each other.
 score_expert() {
   local expert="$1"
-  shift
+  local suite="$2"
+  shift 2
   local checkpoint="checkpoints/focused-$expert.pt"
   if (( latest )); then
     if ! checkpoint="$(latest_snapshot "$expert")"; then
@@ -77,24 +81,25 @@ score_expert() {
     return
   fi
 
-  printf '\nScoring %s (%s)\n' "$expert" "$checkpoint"
+  printf '\nScoring %s (%s)\n' "$suite" "$checkpoint"
   ./score.sh "$checkpoint" --tb=short -s -q \
-    --junitxml="checkpoints/score-$expert.junit.xml" \
-    --score-log="checkpoints/score-$expert.trace.jsonl" "$@" || status=1
+    --junitxml="checkpoints/score-$suite.junit.xml" \
+    --score-log="checkpoints/score-$suite.trace.jsonl" "$@" || status=1
 }
 
-# The math checkpoint contains both mathematics and physics.
+# The math checkpoint contains both mathematics and physics, scored as two
+# suites so their reports and traces do not overwrite each other.
 if selected math; then
-  score_expert math -k test_checkpoint_answer --questions tests/score_questions.jsonl --count 14
-  score_expert math -k test_checkpoint_answer --questions tests/score_physics.jsonl --count 6
+  score_expert math math-questions -k test_checkpoint_answer --questions tests/score_questions.jsonl --count 14
+  score_expert math math-physics -k test_checkpoint_answer --questions tests/score_physics.jsonl --count 6
 fi
 if selected agents; then
-  score_expert agents -k test_checkpoint_tool_call
+  score_expert agents agents -k test_checkpoint_tool_call
 fi
 if selected logic; then
-  score_expert logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 7
+  score_expert logic logic -k test_checkpoint_answer --questions tests/score_logic.jsonl --count 7
 fi
 if selected coding; then
-  score_expert coding -k "test_checkpoint_answer or test_checkpoint_stack_trace_fix or test_checkpoint_long_generation" --questions tests/score_coding.jsonl --count 11
+  score_expert coding coding -k "test_checkpoint_answer or test_checkpoint_stack_trace_fix or test_checkpoint_long_generation" --questions tests/score_coding.jsonl --count 11
 fi
 exit "$status"

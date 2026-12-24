@@ -2,7 +2,9 @@ import json
 import unittest
 from pathlib import Path
 
+import generate_openmp
 from gllm import GrammarParser
+from gllm.english_syntax import prose_patch_sources
 from gllm.qa import (
     ANSWER_CANDIDATE,
     OPENMP_ELIGIBLE,
@@ -68,5 +70,41 @@ class OpenMPQuestionTests(unittest.TestCase):
                 self.assertEqual(len(loops), 1)
                 self.assertEqual(
                     record["answer"], insert_openmp_directive(source, loops[0].start_pos)
+                )
+                self.assertEqual(record["output_type"], "code")
+
+    def test_curriculum_renders_from_templates(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "curriculum_qa" / "openmp.jsonl"
+        committed = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(generate_openmp.records(), committed)
+
+    def test_generator_regenerates_identifiers_each_epoch(self) -> None:
+        first = generate_openmp.random_records(101, 6)
+        second = generate_openmp.random_records(102, 6)
+        self.assertEqual(first, generate_openmp.random_records(101, 6))
+        self.assertNotEqual(first, second)
+        generated_names = {
+            str(variant[name]).casefold()
+            for variant in generate_openmp.random_variants(101, 6)
+            for name in generate_openmp._NAME_PLACEHOLDERS
+        }
+        self.assertFalse(generated_names & generate_openmp._FIXED_NAMES)
+        self.assertFalse(
+            generated_names & {source.casefold() for source in prose_patch_sources()},
+        )
+        variants = generate_openmp.random_variants(101, 20)
+        self.assertEqual({variant["array_first"] for variant in variants}, {True, False})
+        for record in first + second:
+            with self.subTest(question=record["question"]):
+                source = record["context"][0]["text"]
+                context = self.cpp.parse(source).to_annotated_tree(resolve_ambiguity=True)
+                graph = question_tree(record["question"], context, self.questions)
+                loops = [
+                    edge.target for edge in graph.meta.relations
+                    if edge.name == OPENMP_ELIGIBLE
+                ]
+                self.assertEqual(len(loops), 1)
+                self.assertEqual(
+                    record["answer"], insert_openmp_directive(source, loops[0].start_pos),
                 )
                 self.assertEqual(record["output_type"], "code")

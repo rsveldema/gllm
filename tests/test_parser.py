@@ -187,6 +187,7 @@ class GrammarParserTests(unittest.TestCase):
 
         self.assertEqual(forest.start_symbol, "sentence")
 
+    @pytest.mark.math
     def test_symbolic_equation_prose_emits_math_relations(self) -> None:
         trees = english_syntax(
             "By commutativity, if X + Y = Z, then Y + X = Z.\n"
@@ -207,6 +208,7 @@ class GrammarParserTests(unittest.TestCase):
         self.assertTrue(any(relation.name == "logic_commutative" for relation in relations))
         self.assertTrue(any(relation.name == "logic_same_term" for relation in relations))
 
+    @pytest.mark.math
     def test_math_word_problem_sentences_parse(self) -> None:
         for sentence in (
             "The second person lost 7 kilograms less than the first person.",
@@ -271,6 +273,7 @@ class GrammarParserTests(unittest.TestCase):
         self.assertIn(("reading", "book", "John", 0.9), weighted_relations)
         self.assertIn(("reading", "book", "dog", 0.1), weighted_relations)
 
+    @pytest.mark.math
     def test_math_prose_parses_with_operator_precedence(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
         relations = {

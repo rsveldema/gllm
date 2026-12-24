@@ -257,7 +257,7 @@ class LogicChainOfThoughtTests(unittest.TestCase):
         }
         for path in (
             ROOT / "configs" / "train-focused-logic.json",
-            ROOT / "configs" / "focused-learning.example.json",
+            ROOT / "configs" / "focused-learning-MoE.json",
         ):
             config = json.loads(path.read_text(encoding="utf-8"))
             if "topics" in config:

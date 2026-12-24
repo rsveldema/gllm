@@ -165,7 +165,7 @@ class CodeRunRequestTests(unittest.TestCase):
             [source["path"] for source in config["data"]],
         )
         manifest = json.loads(
-            (ROOT / "configs" / "focused-learning.example.json").read_text(encoding="utf-8")
+            (ROOT / "configs" / "focused-learning-MoE.json").read_text(encoding="utf-8")
         )
         coding = next(topic for topic in manifest["topics"] if topic["name"] == "coding")
         self.assertIn(entry, coding["epoch_generators"])
