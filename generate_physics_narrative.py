@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Generate narrative physics structures with disjoint numeric holdouts."""
+"""Generate narrative physics examples from Jinja2 templates."""
 
 import json
 import random
 from pathlib import Path
 
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
 ROOT = Path(__file__).resolve().parent
+_ENV = Environment(
+    loader=FileSystemLoader(ROOT / "templates" / "physics_narrative"),
+    undefined=StrictUndefined,
+    keep_trailing_newline=True,
+    autoescape=False,
+)
 TRAIN_SUBJECTS = ("cart", "train", "runner", "sled", "drone")
 VALIDATION_SUBJECTS = ("wagon", "tram", "robot", "skater", "probe")
 EXTRA_SUBJECTS = (
@@ -15,24 +23,45 @@ EXTRA_SUBJECTS = (
 GENERATED_SUBJECTS = (*TRAIN_SUBJECTS, *EXTRA_SUBJECTS)
 
 
+def _render(template: str, **values: object) -> str:
+    return _ENV.get_template(template).render(**values).strip()
+
+
+def _record(family: str, answer: object, epoch: int, **values: object) -> dict:
+    return {
+        "context": [],
+        "question": _render(f"{family}.question.j2", **values),
+        "answer": _render("answer.j2", answer=answer),
+        "epoch": epoch,
+        "output_type": "prose",
+    }
+
+
+def _numerical_cases(value: int, other: int, subject: str, epoch: int) -> tuple[dict, ...]:
+    return (
+        _record("speed", value, epoch, subject=subject, distance=value * other, time=other),
+        _record("force", value * other, epoch, subject=subject, mass=value, acceleration=other),
+        _record("conversion", value * 1000, epoch, subject=subject, mass=value),
+        _record(
+            "acceleration", 3, epoch, subject=subject,
+            initial=value, final=value + other * 3, time=other,
+        ),
+    )
+
+
 def numerical(start: int, count: int, epoch: int, subjects: tuple[str, ...]) -> list[dict]:
     rows = []
     for offset in range(count):
         value = start + offset
         other = 2 + offset % 8
         subject = subjects[offset % len(subjects)]
-        cases = (
-            (f"A {subject} travels {value * other} meters in {other} seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", value),
-            (f"A {subject} of mass {value} kilograms accelerates at {other} meters per second squared. What is the net force in newtons? Reply with just the number.", value * other),
-            (f"A {subject} has a mass of {value} kilograms. What is its mass in grams? Reply with just the number.", value * 1000),
-            (f"A {subject} speeds up from {value} to {value + other * 3} meters per second over {other} seconds. What is its average acceleration in meters per second squared? Reply with just the number.", 3),
-        )
-        rows.extend({"context": [], "question": question, "answer": str(answer), "epoch": epoch}
-                    for question, answer in cases)
+        rows.extend(_numerical_cases(value, other, subject, epoch))
     return rows
 
 
 def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
+    if type(variants_per_family) is not int or variants_per_family <= 0:
+        raise ValueError("variants_per_family must be a positive integer")
     rng = random.Random(seed)
     holdout = set(range(211, 231))
     values = [value for value in range(102, 1000) if value not in holdout]
@@ -41,16 +70,9 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
     for value in selected:
         other = rng.randint(2, 12)
         subject = GENERATED_SUBJECTS[rng.randrange(len(GENERATED_SUBJECTS))]
-        cases = (
-            (f"A {subject} travels {value * other} meters in {other} seconds at a constant speed. What is its speed in meters per second? Reply with just the number.", value),
-            (f"A {subject} of mass {value} kilograms accelerates at {other} meters per second squared. What is the net force in newtons? Reply with just the number.", value * other),
-            (f"A {subject} has a mass of {value} kilograms. What is its mass in grams? Reply with just the number.", value * 1000),
-            (f"A {subject} speeds up from {value} to {value + other * 3} meters per second over {other} seconds. What is its average acceleration in meters per second squared? Reply with just the number.", 3),
-        )
-        rows.extend({
-            "context": [], "question": question, "answer": str(answer),
-            "output_type": "prose", "epoch": -1,
-        } for question, answer in cases)
+        rows.extend(_numerical_cases(value, other, subject, -1))
+    # Keep the training phrasing distinct from the validation knowledge records.
+    rows.extend({**record, "epoch": -1} for record in units(0))
     return rows
 
 
@@ -64,13 +86,10 @@ def units(epoch: int) -> list[dict]:
          ("mass", "meter", "kilogram", "kilogram"),
          ("length", "second", "meter", "meter"))
     )
-    return [{
-        "context": [],
-        "question": f"Which SI base unit measures {kind}, {first} or {second}? Reply with just the unit name.",
-        "answer": answer,
-        "output_type": "prose",
-        "epoch": epoch,
-    } for kind, first, second, answer in cases]
+    return [
+        _record("unit", answer, epoch, kind=kind, first=first, second=second)
+        for kind, first, second, answer in cases
+    ]
 
 
 def write(name: str, rows: list[dict]) -> None:
@@ -80,5 +99,4 @@ def write(name: str, rows: list[dict]) -> None:
 
 
 if __name__ == "__main__":
-    write("physics_narrative_train.jsonl", numerical(3, 100, 0, TRAIN_SUBJECTS) + units(0))
     write("physics_narrative_validation.jsonl", numerical(211, 20, -1, VALIDATION_SUBJECTS) + units(-1))

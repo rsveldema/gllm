@@ -1,0 +1,49 @@
+{%- if kind == "build_hello_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "build_hello_error" -%}
+<reply><stdout></stdout><stderr>{{ src }}:5:12: error: expected ';' before '}' token</stderr><code>1</code></reply>
+{%- elif kind == "build_hello_warn" -%}
+<reply><stdout></stdout><stderr>{{ src }}:3:10: warning: unused variable 'count' [-Wunused-variable]</stderr><code>0</code></reply>
+{%- elif kind == "compile_obj_debug" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "compile_strict_err" -%}
+<reply><stdout></stdout><stderr>{{ src }}:14:8: error: 'M_PI' undeclared here</stderr><code>1</code></reply>
+{%- elif kind == "build_optimized" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "build_missing_src" -%}
+<reply><stdout></stdout><stderr>cc: error: {{ src }}: No such file or directory</stderr><code>1</code></reply>
+{%- elif kind == "build_cpp20" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "compile_cpp_warn" -%}
+<reply><stdout>{{ src }}:22:5: warning: this 'for' clause does not guard [-Wmisleading-indentation]</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "compile_obj_nolink" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "make_default_build" -%}
+<reply><stdout>g++ -std=c++20 {{ src }} -o {{ exe }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "make_no_makefile" -%}
+<reply><stdout></stdout><stderr>make: *** No targets specified and no makefile found. Stop.</stderr><code>1</code></reply>
+{%- elif kind == "make_up_to_date" -%}
+<reply><stdout>make: '{{ target }}' is up to date.</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "make_test_pass" -%}
+<reply><stdout>3 passed, 0 failed</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "make_test_fail" -%}
+<reply><stdout>1 passed, 2 failed</stdout><stderr>make: *** [Makefile:7: test] Error 1</stderr><code>2</code></reply>
+{%- elif kind == "cmake_config_ok" -%}
+<reply><stdout>-- The CXX compiler identification is GNU 12.2.0
+-- Configuring done
+-- Generating done</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cmake_no_lists" -%}
+<reply><stdout></stdout><stderr>CMake Error: The source directory does not appear to contain CMakeLists.txt.</stderr><code>1</code></reply>
+{%- elif kind == "cmake_build_parallel" -%}
+<reply><stdout>[100%] Built target {{ target }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "clangformat_inplace" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "clangformat_check_fail" -%}
+<reply><stdout></stdout><stderr>{{ src }}:12:5: error: code should be clang-formatted [-Wclang-format-violations]</stderr><code>1</code></reply>
+{%- elif kind == "clangformat_check_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "clangformat_stdout" -%}
+<reply><stdout>int main() {
+  return 0;
+}</stdout><stderr></stderr><code>0</code></reply>
+{%- endif -%}

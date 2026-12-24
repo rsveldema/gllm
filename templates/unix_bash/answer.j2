@@ -1,0 +1,37 @@
+{%- if kind == "bash_syntax_check" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","bash -n {{ file_a }}"]}}</tool>
+{%- elif kind == "bash_jsonl_line_count" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","for file in {{ dir_a }}/*.jsonl; do wc -l -- \"$file\"; done"]}}</tool>
+{%- elif kind == "bash_read_loop" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","while IFS= read -r line || [[ -n \"$line\" ]]; do printf '%s\\n' \"$line\"; done < {{ file_a }}"]}}</tool>
+{%- elif kind == "bash_strict_mode" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","set -euo pipefail"]}}</tool>
+{%- elif kind == "wc_line_count" -%}
+<tool>{"name":"wc","arguments":{"args":["-l","{{ file_a }}"]}}</tool>
+{%- elif kind == "wc_word_count_path" -%}
+<tool>{"name":"wc","arguments":{"args":["-w","{{ dir_a }}/{{ dir_b }}/{{ file_a }}"]}}</tool>
+{%- elif kind == "wc_byte_count" -%}
+<tool>{"name":"wc","arguments":{"args":["-c","{{ file_a }}"]}}</tool>
+{%- elif kind == "wc_total_counts" -%}
+<tool>{"name":"wc","arguments":{"args":["-l","-w","-c","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "head_config_lines" -%}
+<tool>{"name":"head","arguments":{"args":["-n","6","{{ dir_a }}/{{ file_a }}"]}}</tool>
+{%- elif kind == "head_two_files" -%}
+<tool>{"name":"head","arguments":{"args":["-n","4","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "head_byte_count" -%}
+<tool>{"name":"head","arguments":{"args":["-c","80","{{ file_a }}"]}}</tool>
+{%- elif kind == "tail_source_lines" -%}
+<tool>{"name":"tail","arguments":{"args":["-n","10","{{ file_a }}"]}}</tool>
+{%- elif kind == "tail_log_lines" -%}
+<tool>{"name":"tail","arguments":{"args":["-n","4","{{ file_a }}"]}}</tool>
+{%- elif kind == "tail_byte_count" -%}
+<tool>{"name":"tail","arguments":{"args":["-c","120","{{ file_a }}"]}}</tool>
+{%- elif kind == "wc_tee_count" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","wc -l {{ file_a }} | tee {{ file_b }}"]}}</tool>
+{%- elif kind == "find_test_files" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","find {{ dir_a }} -type f -name 'test_*.py' | tee {{ file_a }}"]}}</tool>
+{%- elif kind == "append_review_line" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","printf '%s\\n' 'reviewed' | tee -a {{ file_a }}"]}}</tool>
+{%- elif kind == "bash_check_tee" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","bash -n {{ file_a }} 2>&1 | tee {{ file_b }}"]}}</tool>
+{%- endif -%}

@@ -70,6 +70,8 @@ question ::= auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { 
 question ::= query:noun_question auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(patient, predicate.head, query.head) }
 question ::= query:interrogative auxiliary:question_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(patient, predicate.head, query.head) }
 question ::= query:noun_question predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, query.head) }
+# Elliptical amount questions: "how many lines?", "how much water?".
+question ::= query:noun_question { head=query.head }
 # "about what percentage of air is oxygen?" — topic-marking "about" before the queried phrase
 question ::= "about" query:noun_question predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, query.head) }
 question ::= verb:copula subject:noun_phrase complement:adjective_phrase "to" action:verb_phrase { head=verb.head; edge(agent, verb.head, subject.head); edge(complement, verb.head, complement.head); edge(complement, complement.head, action.head) }
@@ -1569,9 +1571,9 @@ arithmetic_word ::= "plus" | "minus" | "times"
 transitive_verb ::= "multiply" | "multiplies" | "multiplied"
 # linear equations: "solve for x: 2x + 5 = 17?", "solve 3x + 1 = x + 8?"
 math_variable ::= /(?<![a-z0-9])[a-z](?![a-z0-9])/
-math_equation ::= /(?<![a-z0-9])[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+(?![a-z0-9])/
-sentence ::= "solve" "for" variable:math_variable ":" equation:math_equation end_mark { head=equation; edge(agent, equation, variable) }
-sentence ::= "solve" equation:math_equation end_mark { head=equation }
+compact_math_equation ::= /(?<![a-z0-9])[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+(?![a-z0-9])/
+sentence ::= "solve" "for" variable:math_variable ":" equation:compact_math_equation end_mark { head=equation; edge(agent, equation, variable) }
+sentence ::= "solve" equation:compact_math_equation end_mark { head=equation }
 arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
 arithmetic_expression ::= operand:arithmetic_operand { head=operand.head }
 arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand { head=next.head; edge(conjunction, next.head, operator.head) }
@@ -1579,6 +1581,28 @@ arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_oper
 arithmetic_operator ::= "+" | "-" | "*" | "/" | "^"
 arithmetic_operand ::= number
 arithmetic_operand ::= /[A-Za-z][A-Za-z0-9_]{0,2}(?![A-Za-z0-9_-])/
+# Structured symbolic equations in prose: "a * a + b * b = c * c."
+math_equation ::= left:arithmetic_expression "=" right:arithmetic_expression { head=left.head; edge(logic_same_term, left, right) }
+# Products and chains as noun phrases: "the sum of a * a and b * b is c * c."
+math_compound_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
+noun_atom_base ::= expression:math_compound_expression { head=expression.head }
+# Bare equations and conditional equations in prose.
+sentence ::= equation:math_equation end_mark { head=equation.head }
+sentence ::= marker:sentence_adverb equation:math_equation end_mark { head=equation.head; edge(modifier, equation.head, marker.head) }
+sentence ::= prefix:initial_subordinator premise:math_equation "," "then" conclusion:math_equation end_mark { head=conclusion.head; edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix) }
+sentence ::= prefix:initial_subordinator premise:math_equation "then" conclusion:math_equation end_mark { head=conclusion.head; edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix) }
+# Equations under a justification: "by commutativity, if x + y = z, then y + x = z."
+commutativity_phrase ::= "by" "commutativity"
+sentence ::= discourse:commutativity_phrase "," prefix:initial_subordinator premise:math_equation "," "then" conclusion:math_equation end_mark { head=conclusion.head; edge(logic_commutative, premise, conclusion); edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix); edge(discourse, conclusion, discourse) }
+# Equations as copula complements: "... to get 3 * x = 21."
+verb_phrase ::= verb:copula complement:math_equation { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement) }
+# Subordination onto an equation: "both sides equal 21 when x = 5."
+verb_phrase ::= predicate:verb_phrase marker:subordinator dependent:math_equation { head=predicate.head; object=predicate.object; target=predicate.target; edge(subordinate, predicate.head, dependent); edge(connective, dependent, marker) }
+# Equations as prepositional objects: "start with 3 * x + 5 = 26."
+preposition_phrase ::= preposition object:math_equation { head=preposition.head; object=object.head }
+transitive_verb ::= "equal" | "subtract" | "subtracts" | "divide" | "divides"
+# Counted nouns introducing named values: "the 2 legs a and b".
+noun_atom_base ::= determiner count:number head:noun call:function_call { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, count.head); edge(compound_modifier, head.head, call.head) }
 # question prepositional phrases: "in which country did gutenberg develop his printing press?"
 preposition_phrase ::= preposition query:question_determiner object:noun_phrase { head=preposition.head; object=object.head }
 # fronted question PP: "between which continents does the mediterranean sea lie?"
@@ -1680,6 +1704,10 @@ transitive_verb ::= "sync" | "test" | "trace" | "verify" | "watch" | "act" | "al
 transitive_verb ::= "compress" | "contrast" | "differ" | "duplicate" | "emit" | "enumerate" | "identify" | "interpret"
 transitive_verb ::= "intersect" | "issue" | "launch" | "locate" | "mirror" | "mismatch" | "preview" | "quote"
 transitive_verb ::= "request" | "split" | "summarise" | "tally" | "target" | "touch" | "transfer" | "trigger"
+# Workspace tool questions use these verbs as imperative predicates.
+transitive_verb ::= "search" | "searches" | "configure" | "configures"
+transitive_verb ::= "select" | "selects" | "complete" | "completes"
+intransitive_verb ::= "search" | "searches"
 # Flag words used as adjective modifiers.
 adjective ::= "assume-yes" | "compact" | "confirm" | "debug" | "dry-run" | "force" | "ignore" | "json"
 adjective ::= "latest" | "lenient" | "no-color" | "pretty" | "recursive" | "iterative" | "remote" | "reverse" | "silent"
@@ -1698,7 +1726,7 @@ noun ::= "statistics" | "substrings" | "table"
 # sequences ("find errors in log.txt") stay prose.
 noun ::= /(?:git|ls|grep|find|cat|sed|awk|tar|curl|wget|head|tail|wc|sort|uniq|diff|cmp|du|df|chmod|chown|ps|echo|which|time|make|gcc|g\+\+|cc|python3?|pip3?|ruby|node|npm|cargo|docker)(?: [-\w\/.=]+)* (?:-{1,2}[\w.-]+|[\w.-]+\/[\w.\/-]*|[\w.-]+=[\w.]*)/
 # Whitespace layout adjectives from the unix tool templates.
-adjective ::= "whitespace-separated" | "whitespace-delimited"
+adjective ::= "whitespace-separated" | "whitespace-delimited" | "whitespace"
 # Verb gap fixes: "run the program", "extract field 1".
 transitive_verb ::= "extract" | "extracts" | "run" | "runs"
 # Appositive count after the noun: "field 1", "column 10".
@@ -1747,3 +1775,57 @@ prefix_adverb ::= "hand"
 
 # Worked arithmetic equation as a transitive object: "they had 23 - 20 = 3."
 verb_phrase ::= verb:transitive_verb object:math_equation { head=verb.head; object=object.head; target=verb.head; edge(patient, verb.head, object.head) }
+
+# Logic-practice predicate: "Does key x conduct electricity?"
+transitive_verb ::= "conduct" | "conducts" | "conducted"
+
+# === math word-problem prose coverage ===
+# Everyday and arithmetic verb forms used in word problems.
+transitive_verb ::= "house" | "houses" | "housed"
+transitive_verb ::= "purchase" | "purchases" | "purchased"
+transitive_verb ::= "catch" | "catches" | "caught"
+transitive_verb ::= "teach" | "teaches" | "taught"
+transitive_verb ::= "dance" | "dances" | "danced"
+transitive_verb ::= "plant" | "plants" | "planted"
+transitive_verb ::= "throw" | "throws" | "threw" | "thrown"
+transitive_verb ::= "burn" | "burns" | "burned" | "burnt"
+transitive_verb ::= "pick" | "picks" | "picked"
+transitive_verb ::= "contain" | "contained"
+transitive_verb ::= "earn" | "earns" | "earned"
+transitive_verb ::= "calculate" | "calculates" | "calculated"
+transitive_verb ::= "ran" | "walk" | "walks" | "walked"
+transitive_verb ::= "work" | "works" | "worked"
+transitive_verb ::= "type" | "types" | "typed"
+transitive_verb ::= "lost"
+transitive_verb ::= "takes"
+ditransitive_verb ::= "sells" | "sold" | "takes"
+intransitive_verb ::= "row" | "rows" | "rowed"
+intransitive_verb ::= "swim" | "swims" | "swam"
+adjective ::= "organic" | "combined"
+
+# Comparison quantities: "7 kilograms less than the first person", "7 more fish than the pelican".
+noun_phrase ::= quantity:noun_phrase "than" standard:noun_phrase { head=quantity.head; edge(comparison, quantity.head, standard.head) }
+noun_phrase ::= amount:noun_phrase extent:degree "than" standard:noun_phrase { head=amount.head; edge(comparison, amount.head, standard.head); edge(modifier, amount.head, extent.head) }
+# Intransitive amounts: "his detergent pods come 39 to a pack."
+verb_phrase ::= verb:intransitive_verb count:number { head=verb.head; object=count.head; target=verb.head; edge(complement, verb.head, count.head) }
+# Determined counts: "he gets a 4", "a 5".
+noun_atom_base ::= determiner count:number { head=count.head; edge(determiner, count.head, determiner.head) }
+# Postpositive cardinal: "4 barrels of 7 gallons each", "52 cards each".
+noun_atom ::= antecedent:noun_atom marker:quantifier { head=antecedent.head; edge(quantity, antecedent.head, marker.head) }
+# Fractional noun phrase: "their brother is half their combined age".
+noun_phrase ::= amount:fraction object:noun_phrase { head=object.head; edge(quantity, object.head, amount.head) }
+# Unit-rate phrase: "pumpkin pie is $5 a slice".
+noun_phrase ::= amount:noun_phrase "a" unit:noun { head=amount.head; edge(ratio, amount.head, unit.head) }
+# Per-interval frequency: "160 words every 3 minutes".
+time_phrase ::= marker:quantifier count:number unit:noun { head=unit.head; edge(quantity, unit.head, count.head); edge(frequency, unit.head, marker.head) }
+# Conditional questions: "if A, how many B?", "if A, and B, how many C?"
+sentence ::= prefix:initial_subordinator premise:clause "," asked:question end_mark { head=asked.head; edge(subordinate, asked.head, premise.head); edge(connective, premise.head, prefix.head) }
+sentence ::= prefix:initial_subordinator first:clause "," linker:coordinator second:clause "," asked:question end_mark { head=asked.head; edge(subordinate, asked.head, first.head); edge(subordinate, asked.head, second.head); edge(conjunction, first.head, second.head); edge(connective, first.head, prefix.head); edge(connective, second.head, linker.head) }
+# Parenthetical unit in an amount question: "how much, in dollars, does diego save?"
+how_much_question ::= "how much"
+question ::= query:how_much_question "," adjunct:preposition_phrase "," auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head); edge(adjunct, predicate.head, adjunct.object) }
+ditransitive_verb ::= "feed" | "feeds" | "fed"
+transitive_verb ::= "order" | "orders" | "ordered"
+transitive_verb ::= "spend" | "spends"
+question ::= query:wh_degree "," adjunct:preposition_phrase "," auxiliary:do_auxiliary subject:noun_phrase predicate:verb_phrase { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head); edge(adjunct, predicate.head, adjunct.object) }
+adjective ::= "long"

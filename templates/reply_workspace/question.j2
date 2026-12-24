@@ -1,0 +1,61 @@
+{%- if kind == "cat_two_lines" -%}
+Show the contents of {{ file }}.
+{%- elif kind == "cat_missing" -%}
+Show the contents of {{ file }}.
+{%- elif kind == "cat_directory" -%}
+Show the contents of the {{ dir }} directory.
+{%- elif kind == "cat_too_large" -%}
+Show the contents of {{ file }}.
+{%- elif kind == "sed_replace_ok" -%}
+Replace every occurrence of http with https in {{ file }}.
+{%- elif kind == "sed_no_match" -%}
+Replace every occurrence of http with https in {{ file }}.
+{%- elif kind == "sed_missing" -%}
+Replace every occurrence of http with https in {{ file }}.
+{%- elif kind == "awk_fields" -%}
+Show the second field of every line in {{ file }}.
+{%- elif kind == "awk_empty" -%}
+Show the second field of every line in {{ file }}.
+{%- elif kind == "awk_missing" -%}
+Show the second field of every line in {{ file }}.
+{%- elif kind == "awk_field5" -%}
+Show the second field of every line in {{ file }}.
+{%- elif kind == "grep_errors" -%}
+Find every line with the word error in the workspace.
+{%- elif kind == "grep_none" -%}
+Find every line with the word error in the workspace.
+{%- elif kind == "find_named" -%}
+Find every file named {{ file }} in the workspace.
+{%- elif kind == "find_pattern" -%}
+Find files in the workspace matching `*.bak`.
+{%- elif kind == "python_hello_ok" -%}
+Run the {{ script }} script in the workspace.
+{%- elif kind == "python_hello_err" -%}
+Run the {{ script }} script in the workspace.
+{%- elif kind == "python_missing" -%}
+Run the {{ script }} script in the workspace.
+{%- elif kind == "python_count" -%}
+Run the {{ script }} script and report what it printed.
+{%- elif kind == "git_status_clean" -%}
+What is the state of the working tree?
+{%- elif kind == "git_status_dirty" -%}
+What is the state of the working tree?
+{%- elif kind == "git_status_compact" -%}
+Give me the compact working-tree status.
+{%- elif kind == "git_branch" -%}
+Which Git branch am I on?
+{%- elif kind == "git_branch_list" -%}
+Show local branches and remote-tracking branches.
+{%- elif kind == "git_untracked" -%}
+Which files in this repository are untracked?
+{%- elif kind == "git_modified" -%}
+Which tracked files have unstaged modifications?
+{%- elif kind == "git_diff_empty" -%}
+Show my unstaged patch.
+{%- elif kind == "git_staged" -%}
+What is staged for the next commit? Show the diff.
+{%- elif kind == "git_not_repo" -%}
+Which Git branch am I on?
+{%- elif kind == "git_log" -%}
+List the current branch's commit history starting with the newest commit.
+{%- endif -%}

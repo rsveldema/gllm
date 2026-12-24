@@ -1,25 +1,44 @@
 {
   "base_checkpoint": null,
   "learning_rate": 0.0001,
+  "optimizer": "adamw",
   "dropout": 0.1,
   "epoch_generators": [
     {
       "name": "physics_expert",
       "priority": 100,
       "grammar": "physics",
-      "variants": 30
+      "variants": 100
     },
     {
       "name": "physics_narrative",
       "priority": 100,
       "grammar": "physics",
-      "variants": 24
+      "variants": 100
     },
     {
       "name": "physics_file_measurements",
       "priority": 100,
       "grammar": "physics",
-      "variants": 6
+      "variants": 20
+    },
+    {
+      "name": "physics_mechanics",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "physics_predictions",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "physics_practice",
+      "priority": 100,
+      "grammar": "general",
+      "variants": 10
     },
     {
       "name": "math_practice",
@@ -54,33 +73,15 @@
   ],
   "data": [
     {
-      "path": "curriculum_qa/physics_expert_train.jsonl",
-      "priority": 100,
-      "split": "train",
-      "grammar": "physics"
-    },
-    {
       "path": "curriculum_qa/physics_expert_validation.jsonl",
       "priority": 100,
       "split": "validation",
       "grammar": "physics"
     },
     {
-      "path": "curriculum_qa/physics_file_measurements_train.jsonl",
-      "priority": 100,
-      "split": "train",
-      "grammar": "physics"
-    },
-    {
       "path": "curriculum_qa/physics_file_measurements_validation.jsonl",
       "priority": 100,
       "split": "validation",
-      "grammar": "physics"
-    },
-    {
-      "path": "curriculum_qa/physics_narrative_train.jsonl",
-      "priority": 100,
-      "split": "train",
       "grammar": "physics"
     },
     {
@@ -190,6 +191,8 @@
   "answer_memory_slots": 32,
   "pause_tokens": 4,
   "max_generated_tokens": 8192,
+  "num_alternatives": 3,
+  "beam_width": 4,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"

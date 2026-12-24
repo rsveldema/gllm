@@ -1,0 +1,33 @@
+{%- if kind == "cmp_basic" -%}
+Report where {{ file_a }} and {{ file_b }} first differ.
+{%- elif kind == "cmp_identical" -%}
+Report where {{ file_a }} and {{ file_b }} first differ.
+{%- elif kind == "cmp_list" -%}
+List every byte that differs between {{ file_a }} and {{ file_b }} with its offset and octal values.
+{%- elif kind == "cmp_silent" -%}
+Compare {{ file_a }} and {{ file_b }} and report only whether they differ, with no output.
+{%- elif kind == "cmp_status" -%}
+Compare {{ file_a }} and {{ file_b }} and report only whether they differ.
+{%- elif kind == "cmp_skip" -%}
+Compare {{ file_a }} and {{ file_b }} after skipping 16 bytes.
+{%- elif kind == "diff_unified" -%}
+Show the differences between {{ file_a }} and {{ file_b }} in unified format.
+{%- elif kind == "diff_identical" -%}
+Show the differences between {{ file_a }} and {{ file_b }} in unified format.
+{%- elif kind == "diff_dirs" -%}
+Compare directories {{ dir_a }} and {{ dir_b }}. Report files that differ or are missing.
+{%- elif kind == "diff_whitespace" -%}
+Compare {{ file_a }} and {{ file_b }} ignoring changes in the amount of whitespace and blank lines.
+{%- elif kind == "diff_side_by_side" -%}
+Show the differences between {{ file_a }} and {{ file_b }} side by side in a 120 column display.
+{%- elif kind == "diff_missing" -%}
+Show the differences between {{ file_a }} and {{ file_b }} side by side.
+{%- elif kind == "cmp_missing" -%}
+Report where {{ file_a }} and {{ file_b }} first differ.
+{%- elif kind == "diff_dirs_missing" -%}
+Compare directories {{ dir_a }} and {{ dir_b }}.
+{%- elif kind == "diff_incomplete" -%}
+Show the differences between {{ file_a }} and {{ file_b }} in unified format.
+{%- elif kind == "cmp_eof" -%}
+Compare {{ file_a }} and {{ file_b }} and report only whether they differ.
+{%- endif -%}

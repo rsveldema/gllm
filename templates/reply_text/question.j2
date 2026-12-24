@@ -1,0 +1,49 @@
+{%- if kind == "echo_hello" -%}
+Print the text hello world on the terminal.
+{%- elif kind == "echo_lines" -%}
+Print the two lines first and second with a single echo call that interprets the newline escape.
+{%- elif kind == "echo_no_newline" -%}
+Print the word done with echo and no trailing newline.
+{%- elif kind == "echo_no_expand" -%}
+Print `path with * and $ shown literally`. Disable expansion.
+{%- elif kind == "printf_zero_pad" -%}
+Print the number 42 padded to six characters with leading zeros using printf.
+{%- elif kind == "printf_float" -%}
+Print the word total followed by 7.50 rounded to two decimal places with printf.
+{%- elif kind == "printf_files" -%}
+Print each of the files {{ file_a }}, {{ file_b }}, and {{ file_c }} on its own line using printf.
+{%- elif kind == "printf_header" -%}
+Print a tab-separated header row with the columns name, size, and path using printf.
+{%- elif kind == "strings_binary" -%}
+Print every run of printable characters found in the binary {{ dir_a }}/{{ file_a }}.
+{%- elif kind == "strings_min_length" -%}
+Show only the printable strings at least 12 characters long in {{ file_a }}.
+{%- elif kind == "strings_offsets" -%}
+Print the printable strings in {{ file_a }} together with the hexadecimal file offset of each.
+{%- elif kind == "strings_utf16" -%}
+Extract UTF-16 strings from {{ file_a }}. Set the minimum length to 4.
+{%- elif kind == "locate_name" -%}
+Find every path in the locate database named {{ file_a }}.
+{%- elif kind == "locate_ignore_case" -%}
+Search the locate database for {{ file_a }} ignoring case.
+{%- elif kind == "locate_limit" -%}
+Show at most the 15 newest locate matches for {{ name_a }}.
+{%- elif kind == "locate_regex" -%}
+Search for paths ending in `.service`. Use a regular expression.
+{%- elif kind == "uniq_consecutive" -%}
+Remove consecutive duplicate lines from sorted names.
+{%- elif kind == "uniq_count" -%}
+Count how many times each line occurs in the sorted file {{ file_a }}.
+{%- elif kind == "uniq_repeated" -%}
+Print only the lines that are repeated in the sorted file {{ file_a }}.
+{%- elif kind == "uniq_unique" -%}
+Print only the lines that are never repeated in the sorted file {{ file_a }}.
+{%- elif kind == "tee_make" -%}
+Write the output of make to {{ file_a }} while still showing it on the terminal.
+{%- elif kind == "tee_append" -%}
+Append the word reviewed to {{ file_a }} and also print it.
+{%- elif kind == "tee_df" -%}
+Write the output of df -h to two files at once while displaying it.
+{%- elif kind == "tee_signal" -%}
+Save the standard input of a pipeline to {{ file_a }} with tee, keeping the write going if tee is signalled.
+{%- endif -%}

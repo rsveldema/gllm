@@ -1,0 +1,101 @@
+{%- if kind == "cat_readme" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "git_show" -%}
+<tool>{"name":"git","arguments":{"args":["show"]}}</tool>
+{%- elif kind == "git_ls_files_modified" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--modified"]}}</tool>
+{%- elif kind == "git_ls_files_others" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--others"]}}</tool>
+{%- elif kind == "git_ls_files_others_exclude_standard" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--others","--exclude-standard"]}}</tool>
+{%- elif kind == "git_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "git_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "git_status_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--branch"]}}</tool>
+{%- elif kind == "git_status_short_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch"]}}</tool>
+{%- elif kind == "cat_train" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "git_diff" -%}
+<tool>{"name":"git","arguments":{"args":["diff"]}}</tool>
+{%- elif kind == "git_diff_staged" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--staged"]}}</tool>
+{%- elif kind == "cat_cli" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "grep_design_pattern" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "git_log" -%}
+<tool>{"name":"git","arguments":{"args":["log"]}}</tool>
+{%- elif kind == "git_log_oneline_graph" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","--graph"]}}</tool>
+{%- elif kind == "git_log_oneline_decorate_all_graph" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","--decorate","--all","--graph"]}}</tool>
+{%- elif kind == "find_curriculum_qa_ext" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "git_branch_all" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--all"]}}</tool>
+{%- elif kind == "git_branch_show_current" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--show-current"]}}</tool>
+{%- elif kind == "awk_field5" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":5}}</tool>
+{%- elif kind == "find_curriculum_qa_mov" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_c" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_conf" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_ini" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_bash" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_xbm" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_html" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_js" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_grammars_js" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_pdf" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_php" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_tex" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_txt" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_grammars_txt" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_configs_txt" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_tests_txt" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "cat_visualize" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_pyproject" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "find_grammars_html" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_pl" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_scm" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_rmv" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_axvw" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_grammars_c" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_grammars_conf" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_data" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_curriculum_qa_dbf" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_configs_html" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- elif kind == "find_grammars_ini" -%}
+<tool>{"name":"find","arguments":{"name":"*.{{ ext }}","path":"{{ dir }}"}}</tool>
+{%- endif -%}

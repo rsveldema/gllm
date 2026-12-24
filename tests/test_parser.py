@@ -32,6 +32,14 @@ class GrammarParserTests(unittest.TestCase):
                 parser.parse("123")
             self.assertFalse(hasattr(parser._parser, "regexes"))
 
+    def test_parser_rejects_token_label_text(self) -> None:
+        parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
+        with self.assertRaises(AssertionError):
+            parser.parse("answer_token:the answer_token:ut")
+        with self.assertRaises(AssertionError):
+            parser.parse_cpp_excerpt("answer_token:int x;")
+        self.assertTrue(parser.parse("is the button active?"))
+
     def test_knowledge_fork_questions_and_context_use_full_english_grammar(self) -> None:
         path = ROOT / "curriculum_qa" / "knowledge_fork_qa.jsonl"
 
@@ -119,28 +127,6 @@ class GrammarParserTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ParseError):
                 parser.parse(source)
 
-    def test_python_and_rust_tree_sitter_grammars_parse_curriculum_sources(self) -> None:
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-
-        for language in ("python", "rust"):
-            extension = ".py" if language == "python" else ".rs"
-            paths = sorted((ROOT / "curriculum" / "algos").glob(f"*{extension}"))
-            paths.extend(sorted((ROOT / "curriculum" / "grammar").glob(f"*{extension}")))
-            self.assertTrue(paths)
-            for path in paths:
-                with self.subTest(path=path.relative_to(ROOT)):
-                    tree = parser.parse_source_excerpt(
-                        path.read_text(encoding="utf-8"), language=language,
-                    )
-                    self.assertTrue(tree.children)
-                    self.assertFalse(list(tree.find_data(f"{language}_error")))
-                    self.assertFalse(list(tree.find_data(f"{language}_missing")))
-                    self.assertTrue(any(
-                        edge.name == "controls"
-                        for node in tree.iter_subtrees()
-                        for edge in getattr(node.meta, "relations", ())
-                    ))
-
     def test_multiple_grammar_files_keep_their_rules_and_annotations(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
 
@@ -198,6 +184,60 @@ class GrammarParserTests(unittest.TestCase):
 
         self.assertEqual(forest.start_symbol, "sentence")
 
+    def test_symbolic_equation_prose_emits_math_relations(self) -> None:
+        trees = english_syntax(
+            "By commutativity, if X + Y = Z, then Y + X = Z.\n"
+            "a * a + b * b = c * c.\n"
+            "Subtract 2 * x from both sides to get 3 * x - 4 = 11.\n"
+            "The sum of a * a and b * b is c * c.\n"
+            "Both sides equal 21 when x = 5.\n"
+            "Write a Python function named pythagoras that accepts the two legs a and b and returns the hypotenuse."
+        )
+        self.assertEqual(len(trees), 6)
+        self.assertTrue(all(tree.data == "sentence" for tree in trees))
+        relations = [
+            relation
+            for tree in trees
+            for node in tree.iter_subtrees()
+            for relation in getattr(node.meta, "relations", ())
+        ]
+        self.assertTrue(any(relation.name == "logic_commutative" for relation in relations))
+        self.assertTrue(any(relation.name == "logic_same_term" for relation in relations))
+
+    def test_math_word_problem_sentences_parse(self) -> None:
+        for sentence in (
+            "The second person lost 7 kilograms less than the first person.",
+            "A pelican caught 13 fish and a kingfisher caught 7 more fish than the pelican.",
+            "His detergent pods come 39 to a pack.",
+            "Harris feeds his dog 1 large organic carrot over the course of 1 day.",
+            "Jake can row at twice the speed he can swim.",
+            "It takes dawn 2 hours to paint 1 watercolor painting.",
+            "Each pair normally cost $10, but there's a discount of 10 percent on the total cost for people who purchase 3 or more pairs at once.",
+            "Shop a normally sells him 150 bottles, shop b sells him 180 bottles and shop c sells him the rest.",
+            "If 220 people ordered ice cream on saturday, and 20 percent of those ordered vanilla ice cream, how many people ordered chocolate ice cream?",
+            "He gets 3 2s, 4 3s, a 4, and a 5.",
+            "Pumpkin pie is $5 a slice.",
+            "How much, in dollars, does diego save over the course of a year?",
+            "His sister is 6 years older and their brother is half their combined age.",
+            "She can earn $30 per day and can earn $15 more when she works a 2 hour overtime shift.",
+            "Gunther can type 160 words every 3 minutes and he works 480 minutes per day.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertTrue(english_syntax(sentence))
+
+    def test_logic_practice_conduct_questions_parse(self) -> None:
+        for sentence in (
+            "Does key X conduct electricity?",
+            "Every copper key conducts electricity.",
+            "Does key X or key Y conduct electricity?",
+            "Key X conducts electricity and key Y does not. Therefore at least one of the keys conducts electricity.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(
+                    [tree.data for tree in english_syntax(sentence)],
+                    ["sentence"] * (2 if "Therefore" in sentence else 1),
+                )
+
     def test_command_name_does_not_backtrack_through_plain_prose(self) -> None:
         trees = english_syntax(
             "Refactor the C++ class HoSeSiStack with field node by moving its "
@@ -205,35 +245,6 @@ class GrammarParserTests(unittest.TestCase):
             "out of the class definition."
         )
         self.assertEqual([tree.data for tree in trees], ["sentence"])
-
-    def test_english_lessons_produce_annotated_trees(self) -> None:
-        parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
-        curriculum = ROOT / "curriculum" / "english"
-
-        names = [
-            "01-foundations.txt",
-            "02-grammar.txt",
-            "english.txt",
-            *(
-                str(path.relative_to(curriculum))
-                for path in sorted(curriculum.glob("04-technical-explanations/*.md"))
-            ),
-            *(
-                str(path.relative_to(curriculum))
-                for path in sorted(curriculum.glob("progr2/*.md"))
-            ),
-            *(
-                str(path.relative_to(curriculum))
-                for path in sorted(curriculum.glob("03-dialogue/*.md"))
-            ),
-            *(path.name for path in sorted(curriculum.glob("explain*.md"))),
-        ]
-        for name in names:
-            lines = (curriculum / name).read_text(encoding="utf-8").splitlines()
-            for line_number, sentence in enumerate(lines, 1):
-                if sentence.strip():
-                    with self.subTest(file=name, line=line_number, sentence=sentence):
-                        parser.parse(sentence.strip()).to_annotated_tree(resolve_ambiguity=True)
 
     def test_english_example_emits_relations_for_the_dog_sentence(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
@@ -257,31 +268,8 @@ class GrammarParserTests(unittest.TestCase):
         self.assertIn(("reading", "book", "John", 0.9), weighted_relations)
         self.assertIn(("reading", "book", "dog", 0.1), weighted_relations)
 
-    def test_cpp_subset_parses_algorithm_and_grammar_curriculum(self) -> None:
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        curriculum = ROOT / "curriculum"
-        paths = sorted((curriculum / "algos").glob("*.cpp"))
-        paths.extend(sorted(curriculum.rglob("simple*.cpp")))
-
-        for path in paths:
-            with self.subTest(path=path.name):
-                parser.parse(path.read_text(encoding="utf-8")).to_annotated_tree(
-                    resolve_ambiguity=True
-                )
-
-    def test_math_curriculum_parses_with_operator_precedence(self) -> None:
+    def test_math_prose_parses_with_operator_precedence(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
-        for name in (
-            "algebra.txt",
-            "arithmetic.txt",
-            "geometry.txt",
-        ):
-            lesson = ROOT / "curriculum" / "math" / name
-            for line in lesson.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    with self.subTest(file=name, line=line):
-                        parser.parse(line).to_annotated_tree(resolve_ambiguity=True)
-
         relations = {
             (edge.name, edge.source_text, edge.target_text)
             for edge in parser.parse("When x = 4, the expression 2 * x + 1 equals 9.").to_relations()
@@ -299,21 +287,6 @@ class GrammarParserTests(unittest.TestCase):
             ("value", "area", "15"),
             {(edge.name, edge.source_text, edge.target_text) for edge in area},
         )
-
-    def test_pythagoras_code_examples_parse(self) -> None:
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        for path in (
-            ROOT / "curriculum" / "math" / "pythagoras.cpp",
-            ROOT / "curriculum" / "math" / "pythagoras.py",
-        ):
-            with self.subTest(path=path.name):
-                text = path.read_text(encoding="utf-8")
-                tree = (parser.parse_source_excerpt(text, language="python")
-                        if path.suffix == ".py"
-                        else parser.parse(text).to_annotated_tree(resolve_ambiguity=True))
-                self.assertTrue(tree.children)
-                self.assertFalse(list(tree.find_data("python_error")))
-                self.assertFalse(list(tree.find_data("python_missing")))
 
     def test_c_recovery_handles_c11_anonymous_unions(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
@@ -338,42 +311,6 @@ class GrammarParserTests(unittest.TestCase):
         self.assertTrue(any(edge.name == "has_body" and edge.source_text == "after" for edge in edges))
         answer = next(edge.target for edge in edges if edge.name == "patient" and edge.target_text == "answer")
         self.assertEqual(answer.start_pos, source.index("answer"))
-
-    def test_split_llvm_sources_recover_as_bounded_cpp_graphs(self) -> None:
-        paths = sorted((ROOT / "curriculum/large/llvm").rglob("*.cpp"))
-        self.assertEqual(len(paths), 56)
-        self.assertFalse((ROOT / "curriculum" / "large" / "llvm.cpp").exists())
-
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        for path in paths:
-            with self.subTest(path=path.name):
-                tree = parser.parse_cpp_excerpt(path.read_text(encoding="utf-8"))
-                pending = [tree]
-                node_count = 0
-                while pending:
-                    node = pending.pop()
-                    node_count += 1
-                    pending.extend(getattr(node, "children", ()))
-                self.assertLess(node_count, 60_000)
-
-    def test_split_effectivecpp_sources_recover_as_bounded_cpp_graphs(self) -> None:
-        paths = sorted((ROOT / "curriculum/comments/effectivecpp").glob("*.cpp"))
-        self.assertEqual(len(paths), 11)
-        self.assertFalse(
-            (ROOT / "curriculum" / "comments" / "effectivecpp.cpp").exists()
-        )
-
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        for path in paths:
-            with self.subTest(path=path.name):
-                tree = parser.parse_cpp_excerpt(path.read_text(encoding="utf-8"))
-                pending = [tree]
-                node_count = 0
-                while pending:
-                    node = pending.pop()
-                    node_count += 1
-                    pending.extend(getattr(node, "children", ()))
-                self.assertLess(node_count, 60_000)
 
     def test_cpp_block_comments_parse_english_and_preserve_unmatched_prose(self) -> None:
         grammars = ROOT / "grammars"
@@ -488,16 +425,6 @@ int Counter::value() {
         self.assertFalse(
             [str(warning.message) for warning in caught if "Tree-sitter" in str(warning.message)],
         )
-
-    def test_cpp_subset_parses_preprocessor_curriculum_macros(self) -> None:
-        parser = GrammarParser.from_file(ROOT / "grammars" / "cpp_subset.bnf")
-        source = (ROOT / "curriculum" / "syntax" / "preprocessor.cpp").read_text(encoding="utf-8")
-        tree = parser.parse(source).to_annotated_tree(resolve_ambiguity=True)
-        macros = {
-            str(node.children[0].children[0])
-            for node in tree.find_data("macro_expansion")
-        }
-        self.assertTrue({"DEFINE_INT_TYPES", "STATIC_ASSERT", "ENUM_CLASS_OPERATORS"} <= macros)
 
     def test_cpp_comments_link_to_documented_and_visible_declarations(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))

@@ -1,0 +1,79 @@
+{%- if kind == "cat_two_lines" -%}
+<reply><stdout>first line
+second line</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cat_missing" -%}
+<reply><stdout></stdout><stderr>cat: {{ file }}: no such file</stderr><code>1</code></reply>
+{%- elif kind == "cat_directory" -%}
+<reply><stdout></stdout><stderr>cat: {{ dir }}: is a directory</stderr><code>1</code></reply>
+{%- elif kind == "cat_too_large" -%}
+<reply><stdout></stdout><stderr>cat: {{ file }}: file is too large to read</stderr><code>1</code></reply>
+{%- elif kind == "sed_replace_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sed_no_match" -%}
+<reply><stdout></stdout><stderr>sed: {{ file }} contains no text to replace</stderr><code>1</code></reply>
+{%- elif kind == "sed_missing" -%}
+<reply><stdout></stdout><stderr>sed: can't read {{ file }}: No such file or directory</stderr><code>2</code></reply>
+{%- elif kind == "awk_fields" -%}
+<reply><stdout>alpha
+beta
+gamma</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "awk_empty" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "awk_missing" -%}
+<reply><stdout></stdout><stderr>awk: fatal: cannot open file `{{ file }}' for reading (No such file or directory)</stderr><code>2</code></reply>
+{%- elif kind == "awk_field5" -%}
+<reply><stdout>alpha
+
+beta</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "grep_errors" -%}
+<reply><stdout>{{ file_a }}:12: error: undefined reference
+{{ file_b }}:3: error: missing header</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "grep_none" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "find_named" -%}
+<reply><stdout>{{ dir }}/{{ file }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "find_pattern" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "python_hello_ok" -%}
+<reply><stdout>hello</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "python_hello_err" -%}
+<reply><stdout></stdout><stderr>NameError: hello is not defined.</stderr><code>1</code></reply>
+{%- elif kind == "python_missing" -%}
+<reply><stdout></stdout><stderr>python: can't open file '{{ script }}': [Errno 2] No such file or directory</stderr><code>2</code></reply>
+{%- elif kind == "python_count" -%}
+<reply><stdout>128</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_status_clean" -%}
+<reply><stdout>On branch {{ branch }}
+nothing to commit, working tree clean</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_status_dirty" -%}
+<reply><stdout>On branch {{ branch }}
+Changes not staged for commit:
+	modified:   {{ file_a }}
+Untracked files:
+	{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_status_compact" -%}
+<reply><stdout> M {{ file_a }}
+?? {{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_branch" -%}
+<reply><stdout>{{ branch }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_branch_list" -%}
+<reply><stdout>* {{ branch_a }}
+  {{ branch_b }}/{{ branch_c }}
+  remotes/{{ remote }}/{{ branch_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_untracked" -%}
+<reply><stdout>{{ file_a }}
+{{ dir }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_modified" -%}
+<reply><stdout>{{ file_a }}
+{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_diff_empty" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_staged" -%}
+<reply><stdout>diff --git a/{{ file }} b/{{ file }}
++Added the tool call section.</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "git_not_repo" -%}
+<reply><stdout></stdout><stderr>fatal: not a git repository (or any of the parent directories): .git</stderr><code>128</code></reply>
+{%- elif kind == "git_log" -%}
+<reply><stdout>* 4f2a1b9 Fix the parser
+* 9c8d7e6 Add the tool corpus</stdout><stderr></stderr><code>0</code></reply>
+{%- endif -%}

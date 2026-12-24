@@ -230,8 +230,8 @@ The optional `epoch_generators` array appends freshly generated training groups
 on every epoch without changing the fixed validation split. Each object requires
 `name` (`coding_algorithms`, `coding_basics`, `coding_sorting`, `file_io`, `design_patterns`,
 `code_classes`, `logic_reasoning`, `logic_chain_of_thought`, `math_practice`,
-`physics_expert`, `physics_narrative`, `physics_file_measurements`,
-`code_refactorings`, `code_translations`,
+`physics_expert`, `physics_narrative`, `physics_file_measurements`, `physics_mechanics`,
+`physics_predictions`, `physics_practice`, `code_refactorings`, `code_translations`,
 `networking`, `unit_tests`, `stack_trace_fixes`, `code_run_requests`, or
 `code_composition`), `priority`, `grammar`,
 and
@@ -336,7 +336,10 @@ uv run --no-sync python cli.py checkpoints/curriculum.pt
 The CLI parses a JSONL record and extends its answer one byte-level BPE token
 at a time. Generation defaults to `max_generated_tokens: 8192` from the
 checkpoint configuration; pass `--max-generated-tokens` to override it for one
-run. Long answers use a 128-token sliding answer window so each generation step
+run. `num_alternatives` and `beam_width` select how many likely direct answers
+the CLI prints and how many graph-decoding branches it retains; override them
+with `--num-alternatives` and `--beam-width`. Tool and fork requests execute
+only through the primary branch. Long answers use a 128-token sliding answer window so each generation step
 keeps the graph bounded. The trainer learns merges from training answers after
 the split and stores them in the checkpoint. BPE remains the finite vocabulary for answer
 targets and copy labels; grammar parsing and input tokenization come from the
@@ -487,25 +490,29 @@ examples and checkpoint. Context and question nodes connect directly to every
 answer prediction slot, allowing exact values such as calculator operands to
 remain available throughout a generated tool call.
 
-Score a checkpoint on arithmetic and tool calling with:
+Score a checkpoint on fixed QA and tool calling with:
 
 ```bash
 ./score.sh checkpoints/focused_merged.pt --count 5
 ```
 
 By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
-first ten questions in `tests/score_questions.jsonl`. The focused math scoring
-script scores all fourteen, including four held-out percentage questions using
-both `%` and `percent`. Use `--checkpoint`,
-`--count`, or `--questions` to change those defaults. Each question becomes
-one JUnit testcase. The CLI runs inference on CUDA automatically when
+first ten fixed questions in `curriculum_qa/world_history.jsonl`, which is not
+included in the training or validation configuration. The focused math scoring
+script scores all fourteen questions in `tests/score_questions.jsonl`, including
+four held-out percentage questions using both `%` and `percent`. Use
+`--checkpoint`, `--count`, or `--questions` to change those defaults. Each
+question becomes one JUnit testcase. The CLI runs inference on CUDA automatically when
 available (or CPU otherwise); scoring prints the selected device before pytest
 starts and each CLI process reports it to stderr. Wrong
 answers and CLI errors fail the test and make the suite exit nonzero. The report also includes twenty-four separately named
 tool-calling cases that check the exact tool name and arguments the model
 requested. They never execute the requested program, so destructive and
 external commands are scored the same way as the file tools.
-`--count` limits arithmetic questions only.
+`--count` limits direct-answer questions only. The `test_checkpoint_multiple_answers`
+case requests several alternatives from the checkpoint and fails unless the model
+returns more than one distinct valid answer; run it alone with
+`-k test_checkpoint_multiple_answers`.
 The report goes to `checkpoints/score.junit.xml` by
 default. Pass `--junitxml=PATH` to choose another location.
 Each scoring run also writes `checkpoints/score.trace.jsonl`. It includes
@@ -533,12 +540,12 @@ loading, model initialization, inference preparation, token generation, and
 exit. The completed generation phase reports generated tokens, elapsed time,
 and tokens per second.
 
-The tool suite labels exact corpus examples as `reproduction`, held-out
-questions about real commands as `novel`, and held-out paraphrases of invented
-commands as `invented`. At scoring time it verifies that reproduction cases
-match `tool_routing_generalization.jsonl` exactly, that novel and invented
-questions do not occur in any curriculum JSONL file, and that every invented
-tool name is present in the training corpus.
+The tool suite uses fixed questions and labels exact corpus examples as
+`reproduction`, held-out questions about real commands as `novel`, and held-out
+paraphrases of invented commands as `invented`. Reproduction cases may overlap
+the training corpus; all other cases are held out. The scorer itself does not
+generate training records. The long-generation case likewise uses the fixed
+record in `tests/score_long_generation.jsonl`, not a fresh training example.
 
 The coding suite starts with five exact training-set reproduction cases, one
 for each basic pattern in `coding_basics.jsonl`, followed by five unseen basic
@@ -820,19 +827,25 @@ equations, percentages, and rectangle perimeters with varied operands. The
 focused math configuration also registers epoch generators for fresh
 `math_practice`, Jinja-rendered fraction arithmetic, signed addition and
 multiplication expressions, variable-length mean, average, and median sets,
-scalar and matrix identity examples, physics formula, physics narrative, and
-measurement-file examples, so every epoch adds new operands, set sizes,
-expression lengths, wording, subjects, matrices, and paths; fraction answers
-are always reduced fractions for arithmetic questions, while fraction-conversion
-questions have exact terminating decimal answers, and generated
-physics values avoid the fixed validation holdouts.
+scalar and matrix identity examples, physics formula, physics narrative,
+physics mechanics, physics predictions, physics practice, and measurement-file
+examples, so every epoch adds new operands, set sizes, expression lengths,
+wording, subjects, matrices, and paths; fraction answers are always reduced
+fractions for arithmetic questions, while fraction-conversion questions have
+exact terminating decimal answers, and generated physics values avoid the fixed
+validation holdouts. `physics_practice` generates 50 general-prose examples per
+epoch from Jinja2 templates with fresh distance, force, energy, voltage, and
+kinetic-energy operands. `physics_narrative` generates 403 records per epoch,
+`physics_file_measurements` generates 200 paired records, and the mechanics and
+prediction generators produce their original 20 and 5 record patterns with fresh
+numeric values.
 
 ### Physics curriculum
 
-The combined mathematics and physics expert uses 507 explicit physics training
-examples and 107 fixed validation
-examples from `physics_expert_{train,validation}.jsonl`. The held-out numeric
-operands do not occur in training. A physics grammar graph identifies formula
+The combined mathematics and physics expert generates 507 physics training
+examples per epoch from Jinja2 templates and uses 107 fixed validation examples
+from `physics_expert_validation.jsonl`. The held-out numeric operands do not
+occur in training. A physics grammar graph identifies formula
 results, operands, operators, numeric bindings, and the requested quantity.
 The corpus covers kinematics, mechanics, mass-energy equivalence, conservation
 of energy, and Planck's relation.
@@ -1127,8 +1140,7 @@ non-UTF-8 files.
 The Git tool runs the requested `git` subcommand in the workspace with paging
 disabled. Every executed workspace tool returns the program's standard output,
 standard error, and exit status as a reply envelope; a nonzero status is
-reported to the model rather than raised as an error. The
-`curriculum_qa/tool_routing.jsonl` examples train these request-to-tool-call
+reported to the model rather than raised as an error. The `unix_routing` generator's examples train these request-to-tool-call
 patterns as masked tool-call answers.
 
 ### Which tools the CLI runs
@@ -1188,32 +1200,28 @@ The focused tool-use corpus also includes 50 regex searches in
 `curriculum_qa/tool_hf_nl2bash_regex.jsonl`, adapted from the same training split.
 These examples use Python-compatible expressions and read-only searches of repository files.
 
-Both profiles also include `curriculum_qa/tool_routing_linux_readonly.jsonl`.
-Its 1,000 examples were generated using existing repository paths and cover
-bounded file reads, whitespace field extraction, regex searches, and filename
-glob searches through the CLI's read-only workspace tools.
+Both profiles also include the `routing_linux_readonly` generator, which
+samples paths from the current repository every epoch and covers bounded file
+reads, whitespace field extraction, regex searches, and filename glob searches
+through the CLI's read-only workspace tools.
 
-The focused tool-use topic also trains on 112 command examples in
-`curriculum_qa/tool_unix_text.jsonl`, `tool_unix_compare.jsonl`,
-`tool_unix_archive.jsonl`, `tool_unix_files.jsonl`, `tool_unix_shell.jsonl`,
-and `tool_unix_system.jsonl`, plus four `clang-format` examples appended to
-`curriculum_qa/tool_compilation.jsonl`. Each command gets four argument
-variants for `echo`, `printf`, `strings`, `locate`, `uniq`, `tee`, `cmp`,
-`diff`, `zip`, `unzip`, `zcat`, `cp`, `mv`, `chown`, `chgrp`, `shopt`, `type`,
-`trap`, `ulimit`, `cd`, `time`, `sleep`, `usleep`, `xargs`, `yq`, `whoami`,
-`which`, and `busctl`. Like every other tool corpus, each answer is a tool
-request with the program name and its argument vector, for example
+The focused tool-use topic also trains on the `unix_*` epoch generators,
+which render the command shapes for `echo`, `printf`, `strings`, `locate`,
+`uniq`, `tee`, `cmp`, `diff`, `zip`, `unzip`, `zcat`, `cp`, `mv`, `chown`,
+`chgrp`, `shopt`, `type`, `trap`, `ulimit`, `cd`, `time`, `sleep`, `usleep`,
+`xargs`, `yq`, `whoami`, `which`, and `busctl` from Jinja2 templates with
+fresh file, directory, user, and group names every epoch. Like every other
+tool corpus, each answer is a tool request with the program name and its
+argument vector, for example
 `<tool>{"name":"zip","arguments":{"args":["-r","backup.zip","reports"]}}</tool>`.
-`tool_routing_generalization.jsonl` adds 38 paraphrased routing examples for
-the command shapes used by expert scoring. It varies paths, operands, field
-numbers, patterns, and prose so those shapes are reinforced without copying
-the held-out scoring questions.
+The `routing_generalization` generator keeps the 38 paraphrased routing
+examples for the command shapes used by expert scoring as deterministic
+anchors and adds fresh name-varied variants every epoch, so those shapes are
+reinforced without copying the held-out scoring questions.
 
-`generate_tool_routing.py` writes `curriculum_qa/tool_routing_synthetic.jsonl`,
-7,073 records over 117 tools, with fixed anchors and ten epoch-specific sets.
-Because its tagged sets are introduced progressively, training configurations
-must assign this file to the `train` split; validation examples are fixed at
-epoch `-1`.
+`generate_tool_routing.py` is an epoch generator for the synthetic routing
+corpus: deterministic anchors plus freshly drawn expansion records every
+epoch, covering 117 tools.
 Scoring compares the emitted request and never
 executes it, so the generator invents tool names freely: 97 names of one to ten
 letters, some hyphenated, each paired with freshly drawn argument lists and
@@ -1228,21 +1236,19 @@ Fixed anchors stay active every epoch. The fixed `ulimit -n` examples stay
 unpaired because their prompts have no variable argument. The scorer includes
 held-out one-argument variants of five hand-written routing prompts, plus two
 Git status prompts that check whether the requested flag order is preserved.
-The same argv form replaced the fenced `bash` snippets in
-`curriculum_qa/tool_bash.jsonl`, `tool_curl.jsonl`, `tool_wget.jsonl`, and
-`tool_compilation.jsonl`. Shell syntax that has no single command, such as a
+The same argv form is used throughout the generated tool corpora.
+Shell syntax that has no single command, such as a
 pipeline or a loop, uses `bash` with `["-c", "..."]`. The CLI runs any of these
 requests once the user has approved the command. Scoring passes `--no-execute`,
 so it compares the request without running anything.
 
-The focused tool-use topic also trains the reply leg of the exchange in
-`curriculum_qa/tool_reply_basics.jsonl`, `tool_reply_text.jsonl`,
-`tool_reply_shell.jsonl`, `tool_reply_system.jsonl`, `tool_reply_compare.jsonl`,
-`tool_reply_archive.jsonl`, `tool_reply_build.jsonl`,
-`tool_reply_network.jsonl`, and `tool_reply_workspace.jsonl`, 189 records in
-total. Each record replaces the call with its matching `tool_reply` entry in
-`context` and asks for the answer after the reply, including empty output,
-stderr-only failures, and nonzero exit statuses.
+The focused tool-use topic also trains the reply leg of the exchange through
+the `reply_*` epoch generators. Each record replaces the call with its
+matching `tool_reply` entry in `context` and asks for the answer after the
+reply, including empty output, stderr-only failures, and nonzero exit
+statuses, with file names resampled every epoch. The `wikipedia` epoch generator
+renders fresh curl-based Wikipedia API requests with new arbitrary query phrases
+on every epoch; it is enabled in the all-in-one and focused-tools configurations.
 
 To train a checkpoint focused on tool routing and try it with the CLI, run:
 
@@ -1364,13 +1370,20 @@ training graphs per second before validation.
 Every training config explicitly declares its initial `learning_rate`.
 `--learning-rate` overrides that value for a single run; otherwise the trainer
 uses the merged config value and records it in the checkpoint and metrics log.
+Every training config also declares its `optimizer`: `adamw` (the default) or
+`muon`. Muon keeps only a momentum buffer per parameter — no AdamW moment
+state is allocated — and applies a Newton-Schulz orthogonalization to
+matrix parameters; vector and scalar parameters use the plain momentum
+update; `--optimizer` overrides the config value for a single run.
 Every training config also sets `pause_tokens` to the number of masked
 `<PAUSE>` tokens inserted at the end of each question.
 Training runs for the configured number of epochs by default and saves the
 best validation checkpoint. Set `"patience": null` in the training config to
 disable early stopping, or set it to a positive integer to stop after that
 many epochs in which neither training loss nor validation metrics improve
-sufficiently.
+sufficiently. Early stopping is deferred until the final curriculum priority
+stage so prerequisite-only epochs cannot terminate a run before its expert
+data becomes active.
 Related QA variants remain in one split to prevent train/validation leakage.
 The `omitted_log` records skipped input files. Set `device` in the config
 to `auto`, `cpu`, or `cuda`.

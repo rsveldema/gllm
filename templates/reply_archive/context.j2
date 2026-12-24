@@ -1,0 +1,36 @@
+{%- if kind == "zip_create_dir" -%}
+<reply><stdout>  adding: {{ dir }}/ (stored 0%)
+  adding: {{ dir }}/{{ file }} (deflated 41%)</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_add_file" -%}
+<reply><stdout>  adding: {{ file }} (deflated 22%)</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_dir_max" -%}
+<reply><stdout>  adding: {{ dir }}/{{ file }} (deflated 88%)</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_exclude" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_missing_dir" -%}
+<reply><stdout></stdout><stderr>zip I/O error: No such file or directory: {{ dir }}</stderr><code>12</code></reply>
+{%- elif kind == "zip_list" -%}
+<reply><stdout>  Length      Date    Name
+     1024  01-01-24  {{ file_a }}
+      512  01-01-24  {{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_extract_dir" -%}
+<reply><stdout>Archive:  {{ archive }}
+ extracting: {{ dir }}/{{ file }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_extract_overwrite" -%}
+<reply><stdout>Archive:  {{ archive }}
+  inflating: {{ file }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zip_extract_missing" -%}
+<reply><stdout></stdout><stderr>caution: filename not matched:  {{ dir }}/{{ file }}</stderr><code>11</code></reply>
+{%- elif kind == "zcat_print" -%}
+<reply><stdout>start
+stop</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "zcat_no_suffix" -%}
+<reply><stdout>old entry</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "gzip_list" -%}
+<reply><stdout>  compressed   uncompressed  ratio  name
+        128          1024  88.3%  {{ entry }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "gzip_test_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "gzip_test_bad" -%}
+<reply><stdout></stdout><stderr>{{ gzip }}: not in gzip format</stderr><code>1</code></reply>
+{%- endif -%}

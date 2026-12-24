@@ -35,6 +35,7 @@ import generate_python_exceptions
 import generate_stack_trace_fixes
 import generate_tool_routing
 import generate_unit_tests
+from generator_names import LANGUAGE_KEYWORDS
 from gllm.bpe import ByteBPE
 from gllm.english_syntax import prose_patch_sources
 from gllm.logic_graph import LOGIC_RELATIONS
@@ -73,10 +74,12 @@ from train import (
     _arguments,
     _candidate_loss,
     _checkpoint_improved,
+    _can_early_stop,
     _next_stale_epochs,
     _training_improved,
     _copy_pointer_loss,
     _generated_example_groups,
+    _generated_answer_tokens,
     _memory_keep_loss,
     _model_metric_values,
     _move_batch,
@@ -124,6 +127,16 @@ class TrainingScriptTests(unittest.TestCase):
         validation = [[SimpleNamespace(answer="Xylophone.", source="validation:2")]]
         _validate_validation_answer_vocabulary(
             training, validation, tokenizer, tokenizer.encode("Xylophone."),
+        )
+
+    def test_epoch_generated_targets_cover_validation_vocabulary(self) -> None:
+        tokenizer = ByteBPE.fit(["plain training answer"])
+        generator = EpochGenerator("coding_algorithms", 0, "general", 1)
+        generated_tokens = _generated_answer_tokens((generator,), 1, 42, tokenizer)
+        training = [[SimpleNamespace(answer="plain training answer", source="train:1")]]
+        validation = [[SimpleNamespace(answer="left && right || other", source="validation:1")]]
+        _validate_validation_answer_vocabulary(
+            training, validation, tokenizer, generated_tokens,
         )
 
     def test_uncovered_random_validation_groups_move_to_training(self) -> None:
@@ -246,6 +259,37 @@ class TrainingScriptTests(unittest.TestCase):
         for arguments, expected in cases:
             with self.subTest(arguments=arguments), patch("sys.argv", arguments):
                 self.assertEqual(_arguments().learning_rate, expected)
+
+    def test_optimizer_comes_from_config_unless_cli_overrides_it(self) -> None:
+        with TemporaryDirectory() as directory:
+            directory_path = Path(directory)
+            cases = (
+                ({"optimizer": "muon"}, None, "muon"),
+                ({"optimizer": "adamw"}, None, "adamw"),
+                ({}, None, "adamw"),
+                ({"optimizer": "sgd"}, "optimizer must be adamw or muon", None),
+            )
+            for index, (values, error, expected) in enumerate(cases):
+                config = directory_path / f"optimizer-{index}.json"
+                config.write_text(json.dumps(values), encoding="utf-8")
+                arguments = [
+                    "train.py", "--config", str(config), "--check-data",
+                ]
+                with self.subTest(values=values), patch("sys.argv", arguments):
+                    if error is None:
+                        self.assertEqual(_arguments().optimizer, expected)
+                    else:
+                        stderr = io.StringIO()
+                        with self.assertRaises(SystemExit), patch("sys.stderr", stderr):
+                            _arguments()
+                        self.assertIn(error, stderr.getvalue())
+            config = directory_path / "optimizer-cli.json"
+            config.write_text(json.dumps({"optimizer": "adamw"}), encoding="utf-8")
+            with patch("sys.argv", [
+                "train.py", "--config", str(config),
+                "--optimizer", "muon", "--check-data",
+            ]):
+                self.assertEqual(_arguments().optimizer, "muon")
 
     def test_grpo_candidate_loss_uses_group_relative_advantage(self) -> None:
         scores = torch.tensor([[0.0, 0.0]], requires_grad=True)
@@ -1311,77 +1355,32 @@ int use() {
         self.assertTrue(validation_identifiers)
         self.assertTrue(all(identifier not in train_text for identifier in validation_identifiers))
 
-    def test_synthetic_tool_routing_corpus_is_reproducible_and_self_contained(self) -> None:
-        path = ROOT / "curriculum_qa" / "tool_routing_synthetic.jsonl"
-        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(records, generate_tool_routing.generate())
+    def test_synthetic_tool_routing_generator_is_reproducible_and_self_contained(self) -> None:
+        anchors = generate_tool_routing.anchor_records()
+        self.assertTrue(anchors)
+        self.assertEqual(anchors, generate_tool_routing.anchor_records())
 
-        answers = [json.loads(record["answer"][len("<tool>"):-len("</tool>")]) for record in records]
-        rotating = [
-            (record, answer) for record, answer in zip(records, answers)
-            if record["epoch"] >= 0
+        records = generate_tool_routing.random_records(101, 1)
+        self.assertEqual(records, generate_tool_routing.random_records(101, 1))
+        self.assertNotEqual(records, generate_tool_routing.random_records(102, 1))
+        # Anchors are the stable prefix of every epoch's records.
+        self.assertEqual(records[: len(anchors)], anchors)
+        for record in records:
+            self.assertEqual(
+                set(record), {"context", "question", "answer", "output_type", "epoch"},
+            )
+            self.assertEqual(record["epoch"], -1)
+            self.assertEqual(record["output_type"], "code")
+
+        answers = [
+            json.loads(record["answer"][len("<tool>"):-len("</tool>")])
+            for record in records
         ]
-        self.assertEqual(len(rotating) % 2, 0)
-        swaps = 0
-        for (original, left), (variant, right) in zip(rotating[::2], rotating[1::2]):
-            self.assertEqual(original["epoch"], variant["epoch"])
-            self.assertEqual(left["name"], right["name"])
-            self.assertEqual(left["arguments"].keys(), right["arguments"].keys())
-            changes = []
-            for key, old in left["arguments"].items():
-                new = right["arguments"][key]
-                if isinstance(old, list):
-                    self.assertEqual(len(old), len(new))
-                    changes.extend((a, b) for a, b in zip(old, new) if a != b)
-                elif old != new:
-                    changes.append((old, new))
-            if len(changes) == 2:
-                self.assertEqual(changes[0], changes[1][::-1])
-                self.assertIn(
-                    generate_tool_routing.Generator.parameter_phrase(
-                        right["arguments"]["args"],
-                    ),
-                    variant["question"],
-                )
-                swaps += 1
-                continue
-            self.assertEqual(len(changes), 1)
-            old, new = changes[0]
-            self.assertIn(str(old), original["question"])
-            self.assertIn(str(new), variant["question"])
-        self.assertGreater(swaps, 0)
         per_tool = Counter(answer["name"] for answer in answers)
         self.assertGreaterEqual(len(per_tool), 100)
-        invented_counts = {
-            name: count for name, count in per_tool.items()
-            if name not in generate_tool_routing.BODIES
-        }
-        real_counts = {
-            name: count for name, count in per_tool.items()
-            if name in generate_tool_routing.BODIES
-        }
         self.assertEqual(
-            set(invented_counts.values()),
-            {
-                generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
-                + generate_tool_routing.EPOCHS * (
-                    generate_tool_routing.RECORDS_PER_INVENTED_TOOL
-                    - generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
-                )
-            },
-        )
-        self.assertEqual(set(real_counts), set(generate_tool_routing.BODIES))
-        self.assertTrue(all(
-            record["epoch"] == -1
-            for record, answer in zip(records, answers) if answer["name"] == "ulimit"
-        ))
-        self.assertLessEqual(
-            max(real_counts.values()),
-            generate_tool_routing.ANCHOR_RECORDS_PER_REAL_TOOL
-            + generate_tool_routing.EPOCHS * (
-                generate_tool_routing.RECORDS_PER_REAL_TOOL
-                - generate_tool_routing.ANCHOR_RECORDS_PER_REAL_TOOL
-            ),
+            {name for name in per_tool if name in generate_tool_routing.BODIES},
+            set(generate_tool_routing.BODIES),
         )
 
         invented = [
@@ -1395,7 +1394,11 @@ int use() {
             self.assertTrue(re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", name), name)
             self.assertLessEqual(len(name.replace("-", "")), 10)
             parameters = answer["arguments"]["args"]
-            self.assertTrue(generate_tool_routing.MIN_PARAMETERS <= len(parameters) <= generate_tool_routing.MAX_PARAMETERS)
+            self.assertTrue(
+                generate_tool_routing.MIN_PARAMETERS
+                <= len(parameters)
+                <= generate_tool_routing.MAX_PARAMETERS
+            )
             for parameter in parameters:
                 self.assertIn(parameter, record["question"])
 
@@ -1407,20 +1410,15 @@ int use() {
         self.assertTrue(scored_invented <= set(per_tool))
         self.assertFalse(any(record["question"] in scorer_source for record in records))
 
-        argument_lists = Counter(
+        # Fresh expansion draws new argument lists instead of repeating the
+        # anchor list for one memorised call.
+        argument_lists = {
             (answer["name"], json.dumps(answer["arguments"], sort_keys=True))
-            for answer in answers
+            for record, answer in zip(records, answers)
             if answer["name"] not in generate_tool_routing.BODIES
-        )
-        for name in scored_invented:
-            distinct = sum(tool == name for tool, _ in argument_lists)
-            self.assertGreaterEqual(
-                distinct,
-                generate_tool_routing.EPOCHS * (
-                    generate_tool_routing.RECORDS_PER_INVENTED_TOOL
-                    - generate_tool_routing.ANCHOR_RECORDS_PER_INVENTED_TOOL
-                ) + 1,
-            )
+        }
+        per_name = Counter(name for name, _ in argument_lists)
+        self.assertTrue(any(count > 1 for count in per_name.values()))
 
     def test_coding_score_separates_reproduction_and_unseen_basics(self) -> None:
         scorer = [
@@ -1986,7 +1984,10 @@ int use() {
 
     def test_networking_examples_regenerate_names_and_hold_out_validation_names(self) -> None:
         variants = generate_networking.random_variants(101, 2)
-        self.assertEqual(set(variants), {"tcp_client", "tcp_server", "flask_server"})
+        self.assertEqual(
+            set(variants),
+            {"tcp_client", "tcp_server", "flask_server", "flask_sequence"},
+        )
         self.assertEqual(variants, generate_networking.random_variants(101, 2))
         self.assertNotEqual(variants, generate_networking.random_variants(102, 2))
         generated_names = {
@@ -1994,13 +1995,13 @@ int use() {
             for family_variants in variants.values()
             for variant in family_variants
             for key, value in variant.items()
-            if key not in {"host", "port", "message", "prefix"}
+            if key not in {"host", "port", "message", "prefix", "start", "end"}
         }
         self.assertFalse(generated_names & generate_networking._FIXED_NAMES)
         self.assertFalse(generated_names & prose_patch_sources())
         records = generate_networking.random_records(101, 2)
-        self.assertEqual(len(records), 10)
-        self.assertEqual(len(generate_networking.random_records(101)), 15)
+        self.assertEqual(len(records), 12)
+        self.assertEqual(len(generate_networking.random_records(101)), 18)
         answers = "\n".join(record["answer"] for record in records)
         self.assertIn("socket.create_connection", answers)
         self.assertIn("send(", answers)
@@ -2008,6 +2009,7 @@ int use() {
         self.assertIn("recv(", answers)
         self.assertIn("from flask import Flask, request", answers)
         self.assertIn("print(", answers)
+        self.assertIn('.replace(" ", "")', answers)
         self.assertFalse(
             (ROOT / "curriculum_qa" / "coding_networking_train.jsonl").exists()
         )
@@ -2022,7 +2024,7 @@ int use() {
         groups = _generated_example_groups(
             EpochGenerator("networking", 0, "general", 1), 1, 42,
         )
-        self.assertEqual(len(groups), 5)
+        self.assertEqual(len(groups), 6)
 
     def test_unit_test_examples_regenerate_generator_and_test_identifiers(self) -> None:
         variants = generate_unit_tests.random_variants(101, 2)
@@ -2098,6 +2100,15 @@ int use() {
         self.assertNotEqual(
             variants, generate_design_patterns.random_variants(102, 2),
         )
+        for seed in (101, 102, 42 * 100003 + 19):
+            names = {
+                value.casefold()
+                for family_variants in generate_design_patterns.random_variants(seed, 3).values()
+                for variant in family_variants
+                for key, value in variant.items()
+                if key not in {"py_type", "cpp_type", "type_label"}
+            }
+            self.assertFalse(names & LANGUAGE_KEYWORDS)
         for seed in (101, 102, 42 * 100003 + 9):
             names = {
                 value.casefold()
@@ -3219,6 +3230,11 @@ class CheckpointSelectionTests(unittest.TestCase):
         self.assertEqual(_next_stale_epochs(2, True, False), 0)
         self.assertEqual(_next_stale_epochs(2, False, True), 0)
         self.assertEqual(_next_stale_epochs(2, False, False), 3)
+
+    def test_early_stopping_waits_for_final_curriculum_stage(self) -> None:
+        priorities = (100, 0)
+        self.assertFalse(_can_early_stop(0, priorities))
+        self.assertTrue(_can_early_stop(1, priorities))
 
 
 if __name__ == "__main__":

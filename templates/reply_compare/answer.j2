@@ -1,0 +1,33 @@
+{%- if kind == "cmp_basic" -%}
+{{ file_a }} and {{ file_b }} first differ at byte 9 on line 1.
+{%- elif kind == "cmp_identical" -%}
+{{ file_a }} and {{ file_b }} are byte for byte identical.
+{%- elif kind == "cmp_list" -%}
+Two bytes differ: offset 9 holds octal 141 in {{ file_a }} and 142 in {{ file_b }}, and offset 10 holds 142 and 143 respectively.
+{%- elif kind == "cmp_silent" -%}
+The two files are identical; cmp exited successfully with no output.
+{%- elif kind == "cmp_status" -%}
+cmp found a difference. The exit status was 1 and the output was empty.
+{%- elif kind == "cmp_skip" -%}
+After skipping the first 16 bytes, {{ file_a }} and {{ file_b }} are identical.
+{%- elif kind == "diff_unified" -%}
+The only change is on line 1, where before became after.
+{%- elif kind == "diff_identical" -%}
+{{ file_a }} and {{ file_b }} are identical, so diff produced no patch.
+{%- elif kind == "diff_dirs" -%}
+{{ dir_a }}/{{ file_a }} and {{ dir_b }}/{{ file_a }} differ and {{ file_b }} exists only in the {{ dir_b }} directory.
+{%- elif kind == "diff_whitespace" -%}
+Ignoring whitespace and blank lines the two files are identical, so the only differences are spacing.
+{%- elif kind == "diff_side_by_side" -%}
+The side-by-side view shows that the single differing line changed from before to after.
+{%- elif kind == "diff_missing" -%}
+{{ file_a }} does not exist. The files were not compared.
+{%- elif kind == "cmp_missing" -%}
+{{ file_b }} does not exist, so the comparison could not be made.
+{%- elif kind == "diff_dirs_missing" -%}
+The directory {{ dir_a }} does not exist. The trees were not compared.
+{%- elif kind == "diff_incomplete" -%}
+The diff invocation was incomplete, so no comparison was attempted.
+{%- elif kind == "cmp_eof" -%}
+The files have different lengths.
+{%- endif -%}

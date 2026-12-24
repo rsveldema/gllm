@@ -1,0 +1,9 @@
+{%- if kind == "lookup" -%}
+Use Wikipedia to look up {{ query }}.
+{%- elif kind == "search" -%}
+Search Wikipedia for {{ query }}.
+{%- elif kind == "research" -%}
+Research {{ query }} using Wikipedia.
+{%- elif kind == "api" -%}
+Query the Wikipedia API for {{ query }}.
+{%- endif -%}

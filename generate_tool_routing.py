@@ -27,26 +27,22 @@ copy task rather than a recall task.
 
 from __future__ import annotations
 
-import argparse
 import json
 import random
 import re
 from collections import Counter
-from pathlib import Path
 
 from gllm.completion_syntax import syntax_trees
 from gllm.parser import ParseError
 
 SEED = 20261213
-# These are per-epoch generation controls, not final per-tool totals. With the
-# anchors below, 10 means three paired variants per invented tool and two per
-# real tool in each of the ten epochs. This preserves broad routing and copying
-# coverage without letting synthetic records dominate the focused corpus.
-RECORDS_PER_INVENTED_TOOL = 10
-RECORDS_PER_REAL_TOOL = 10
+# Fresh expansion records per tool for each variants step of the epoch
+# generator interface. With variants 1 this matches the per-epoch volume of
+# the former static corpus, which stored ten epochs of expansion up front.
+REAL_EXPANSION_PER_VARIANT = 2
+INVENTED_EXPANSION_PER_VARIANT = 3
 ANCHOR_RECORDS_PER_INVENTED_TOOL = 4
 ANCHOR_RECORDS_PER_REAL_TOOL = 6
-EPOCHS = 10
 MIN_PARAMETERS = 1
 MAX_PARAMETERS = 10
 
@@ -697,7 +693,7 @@ def _fill(template: str, values: dict[str, str]) -> str:
     return template.format(**values)
 
 
-def real_records(gen: Generator, add, records_per_tool: int, epoch: int) -> None:
+def real_records(gen: Generator, add, records_per_tool: int) -> None:
     """Records for the tools the CLI implements and the scorer expects."""
     rng = gen.rng
     for tool, templates in BODIES.items():
@@ -811,7 +807,7 @@ def real_records(gen: Generator, add, records_per_tool: int, epoch: int) -> None
             else:  # pragma: no cover - BODIES and the branches stay in step
                 raise RuntimeError(f"no recipe for {tool}")
             body = _fill(rng.choice(templates), values)
-            add(f"{body}.", call(tool, arguments), epoch)
+            add(f"{body}.", call(tool, arguments))
 
 
 def invented_anchor_records(gen: Generator, add) -> None:
@@ -833,20 +829,20 @@ def invented_anchor_records(gen: Generator, add) -> None:
             if question in combos:
                 continue
             combos.add(question)
-            add(question, answer, -1)
+            add(question, answer)
 
 
 def invented_expansion_records(
     gen: Generator,
     add,
     used_argument_lists: dict[str, set[str]],
-    epoch: int,
+    records_per_tool: int,
 ) -> None:
     """Add independent argument lists instead of repeating one memorised call."""
     rng = gen.rng
     for tool in (name for name in INVENTED_NAMES if name not in RESERVED_NAMES):
         added = 0
-        while added < (RECORDS_PER_INVENTED_TOOL - ANCHOR_RECORDS_PER_INVENTED_TOOL) // 2:
+        while added < records_per_tool:
             values = gen.parameters(rng.randint(MIN_PARAMETERS, MAX_PARAMETERS))
             signature = json.dumps(values, separators=(",", ":"))
             if signature in used_argument_lists.setdefault(tool, set()):
@@ -857,18 +853,27 @@ def invented_expansion_records(
                 {"params": params, "resource": rng.choice(RESOURCES)},
             )
             question = rng.choice(NAMED_LEAD_INS).format(tool=tool, body=body)
-            if add(question, call(tool, {"args": values}), epoch):
+            if add(question, call(tool, {"args": values})):
                 added += 1
 
 
-def generate() -> list[dict[str, object]]:
+def _records(
+    seed: int | None, real_per_tool: int, invented_per_tool: int,
+) -> list[dict[str, object]]:
+    """Build the stable anchors plus optional fresh expansion records.
+
+    seed None produces anchors only. The anchors are deterministic and include
+    the argument lists used by the scorer's held-out invented-tool
+    paraphrases; expansion uses an independent stream so its size never
+    perturbs them.
+    """
     rng = random.Random(SEED)
     gen = Generator(rng)
     records: list[dict[str, object]] = []
     seen: set[tuple[str, str]] = set()
     questions: set[str] = set()
 
-    def add(question: str, answer: str, epoch: int) -> None:
+    def add(question: str, answer: str) -> None:
         question = " ".join(question.split())
         question = grammar_safe_question(question, answer)
         key = (question, answer)
@@ -880,10 +885,10 @@ def generate() -> list[dict[str, object]]:
         questions.add(question)
         records.append({
             "context": [], "question": question, "answer": answer,
-            "output_type": "code", "epoch": epoch,
+            "output_type": "code", "epoch": -1,
         })
 
-    def add_pair(question: str, answer: str, epoch: int) -> bool:
+    def add_pair(question: str, answer: str) -> bool:
         question = " ".join(question.split())
         if question in questions or question in HELD_OUT:
             return False
@@ -907,8 +912,8 @@ def generate() -> list[dict[str, object]]:
                 if variant in questions or variant in HELD_OUT:
                     continue
                 used.update((signature, json.dumps(values, separators=(",", ":"))))
-                add(question, answer, epoch)
-                add(variant, call(payload["name"], {"args": swapped}), epoch)
+                add(question, answer)
+                add(variant, call(payload["name"], {"args": swapped}))
                 return True
         for key, value in arguments.items():
             values = value if isinstance(value, list) else [value]
@@ -931,7 +936,7 @@ def generate() -> list[dict[str, object]]:
                             new = "-" + chr(97 + (ord(old[1]) - 97 + offset) % 26) + old[2:]
                     else:
                         stem, _dot, extension = old.rpartition(".")
-                        new = f"{stem}-{epoch + 2 + offset}.{extension}" if stem else f"{old}-{epoch + 2 + offset}"
+                        new = f"{stem}-{2 + offset}.{extension}" if stem else f"{old}-{2 + offset}"
                     variant = pattern.sub(lambda _, new=new: str(new), question)
                     if variant == question or variant in questions or variant in HELD_OUT:
                         continue
@@ -949,15 +954,12 @@ def generate() -> list[dict[str, object]]:
                         if signatures & used:
                             continue
                         used.update(signatures)
-                    add(question, answer, epoch)
-                    add(variant, call(payload["name"], changed), epoch)
+                    add(question, answer)
+                    add(variant, call(payload["name"], changed))
                     return True
         return False
 
-    # Preserve the original deterministic examples. Besides providing stable
-    # regression anchors, these include the argument lists used by the scorer's
-    # held-out invented-tool paraphrases.
-    real_records(gen, add, ANCHOR_RECORDS_PER_REAL_TOOL, -1)
+    real_records(gen, add, ANCHOR_RECORDS_PER_REAL_TOOL)
     invented_anchor_records(gen, add)
     used_argument_lists: dict[str, set[str]] = {}
     for record in records:
@@ -967,29 +969,42 @@ def generate() -> list[dict[str, object]]:
                 json.dumps(payload["arguments"]["args"], separators=(",", ":"))
             )
 
-    # Expansion uses an independent stream, so increasing its size later does
-    # not perturb the stable anchors above.
-    for epoch in range(EPOCHS):
-        expansion = Generator(random.Random(SEED + epoch + 1))
-        real_records(
-            expansion,
-            add_pair,
-            (RECORDS_PER_REAL_TOOL - ANCHOR_RECORDS_PER_REAL_TOOL) // 2,
-            epoch,
-        )
-        invented_expansion_records(expansion, add_pair, used_argument_lists, epoch)
+    if seed is not None:
+        expansion = Generator(random.Random(seed))
+        real_records(expansion, add_pair, real_per_tool)
+        invented_expansion_records(expansion, add_pair, used_argument_lists, invented_per_tool)
+    _validate_records(records)
     return records
 
 
-def validate(records: list[dict[str, object]]) -> None:
+_ANCHOR_CACHE: list[dict[str, object]] | None = None
+
+
+def anchor_records() -> list[dict[str, object]]:
+    """Deterministic scorer regression anchors, identical every epoch."""
+    global _ANCHOR_CACHE
+    if _ANCHOR_CACHE is None:
+        _ANCHOR_CACHE = _records(None, 0, 0)
+    return list(_ANCHOR_CACHE)
+
+
+def random_records(seed: int, variants_per_family: int = 1) -> list[dict]:
+    """Stable anchors plus one epoch of fresh expansion records."""
+    if type(variants_per_family) is not int or variants_per_family <= 0:
+        raise ValueError("variants_per_family must be a positive integer")
+    return _records(
+        seed,
+        REAL_EXPANSION_PER_VARIANT * variants_per_family,
+        INVENTED_EXPANSION_PER_VARIANT * variants_per_family,
+    )
+
+
+def _validate_records(records: list[dict[str, object]]) -> None:
     questions = Counter(str(record["question"]) for record in records)
     duplicates = [q for q, n in questions.items() if n > 1]
     if duplicates:
         raise RuntimeError(f"duplicate questions: {duplicates[:3]}")
     for record in records:
-        epoch = record["epoch"]
-        if type(epoch) is not int or epoch < -1 or epoch >= EPOCHS:
-            raise RuntimeError(f"invalid epoch: {epoch!r}")
         question = str(record["question"])
         answer = str(record["answer"])
         payload = json.loads(answer[len("<tool>"):-len("</tool>")])
@@ -1023,31 +1038,3 @@ def validate(records: list[dict[str, object]]) -> None:
                 raise RuntimeError(f"ambiguous flag=value parameter {parameter!r}")
             if parameter not in question:
                 raise RuntimeError(f"answer parameter {parameter!r} missing from question: {question}")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("curriculum_qa/tool_routing_synthetic.jsonl"),
-    )
-    args = parser.parse_args()
-
-    records = generate()
-    validate(records)
-
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as stream:
-        for record in records:
-            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
-
-    tools = Counter(
-        json.loads(str(r["answer"])[len("<tool>"):-len("</tool>")])["name"] for r in records
-    )
-    print(f"wrote {len(records)} records covering {len(tools)} tools to {args.output}")
-    print(f"records per tool: min {min(tools.values())}, max {max(tools.values())}")
-
-
-if __name__ == "__main__":
-    main()

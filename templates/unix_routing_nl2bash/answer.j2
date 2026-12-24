@@ -1,0 +1,37 @@
+{%- if kind == "nl2bash_show_latest" -%}
+<tool>{"name":"git","arguments":{"args":["show"]}}</tool>
+{%- elif kind == "nl2bash_show_hash" -%}
+<tool>{"name":"git","arguments":{"args":["show","{{ rev }}"]}}</tool>
+{%- elif kind == "nl2bash_show_tag" -%}
+<tool>{"name":"git","arguments":{"args":["show","{{ rev }}"]}}</tool>
+{%- elif kind == "nl2bash_show_stat_hash" -%}
+<tool>{"name":"git","arguments":{"args":["show","--stat","{{ rev }}"]}}</tool>
+{%- elif kind == "nl2bash_ls_modified" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--modified"]}}</tool>
+{%- elif kind == "nl2bash_ls_untracked" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--others"]}}</tool>
+{%- elif kind == "nl2bash_ls_others_exclude" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--others","--exclude-standard"]}}</tool>
+{%- elif kind == "nl2bash_status_full" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "nl2bash_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "nl2bash_status_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--branch"]}}</tool>
+{%- elif kind == "nl2bash_status_short_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch"]}}</tool>
+{%- elif kind == "nl2bash_diff_unstaged" -%}
+<tool>{"name":"git","arguments":{"args":["diff"]}}</tool>
+{%- elif kind == "nl2bash_diff_staged" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--staged"]}}</tool>
+{%- elif kind == "nl2bash_log_history" -%}
+<tool>{"name":"git","arguments":{"args":["log"]}}</tool>
+{%- elif kind == "nl2bash_log_graph_oneline" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","--graph"]}}</tool>
+{%- elif kind == "nl2bash_log_graph_decorate" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","--decorate","--all","--graph"]}}</tool>
+{%- elif kind == "nl2bash_branch_all" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--all"]}}</tool>
+{%- elif kind == "nl2bash_branch_current" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--show-current"]}}</tool>
+{%- endif -%}

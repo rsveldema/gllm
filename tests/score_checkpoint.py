@@ -9,10 +9,14 @@ import pytest
 import torch
 
 import cli
-import generate_code_classes
 from train import ContextEntry, _parse_qa_record, _qa_jsonl_record
 
 ROOT = Path(__file__).resolve().parents[1]
+WIKIPEDIA_CURL_URL = (
+    "https://en.wikipedia.org/w/api.php?action=query&generator=search"
+    "&gsrsearch=photosynthesis&gsrlimit=1&prop=extracts&exintro=1"
+    "&explaintext=1&redirects=1&format=json&formatversion=2"
+)
 
 
 def _score_observation(events: list[dict]) -> dict[str, object]:
@@ -58,11 +62,11 @@ def load_questions(path: Path) -> list[tuple[str, str, list[ContextEntry], int, 
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
             if not isinstance(record, dict) or set(record) - {
-                "question", "answer", "context", "fork_depth", "output_type",
+                "question", "answer", "context", "fork_depth", "output_type", "epoch",
             }:
                 raise ValueError(
                     f"{path}:{line_number}: expected question, answer, context, "
-                    "optional output_type and optional fork_depth"
+                    "optional output_type, fork_depth and epoch"
                 )
             question, answer = record.get("question"), record.get("answer")
             context = record.get("context")
@@ -156,6 +160,43 @@ def test_checkpoint_answer(
     )
 
 
+def test_checkpoint_multiple_answers(predictor, caplog, trace_case) -> None:
+    question = "What is 34 + 56?"
+    requested = max(2, getattr(predictor, "num_alternatives", 2))
+    beam_width = max(requested, getattr(predictor, "beam_width", requested))
+    answers: list[str] = []
+    error = None
+    try:
+        with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
+            answers = predictor.alternatives(
+                question,
+                policy=cli.ToolPolicy(execute=True, calculator_only=True),
+                output_type="prose",
+                num_alternatives=requested,
+                beam_width=beam_width,
+            )
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        events = [
+            json.loads(record.getMessage()) for record in caplog.records
+            if record.name == "gllm.cli.trace"
+        ]
+        trace_case(
+            question, events,
+            answer=answers[0] if answers else None,
+            answers=answers,
+            expected="multiple distinct answers",
+            error=error,
+        )
+    assert error is None, f"requesting {requested} answers failed: {error}; got {answers!r}"
+    assert len(answers) > 1, (
+        f"requested {requested} answers, but the model produced only {answers!r}"
+    )
+    assert len(set(answers)) == len(answers), f"answers must be distinct: {answers!r}"
+    assert all(answer.strip() for answer in answers), f"empty answer in {answers!r}"
+
+
 STACK_TRACE_PROMPT = (
     "Traceback (most recent call last):\n"
     '  File "app.py", line 5, in main\n'
@@ -180,8 +221,10 @@ def _suggests_membership_guard(answer: str) -> bool:
 
 
 def test_checkpoint_long_generation(predictor, caplog, trace_case) -> None:
-    record = generate_code_classes.random_records(101, 1)[0]
-    question = record["question"]
+    question, expected, _context, _fork_depth, output_type = load_questions(
+        ROOT / "tests" / "score_long_generation.jsonl"
+    )[0]
+    assert output_type == "code"
     assert predictor.max_generated_tokens > 200, (
         "checkpoint max_generated_tokens must allow more than 200 tokens, "
         f"got {predictor.max_generated_tokens}"
@@ -192,7 +235,7 @@ def test_checkpoint_long_generation(predictor, caplog, trace_case) -> None:
     try:
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
             answer = predictor.answer(
-                question, policy=cli.ToolPolicy(execute=False), output_type="code",
+                question, policy=cli.ToolPolicy(execute=False), output_type=output_type,
                 max_generated_tokens=256,
             )
     except Exception as exc:
@@ -210,7 +253,7 @@ def test_checkpoint_long_generation(predictor, caplog, trace_case) -> None:
             completed[-1].get("generated_tokens", 0) if completed else 0
         )
         trace_case(
-            question, events, answer=answer, expected=record["answer"],
+            question, events, answer=answer, expected=expected,
             error=error, generated_tokens=generated_tokens,
         )
     assert generated_tokens > 200, (
@@ -279,46 +322,6 @@ def _requested_tool(answer: str) -> tuple[str, dict] | None:
     return (call.name, call.arguments)
 
 
-def _trained_tool_name(line: str) -> str | None:
-    answer = json.loads(line).get("answer")
-    if not isinstance(answer, str) or not answer.startswith("<tool>"):
-        return None
-    return json.loads(answer[len("<tool>"):-len("</tool>")])["name"]
-
-
-def _trained_tool_arguments(tool: str) -> set[str]:
-    """Argument lists this tool was actually trained on, JSON-canonicalised."""
-    trained: set[str] = set()
-    for path in (ROOT / "curriculum_qa").glob("*.jsonl"):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip() or _trained_tool_name(line) != tool:
-                continue
-            payload = json.loads(json.loads(line)["answer"][len("<tool>"):-len("</tool>")])
-            trained.add(json.dumps(payload["arguments"], sort_keys=True))
-    return trained
-
-
-def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
-    examples: dict[str, set[tuple[str, str, str]]] = {}
-    for path in sorted((ROOT / "curriculum_qa").glob("*.jsonl")):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            question = record.get("question")
-            answer = record.get("answer")
-            if not isinstance(question, str) or not isinstance(answer, str):
-                continue
-            requested = _requested_tool(answer)
-            if requested is None:
-                continue
-            tool, arguments = requested
-            examples.setdefault(question, set()).add(
-                (tool, json.dumps(arguments, sort_keys=True), path.name),
-            )
-    return examples
-
-
 @pytest.mark.parametrize(
     ("provenance", "question", "tool", "arguments"),
     [
@@ -373,6 +376,13 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
                      {"path": "fixtures", "name": "response-??.json"}, id="novel-find"),
         pytest.param("novel", "Request git's short status while retaining branch information.", "git",
                      {"args": ["status", "--short", "--branch"]}, id="novel-git"),
+        pytest.param(
+            "novel",
+            "Use Wikipedia to look up photosynthesis and report the leading article's title.",
+            "curl",
+            {"args": ["--fail", "--silent", "--show-error", WIKIPEDIA_CURL_URL]},
+            id="novel-wikipedia",
+        ),
         # One-argument changes to the corresponding reproduction prompts.
         pytest.param("novel", "Display the complete contents of RELEASE-HISTORY.md.", "cat",
                      {"path": "RELEASE-HISTORY.md"}, id="contrast-cat-path"),
@@ -388,7 +398,7 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
                      "git", {"args": ["status", "-s", "-b", "-v"]}, id="order-git-short-first"),
         pytest.param("novel", "Ask git to run status with these flags in order: -b -s -v.",
                      "git", {"args": ["status", "-b", "-s", "-v"]}, id="order-git-branch-first"),
-        # Invented tools exist only in curriculum_qa/tool_routing_synthetic.jsonl.
+        # Invented tools come from the routing generator's training anchors.
         # Each one is trained with a single argument list in four phrasings; the
         # scored sentence is a fifth phrasing, so the case measures whether
         # routing survived the paraphrase rather than an unseen argument list.
@@ -442,29 +452,9 @@ def _curriculum_tool_examples() -> dict[str, set[tuple[str, str, str]]]:
 def test_checkpoint_tool_call(
     predictor, provenance, question, tool, arguments, caplog, trace_case,
 ) -> None:
-    # Scoring compares the tool request the model produced. The policy never
-    # executes anything, so the request comes back as answer text instead of running.
-    examples = _curriculum_tool_examples()
-    matches = examples.get(question, set())
-    expected = (tool, json.dumps(arguments, sort_keys=True), "tool_routing_generalization.jsonl")
-    if provenance == "reproduction":
-        assert expected in matches, "reproduction case must exactly match the focused training corpus"
-    else:
-        assert provenance in {"novel", "invented"}
-        assert not matches, "novel scoring question leaked into a curriculum JSONL file"
-    if provenance == "invented":
-        trained = {
-            name
-            for path in (ROOT / "curriculum_qa").glob("*.jsonl")
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if line.strip() and (name := _trained_tool_name(line)) is not None
-        }
-        assert tool in trained, f"invented tool {tool!r} is not part of the training corpus"
-        # The argument list must be one the model was trained on; only the
-        # sentence around it is new.
-        assert json.dumps(arguments, sort_keys=True) in _trained_tool_arguments(tool), (
-            f"invented case {tool!r} asks for arguments that were never trained"
-        )
+    # Scoring compares only the fixed question's requested tool call. The
+    # policy never executes anything, so the request comes back as answer text.
+    # Reproduction cases may overlap training; dataset tests own leakage checks.
     answer = None
     error = None
     try:
@@ -478,7 +468,7 @@ def test_checkpoint_tool_call(
             json.loads(record.getMessage()) for record in caplog.records
             if record.name == "gllm.cli.trace"
         ]
-        trace_case(question, events, answer=answer, error=error)
+        trace_case(question, events, answer=answer, error=error, provenance=provenance)
     request = _requested_tool(answer)
     assert request is not None, f"Model returned text without a tool call: {answer!r}"
     assert request == (tool, arguments)

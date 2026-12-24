@@ -1,0 +1,49 @@
+{%- if kind == "id_user" -%}
+Print the effective user name of the current shell.
+{%- elif kind == "sudo_default" -%}
+Print the user name that sudo would run a command as.
+{%- elif kind == "sudo_user" -%}
+Print the user name that sudo would use for the {{ user_a }} account without starting a shell.
+{%- elif kind == "write_user" -%}
+Save the current user name to {{ file_a }}.
+{%- elif kind == "which_full" -%}
+Show the full path the shell would run for {{ cmd_a }}.
+{%- elif kind == "which_all" -%}
+Show every match for {{ cmd_a }} on PATH, not just the first one.
+{%- elif kind == "which_no_alias" -%}
+Show the PATH entry for {{ cmd_a }} while ignoring any shell alias of that name.
+{%- elif kind == "which_two" -%}
+Show the paths for both {{ cmd_a }} and {{ cmd_b }} in one command.
+{%- elif kind == "xargs_wc" -%}
+Run wc -l on every filename listed in {{ file_a }}, batching them into as few commands as possible.
+{%- elif kind == "xargs_echo" -%}
+Run echo once per line read from {{ file_a }} using xargs.
+{%- elif kind == "xargs_convert" -%}
+Convert the images listed in {{ file_a }} with four parallel processes.
+{%- elif kind == "xargs_url" -%}
+Download every URL in {{ file_a }}, substituting each URL into the command in place of a placeholder.
+{%- elif kind == "yq_services" -%}
+Print every element of the services mapping in {{ file_a }} using yq.
+{%- elif kind == "yq_set_image" -%}
+Set the image of the service app in {{ file_a }} to nginx:1.27 and print the updated document.
+{%- elif kind == "yq_json" -%}
+Convert {{ file_a }} to JSON with yq.
+{%- elif kind == "yq_null" -%}
+Print the value of the key server.port from {{ file_a }} using yq.
+{%- elif kind == "dbus_system" -%}
+List the D-Bus services on the system bus.
+{%- elif kind == "dbus_user" -%}
+List the D-Bus services on the user session bus.
+{%- elif kind == "dbus_tree" -%}
+Show the object tree exported by the systemd D-Bus service.
+{%- elif kind == "dbus_introspect" -%}
+Show the methods, signals, and properties of the systemd Manager object.
+{%- elif kind == "dbus_missing" -%}
+List the D-Bus services on the system bus.
+{%- elif kind == "dbus_unknown" -%}
+Show the methods, signals, and properties of the systemd Manager object.
+{%- elif kind == "dbus_denied" -%}
+List the D-Bus services on the system bus.
+{%- elif kind == "yq_error" -%}
+Show every element of the services mapping in {{ file_a }} using yq.
+{%- endif -%}

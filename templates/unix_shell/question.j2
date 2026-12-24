@@ -1,0 +1,65 @@
+{%- if kind == "shopt_set_dotglob" -%}
+Make Bash filename globs include dotfiles.
+{%- elif kind == "shopt_query_nullglob" -%}
+Show whether the Bash nullglob option is currently enabled.
+{%- elif kind == "shopt_unset_histappend" -%}
+Turn off the Bash histappend option in the current shell.
+{%- elif kind == "shopt_print_extglob" -%}
+Print the current extglob setting as a command that can be pasted back into a script.
+{%- elif kind == "type_ls" -%}
+Show how the shell would interpret the name ls: alias, function, builtin, or file.
+{%- elif kind == "type_kind_cd" -%}
+Report only the kind of the command cd.
+{%- elif kind == "type_all_python" -%}
+Show every definition the shell would find for python3, aliases and functions included.
+{%- elif kind == "type_path_git" -%}
+Print only the PATH entry the shell would run for git.
+{%- elif kind == "trap_sigint" -%}
+Run a handler that prints interrupted when the script receives SIGINT.
+{%- elif kind == "trap_exit" -%}
+Set cleanup as the EXIT trap.
+{%- elif kind == "trap_remove_term" -%}
+Remove the handler that was set for SIGTERM.
+{%- elif kind == "trap_list" -%}
+List the traps currently set in the shell as commands that could restore them.
+{%- elif kind == "ulimit_open_files" -%}
+Show the maximum number of open files allowed in the current shell.
+{%- elif kind == "ulimit_raise" -%}
+Raise the open-file limit of the current shell to 4096.
+{%- elif kind == "ulimit_hard_stack" -%}
+Show the hard limit for the stack size.
+{%- elif kind == "ulimit_all" -%}
+Show every resource limit of the current shell in a human-readable form.
+{%- elif kind == "cd_directory" -%}
+Change the working directory to {{ dir }}.
+{%- elif kind == "cd_previous" -%}
+Switch back to the directory the shell was in before.
+{%- elif kind == "cd_dash_directory" -%}
+Change into `-{{ dir }}`.
+{%- elif kind == "cd_physical" -%}
+Change to a directory after resolving every symlink in the path.
+{%- elif kind == "time_make" -%}
+Measure how long make -j4 takes, showing real, user, and system time.
+{%- elif kind == "time_posix" -%}
+Time make -j4 using the portable POSIX output format.
+{%- elif kind == "time_pipeline" -%}
+Time a pipeline so that the whole pipeline is measured.
+{%- elif kind == "time_output" -%}
+Time make -j4 with the external time command and write the timing report to {{ file_a }}.
+{%- elif kind == "sleep_seconds" -%}
+Wait for 30 seconds.
+{%- elif kind == "sleep_minutes" -%}
+Wait for 15 minutes.
+{%- elif kind == "sleep_fraction" -%}
+Wait for 0.5 seconds.
+{%- elif kind == "sleep_hour_minute" -%}
+Wait for 1 hour and 20 minutes.
+{%- elif kind == "usleep_ms" -%}
+Pause for 250 milliseconds with usleep.
+{%- elif kind == "usleep_two_seconds" -%}
+Pause for two seconds with usleep.
+{%- elif kind == "usleep_microseconds" -%}
+Pause for 10 microseconds with usleep.
+{%- elif kind == "usleep_second" -%}
+Pause for one second with usleep.
+{%- endif -%}

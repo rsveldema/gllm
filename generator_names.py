@@ -12,6 +12,30 @@ import random
 
 from gllm.english_syntax import prose_patch_sources
 
+LANGUAGE_KEYWORDS = frozenset({
+    # C++ keywords, including alternative operator spellings.
+    "alignas", "alignof", "and", "and_eq", "asm", "atomic_cancel",
+    "atomic_commit", "atomic_noexcept", "auto", "bitand", "bitor", "bool",
+    "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t",
+    "class", "co_await", "co_return", "co_yield", "compl", "concept",
+    "const", "consteval", "constexpr", "constinit", "const_cast", "continue",
+    "contract_assert", "decltype", "default", "delete", "do", "double",
+    "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false",
+    "float", "for", "friend", "goto", "if", "inline", "int", "long",
+    "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr",
+    "operator", "or", "or_eq", "private", "protected", "public", "reflexpr",
+    "register", "reinterpret_cast", "requires", "return", "short", "signed",
+    "sizeof", "static", "static_assert", "static_cast", "struct", "switch",
+    "synchronized", "template", "this", "thread_local", "throw", "true",
+    "try", "typedef", "typeid", "typename", "union", "unsigned", "using",
+    "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
+    # Python keywords and soft keywords. Comparisons are case-insensitive below.
+    "as", "assert", "async", "await", "def", "del", "elif", "except",
+    "finally", "from", "global", "import", "in", "is", "lambda", "match",
+    "none", "nonlocal", "pass", "raise", "self", "type", "with", "yield",
+    "_",
+})
+
 _SYLLABLES = (
     "ba", "be", "bi", "bo", "ca", "ce", "co", "da", "de", "di", "do", "fa",
     "fe", "fi", "fo", "ga", "ge", "gi", "go", "ha", "he", "hi", "ho", "ka",
@@ -95,6 +119,10 @@ def random_identifier(
                 second = _syllable_word(rng).capitalize()
                 name = f"{word}{second}"
         folded = name.casefold()
-        if folded not in used and folded not in reserved:
+        if (
+            folded not in used
+            and folded not in LANGUAGE_KEYWORDS
+            and folded not in reserved
+        ):
             used.add(folded)
             return name

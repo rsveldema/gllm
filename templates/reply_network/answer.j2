@@ -1,0 +1,31 @@
+{%- if kind == "curl_save_ok" -%}
+{{ host }} was fetched and its body is saved in {{ out }}.
+{%- elif kind == "curl_save_404" -%}
+{{ host }} returned 404, so curl stopped and {{ out }} was not written.
+{%- elif kind == "curl_save_dns" -%}
+The host {{ host }} could not be resolved, so there is no network or DNS resolution available.
+{%- elif kind == "curl_headers" -%}
+{{ host }} answered with status 200, an HTML body, and a cache lifetime of 604800 seconds.
+{%- elif kind == "curl_headers_body" -%}
+{{ host }} returned status 200 with the body Example Domain.
+{%- elif kind == "curl_timeout" -%}
+The request timed out after 10 seconds.
+{%- elif kind == "curl_urlencode" -%}
+The request succeeded and {{ host }} returned the body Example Domain.
+{%- elif kind == "curl_redirect" -%}
+curl followed the redirect and saved the final response body in {{ out }}.
+{%- elif kind == "wget_save" -%}
+wget saved the page as {{ out }}. The page has 1256 bytes.
+{%- elif kind == "wget_spider_ok" -%}
+The spider check succeeded, so the {{ host }} page exists.
+{%- elif kind == "wget_spider_404" -%}
+The spider check reported 404 Not Found, so that page does not exist.
+{%- elif kind == "wget_body" -%}
+wget printed the beginning of the {{ host }} document, a doctype and html tag.
+{%- elif kind == "wget_timeout" -%}
+The connection to {{ host }} timed out after ten seconds and wget made no further attempt, so {{ out }} was not written.
+{%- elif kind == "wget_headers" -%}
+The server returned status 200. The content type is HTML.
+{%- elif kind == "wget_rate" -%}
+The 1256 byte page was saved as {{ out }} within the rate limit.
+{%- endif -%}

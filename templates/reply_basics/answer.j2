@@ -1,0 +1,17 @@
+{%- if kind == "count_lines" -%}
+{{ file_a }} has 128 lines.
+{%- elif kind == "count_lines_empty" -%}
+{{ file_a }} has 0 lines; the file is empty.
+{%- elif kind == "byte_count" -%}
+{{ file_a }} is 1024 bytes.
+{%- elif kind == "word_count" -%}
+{{ dir_a }}/{{ dir_b }}/{{ file_a }} contains 109 words.
+{%- elif kind == "wc_totals" -%}
+{{ file_a }} has 40 lines, 180 words, and 2048 bytes; {{ file_b }} has 25 lines, 90 words, and 1024 bytes; the two files together total 65 lines, 270 words, and 3072 bytes.
+{%- elif kind == "tail_lines" -%}
+The last four lines of {{ file_a }} are the log entries for steps 10, 20, 30, and 40, with losses 2.10, 1.94, 1.81, and 1.70.
+{%- elif kind == "tail_missing" -%}
+{{ file_a }} does not exist in the current directory, so tail printed nothing.
+{%- elif kind == "head_is_directory" -%}
+{{ dir_a }}/{{ file_a }} is a directory rather than a file, so head could not read it.
+{%- endif -%}

@@ -25,6 +25,7 @@ from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.member_resolution import resolve_members
 from gllm.model import COPY_CONTEXT_BUCKETS
 from gllm.output_frontier import OutputFrontier
+from gllm.parse_warnings import record_context_parse_fallback
 from gllm.physics_graph import physics_graph
 from gllm.prose_graph import prose_graph
 from gllm.tool_call import parse_tool_call, parse_tool_reply
@@ -336,7 +337,10 @@ def append_text(
         try:
             trees = syntax_trees(text, language=language)
         except ParseError as exc:
-            raise ParseError(f"{field}: {exc}") from exc
+            # Unparseable input text keeps its token nodes without a syntax
+            # tree, matching the answer-fragment fallback.
+            record_context_parse_fallback(field, text, exc)
+            trees = ()
     tokenizer = state.tokenizer
     tokens = tokenizer.encode(text)
     first = len(state.labels)

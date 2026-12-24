@@ -1,0 +1,25 @@
+{%- if kind == "zip_directory" -%}
+Create a zip archive named {{ file_a }} containing the {{ dir_a }} directory and everything under it.
+{%- elif kind == "zip_add_file" -%}
+Add the file {{ file_b }} to the existing archive {{ file_a }}.
+{%- elif kind == "zip_compress" -%}
+Zip the {{ dir_a }} directory with the strongest deflate compression.
+{%- elif kind == "zip_exclude" -%}
+Create {{ file_a }} from {{ dir_a }}. Do not include files ending in `.pyc`. Do not list the added files.
+{%- elif kind == "unzip_list" -%}
+List the contents of {{ file_a }} without extracting anything.
+{%- elif kind == "unzip_directory" -%}
+Extract {{ file_a }} into the directory {{ dir }}.
+{%- elif kind == "unzip_overwrite" -%}
+Extract {{ file_a }}, overwriting existing files without asking.
+{%- elif kind == "unzip_member" -%}
+Extract only {{ file_b }} from {{ file_a }}.
+{%- elif kind == "zcat_plain" -%}
+Print the contents of {{ file_a }} to the terminal without making an uncompressed copy.
+{%- elif kind == "zcat_forced" -%}
+Print the contents of a gzip file. Use a filename without a gzip suffix.
+{%- elif kind == "zcat_list" -%}
+List the stored name, size, and ratio of the entries in {{ file_a }}.
+{%- elif kind == "zcat_test" -%}
+Check whether {{ file_a }} is a valid gzip file without printing its contents.
+{%- endif -%}

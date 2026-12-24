@@ -1,0 +1,81 @@
+{%- if kind == "cat_changelog" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ file_a }}"}}</tool>
+{%- elif kind == "cat_release" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path_a }}"}}</tool>
+{%- elif kind == "awk_field" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ file_a }}","field":3}}</tool>
+{%- elif kind == "awk_column" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path_a }}","field":4}}</tool>
+{%- elif kind == "grep_regex" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path_a }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "grep_pattern" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path_a }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "find_glob" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"{{ glob_a }}"}}</tool>
+{%- elif kind == "find_named" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"{{ glob_a }}"}}</tool>
+{%- elif kind == "git_porcelain" -%}
+<tool>{"name":"git","arguments":{"args":["status","--porcelain=v2"]}}</tool>
+{%- elif kind == "git_log" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","-n","5"]}}</tool>
+{%- elif kind == "uniq_colors" -%}
+<tool>{"name":"uniq","arguments":{"args":["-c","{{ file_a }}"]}}</tool>
+{%- elif kind == "uniq_cities" -%}
+<tool>{"name":"uniq","arguments":{"args":["-c","{{ file_a }}"]}}</tool>
+{%- elif kind == "head_license" -%}
+<tool>{"name":"head","arguments":{"args":["-n","25","{{ file_a }}"]}}</tool>
+{%- elif kind == "head_server" -%}
+<tool>{"name":"head","arguments":{"args":["-n","3","{{ path_a }}"]}}</tool>
+{%- elif kind == "wc_main" -%}
+<tool>{"name":"wc","arguments":{"args":["-l","{{ path_a }}"]}}</tool>
+{%- elif kind == "wc_events" -%}
+<tool>{"name":"wc","arguments":{"args":["-l","{{ path_a }}"]}}</tool>
+{%- elif kind == "zcat_access" -%}
+<tool>{"name":"zcat","arguments":{"args":["-l","{{ file_a }}"]}}</tool>
+{%- elif kind == "zcat_db" -%}
+<tool>{"name":"zcat","arguments":{"args":["-l","{{ path_a }}"]}}</tool>
+{%- elif kind == "cmp_images" -%}
+<tool>{"name":"cmp","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "cmp_build" -%}
+<tool>{"name":"cmp","arguments":{"args":["{{ path_a }}","{{ path_b }}"]}}</tool>
+{%- elif kind == "diff_before" -%}
+<tool>{"name":"diff","arguments":{"args":["-u","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "diff_expected" -%}
+<tool>{"name":"diff","arguments":{"args":["-u","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "unzip_release" -%}
+<tool>{"name":"unzip","arguments":{"args":["-l","{{ file_a }}"]}}</tool>
+{%- elif kind == "unzip_artifacts" -%}
+<tool>{"name":"unzip","arguments":{"args":["-l","{{ path_a }}"]}}</tool>
+{%- elif kind == "strings_server" -%}
+<tool>{"name":"strings","arguments":{"args":["{{ path_a }}"]}}</tool>
+{%- elif kind == "strings_firmware" -%}
+<tool>{"name":"strings","arguments":{"args":["{{ file_a }}"]}}</tool>
+{%- elif kind == "clangformat_llvm" -%}
+<tool>{"name":"clang-format","arguments":{"args":["--style={{ style }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "clangformat_chromium" -%}
+<tool>{"name":"clang-format","arguments":{"args":["--style={{ style }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "type_ll" -%}
+<tool>{"name":"type","arguments":{"args":["{{ cmd_a }}"]}}</tool>
+{%- elif kind == "type_printf" -%}
+<tool>{"name":"type","arguments":{"args":["{{ cmd_a }}"]}}</tool>
+{%- elif kind == "which_node" -%}
+<tool>{"name":"which","arguments":{"args":["{{ cmd_a }}"]}}</tool>
+{%- elif kind == "which_ruby" -%}
+<tool>{"name":"which","arguments":{"args":["{{ cmd_a }}"]}}</tool>
+{%- elif kind == "ulimit_openfiles" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-n"]}}</tool>
+{%- elif kind == "ulimit_query" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-n"]}}</tool>
+{%- elif kind == "cp_settings" -%}
+<tool>{"name":"cp","arguments":{"args":["{{ file_a }}","{{ file_a }}.bak"]}}</tool>
+{%- elif kind == "cp_notes" -%}
+<tool>{"name":"cp","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "yq_replicas" -%}
+<tool>{"name":"yq","arguments":{"args":[".{{ parent_a }}.{{ key_a }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "yq_image" -%}
+<tool>{"name":"yq","arguments":{"args":[".{{ parent_a }}.tag","{{ file_a }}"]}}</tool>
+{%- elif kind == "grep_scorer" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path_a }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "find_scorer" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"{{ glob_a }}"}}</tool>
+{%- endif -%}

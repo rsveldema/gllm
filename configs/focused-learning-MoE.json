@@ -1,0 +1,976 @@
+{
+  "base_checkpoint": "../checkpoints/focused-base-basic-prose.pt",
+  "merged_output": "../checkpoints/focused_merged.pt",
+  "base_replay_priority": 100,
+  "grpo_groups": 512,
+  "grpo_training": {
+    "epochs": 3,
+    "learning_rate": 1e-05,
+    "patience": 2
+  },
+  "training": {
+    "checkpoint_interval_seconds": 300,
+    "epochs": 20,
+    "batch_size": 4,
+    "learning_rate": 0.0001,
+    "optimizer": "adamw",
+    "dropout": 0.1,
+    "patience": 3,
+    "device": "cuda",
+    "precision": "float16",
+    "hidden_dim": 1536,
+    "layers": 12,
+    "ffn_multiplier": 2,
+    "relation_bases": 8,
+    "answer_history_width": 16,
+    "answer_memory_slots": 32,
+    "pause_tokens": 4,
+    "max_generated_tokens": 8192,
+    "num_alternatives": 3,
+    "beam_width": 4
+  },
+  "base_stages": [
+    {
+      "name": "logic, dispatch, and tool prerequisites",
+      "output": "../checkpoints/focused-base-logic-dispatch-tools.pt",
+      "data": [
+        {
+          "path": "../curriculum_qa/logic_two_hop_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "logic"
+        },
+        {
+          "path": "../curriculum_qa/logic_two_hop_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "logic"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_boolean_basics_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_validation_lexicon_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        }
+      ],
+      "training": {
+        "epochs": 6,
+        "learning_rate": 0.001,
+        "patience": null
+      },
+      "epoch_generators": [
+        {
+          "name": "unix_routing",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_basics",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_files",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        }
+      ]
+    },
+    {
+      "name": "basic tool-backed mathematics",
+      "output": "../checkpoints/focused-base-tool-backed-mathematics.pt",
+      "data": [
+        {
+          "path": "../curriculum_qa/math.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/arithmetic_language.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        }
+      ],
+      "training": {
+        "epochs": 6,
+        "learning_rate": 0.001,
+        "patience": null
+      }
+    },
+    {
+      "name": "basic prose and coding",
+      "output": "../checkpoints/focused-base-basic-prose.pt",
+      "data": [
+        {
+          "path": "../curriculum_qa/greetings.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/greeting_history.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/history.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/context_recall.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/squad_reading.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_reading_1.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_reading_2.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_grounding_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_grounding_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_bridges_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/prose_bridges_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_functions.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        }
+      ],
+      "training": {
+        "epochs": 12,
+        "learning_rate": 0.0003,
+        "patience": 3
+      }
+    }
+  ],
+  "topics": [
+    {
+      "name": "agent and tool orchestration",
+      "base_replay": [
+        "../curriculum_qa/logic_fork_train.jsonl",
+        "../curriculum_qa/logic_fork_validation.jsonl",
+        "../curriculum_qa/math.jsonl"
+      ],
+      "data": [
+        {
+          "path": "../curriculum_qa/knowledge_fork_qa.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_fork_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        }
+      ],
+      "output": "../checkpoints/focused-agents.pt",
+      "epoch_generators": [
+        {
+          "name": "unix_routing",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_routing_nl2bash",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "routing_linux_readonly",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 66
+        },
+        {
+          "name": "routing_generalization",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "routing_synthetic",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_history",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_sequences",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_python",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_ruby",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_bash",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_compilation",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_curl",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_wget",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_text",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_compare",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_archive",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_files",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_shell",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_system",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_basics",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_text",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_shell",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_system",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_compare",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_archive",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_build",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_network",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "reply_workspace",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "tools_practice",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "unix_curriculum",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "hf_nl2bash_1",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "hf_nl2bash_2",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "hf_nl2bash_regex",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        }
+      ]
+    },
+    {
+      "name": "math",
+      "base_replay": [
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl",
+        "../curriculum_qa/coding_functions.jsonl"
+      ],
+      "data": [
+        {
+          "path": "../curriculum_qa/arithmetic_addition.jsonl",
+          "priority": 90,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/arithmetic_multidigit_addition.jsonl",
+          "priority": 80,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/arithmetic_addition_generalization.jsonl",
+          "priority": 80,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/arithmetic_multidigit_multiplication.jsonl",
+          "priority": 70,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/circle_formulas.jsonl",
+          "priority": 50,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/math_gsm8k.jsonl",
+          "priority": 40,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/math_practice.jsonl",
+          "priority": 30,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/physics_expert_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_file_measurements_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_narrative_validation.jsonl",
+          "priority": 100,
+          "split": "validation",
+          "grammar": "physics"
+        },
+        {
+          "path": "../curriculum_qa/physics_context.jsonl",
+          "priority": 100,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/pythagoras_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/linear_equations_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/geometry_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/commutativity_context.jsonl",
+          "priority": 100,
+          "split": "random",
+          "grammar": "general"
+        }
+      ],
+      "output": "../checkpoints/focused-math.pt",
+      "epoch_generators": [
+        {
+          "name": "physics_expert",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 100
+        },
+        {
+          "name": "physics_narrative",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 100
+        },
+        {
+          "name": "physics_file_measurements",
+          "priority": 100,
+          "grammar": "physics",
+          "variants": 20
+        },
+        {
+          "name": "physics_mechanics",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "physics_predictions",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "physics_practice",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 10
+        },
+        {
+          "name": "math_practice",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 40
+        },
+        {
+          "name": "math_identities",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 8
+        },
+        {
+          "name": "math_fractions",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "math_signed_arithmetic",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "math_statistics",
+          "priority": 100,
+          "grammar": "general",
+          "variants": 24
+        }
+      ]
+    },
+    {
+      "name": "logic",
+      "base_replay": [
+        "../curriculum_qa/logic_two_hop_train.jsonl",
+        "../curriculum_qa/logic_two_hop_validation.jsonl",
+        "../curriculum_qa/logic_boolean_basics_train.jsonl",
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl"
+      ],
+      "data": [
+        {
+          "path": "../curriculum_qa/logic.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_conditionals.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_quantifiers.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_constraints.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_boolean_multihop_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_boolean_multihop_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_ruletaker_depth1.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_ruletaker_depth2.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_ruletaker_depth3.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_folio_1.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_folio_2.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_reasoning_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/logic_practice.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        }
+      ],
+      "output": "../checkpoints/focused-logic.pt",
+      "epoch_generators": [
+        {
+          "name": "logic_reasoning",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "logic_chain_of_thought",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 12
+        }
+      ],
+      "training": {
+        "batch_size": 4,
+        "checkpoint_activations_to_cpu": true,
+        "learning_rate": 0.0001,
+        "patience": 3
+      }
+    },
+    {
+      "name": "coding",
+      "base_replay": [
+        "../curriculum_qa/math.jsonl",
+        "../curriculum_qa/arithmetic_language.jsonl",
+        "../curriculum_qa/coding_functions.jsonl"
+      ],
+      "data": [
+        {
+          "path": "../curriculum_qa/programming_fundamentals.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/programming_concepts.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/openmp.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_practice.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_basics.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_run_requests.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_composition.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_dynamic_programming.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_python_arithmetic.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_file_io_train.jsonl",
+          "priority": 0,
+          "split": "train",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_file_io_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_design_patterns_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        },
+        {
+          "path": "../curriculum_qa/coding_algorithms_validation.jsonl",
+          "priority": 0,
+          "split": "validation",
+          "grammar": "general"
+        }
+      ],
+      "output": "../checkpoints/focused-coding.pt",
+      "training": {
+        "bpe_exclude": [
+          "curriculum_qa/coding_file_io_train.jsonl",
+          "curriculum_qa/coding_run_requests.jsonl",
+          "curriculum_qa/coding_composition.jsonl"
+        ]
+      },
+      "epoch_generators": [
+        {
+          "name": "coding_algorithms",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "coding_basics",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 64
+        },
+        {
+          "name": "coding_sorting",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "file_io",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "design_patterns",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_classes",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_composition",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 10
+        },
+        {
+          "name": "code_refactorings",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_run_requests",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 8
+        },
+        {
+          "name": "code_translations",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "stack_trace_fixes",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 24
+        },
+        {
+          "name": "code_answers",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_generation",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_translation_examples",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "code_json_conversion",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 3
+        },
+        {
+          "name": "coding_dynamic_programming",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "coding_functions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "coding_python_arithmetic",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 1
+        },
+        {
+          "name": "python_exceptions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 16
+        },
+        {
+          "name": "cpp_exceptions",
+          "priority": 0,
+          "grammar": "general",
+          "variants": 16
+        }
+      ]
+    },
+    {
+      "name": "prose",
+      "base_replay_priority": 0,
+      "base_replay": [
+        "../curriculum_qa/greetings.jsonl",
+        "../curriculum_qa/greeting_history.jsonl",
+        "../curriculum_qa/history.jsonl",
+        "../curriculum_qa/context_recall.jsonl",
+        "../curriculum_qa/squad_reading.jsonl",
+        "../curriculum_qa/prose_reading_1.jsonl",
+        "../curriculum_qa/prose_reading_2.jsonl",
+        "../curriculum_qa/prose_grounding_train.jsonl",
+        "../curriculum_qa/prose_grounding_validation.jsonl",
+        "../curriculum_qa/prose_bridges_train.jsonl",
+        "../curriculum_qa/prose_bridges_validation.jsonl"
+      ],
+      "data": [
+        {
+          "path": "../curriculum_qa/prose_explanations.jsonl",
+          "priority": 0,
+          "split": "random",
+          "grammar": "general"
+        }
+      ],
+      "output": "../checkpoints/focused-prose.pt"
+    }
+  ],
+  "merge": {
+    "method": "ties",
+    "parameters": {
+      "weight": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.5
+      ],
+      "density": 0.5,
+      "normalize": true
+    }
+  }
+}

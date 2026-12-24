@@ -1,0 +1,17 @@
+{%- if kind == "cmp_basic" -%}
+<tool>{"name":"cmp","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "cmp_list" -%}
+<tool>{"name":"cmp","arguments":{"args":["-l","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "cmp_silent" -%}
+<tool>{"name":"cmp","arguments":{"args":["-s","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "cmp_skip" -%}
+<tool>{"name":"cmp","arguments":{"args":["-i","16","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "diff_unified" -%}
+<tool>{"name":"diff","arguments":{"args":["-u","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "diff_dirs" -%}
+<tool>{"name":"diff","arguments":{"args":["-rq","{{ dir_a }}","{{ dir_b }}"]}}</tool>
+{%- elif kind == "diff_whitespace" -%}
+<tool>{"name":"diff","arguments":{"args":["-b","-B","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "diff_side_by_side" -%}
+<tool>{"name":"diff","arguments":{"args":["-y","-W","120","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- endif -%}

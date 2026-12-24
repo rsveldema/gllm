@@ -1,0 +1,17 @@
+{%- if kind == "count_lines" -%}
+Count the lines in {{ file_a }} and tell me the total.
+{%- elif kind == "count_lines_empty" -%}
+Count the lines in {{ file_a }} and tell me the total.
+{%- elif kind == "byte_count" -%}
+Report the byte count of {{ file_a }}.
+{%- elif kind == "word_count" -%}
+How many whitespace-separated words are in {{ dir_a }}/{{ dir_b }}/{{ file_a }}?
+{%- elif kind == "wc_totals" -%}
+Print line, word, and byte totals for both {{ file_a }} and {{ file_b }}.
+{%- elif kind == "tail_lines" -%}
+Show the last four lines of {{ file_a }}.
+{%- elif kind == "tail_missing" -%}
+Print the last four lines of {{ file_a }}.
+{%- elif kind == "head_is_directory" -%}
+Show the first six lines of {{ dir_a }}/{{ file_a }}.
+{%- endif -%}

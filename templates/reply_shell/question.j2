@@ -1,0 +1,73 @@
+{%- if kind == "shopt_dotglob" -%}
+Make Bash filename globs include dotfiles.
+{%- elif kind == "shopt_nullglob_on" -%}
+Show whether the Bash nullglob option is currently enabled.
+{%- elif kind == "shopt_nullglob_off" -%}
+Show whether the Bash nullglob option is currently enabled.
+{%- elif kind == "shopt_histappend_off" -%}
+Turn off the Bash histappend option in the current shell.
+{%- elif kind == "type_full" -%}
+Show how the shell would interpret the name {{ cmd_a }}: alias, function, builtin, or file.
+{%- elif kind == "type_quiet" -%}
+Report only the kind of the command {{ cmd_a }}.
+{%- elif kind == "type_all" -%}
+Show every definition the shell would find for {{ cmd_a }}, aliases and functions included.
+{%- elif kind == "type_missing" -%}
+Print only the PATH entry the shell would run for {{ cmd_a }}.
+{%- elif kind == "trap_sigint" -%}
+Run a handler that prints interrupted when the script receives SIGINT.
+{%- elif kind == "trap_set" -%}
+Set {{ cmd_a }} as the EXIT trap.
+{%- elif kind == "trap_remove" -%}
+Remove the handler that was set for SIGTERM.
+{%- elif kind == "trap_list" -%}
+List the traps currently set in the shell as commands that could restore them.
+{%- elif kind == "trap_list_empty" -%}
+List the traps currently set in the shell as commands that could restore them.
+{%- elif kind == "ulimit_show" -%}
+Show the maximum number of open files allowed in the current shell.
+{%- elif kind == "ulimit_raise" -%}
+Raise the open-file limit of the current shell to 4096.
+{%- elif kind == "ulimit_denied" -%}
+Raise the open-file limit of the current shell to 4096.
+{%- elif kind == "ulimit_stack" -%}
+Show the hard limit for the stack size.
+{%- elif kind == "ulimit_all" -%}
+Show every resource limit of the current shell in a human-readable form.
+{%- elif kind == "cd_basic" -%}
+Change the working directory to {{ dir_a }}.
+{%- elif kind == "cd_missing" -%}
+Change the working directory to {{ dir_a }}.
+{%- elif kind == "cd_back" -%}
+Switch back to the directory the shell was in before.
+{%- elif kind == "cd_dash" -%}
+Change into `-{{ dir_a }}`.
+{%- elif kind == "cd_physical" -%}
+Change to a directory after resolving every symlink in the path.
+{%- elif kind == "time_real" -%}
+Measure how long make -j4 takes, showing real, user, and system time.
+{%- elif kind == "time_posix" -%}
+Time make -j4 using the portable POSIX output format.
+{%- elif kind == "time_pipeline" -%}
+Time a pipeline so that the whole pipeline is measured.
+{%- elif kind == "time_external" -%}
+Time make -j4 with the external time command and write the timing report to {{ file_a }}.
+{%- elif kind == "sleep_30" -%}
+Wait for 30 seconds.
+{%- elif kind == "sleep_15m" -%}
+Wait for 15 minutes.
+{%- elif kind == "sleep_half" -%}
+Wait for 0.5 seconds.
+{%- elif kind == "sleep_hm" -%}
+Wait for 1 hour and 20 minutes.
+{%- elif kind == "sleep_invalid" -%}
+Pause for 30 seconds.
+{%- elif kind == "usleep_ms" -%}
+Pause for 250 milliseconds with usleep.
+{%- elif kind == "usleep_two" -%}
+Pause for two seconds with usleep.
+{%- elif kind == "usleep_us" -%}
+Pause for 10 microseconds with usleep.
+{%- elif kind == "usleep_invalid" -%}
+Pause for one second with usleep.
+{%- endif -%}

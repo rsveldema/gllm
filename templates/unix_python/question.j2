@@ -1,0 +1,15 @@
+{%- if kind == "python_second_word" -%}
+Write Python code that prints the second word from each line of {{ file_a }} when that line has at least two words.
+{%- elif kind == "python_count_word" -%}
+Write Python code that counts exact occurrences of the whitespace-separated word apple in {{ file_a }}, ignoring case.
+{%- elif kind == "python_long_words" -%}
+Write Python code that prints whitespace-separated words longer than six characters from {{ file_a }}.
+{%- elif kind == "python_fetch_status" -%}
+Write Python using the standard library to fetch {{ host_a }} with a timeout, then print the status and at most 200 decoded bytes.
+{%- elif kind == "python_head_status" -%}
+Write Python code that sends a HEAD request to {{ host_a }} and prints its HTTP status code.
+{%- elif kind == "python_content_type" -%}
+Use Python's urllib to request {{ host_a }} with an Accept: text/html header and print the returned content type.
+{%- elif kind == "python_urlencode" -%}
+Write Python code that URL-encodes q=hello world, requests that URL from {{ host_a }}, and prints the response status.
+{%- endif -%}

@@ -1,0 +1,45 @@
+{%- if kind == "build_hello_ok" -%}
+{{ src }} compiled with no warnings and the executable {{ exe }} was created.
+{%- elif kind == "build_hello_error" -%}
+The build failed: {{ src }} is missing a semicolon before the closing brace on line 5, so no executable was produced.
+{%- elif kind == "build_hello_warn" -%}
+{{ src }} compiled into the executable {{ exe }}, but it produced one warning about the unused variable count on line 3.
+{%- elif kind == "compile_obj_debug" -%}
+{{ src }} was compiled into the object file {{ obj }} with debug information; nothing was linked.
+{%- elif kind == "compile_strict_err" -%}
+{{ obj }} was not created: {{ src }} uses M_PI without including math.h or defining _USE_MATH_DEFINES.
+{%- elif kind == "build_optimized" -%}
+{{ exe }} was built successfully. The optimization level was 2.
+{%- elif kind == "build_missing_src" -%}
+{{ src }} does not exist, so the build did not start.
+{%- elif kind == "build_cpp20" -%}
+{{ exe }} was built from {{ src }} with no warnings.
+{%- elif kind == "compile_cpp_warn" -%}
+{{ obj }} was created, but the compiler warned that the for clause on line 22 has misleading indentation.
+{%- elif kind == "compile_obj_nolink" -%}
+{{ dir_a }}/{{ dir_b }}/{{ src }} was compiled into {{ obj }} without linking.
+{%- elif kind == "make_default_build" -%}
+make ran the default target and linked the executable {{ exe }}.
+{%- elif kind == "make_no_makefile" -%}
+There is no makefile in the current directory, so make built nothing.
+{%- elif kind == "make_up_to_date" -%}
+make reported that {{ target }} is up to date, so no recompilation was needed.
+{%- elif kind == "make_test_pass" -%}
+The test target ran and reported 3 passed and 0 failed.
+{%- elif kind == "make_test_fail" -%}
+The test target failed: one test passed and two failed, and make stopped with an error on line 7 of the makefile.
+{%- elif kind == "cmake_config_ok" -%}
+The configuration succeeded.
+{%- elif kind == "cmake_no_lists" -%}
+CMake stopped because the current directory has no CMakeLists.txt.
+{%- elif kind == "cmake_build_parallel" -%}
+The CMake build finished with all four jobs and the target {{ target }} is built.
+{%- elif kind == "clangformat_inplace" -%}
+{{ src }} was formatted successfully.
+{%- elif kind == "clangformat_check_fail" -%}
+{{ src }} failed the format check at line 12.
+{%- elif kind == "clangformat_check_ok" -%}
+{{ src }} already matches the configured clang-format style.
+{%- elif kind == "clangformat_stdout" -%}
+In LLVM style {{ src }} is a main function whose body returns 0 on its own line.
+{%- endif -%}

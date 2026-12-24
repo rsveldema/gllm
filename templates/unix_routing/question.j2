@@ -1,0 +1,73 @@
+{%- if kind == "route_git_status" -%}
+git status
+{%- elif kind == "route_git_status_short" -%}
+git status --short
+{%- elif kind == "route_show_git_status" -%}
+Show git status.
+{%- elif kind == "route_what_is_git_status" -%}
+What is the git status?
+{%- elif kind == "route_working_tree_status" -%}
+Show the working tree status.
+{%- elif kind == "route_show_git_status_short" -%}
+Show git status in short format.
+{%- elif kind == "route_what_is_short_status" -%}
+What is the short git status?
+{%- elif kind == "route_pytorch_grep" -%}
+Does this project use PyTorch?
+{%- elif kind == "route_tree_sitter_grep" -%}
+Does this project use Tree-sitter?
+{%- elif kind == "route_java_find" -%}
+Does the project contain Java code?
+{%- elif kind == "route_python_find" -%}
+Does this project contain Python code?
+{%- elif kind == "route_rust_find" -%}
+Does the project contain Rust code?
+{%- elif kind == "route_is_git_repo" -%}
+Is this a Git repository?
+{%- elif kind == "route_show_file" -%}
+show me {{ file_a }}
+{%- elif kind == "route_grep_foo" -%}
+is there a file that contains {{ word }}
+{%- elif kind == "route_sed_foo_bar" -%}
+replace {{ word_a }} with {{ word_b }} in {{ file_a }}
+{%- elif kind == "route_awk_column" -%}
+show me the second column of {{ file_a }}
+{%- elif kind == "route_status_file" -%}
+git status {{ file_a }}
+{%- elif kind == "route_git_log" -%}
+git log
+{%- elif kind == "route_full_status" -%}
+Show the full git status.
+{%- elif kind == "route_status_no_abbrev" -%}
+Show git status without abbreviations.
+{%- elif kind == "route_current_status" -%}
+What is the current working tree status?
+{%- elif kind == "route_ordinary_status" -%}
+Show the ordinary git status for this repository.
+{%- elif kind == "route_status_s" -%}
+git status -s
+{%- elif kind == "route_status_branch" -%}
+git status --branch
+{%- elif kind == "route_status_short_branch" -%}
+git status --short --branch
+{%- elif kind == "route_show_short_branch" -%}
+Show git status in short format with branch information.
+{%- elif kind == "route_status_porcelain" -%}
+git status --porcelain
+{%- elif kind == "route_status_porcelain_v1" -%}
+Show the working tree status in Git porcelain format version 1.
+{%- elif kind == "route_status_readme" -%}
+git status -- {{ file_a }}
+{%- elif kind == "route_status_short_readme" -%}
+git status --short -- {{ file_a }}
+{%- elif kind == "route_status_two_files" -%}
+git status -- {{ file_a }} {{ file_b }}
+{%- elif kind == "route_git_diff" -%}
+git diff
+{%- elif kind == "route_git_diff_stat" -%}
+git diff --stat
+{%- elif kind == "route_git_diff_cached_stat" -%}
+git diff --cached --stat
+{%- elif kind == "route_git_branch" -%}
+git branch
+{%- endif -%}

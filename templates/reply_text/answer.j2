@@ -1,0 +1,49 @@
+{%- if kind == "echo_hello" -%}
+The command printed hello world.
+{%- elif kind == "echo_lines" -%}
+echo printed the two lines first and second.
+{%- elif kind == "echo_no_newline" -%}
+The command printed done without a trailing newline.
+{%- elif kind == "echo_no_expand" -%}
+The output matched the input exactly.
+{%- elif kind == "printf_zero_pad" -%}
+printf printed 000042.
+{%- elif kind == "printf_float" -%}
+printf printed total 7.50.
+{%- elif kind == "printf_files" -%}
+printf printed {{ file_a }}, {{ file_b }}, and {{ file_c }} on three separate lines.
+{%- elif kind == "printf_header" -%}
+printf printed the header row with the three tab-separated columns name, size, and path.
+{%- elif kind == "strings_binary" -%}
+Three printable strings were found.
+{%- elif kind == "strings_min_length" -%}
+{{ file_a }} contains no printable strings that are 12 characters or longer.
+{%- elif kind == "strings_offsets" -%}
+{{ file_a }} has two printable strings: init at offset 1a2c and finish at offset 3f40.
+{%- elif kind == "strings_utf16" -%}
+{{ file_a }} contains the UTF-16 strings secret and login.
+{%- elif kind == "locate_name" -%}
+The locate database has two matches: /{{ dir_a }}/{{ dir_b }}/{{ file_a }} and /{{ dir_a }}/{{ dir_b }}/{{ file_a }}.dpkg-old.
+{%- elif kind == "locate_ignore_case" -%}
+There are two case-insensitive matches: /{{ dir_a }}/{{ dir_b }}/{{ file_a }} and /{{ dir_c }}/{{ dir_d }}/{{ dir_e }}/{{ file_b }}.
+{%- elif kind == "locate_limit" -%}
+Two {{ name_a }} matches were found.
+{%- elif kind == "locate_regex" -%}
+The locate database is out of date; run updatedb and search again.
+{%- elif kind == "uniq_consecutive" -%}
+After collapsing consecutive duplicates, {{ file_a }} lists ana, bob, bob, and zoe.
+{%- elif kind == "uniq_count" -%}
+In {{ file_a }} the line ana occurs twice, bob once, and zoe three times.
+{%- elif kind == "uniq_repeated" -%}
+The repeated lines in {{ file_a }} are ana and zoe.
+{%- elif kind == "uniq_unique" -%}
+bob is the only line in {{ file_a }} that is not repeated.
+{%- elif kind == "tee_make" -%}
+make finished successfully and its two build steps are now saved in {{ file_a }}.
+{%- elif kind == "tee_append" -%}
+The line reviewed was printed and appended to {{ file_a }}.
+{%- elif kind == "tee_df" -%}
+The disk usage report was displayed and copied into {{ file_a }} and {{ file_b }}.
+{%- elif kind == "tee_signal" -%}
+tee finished without output, so the pipeline produced nothing to save.
+{%- endif -%}

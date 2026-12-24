@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Generate grouped physics formula examples with disjoint held-out values."""
+"""Generate physics formula examples from Jinja2 templates."""
 
 import json
 import random
 from pathlib import Path
 
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
 ROOT = Path(__file__).resolve().parent
+_ENV = Environment(
+    loader=FileSystemLoader(ROOT / "templates" / "physics_expert"),
+    undefined=StrictUndefined,
+    keep_trailing_newline=True,
+    autoescape=False,
+)
 FAMILIES = (
     ("distance", "speed", "time", "times"),
     ("displacement", "velocity", "time", "times"),
@@ -32,6 +40,36 @@ FORMULA_KNOWLEDGE = (
 )
 
 
+def _render(template: str, **values: object) -> str:
+    return _ENV.get_template(template).render(**values).strip()
+
+
+def _record(context: str, question: str, answer: str, epoch: int) -> dict:
+    return {
+        "context": [{"type": "text", "text": context}],
+        "question": question,
+        "answer": answer,
+        "epoch": epoch,
+        "output_type": "prose",
+    }
+
+
+def _numeric_record(
+    result: str, left: str, right: str, operator: str,
+    first: int, second: int, answer: int, epoch: int,
+) -> dict:
+    values = {
+        "result": result, "left": left, "right": right, "operator": operator,
+        "first": first, "second": second, "answer": answer,
+    }
+    return _record(
+        _render("numeric/context.j2", **values),
+        _render("numeric/question.j2", **values),
+        _render("numeric/answer.j2", **values),
+        epoch,
+    )
+
+
 def records(start: int, count: int, epoch: int) -> list[dict]:
     output = []
     for result, left, right, operator in FAMILIES:
@@ -42,17 +80,15 @@ def records(start: int, count: int, epoch: int) -> list[dict]:
                 first, second, answer = a, b, a * b
             else:
                 first, second, answer = a * b, b, a
-            output.append({
-                "context": [{"type": "text", "text": f"{result} equals {left} {operator} {right}."}],
-                "question": f"Given {left} is {first} and {right} is {second}, what is {result}?",
-                "answer": str(answer),
-                "output_type": "prose",
-                "epoch": epoch,
-            })
+            output.append(_numeric_record(
+                result, left, right, operator, first, second, answer, epoch,
+            ))
     return output
 
 
 def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
+    if type(variants_per_family) is not int or variants_per_family <= 0:
+        raise ValueError("variants_per_family must be a positive integer")
     rng = random.Random(seed)
     holdout = set(range(211, 231))
     values = [value for value in range(102, 1000) if value not in holdout]
@@ -68,26 +104,25 @@ def random_records(seed: int, variants_per_family: int = 3) -> list[dict]:
                 first, second, answer = a, b, a * b
             else:
                 first, second, answer = a * b, b, a
-            rows.append({
-                "context": [{"type": "text", "text": f"{result} equals {left} {operator} {right}."}],
-                "question": f"Given {left} is {first} and {right} is {second}, what is {result}?",
-                "answer": str(answer),
-                "output_type": "prose",
-                "epoch": -1,
-            })
+            rows.append(_numeric_record(
+                result, left, right, operator, first, second, answer, -1,
+            ))
+    # Keep the training phrasing distinct from the validation knowledge records.
+    rows.extend({**record, "epoch": -1} for record in knowledge_records(0))
     return rows
 
 
 def knowledge_records(epoch: int) -> list[dict]:
     rows = []
     for context, question, answer in FORMULA_KNOWLEDGE:
-        rows.append({
-            "context": [{"type": "text", "text": context}],
-            "question": question if epoch == 0 else f"According to the statement, {question[0].lower() + question[1:]}",
-            "answer": answer,
-            "output_type": "prose",
-            "epoch": epoch,
-        })
+        if epoch != 0:
+            question = f"According to the statement, {question[0].lower() + question[1:]}"
+        rows.append(_record(
+            _render("knowledge/context.j2", context=context),
+            _render("knowledge/question.j2", question=question),
+            _render("knowledge/answer.j2", answer=answer),
+            epoch,
+        ))
     return rows
 
 
@@ -97,5 +132,4 @@ def write(name: str, rows: list[dict]) -> None:
 
 
 if __name__ == "__main__":
-    write("physics_expert_train.jsonl", records(2, 100, 0) + knowledge_records(0))
     write("physics_expert_validation.jsonl", records(211, 20, -1) + knowledge_records(-1))

@@ -1,0 +1,139 @@
+{%- if kind == "cat_00_readme_md" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_01_readme_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":3}}</tool>
+{%- elif kind == "grep_02_readme_md" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^## "}}</tool>
+{%- elif kind == "find_03_curriculum_math" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*equations.md"}}</tool>
+{%- elif kind == "git_04_plain" -%}
+<tool>{"name":"git","arguments":{"args":["log","-n","4","--oneline","--decorate"]}}</tool>
+{%- elif kind == "cat_05_docs_design_md" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_06_docs_design_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":4}}</tool>
+{%- elif kind == "grep_07_docs_design_md" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^### "}}</tool>
+{%- elif kind == "find_08_curriculum_qa" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"logic_folio_*.jsonl"}}</tool>
+{%- elif kind == "git_09_plain" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--cached","--name-status"]}}</tool>
+{%- elif kind == "cat_10_pyproject_toml" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_11_pyproject_toml" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":2}}</tool>
+{%- elif kind == "grep_12_pyproject_toml" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^dependencies\\s*="}}</tool>
+{%- elif kind == "find_13_curriculum_qa" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"math_gsm*.jsonl"}}</tool>
+{%- elif kind == "git_14_plain" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--check"]}}</tool>
+{%- elif kind == "cat_15_configs_focused_learning_example_json" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_16_configs_focused_learning_example_json" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":3}}</tool>
+{%- elif kind == "grep_17_configs_focused_learning_example_json" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"\"name\"\\s*:"}}</tool>
+{%- elif kind == "find_18_grammars" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*question.bnf"}}</tool>
+{%- elif kind == "git_19_configs" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch","--","{{ dir }}"]}}</tool>
+{%- elif kind == "cat_20_configs_train_config_json" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_21_configs_train_config_json" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":2}}</tool>
+{%- elif kind == "grep_22_configs_train_config_json" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"\"batch_size\"\\s*:"}}</tool>
+{%- elif kind == "find_23_configs" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"focused*.json"}}</tool>
+{%- elif kind == "git_24_plain" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--list"]}}</tool>
+{%- elif kind == "cat_25_grammars_logic_bnf" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_26_grammars_logic_bnf" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":4}}</tool>
+{%- elif kind == "grep_27_grammars_logic_bnf" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^logic_universal\\b"}}</tool>
+{%- elif kind == "find_28_src_gllm" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*bison*.py"}}</tool>
+{%- elif kind == "git_29_plain" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--stage"]}}</tool>
+{%- elif kind == "find_30_tests" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"score_*.jsonl"}}</tool>
+{%- elif kind == "git_31_plain" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--modified"]}}</tool>
+{%- elif kind == "find_32_curriculum_algos" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*Sort.java"}}</tool>
+{%- elif kind == "git_33_plain" -%}
+<tool>{"name":"git","arguments":{"args":["show","--stat","HEAD~1"]}}</tool>
+{%- elif kind == "cat_34_curriculum_math_fractions_md" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_35_curriculum_math_fractions_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":2}}</tool>
+{%- elif kind == "grep_36_curriculum_math_fractions_md" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^To subtract"}}</tool>
+{%- elif kind == "find_37_curriculum_tools" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"fetch-*.md"}}</tool>
+{%- elif kind == "git_38_plain" -%}
+<tool>{"name":"git","arguments":{"args":["log","--graph","--oneline","--max-count=6"]}}</tool>
+{%- elif kind == "cat_39_curriculum_math_averages_md" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_40_curriculum_math_averages_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":4}}</tool>
+{%- elif kind == "grep_41_curriculum_math_averages_md" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^#"}}</tool>
+{%- elif kind == "find_42_curriculum_syntax" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*call*.cpp"}}</tool>
+{%- elif kind == "git_43_grammars" -%}
+<tool>{"name":"git","arguments":{"args":["status","--porcelain","--","{{ dir }}"]}}</tool>
+{%- elif kind == "cat_44_src_gllm_bpe_py" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_45_tests_test_cli_py" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_46_score_sh" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_47_curriculum_qa_tool_curriculum_jsonl" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_48_readme_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":2}}</tool>
+{%- elif kind == "awk_49_src_gllm_bpe_py" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":4}}</tool>
+{%- elif kind == "awk_50_configs_train_config_json" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":1}}</tool>
+{%- elif kind == "awk_51_curriculum_math_averages_md" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":5}}</tool>
+{%- elif kind == "awk_52_tests_test_cli_py" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":3}}</tool>
+{%- elif kind == "grep_53_pyproject_toml" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"requires-python"}}</tool>
+{%- elif kind == "grep_54_train_py" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^def "}}</tool>
+{%- elif kind == "grep_55_readme_md" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"^#+ "}}</tool>
+{%- elif kind == "grep_56_cli_py" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"_workspace_request"}}</tool>
+{%- elif kind == "grep_57_tests_test_train_py" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"TODO"}}</tool>
+{%- elif kind == "find_58_tests" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"test_*.py"}}</tool>
+{%- elif kind == "find_59_src_gllm" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*_recovery.py"}}</tool>
+{%- elif kind == "find_60_curriculum_tools" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"read-*.md"}}</tool>
+{%- elif kind == "find_61_configs" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"train-qa.json"}}</tool>
+{%- elif kind == "find_62_curriculum_qa" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"*.jsonl"}}</tool>
+{%- elif kind == "git_63_plain" -%}
+<tool>{"name":"git","arguments":{"args":["status","--porcelain=v1"]}}</tool>
+{%- elif kind == "git_64_plain" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch"]}}</tool>
+{%- elif kind == "git_65_plain" -%}
+<tool>{"name":"git","arguments":{"args":["log","--oneline","-n","3"]}}</tool>
+{%- elif kind == "git_66_plain" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--stat"]}}</tool>
+{%- elif kind == "git_67_plain" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--cached","--name-status"]}}</tool>
+{%- elif kind == "git_68_plain" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--show-current"]}}</tool>
+{%- endif -%}

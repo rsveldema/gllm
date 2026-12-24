@@ -1,0 +1,37 @@
+{%- if kind == "nl2bash_show_latest" -%}
+What changed in the latest commit? Include its hash and message.
+{%- elif kind == "nl2bash_show_hash" -%}
+Show the patch and commit message for {{ rev }}.
+{%- elif kind == "nl2bash_show_tag" -%}
+What changes shipped in the commit tagged {{ rev }}?
+{%- elif kind == "nl2bash_show_stat_hash" -%}
+Show the insertion and deletion summary for commit {{ rev }}.
+{%- elif kind == "nl2bash_ls_modified" -%}
+Which tracked files have unstaged modifications?
+{%- elif kind == "nl2bash_ls_untracked" -%}
+Which files in this repository are untracked?
+{%- elif kind == "nl2bash_ls_others_exclude" -%}
+Which untracked files are not covered by ignore rules?
+{%- elif kind == "nl2bash_status_full" -%}
+Give me the working-tree and index status, including untracked files.
+{%- elif kind == "nl2bash_status_short" -%}
+Give me the compact working-tree status.
+{%- elif kind == "nl2bash_status_branch" -%}
+Show the working-tree status with the branch and its tracking information.
+{%- elif kind == "nl2bash_status_short_branch" -%}
+Give me a short status report with the current branch at the top.
+{%- elif kind == "nl2bash_diff_unstaged" -%}
+Show my unstaged patch.
+{%- elif kind == "nl2bash_diff_staged" -%}
+What is staged for the next commit? Show the diff.
+{%- elif kind == "nl2bash_log_history" -%}
+List the current branch's commit history starting with the newest commit.
+{%- elif kind == "nl2bash_log_graph_oneline" -%}
+Show a compact commit graph. Use one line per commit.
+{%- elif kind == "nl2bash_log_graph_decorate" -%}
+Show a compact commit graph. Include all references and labels.
+{%- elif kind == "nl2bash_branch_all" -%}
+Show local branches and remote-tracking branches.
+{%- elif kind == "nl2bash_branch_current" -%}
+Which Git branch am I on?
+{%- endif -%}

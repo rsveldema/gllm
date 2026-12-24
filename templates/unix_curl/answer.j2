@@ -1,0 +1,15 @@
+{%- if kind == "curl_save_page" -%}
+<tool>{"name":"curl","arguments":{"args":["--fail","--output","{{ file_a }}","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_head" -%}
+<tool>{"name":"curl","arguments":{"args":["--head","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_follow_redirects" -%}
+<tool>{"name":"curl","arguments":{"args":["--fail","--location","--output","{{ file_a }}","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_silent" -%}
+<tool>{"name":"curl","arguments":{"args":["--silent","--show-error","--max-time","10","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_include" -%}
+<tool>{"name":"curl","arguments":{"args":["--include","--max-time","15","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_data_urlencode" -%}
+<tool>{"name":"curl","arguments":{"args":["--get","--data-urlencode","q=blue sky","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "curl_output_option" -%}
+Use `--output` followed by the filename.
+{%- endif -%}

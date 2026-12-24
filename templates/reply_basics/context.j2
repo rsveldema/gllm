@@ -1,0 +1,22 @@
+{%- if kind == "count_lines" -%}
+<reply><stdout>128 {{ file_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "count_lines_empty" -%}
+<reply><stdout>0 {{ file_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "byte_count" -%}
+<reply><stdout>1024 {{ file_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "word_count" -%}
+<reply><stdout>109 {{ dir_a }}/{{ dir_b }}/{{ file_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wc_totals" -%}
+<reply><stdout>  40  180 2048 {{ file_a }}
+  25   90 1024 {{ file_b }}
+  65  270 3072 total</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tail_lines" -%}
+<reply><stdout>step 10 loss 2.10
+step 20 loss 1.94
+step 30 loss 1.81
+step 40 loss 1.70</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tail_missing" -%}
+<reply><stdout></stdout><stderr>tail: cannot open '{{ file_a }}' for reading: No such file or directory</stderr><code>1</code></reply>
+{%- elif kind == "head_is_directory" -%}
+<reply><stdout></stdout><stderr>head: error reading '{{ dir_a }}/{{ file_a }}': Is a directory</stderr><code>2</code></reply>
+{%- endif -%}

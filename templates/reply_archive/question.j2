@@ -1,0 +1,29 @@
+{%- if kind == "zip_create_dir" -%}
+Create a zip archive named {{ archive }} containing the {{ dir }} directory and everything under it.
+{%- elif kind == "zip_add_file" -%}
+Add the file {{ file }} to the existing archive {{ archive }}.
+{%- elif kind == "zip_dir_max" -%}
+Zip the {{ dir }} directory with the strongest deflate compression.
+{%- elif kind == "zip_exclude" -%}
+Create {{ archive }} from {{ dir }}. Do not include files ending in `.pyc`. Do not list the added files.
+{%- elif kind == "zip_missing_dir" -%}
+Create a zip archive named {{ archive }} containing the {{ dir }} directory.
+{%- elif kind == "zip_list" -%}
+List the contents of {{ archive }} without extracting anything.
+{%- elif kind == "zip_extract_dir" -%}
+Extract {{ archive }} into the directory {{ dir }}.
+{%- elif kind == "zip_extract_overwrite" -%}
+Extract {{ archive }}, overwriting existing files without asking.
+{%- elif kind == "zip_extract_missing" -%}
+Extract only {{ dir }}/{{ file }} from {{ archive }}.
+{%- elif kind == "zcat_print" -%}
+Print the contents of {{ gzip }} to the terminal without making an uncompressed copy.
+{%- elif kind == "zcat_no_suffix" -%}
+Print the contents of a gzip file. Use a filename without a gzip suffix.
+{%- elif kind == "gzip_list" -%}
+List the stored name, size, and ratio of the entries in {{ gzip }}.
+{%- elif kind == "gzip_test_ok" -%}
+Check whether {{ gzip }} is a valid gzip file without printing its contents.
+{%- elif kind == "gzip_test_bad" -%}
+Check whether {{ gzip }} is a valid gzip file without printing its contents.
+{%- endif -%}

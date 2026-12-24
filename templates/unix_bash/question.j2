@@ -1,0 +1,37 @@
+{%- if kind == "bash_syntax_check" -%}
+Check {{ file_a }} for Bash syntax errors without executing it.
+{%- elif kind == "bash_jsonl_line_count" -%}
+Run a Bash loop that prints the line count for every JSONL file in {{ dir_a }}.
+{%- elif kind == "bash_read_loop" -%}
+Run a Bash read loop that prints every line of {{ file_a }} without trimming whitespace.
+{%- elif kind == "bash_strict_mode" -%}
+Run a Bash script that starts with the strict-mode prelude stopping on errors, unset variables, and pipeline failures.
+{%- elif kind == "wc_line_count" -%}
+Count the lines in {{ file_a }}.
+{%- elif kind == "wc_word_count_path" -%}
+How many whitespace-separated words are in {{ dir_a }}/{{ dir_b }}/{{ file_a }}?
+{%- elif kind == "wc_byte_count" -%}
+Report the byte count of {{ file_a }} using wc.
+{%- elif kind == "wc_total_counts" -%}
+Print line, word, and byte totals for both {{ file_a }} and {{ file_b }}.
+{%- elif kind == "head_config_lines" -%}
+Display only the first six lines of {{ dir_a }}/{{ file_a }}.
+{%- elif kind == "head_two_files" -%}
+Show the first four lines of both {{ file_a }} and {{ file_b }}.
+{%- elif kind == "head_byte_count" -%}
+Print the first 80 bytes of {{ file_a }}.
+{%- elif kind == "tail_source_lines" -%}
+Show the final ten lines of {{ file_a }}.
+{%- elif kind == "tail_log_lines" -%}
+Display the last four lines of {{ file_a }}.
+{%- elif kind == "tail_byte_count" -%}
+Print just the last 120 bytes of {{ file_a }}.
+{%- elif kind == "wc_tee_count" -%}
+Count the lines in {{ file_a }} and save the count to {{ file_b }} while also displaying it.
+{%- elif kind == "find_test_files" -%}
+Find the Python test files under {{ dir_a }}, showing the list and writing the same list to {{ file_a }}.
+{%- elif kind == "append_review_line" -%}
+Append the word reviewed to {{ file_a }} and print the line that was appended.
+{%- elif kind == "bash_check_tee" -%}
+Write the output of a syntax-only Bash check of {{ file_a }} to {{ file_b }} while showing it in the terminal.
+{%- endif -%}

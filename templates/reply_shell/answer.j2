@@ -1,0 +1,73 @@
+{%- if kind == "shopt_dotglob" -%}
+The dotglob option is now enabled, so globs also match names that start with a dot.
+{%- elif kind == "shopt_nullglob_on" -%}
+nullglob is currently enabled.
+{%- elif kind == "shopt_nullglob_off" -%}
+nullglob is currently disabled.
+{%- elif kind == "shopt_histappend_off" -%}
+histappend is now disabled, so each shell overwrites the history file on exit.
+{%- elif kind == "type_full" -%}
+{{ cmd_a }} is an external program.
+{%- elif kind == "type_quiet" -%}
+{{ cmd_a }} is an external program found on PATH.
+{%- elif kind == "type_all" -%}
+{{ cmd_a }} is a shell function and a program.
+{%- elif kind == "type_missing" -%}
+{{ cmd_a }} is not on PATH, so the shell has no program to run for that name.
+{%- elif kind == "trap_sigint" -%}
+The trap is set: the script now prints interrupted when it receives SIGINT.
+{%- elif kind == "trap_set" -%}
+The EXIT trap is {{ cmd_a }}.
+{%- elif kind == "trap_remove" -%}
+The SIGTERM handler was removed, so the default behaviour applies again.
+{%- elif kind == "trap_list" -%}
+Only one trap is set: {{ cmd_a }} on EXIT.
+{%- elif kind == "trap_list_empty" -%}
+No traps are currently set in the shell.
+{%- elif kind == "ulimit_show" -%}
+The current shell may open at most 1024 files.
+{%- elif kind == "ulimit_raise" -%}
+The open-file limit of the current shell is now 4096.
+{%- elif kind == "ulimit_denied" -%}
+The open-file limit remains unchanged.
+{%- elif kind == "ulimit_stack" -%}
+The hard stack-size limit is 8192 kilobytes.
+{%- elif kind == "ulimit_all" -%}
+The shell reports a core file size of 0 blocks, unlimited file size, 1024 open files, and an 8192 kilobyte stack.
+{%- elif kind == "cd_basic" -%}
+The shell is now in the {{ dir_a }} directory.
+{%- elif kind == "cd_missing" -%}
+There is no {{ dir_a }} directory in the current directory, so the shell stayed where it was.
+{%- elif kind == "cd_back" -%}
+The directory changed successfully.
+{%- elif kind == "cd_dash" -%}
+The shell is now inside the directory named -{{ dir_a }}.
+{%- elif kind == "cd_physical" -%}
+The directory changed successfully.
+{%- elif kind == "time_real" -%}
+make -j4 took 4.21 seconds of real time, 12.02 seconds of user time, and 1.10 seconds of system time.
+{%- elif kind == "time_posix" -%}
+In POSIX format make -j4 reported real 4.21, user 12.02, and sys 1.10 seconds.
+{%- elif kind == "time_pipeline" -%}
+The pipeline found three error lines and the whole pipeline took 0.12 seconds.
+{%- elif kind == "time_external" -%}
+make -j4 finished and the timing report was written to {{ file_a }}.
+{%- elif kind == "sleep_30" -%}
+The delay lasted 30 seconds.
+{%- elif kind == "sleep_15m" -%}
+The delay lasted 15 minutes.
+{%- elif kind == "sleep_half" -%}
+The delay lasted 0.5 seconds.
+{%- elif kind == "sleep_hm" -%}
+The delay lasted 1 hour and 20 minutes.
+{%- elif kind == "sleep_invalid" -%}
+sleep rejected the time interval, so it did not wait at all.
+{%- elif kind == "usleep_ms" -%}
+The delay lasted 250 milliseconds.
+{%- elif kind == "usleep_two" -%}
+The delay lasted 2 seconds.
+{%- elif kind == "usleep_us" -%}
+The delay lasted 10 microseconds.
+{%- elif kind == "usleep_invalid" -%}
+usleep rejected the interval, so no delay happened.
+{%- endif -%}

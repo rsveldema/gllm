@@ -1,0 +1,81 @@
+{%- if kind == "cat_changelog" -%}
+Display the complete contents of {{ file_a }}.
+{%- elif kind == "cat_release" -%}
+Print the text stored in {{ path_a }}.
+{%- elif kind == "awk_field" -%}
+Read `{{ file_a }}`. Print field 3.
+{%- elif kind == "awk_column" -%}
+Extract column 4 from each whitespace-separated line in {{ path_a }}.
+{%- elif kind == "grep_regex" -%}
+Find occurrences of the regular expression {{ pattern }} in {{ path_a }}.
+{%- elif kind == "grep_pattern" -%}
+Search `{{ path_a }}` with the pattern `{{ pattern }}`.
+{%- elif kind == "find_glob" -%}
+Look below {{ dir_a }} for files whose names match {{ glob_a }}.
+{%- elif kind == "find_named" -%}
+Find files in `{{ dir_a }}` matching `{{ glob_a }}`.
+{%- elif kind == "git_porcelain" -%}
+Ask git for machine-readable status using porcelain version 2.
+{%- elif kind == "git_log" -%}
+Show the five most recent commits in compact one-line form.
+{%- elif kind == "uniq_colors" -%}
+Prefix each distinct line in the sorted file {{ file_a }} with its occurrence count.
+{%- elif kind == "uniq_cities" -%}
+Count consecutive copies of each entry in the already sorted file {{ file_a }}.
+{%- elif kind == "head_license" -%}
+Display the first 25 lines from {{ file_a }}.
+{%- elif kind == "head_server" -%}
+Show only the initial three lines of {{ path_a }}.
+{%- elif kind == "wc_main" -%}
+Count the number of lines in {{ path_a }}.
+{%- elif kind == "wc_events" -%}
+Tell me how many lines are in {{ path_a }}.
+{%- elif kind == "zcat_access" -%}
+Report the compressed size, original size, and compression ratio recorded in {{ file_a }}.
+{%- elif kind == "zcat_db" -%}
+List gzip statistics for {{ path_a }}.
+{%- elif kind == "cmp_images" -%}
+Compare {{ file_a }} with {{ file_b }} one byte at a time.
+{%- elif kind == "cmp_build" -%}
+Check whether {{ path_a }} and {{ path_b }} differ at the byte level.
+{%- elif kind == "diff_before" -%}
+Produce a unified diff of {{ file_a }} and {{ file_b }}.
+{%- elif kind == "diff_expected" -%}
+Compare {{ file_a }} and {{ file_b }} using unified diff format.
+{%- elif kind == "unzip_release" -%}
+List the files and metadata contained in {{ file_a }} without extracting it.
+{%- elif kind == "unzip_artifacts" -%}
+Show the member listing for {{ path_a }}.
+{%- elif kind == "strings_server" -%}
+Extract and print human-readable character sequences from {{ path_a }}.
+{%- elif kind == "strings_firmware" -%}
+Show printable strings embedded in {{ file_a }}.
+{%- elif kind == "clangformat_llvm" -%}
+Format {{ file_a }} to stdout according to the {{ style }} style.
+{%- elif kind == "clangformat_chromium" -%}
+Print {{ file_a }} formatted with the {{ style }} preset, without editing the file.
+{%- elif kind == "type_ll" -%}
+Show the type of `{{ cmd_a }}`.
+{%- elif kind == "type_printf" -%}
+Show whether {{ cmd_a }} is a builtin, alias, function, or executable.
+{%- elif kind == "which_node" -%}
+Print the executable path that would be used for {{ cmd_a }}.
+{%- elif kind == "which_ruby" -%}
+Locate the {{ cmd_a }} executable on PATH.
+{%- elif kind == "ulimit_openfiles" -%}
+Display the current maximum number of open file descriptors for this shell.
+{%- elif kind == "ulimit_query" -%}
+Query the shell's open-files resource limit.
+{%- elif kind == "cp_settings" -%}
+Copy {{ file_a }} to {{ file_b }}.
+{%- elif kind == "cp_notes" -%}
+Make a copy of {{ file_a }} named {{ file_b }}.
+{%- elif kind == "yq_replicas" -%}
+Read the {{ key_a }} value nested under {{ parent_a }} from {{ file_a }} with yq.
+{%- elif kind == "yq_image" -%}
+Use yq to print the image tag from the {{ parent_a }} mapping in {{ file_a }}.
+{%- elif kind == "grep_scorer" -%}
+Search {{ path_a }} for lines matching the regex {{ pattern }}.
+{%- elif kind == "find_scorer" -%}
+Find every {{ glob_a }} file beneath {{ dir_a }}.
+{%- endif -%}

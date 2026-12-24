@@ -1,0 +1,9 @@
+{%- if kind == "ruby_get_status" -%}
+Use Ruby's standard library to make an HTTPS GET request to {{ host_a }} and print the HTTP status code.
+{%- elif kind == "ruby_head_status" -%}
+Give a Ruby command that sends a HEAD request to {{ host_a }} and prints the response status.
+{%- elif kind == "ruby_timeouts" -%}
+Use Ruby to fetch {{ host_a }}. Set both timeouts to 10 seconds. Print the status.
+{%- elif kind == "ruby_urlencode" -%}
+Use Ruby to encode the query q=hello world. Request {{ host_a }}. Print the HTTP status.
+{%- endif -%}

@@ -1,0 +1,61 @@
+{%- if kind == "hist_clean_status" -%}
+git status
+{%- elif kind == "hist_unstaged_status" -%}
+git status
+{%- elif kind == "hist_short_untracked" -%}
+git status --short
+{%- elif kind == "hist_clean_branch" -%}
+git branch
+{%- elif kind == "hist_branches_status" -%}
+git status
+{%- elif kind == "hist_hello_unstaged_prose" -%}
+Hello?
+{%- elif kind == "hist_hello_status" -%}
+git status
+{%- elif kind == "hist_howareyou_status_short" -%}
+git status --short
+{%- elif kind == "hist_clean_hello_status" -%}
+git status
+{%- elif kind == "hist_hello_unstaged_status" -%}
+git status
+{%- elif kind == "hist_clean_unstaged_status" -%}
+git status
+{%- elif kind == "hist_clean_branch_prose" -%}
+How are you?
+{%- elif kind == "hist_branches_status_2" -%}
+git status
+{%- elif kind == "hist_branches_status_short" -%}
+git status --short
+{%- elif kind == "hist_branches_hello_prose" -%}
+hello
+{%- elif kind == "hist_diffstat_status" -%}
+git status
+{%- elif kind == "hist_diffstat_status_short" -%}
+git status --short
+{%- elif kind == "hist_diffstat_hello_prose" -%}
+hello
+{%- elif kind == "hist_notes_status" -%}
+git status
+{%- elif kind == "hist_notes_status_short" -%}
+git status --short
+{%- elif kind == "hist_notes_hello_prose" -%}
+hello
+{%- elif kind == "hist_rust_status" -%}
+git status
+{%- elif kind == "hist_rust_status_short" -%}
+git status --short
+{%- elif kind == "hist_rust_hello_prose" -%}
+hello
+{%- elif kind == "cubed_untracked_status" -%}
+git status
+{%- elif kind == "cubed_untracked_status_short" -%}
+git status --short
+{%- elif kind == "cubed_untracked_hello_prose" -%}
+hello
+{%- elif kind == "triangle_mass_status" -%}
+git status
+{%- elif kind == "triangle_mass_status_short" -%}
+git status --short
+{%- elif kind == "triangle_mass_hello_prose" -%}
+hello
+{%- endif -%}

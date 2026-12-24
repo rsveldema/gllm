@@ -1,6 +1,7 @@
 {
   "checkpoint_interval_seconds": 300,
   "learning_rate": 0.001,
+  "optimizer": "adamw",
   "dropout": 0.1,
   "ffn_multiplier": 2,
   "relation_bases": 8,
@@ -8,6 +9,8 @@
   "answer_memory_slots": 32,
   "pause_tokens": 4,
   "max_generated_tokens": 8192,
+  "num_alternatives": 3,
+  "beam_width": 4,
   "data": [
     {
       "path": "curriculum_qa/logic_fork_validation.jsonl",

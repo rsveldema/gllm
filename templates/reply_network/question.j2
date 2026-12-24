@@ -1,0 +1,31 @@
+{%- if kind == "curl_save_ok" -%}
+Save the public {{ host }} page as {{ out }} and tell me whether it worked.
+{%- elif kind == "curl_save_404" -%}
+Save the public {{ host }} page as {{ out }}.
+{%- elif kind == "curl_save_dns" -%}
+Save the public {{ host }} page as {{ out }}.
+{%- elif kind == "curl_headers" -%}
+Request only the HTTP headers from the public {{ host }} page.
+{%- elif kind == "curl_headers_body" -%}
+Show the response headers together with the body from {{ host }}, with a fifteen-second time limit.
+{%- elif kind == "curl_timeout" -%}
+Print the {{ host }} response body quietly, but still show curl errors and stop after ten seconds.
+{%- elif kind == "curl_urlencode" -%}
+Request {{ host }} with a URL-encoded q parameter containing the words blue sky.
+{%- elif kind == "curl_redirect" -%}
+Fetch {{ host }}, follow redirects, and save the response body as {{ out }}.
+{%- elif kind == "wget_save" -%}
+Save the public {{ host }} page as {{ out }} with at most two attempts.
+{%- elif kind == "wget_spider_ok" -%}
+Check whether the public {{ host }} page exists without downloading its body.
+{%- elif kind == "wget_spider_404" -%}
+Check whether the public {{ host }} page exists without downloading its body.
+{%- elif kind == "wget_body" -%}
+Write the {{ host }} response body to standard output without progress messages.
+{%- elif kind == "wget_timeout" -%}
+Download {{ host }} to {{ out }} with one attempt and a ten-second timeout.
+{%- elif kind == "wget_headers" -%}
+Check {{ host }} with wget and print the server response headers without downloading the page.
+{%- elif kind == "wget_rate" -%}
+Save the page as {{ out }}. Limit the rate to 100 kilobytes per second.
+{%- endif -%}

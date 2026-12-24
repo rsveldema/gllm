@@ -29,19 +29,33 @@ def normalize_indentation(text: str) -> str:
 # start with a letter, so decimals such as 3.14 stay unquoted prose.
 _FILE_NAME_MENTION = re.compile(
     r"(?<![\w.'-\\/])(?:/?[\w.-]+/)*[A-Za-z0-9_][\w-]*(?:\.[A-Za-z_][\w-]*)+"
-    r"(?:/[\w.-]+)*(?![\w'-])"
+    r"(?:/[\w.-]+)*(?![\w'/\\-])"
+)
+# Paths need not have a dotted extension: generated workspace questions use
+# extensionless names such as Makefile and directory names such as
+# rearley/examples/prose_reading_1/questions. Match the complete token so a
+# dotfile at the end is quoted together with its parent directories.
+_PATH_MENTION = re.compile(
+    r"(?<![\w.'-\\/])(?:[A-Za-z]:)?[\\/]?"
+    r"(?:[A-Za-z0-9_.-]+[\\/])+[A-Za-z0-9_.-]+"
+    r"(?![\w'/\\-])"
 )
 # A Windows path ("d:\\snapshots\\engine\\notes.css") uses backslash
 # separators, which no grammar terminal accepts; normalize the separators to
 # forward slashes so the file-name rule quotes the whole path.
 _WINDOWS_PATH = re.compile(r"(?<![\w.-])[A-Za-z]:(?:\\[\w.-]+)+")
-# A dotted selector (".harbor.color", ".token-12.volume") is a single mention.
-_DOT_SELECTOR = re.compile(r"(?<![\w.-])\.[\w-]+(?:\.[\w-]+)+")
+# A dotted selector or dotfile (".harbor.color", ".build.lock", ".env") is
+# a single mention. Do not start in the middle of a path or a quoted span.
+_DOT_SELECTOR = re.compile(
+    r"(?<![\w.'-\\/])\.[A-Za-z0-9_][\w-]*"
+    r"(?:\.[A-Za-z0-9_][\w-]*)*(?![\w'/\\-])"
+)
 # A glob or regex fragment ("tmp*_test*", "^dependencies\s*=", "todo|fixme")
-# carries metacharacters no prose terminal accepts. Word-adjacent stars keep
-# spaced arithmetic ("0 * 1") untouched.
+# carries metacharacters no prose terminal accepts. Word-adjacent stars and
+# internal question marks keep spaced arithmetic and sentence punctuation
+# untouched.
 _PATTERN_TOKEN = re.compile(r"\S+")
-_PATTERN_META = re.compile(r"[\\^$|\[\]]|[\w]\*|\*[\w]")
+_PATTERN_META = re.compile(r"[\\^$|\[\]]|(?<=\S)\*|\*(?=\S)|\?(?=[\w?])")
 _INLINE_CALL = re.compile(r"\b[a-z_][a-z0-9_]*\([^()\n]*\)")
 _INLINE_INTEGER = r"-?(?:0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[0-9]+)"
 _INLINE_LIST = re.compile(
@@ -233,13 +247,18 @@ def _patch_text(text: str) -> str:
     # folded away and cannot be mistaken for file name mentions.
     # URLs are quoted first, so the file-name pass never quotes the dotted
     # host of an already-quoted URL.
-    text = _URL_MENTION.sub(_quote_mention, text)
-    text = _CURRENCY_AMOUNT.sub(_quote_mention, text)
-    text = _WINDOWS_PATH.sub(lambda match: _quote_mention(match), text)
-    text = _DOT_SELECTOR.sub(_quote_mention, text)
+    text = _sub_unquoted(_URL_MENTION, _quote_mention, text)
+    text = _sub_unquoted(_CURRENCY_AMOUNT, _quote_mention, text)
+    text = _sub_unquoted(_WINDOWS_PATH, _quote_mention, text)
     text = _quote_code_blocks(text)
     text = _quote_pattern_tokens(text)
-    return _FILE_NAME_MENTION.sub(_quote_file_mention, text)
+    # Quote complete paths before looking for dotted names or dot selectors.
+    # Otherwise only the final component is quoted, leaving the parent path
+    # outside the mention and producing malformed text such as
+    # "build/hash/'.build.lock'".
+    text = _sub_unquoted(_PATH_MENTION, _quote_mention, text)
+    text = _FILE_NAME_MENTION.sub(_quote_file_mention, text)
+    return _sub_unquoted(_DOT_SELECTOR, _quote_mention, text)
 
 
 _INITIALISM = re.compile(r"(?:[a-z]\.)+[a-z]")
@@ -247,17 +266,46 @@ _INITIALISM = re.compile(r"(?:[a-z]\.)+[a-z]")
 
 def _quote_file_mention(match: re.Match[str]) -> str:
     mention = match.group()
+    if _inside_single_quotes(match.string, match.start()):
+        return mention
     if (
         _INITIALISM.fullmatch(mention)
         and match.end() < len(match.string)
         and match.string[match.end()] == "."
     ):
         return mention
-    return f"'{mention}'"
+    return _quote_mention(match)
 
 
 def _inside_single_quotes(text: str, position: int) -> bool:
-    return text.count("'", 0, position) % 2 == 1
+    """Return whether *position* is inside a single-quoted mention.
+
+    Apostrophes in contractions and possessives are not mention delimiters.
+    The other quote characters have already been normalized to single quotes
+    by `_patch_text`.
+    """
+    quoted = False
+    for index, char in enumerate(text[:position]):
+        if char != "'":
+            continue
+        previous = text[index - 1] if index else ""
+        following = text[index + 1] if index + 1 < len(text) else ""
+        if previous.isalnum() and following.isalnum():
+            continue
+        quoted = not quoted
+    return quoted
+
+
+def _sub_unquoted(
+    pattern: re.Pattern[str], replacement, text: str,
+) -> str:
+    """Apply a mention substitution without rewriting quoted spans."""
+    def replace(match: re.Match[str]) -> str:
+        if _inside_single_quotes(match.string, match.start()):
+            return match.group()
+        return replacement(match)
+
+    return pattern.sub(replace, text)
 
 
 def _quote_code_blocks(text: str) -> str:
@@ -348,12 +396,22 @@ def _quote_pattern_tokens(text: str) -> str:
         if token.startswith("^") or re.search(r"[\\$|\[\]]", token):
             quoted = head[match.start():].rstrip()
             return (
-                head[:match.start()] + _quote_mention(re.match(r"\S.*", quoted))
+                head[:match.start()] + _quote_pattern_mention(re.match(r"\S.*", quoted))
                 + (" " if head[match.start() + len(quoted):] else "")
                 + tail
             )
-        return head[:match.start()] + "'" + token + "'" + head[match.end():] + tail
+        return (
+            head[:match.start()] + _quote_pattern_mention(match)
+            + head[match.end():] + tail
+        )
     return text
+
+
+def _quote_pattern_mention(match: re.Match[str]) -> str:
+    # Regex brackets and braces belong to the pattern; only sentence
+    # punctuation stays outside the mention quotes.
+    mention = match.group().rstrip(".,;:!?")
+    return f"'{mention}'" + match.group()[len(mention):]
 
 
 def _quote_mention(match: re.Match[str]) -> str:

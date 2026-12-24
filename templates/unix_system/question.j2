@@ -1,0 +1,41 @@
+{%- if kind == "whoami_current" -%}
+Print the effective user name of the current shell.
+{%- elif kind == "sudo_whoami" -%}
+Print the user name that sudo would run a command as.
+{%- elif kind == "sudo_user" -%}
+Print the user name that sudo would use for the {{ user }} account without starting a shell.
+{%- elif kind == "sudo_redirect" -%}
+Save the current user name to {{ file_a }}.
+{%- elif kind == "which_one" -%}
+Show the full path the shell would run for {{ cmd_a }}.
+{%- elif kind == "which_all" -%}
+Show every match for {{ cmd_a }} on PATH, not just the first one.
+{%- elif kind == "which_two" -%}
+Show the paths for both {{ cmd_a }} and {{ cmd_b }} in one command.
+{%- elif kind == "which_skip_alias" -%}
+Show the PATH entry for {{ cmd_a }} while ignoring any shell alias of that name.
+{%- elif kind == "xargs_batch" -%}
+Run wc -l on every filename listed in {{ file_a }}, batching them into as few commands as possible.
+{%- elif kind == "xargs_once" -%}
+Run echo once per line read from {{ file_a }} using xargs.
+{%- elif kind == "xargs_parallel" -%}
+Convert the images listed in {{ file_a }} with four parallel processes.
+{%- elif kind == "xargs_replace" -%}
+Download every URL in {{ file_a }}, substituting each URL into the command in place of a placeholder.
+{%- elif kind == "yq_key" -%}
+Print the value of the key {{ key_a }}.{{ key_b }} from {{ file_a }} using yq.
+{%- elif kind == "yq_mapping" -%}
+Print every element of the {{ key_a }} mapping in {{ file_a }} using yq.
+{%- elif kind == "yq_set_image" -%}
+Set the {{ key_c }} of the service {{ key_b }} in {{ file_a }} to nginx:1.27 and print the updated document.
+{%- elif kind == "yq_to_json" -%}
+Convert {{ file_a }} to JSON with yq.
+{%- elif kind == "busctl_list_system" -%}
+List the D-Bus services on the system bus.
+{%- elif kind == "busctl_list_user" -%}
+List the D-Bus services on the user session bus.
+{%- elif kind == "busctl_tree" -%}
+Show the object tree exported by the systemd D-Bus service.
+{%- elif kind == "busctl_introspect" -%}
+Show the methods, signals, and properties of the systemd Manager object.
+{%- endif -%}

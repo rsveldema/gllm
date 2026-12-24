@@ -1,0 +1,15 @@
+{%- if kind == "curl_save_page" -%}
+Give a curl command that saves the public {{ host_a }} page as {{ file_a }} and stops on HTTP errors.
+{%- elif kind == "curl_head" -%}
+Give a curl command that requests only the HTTP headers from the public {{ host_a }} page.
+{%- elif kind == "curl_follow_redirects" -%}
+Fetch {{ host_a }}, follow redirects, and save the response body as {{ file_a }} while treating HTTP errors as failures.
+{%- elif kind == "curl_silent" -%}
+Print the {{ host_a }} response body quietly, but still show curl errors and stop after ten seconds.
+{%- elif kind == "curl_include" -%}
+Show the response headers together with the body from {{ host_a }}, with a fifteen-second time limit.
+{%- elif kind == "curl_data_urlencode" -%}
+Request {{ host_a }} with a URL-encoded q parameter containing the words blue sky.
+{%- elif kind == "curl_output_option" -%}
+What curl option saves the response body to an explicitly named file?
+{%- endif -%}

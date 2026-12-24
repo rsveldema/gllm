@@ -1,0 +1,49 @@
+{%- if kind == "echo_words" -%}
+<tool>{"name":"echo","arguments":{"args":["hello","world"]}}</tool>
+{%- elif kind == "echo_newline" -%}
+<tool>{"name":"echo","arguments":{"args":["-e","first\\nsecond"]}}</tool>
+{%- elif kind == "echo_no_newline" -%}
+<tool>{"name":"echo","arguments":{"args":["-n","done"]}}</tool>
+{%- elif kind == "echo_literal" -%}
+<tool>{"name":"echo","arguments":{"args":["path with * and $ not expanded"]}}</tool>
+{%- elif kind == "printf_zero_pad" -%}
+<tool>{"name":"printf","arguments":{"args":["%06d\\n","42"]}}</tool>
+{%- elif kind == "printf_float" -%}
+<tool>{"name":"printf","arguments":{"args":["total %.2f\\n","7.5"]}}</tool>
+{%- elif kind == "printf_files" -%}
+<tool>{"name":"printf","arguments":{"args":["%s\\n","{{ file_a }}","{{ file_b }}","{{ file_c }}"]}}</tool>
+{%- elif kind == "printf_table" -%}
+<tool>{"name":"printf","arguments":{"args":["%s\\t%s\\t%s\\n","name","size","path"]}}</tool>
+{%- elif kind == "strings_path" -%}
+<tool>{"name":"strings","arguments":{"args":["{{ file_a }}"]}}</tool>
+{%- elif kind == "strings_min_length" -%}
+<tool>{"name":"strings","arguments":{"args":["-n","12","{{ file_a }}"]}}</tool>
+{%- elif kind == "strings_offset" -%}
+<tool>{"name":"strings","arguments":{"args":["-t","x","{{ file_a }}"]}}</tool>
+{%- elif kind == "strings_utf16" -%}
+<tool>{"name":"strings","arguments":{"args":["-e","L","-n","4","{{ file_a }}"]}}</tool>
+{%- elif kind == "locate_name" -%}
+<tool>{"name":"locate","arguments":{"args":["{{ file_a }}"]}}</tool>
+{%- elif kind == "locate_ignore_case" -%}
+<tool>{"name":"locate","arguments":{"args":["-i","{{ file_a | lower }}"]}}</tool>
+{%- elif kind == "locate_limit" -%}
+<tool>{"name":"locate","arguments":{"args":["-n","15","sqlite"]}}</tool>
+{%- elif kind == "locate_regex" -%}
+<tool>{"name":"locate","arguments":{"args":["-r","\\.service$"]}}</tool>
+{%- elif kind == "uniq_basic" -%}
+<tool>{"name":"uniq","arguments":{"args":["{{ file_a }}"]}}</tool>
+{%- elif kind == "uniq_count" -%}
+<tool>{"name":"uniq","arguments":{"args":["-c","{{ file_a }}"]}}</tool>
+{%- elif kind == "uniq_repeated" -%}
+<tool>{"name":"uniq","arguments":{"args":["-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "uniq_unique" -%}
+<tool>{"name":"uniq","arguments":{"args":["-u","{{ file_a }}"]}}</tool>
+{%- elif kind == "tee_make_log" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","make 2>&1 | tee {{ file_a }}"]}}</tool>
+{%- elif kind == "tee_append" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","printf '%s\\n' reviewed | tee -a {{ file_a }}"]}}</tool>
+{%- elif kind == "tee_two_files" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","df -h | tee {{ file_a }} {{ file_b }}"]}}</tool>
+{%- elif kind == "tee_ignore" -%}
+<tool>{"name":"tee","arguments":{"args":["-i","{{ file_a }}"]}}</tool>
+{%- endif -%}

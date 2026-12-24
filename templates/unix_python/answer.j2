@@ -1,0 +1,41 @@
+{%- if kind == "python_second_word" -%}
+with open("{{ file_a }}", encoding="utf-8") as source:
+    for line in source:
+        words = line.split()
+        if len(words) >= 2:
+            print(words[1])
+{%- elif kind == "python_count_word" -%}
+with open("{{ file_a }}", encoding="utf-8") as source:
+    words = source.read().casefold().split()
+print(words.count("apple"))
+{%- elif kind == "python_long_words" -%}
+with open("{{ file_a }}", encoding="utf-8") as source:
+    for word in source.read().split():
+        if len(word) > 6:
+            print(word)
+{%- elif kind == "python_fetch_status" -%}
+from urllib.request import urlopen
+
+with urlopen("https://{{ host_a }}/", timeout=15) as response:
+    print(response.status)
+    print(response.read(200).decode("utf-8", errors="replace"))
+{%- elif kind == "python_head_status" -%}
+from urllib.request import Request, urlopen
+
+request = Request("https://{{ host_a }}/", method="HEAD")
+with urlopen(request, timeout=10) as response:
+    print(response.status)
+{%- elif kind == "python_content_type" -%}
+from urllib.request import Request, urlopen
+
+request = Request("https://{{ host_a }}/", headers={"Accept": "text/html"})
+with urlopen(request, timeout=10) as response:
+    print(response.headers.get("Content-Type"))
+{%- elif kind == "python_urlencode" -%}
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+query = urlencode({"q": "hello world"})
+with urlopen(f"https://{{ host_a }}/?{query}", timeout=10) as response:
+    print(response.status)
+{%- endif -%}

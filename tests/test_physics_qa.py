@@ -1,9 +1,17 @@
 import json
+import re
 import unittest
 from pathlib import Path
 
+import generate_measurement_file_physics
+import generate_physics_expert
+import generate_physics_mechanics
+import generate_physics_narrative
+import generate_physics_predictions
+import generate_physics_practice
 from gllm import ParseError
 from gllm.bpe import ByteBPE
+from gllm.completion_syntax import syntax_trees
 from gllm.physics_graph import physics_graph
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 from train import _qa_jsonl_record, _qa_training_groups, _text_answer_graph
@@ -46,13 +54,13 @@ class PhysicsQuestionTests(unittest.TestCase):
                 self.assertTrue(relations & {"physics_formula", "physics_unit"})
 
     def test_narrative_corpus_has_disjoint_fixed_splits(self) -> None:
-        train_path = ROOT / "curriculum_qa" / "physics_narrative_train.jsonl"
+        train = generate_physics_narrative.random_records(123, 100)
         validation_path = ROOT / "curriculum_qa" / "physics_narrative_validation.jsonl"
-        train = [json.loads(line) for line in train_path.read_text().splitlines()]
         validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
         self.assertEqual((len(train), len(validation)), (403, 83))
-        self.assertTrue(all(row["epoch"] == 0 for row in train))
-        self.assertTrue(all(row["epoch"] == -1 for row in validation))
+        self.assertTrue(all(row["epoch"] == -1 for row in train + validation))
+        self.assertEqual(train, generate_physics_narrative.random_records(123, 100))
+        self.assertNotEqual(train, generate_physics_narrative.random_records(456, 100))
         self.assertFalse({row["question"] for row in train} & {row["question"] for row in validation})
 
     def test_required_physics_grammar_rejects_prose_fallback(self) -> None:
@@ -60,14 +68,57 @@ class PhysicsQuestionTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "required physics grammar"):
             _text_answer_graph("physics.jsonl:1", record, required_grammar="physics")
 
-    def test_expert_physics_has_explicit_disjoint_holdout(self) -> None:
-        train = _qa_training_groups([ROOT / "curriculum_qa" / "physics_expert_train.jsonl"])
-        validation = _qa_training_groups([ROOT / "curriculum_qa" / "physics_expert_validation.jsonl"])
-        train_records = [example for group in train for example in group]
-        validation_records = [example for group in validation for example in group]
-        self.assertEqual((len(train_records), len(validation_records)), (507, 107))
-        self.assertTrue(all(example.epoch == 0 for example in train_records))
-        self.assertTrue(all(example.epoch == -1 for example in validation_records))
+    def test_expert_physics_generates_deterministic_disjoint_holdout(self) -> None:
+        train = generate_physics_expert.random_records(123, 100)
+        validation_path = ROOT / "curriculum_qa" / "physics_expert_validation.jsonl"
+        validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
+        self.assertEqual((len(train), len(validation)), (507, 107))
+        self.assertTrue(all(row["epoch"] == -1 for row in train + validation))
+        self.assertEqual(train, generate_physics_expert.random_records(123, 100))
+        self.assertNotEqual(train, generate_physics_expert.random_records(456, 100))
+        self.assertFalse({row["question"] for row in train} & {row["question"] for row in validation})
+
+    def test_practice_physics_generates_fresh_deterministic_values(self) -> None:
+        first = generate_physics_practice.random_records(123, 10)
+        self.assertEqual(len(first), 50)
+        self.assertEqual(first, generate_physics_practice.random_records(123, 10))
+        self.assertNotEqual(first, generate_physics_practice.random_records(456, 10))
+        self.assertEqual(len({row["question"] for row in first}), 50)
+        for row in first:
+            self.assertEqual(row["context"], [])
+            self.assertEqual(row["epoch"], -1)
+            self.assertEqual(row["output_type"], "prose")
+            numbers = [int(value) for value in re.findall(r"\d+", row["question"])]
+            if "kinetic energy" in row["question"]:
+                expected = numbers[0] * numbers[1] ** 2 // 2
+            else:
+                expected = numbers[0] * numbers[1]
+            self.assertEqual(int(row["answer"]), expected, row["question"])
+
+    def test_prediction_physics_generates_fresh_prose(self) -> None:
+        first = generate_physics_predictions.random_records(123)
+        self.assertEqual(len(first), 5)
+        self.assertEqual(first, generate_physics_predictions.random_records(123))
+        self.assertNotEqual(first, generate_physics_predictions.random_records(456))
+        for row in first:
+            self.assertEqual(row["context"], [])
+            self.assertEqual(row["epoch"], -1)
+            self.assertEqual(row["output_type"], "prose")
+            self.assertTrue(row["question"] and row["answer"])
+            for field in ("question", "answer"):
+                syntax_trees(row[field], language="prose")
+
+    def test_mechanics_physics_generates_fresh_numeric_records(self) -> None:
+        first = generate_physics_mechanics.random_records(123)
+        self.assertEqual(len(first), 20)
+        self.assertEqual(first, generate_physics_mechanics.random_records(123))
+        self.assertNotEqual(first, generate_physics_mechanics.random_records(456))
+        for row in first:
+            self.assertEqual(row["context"], [])
+            self.assertEqual(row["epoch"], -1)
+            expected_type = "code" if " = " in row["answer"] else "prose"
+            self.assertEqual(row["output_type"], expected_type)
+            self.assertTrue(row["question"] and row["answer"])
 
     def test_large_physics_context_answers_unit_conversions(self) -> None:
         path = ROOT / "curriculum_qa" / "physics_context.jsonl"
@@ -100,9 +151,17 @@ class PhysicsQuestionTests(unittest.TestCase):
         )
 
     def test_measurement_files_are_read_then_reasoned_over(self) -> None:
-        path = ROOT / "curriculum_qa" / "physics_file_measurements_train.jsonl"
-        records = [json.loads(line) for line in path.read_text().splitlines()]
-        self.assertEqual(len(records), 200)
+        records = generate_measurement_file_physics.random_records(123, 20)
+        validation_path = ROOT / "curriculum_qa" / "physics_file_measurements_validation.jsonl"
+        validation = [json.loads(line) for line in validation_path.read_text().splitlines()]
+        self.assertEqual((len(records), len(validation)), (200, 50))
+        self.assertTrue(all(row["epoch"] == -1 for row in records + validation))
+        self.assertEqual(records, generate_measurement_file_physics.random_records(123, 20))
+        self.assertNotEqual(records, generate_measurement_file_physics.random_records(456, 20))
+        self.assertFalse(
+            {row["question"] for row in records[::2]}
+            & {row["question"] for row in validation[::2]}
+        )
         for request, conclusion in zip(records[::2], records[1::2]):
             call = parse_tool_call(request["answer"])
             reply = parse_tool_reply(conclusion["context"][0]["text"])
@@ -110,8 +169,8 @@ class PhysicsQuestionTests(unittest.TestCase):
             self.assertEqual(request["question"], conclusion["question"])
             self.assertIn(call.arguments["path"], request["question"])
             self.assertTrue(reply.stdout)
-            self.assertEqual(request["epoch"], 0)
-            self.assertEqual(conclusion["epoch"], 0)
+            self.assertEqual(request["output_type"], "code")
+            self.assertEqual(conclusion["output_type"], "prose")
 
         question = records[1]["question"]
         document = parse_tool_reply(records[1]["context"][0]["text"]).stdout

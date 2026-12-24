@@ -1,0 +1,14 @@
+from flask import Flask
+
+
+{{ app_local }} = Flask(__name__)
+{{ numbers_local }} = list(range({{ start }}, {{ end + 1 }}))
+
+
+@{{ app_local }}.get("/")
+def {{ route_fn }}():
+    return str({{ numbers_local }}).replace(" ", "")
+
+
+if __name__ == "__main__":
+    {{ app_local }}.run(port={{ port }})

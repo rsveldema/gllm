@@ -1,0 +1,33 @@
+{%- if kind == "cp_into_dir" -%}
+Copy {{ file_a }} into the {{ dir }} directory.
+{%- elif kind == "cp_preserve" -%}
+Copy {{ file_a }} into {{ dir }} keeping the original timestamps and permissions.
+{%- elif kind == "cp_recursive" -%}
+Copy the whole {{ dir_a }} directory to {{ dir_b }}.
+{%- elif kind == "cp_update_verbose" -%}
+Copy {{ file_a }} and {{ file_b }} into {{ dir }} only when the source is newer, and report each copy.
+{%- elif kind == "mv_rename" -%}
+Rename {{ file_a }} to {{ file_b }}.
+{%- elif kind == "mv_into_dir" -%}
+Move {{ file_a }} into the {{ dir }} directory.
+{%- elif kind == "mv_no_clobber" -%}
+Move {{ file_a }} and {{ file_b }} into {{ dir }} without overwriting files that are already there.
+{%- elif kind == "mv_update" -%}
+Move {{ file_a }} into {{ dir }} only if it is newer than the copy already there.
+{%- elif kind == "chown_user" -%}
+Change the owner of {{ file_a }} to the user {{ user }}.
+{%- elif kind == "chown_user_group" -%}
+Change both the owner and the group of {{ file_a }} to {{ user }} and {{ group }}.
+{%- elif kind == "chown_group_only" -%}
+Change only the group of {{ file_a }} to {{ group }}.
+{%- elif kind == "chown_recursive" -%}
+Change the owner of everything under {{ dir }} to {{ user }}.
+{%- elif kind == "chgrp_file" -%}
+Change the group of {{ file_a }} to {{ group }}.
+{%- elif kind == "chgrp_recursive" -%}
+Change the group of the {{ dir }} directory and everything under it to {{ group }}.
+{%- elif kind == "chgrp_reference" -%}
+Give {{ file_a }} the same group as {{ file_b }}.
+{%- elif kind == "chgrp_verbose" -%}
+Change the group of {{ file_a }} and {{ file_b }} to {{ group }} and report each change.
+{%- endif -%}

@@ -1,0 +1,25 @@
+{%- if kind == "seq_release_find" -%}
+Read {{ dir_a }}/{{ file_a }} to find the active release directory, read its {{ file_b }} to find the report path, then read the report and tell me the release status.
+{%- elif kind == "seq_release_status" -%}
+Read {{ dir_a }}/{{ file_a }} to find the active release directory, read its {{ file_b }} to find the report path, then read the report and tell me the release status.
+{%- elif kind == "seq_release_report" -%}
+Read {{ dir_a }}/{{ file_a }} to find the active release directory, read its {{ file_b }} to find the report path, then read the report and tell me the release status.
+{%- elif kind == "seq_release_done" -%}
+Read {{ dir_a }}/{{ file_a }} to find the active release directory, read its {{ file_b }} to find the report path, then read the report and tell me the release status.
+{%- elif kind == "seq_dataset_find" -%}
+Find the file named {{ file_a }} under {{ dir_a }}, read it to get the dataset path, then count the lines in that dataset.
+{%- elif kind == "seq_dataset_read" -%}
+Find the file named {{ file_a }} under {{ dir_a }}, read it to get the dataset path, then count the lines in that dataset.
+{%- elif kind == "seq_dataset_count" -%}
+Find the file named {{ file_a }} under {{ dir_a }}, read it to get the dataset path, then count the lines in that dataset.
+{%- elif kind == "seq_dataset_done" -%}
+Find the file named {{ file_a }} under {{ dir_a }}, read it to get the dataset path, then count the lines in that dataset.
+{%- elif kind == "seq_handoff_find" -%}
+Search {{ dir_a }}/{{ file_a }} for HANDOFF, read the handoff file named in the matching line, then show the first two lines of the checklist it names.
+{%- elif kind == "seq_handoff_read" -%}
+Search {{ dir_a }}/{{ file_a }} for HANDOFF, read the handoff file named in the matching line, then show the first two lines of the checklist it names.
+{%- elif kind == "seq_handoff_checklist" -%}
+Search {{ dir_a }}/{{ file_a }} for HANDOFF, read the handoff file named in the matching line, then show the first two lines of the checklist it names.
+{%- elif kind == "seq_handoff_done" -%}
+Search {{ dir_a }}/{{ file_a }} for HANDOFF, read the handoff file named in the matching line, then show the first two lines of the checklist it names.
+{%- endif -%}

@@ -459,41 +459,6 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             predictor.answer("git status")
         run.assert_not_called()
 
-    def test_qa_code_answer_accepts_standalone_macro_expansions(self) -> None:
-        path = Path(__file__).resolve().parents[1] / "curriculum/syntax/preprocessor.cpp"
-        source = path.read_text(encoding="utf-8")
-        (tree,) = syntax_trees(source, language="cpp")
-        self.assertEqual(len(list(tree.find_data("cpp_macro_expansion"))), 2)
-        graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
-            [], "Provide the C++ preprocessor example.", source,
-        ))
-        self.assertTrue(graph.target_nodes)
-        with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
-            syntax_trees("void f() { g() }", language="cpp")
-
-    def test_systems_code_answers_parse_without_excerpt_recovery(self) -> None:
-        systems = Path(__file__).resolve().parents[1] / "curriculum" / "systems"
-        for name in ("esched.cpp", "iuring.cpp"):
-            with self.subTest(name=name):
-                path = systems / name
-                graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
-                    [], "Provide the requested C++ implementation.", path.read_text().strip(),
-                ))
-                self.assertTrue(graph.target_nodes)
-        with self.assertRaisesRegex(ValueError, "invalid cpp syntax"):
-            syntax_trees("enum class [[nodiscard]] E { X = };", language="cpp")
-
-    def test_cpp_algorithm_qa_answers_parse(self) -> None:
-        algorithms = Path(__file__).resolve().parents[1] / "curriculum" / "algos"
-        paths = sorted(algorithms.glob("*.cpp"))
-        self.assertTrue(paths)
-        for path in paths:
-            with self.subTest(path=path.name):
-                graph = _text_answer_graph("answer.jsonl", _qa_jsonl_record(
-                    [], "Provide the requested C++ algorithm.", path.read_text(encoding="utf-8"),
-                ))
-                self.assertTrue(graph.target_nodes)
-
     def test_device_selection_and_failure_are_explicit(self) -> None:
         with patch("cli.torch.cuda.is_available", return_value=False):
             self.assertEqual(cli._select_device("auto").type, "cpu")
@@ -564,6 +529,41 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(len(memory_calls), 6)
         self.assertTrue(all(memory is None for memory in memory_calls[:4]))
         self.assertEqual(memory_calls[4:], [[ord("a")], [ord("a")]])
+
+    def test_beam_search_returns_ranked_distinct_completions(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        predictor.vocabulary = {
+            UNKNOWN_LABEL: 0,
+            MASK_LABEL: 1,
+            ANSWER_END: 2,
+            f"{ANSWER_TOKEN_PREFIX}{ord('a')}": 3,
+            f"{ANSWER_TOKEN_PREFIX}{ord('b')}": 4,
+        }
+        predictor.tokenizer = BYTE_TOKENIZER
+        predictor.relations = {UNKNOWN_RELATION: 0}
+        predictor.model = Mock()
+        predictor.model.encode.side_effect = lambda nodes, *_: torch.zeros(len(nodes), 1)
+        predictor.device = torch.device("cpu")
+        predictor.answer_history_width = 8
+        predictor.answer_memory_slots = 0
+        predictor.pause_tokens = 0
+        first = Mock(
+            logits=torch.tensor([[0.0, 0.0, -10.0, 3.0, 2.0]]),
+            scores=None, memory_scores=None,
+        )
+        finish = Mock(
+            logits=torch.tensor([[0.0, 0.0, 4.0, -10.0, -10.0]]),
+            scores=None, memory_scores=None,
+        )
+        with (
+            patch("cli._decode_qa", side_effect=[first, finish, finish]),
+            patch("cli._validate_answer"),
+        ):
+            answers = predictor._generate_completions(
+                [], "She reads a book.", "", 2, output_type="prose",
+                num_alternatives=2, beam_width=3,
+            )
+        self.assertEqual(answers, ["a", "b"])
 
     def test_answer_memory_update_is_bounded_and_grammar_filtered(self) -> None:
         memory: list[tuple[int, float]] = []

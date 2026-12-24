@@ -1,0 +1,55 @@
+{%- if kind == "curr_branch_show_current" -%}
+Show the name of the currently checked-out Git branch.
+{%- elif kind == "curr_awk_logic_field" -%}
+Print the first whitespace-separated field from every line of {{ dir_a }}/{{ file_a }}.
+{%- elif kind == "curr_awk_arithmetic_field" -%}
+Print the second whitespace-separated field from every line of {{ dir_a }}/{{ dir_b }}/{{ file_a }}.
+{%- elif kind == "curr_curl_fetch" -%}
+Fetch the HTML from {{ host }} with curl, failing on HTTP errors, following redirects, and using a twenty-second deadline.
+{%- elif kind == "curr_wget_fetch" -%}
+Fetch the HTML from {{ host }} with wget without creating a local file, using one attempt and a twenty-second timeout.
+{%- elif kind == "curr_find_python" -%}
+Find every Python file in the workspace.
+{%- elif kind == "curr_status_short" -%}
+Show the short Git working-tree status.
+{%- elif kind == "curr_find_bnf" -%}
+Find all BNF grammar files under the {{ dir_a }} directory.
+{%- elif kind == "curr_find_java" -%}
+Find all Java implementations in {{ dir_a }}/{{ dir_b }}.
+{%- elif kind == "curr_find_jsonl" -%}
+Find every JSONL file under {{ dir_a }}.
+{%- elif kind == "curr_show_latest_commit" -%}
+Show the latest commit subject and the paths changed by that commit.
+{%- elif kind == "curr_grep_classes" -%}
+Find class declarations at the start of lines in {{ dir_a }}/{{ file_a }}.
+{%- elif kind == "curr_find_logic_datasets" -%}
+Find QA dataset files whose names begin with {{ prefix }}.
+{%- elif kind == "curr_find_markdown" -%}
+Find all Markdown documents under {{ dir_a }}/{{ dir_b }}.
+{%- elif kind == "curr_py_unique_words" -%}
+Write Python code that prints each alphabetic word in {{ file_a }} once, ignoring case for duplicate detection.
+{%- elif kind == "curr_py_positional_words" -%}
+Write Python code that prints the first, third, and last whitespace-separated words from {{ file_a }} when those positions exist.
+{%- elif kind == "curr_grep_python_version" -%}
+Find the Python version requirement in {{ file_a }}.
+{%- elif kind == "curr_read_fractions" -%}
+Read the fraction lesson so its worked examples can be explained.
+{%- elif kind == "curr_read_logic_grammar" -%}
+Read the logic grammar file.
+{%- elif kind == "curr_read_manifest" -%}
+Read the focused-learning manifest to inspect its merge settings.
+{%- elif kind == "curr_read_readme" -%}
+Read the project README.
+{%- elif kind == "curr_log_oneline" -%}
+Show the three most recent Git commits in compact form.
+{%- elif kind == "curr_grep_script_mentions" -%}
+Find mentions of {{ script }} in the README.
+{%- elif kind == "curr_diff_cached_names" -%}
+List the paths that have staged changes.
+{%- elif kind == "curr_grep_batch_size" -%}
+Find the batch-size setting in {{ dir_a }}/{{ file_a }}.
+{%- elif kind == "curr_diff_stat" -%}
+Show a summary of unstaged changes and their sizes.
+{%- elif kind == "curr_ls_files_others" -%}
+List untracked files that are not ignored by Git.
+{%- endif -%}

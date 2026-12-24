@@ -1,0 +1,33 @@
+{%- if kind == "cp_into_dir" -%}
+<tool>{"name":"cp","arguments":{"args":["{{ file_a }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "cp_preserve" -%}
+<tool>{"name":"cp","arguments":{"args":["-p","{{ file_a }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "cp_recursive" -%}
+<tool>{"name":"cp","arguments":{"args":["-r","{{ dir_a }}","{{ dir_b }}"]}}</tool>
+{%- elif kind == "cp_update_verbose" -%}
+<tool>{"name":"cp","arguments":{"args":["-vu","{{ file_a }}","{{ file_b }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "mv_rename" -%}
+<tool>{"name":"mv","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "mv_into_dir" -%}
+<tool>{"name":"mv","arguments":{"args":["{{ file_a }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "mv_no_clobber" -%}
+<tool>{"name":"mv","arguments":{"args":["-n","{{ file_a }}","{{ file_b }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "mv_update" -%}
+<tool>{"name":"mv","arguments":{"args":["-u","{{ file_a }}","{{ dir }}/"]}}</tool>
+{%- elif kind == "chown_user" -%}
+<tool>{"name":"chown","arguments":{"args":["{{ user }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "chown_user_group" -%}
+<tool>{"name":"chown","arguments":{"args":["{{ user }}:{{ group }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "chown_group_only" -%}
+<tool>{"name":"chown","arguments":{"args":[":{{ group }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "chown_recursive" -%}
+<tool>{"name":"chown","arguments":{"args":["-R","{{ user }}","{{ dir }}"]}}</tool>
+{%- elif kind == "chgrp_file" -%}
+<tool>{"name":"chgrp","arguments":{"args":["{{ group }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "chgrp_recursive" -%}
+<tool>{"name":"chgrp","arguments":{"args":["-R","{{ group }}","{{ dir }}"]}}</tool>
+{%- elif kind == "chgrp_reference" -%}
+<tool>{"name":"chgrp","arguments":{"args":["--reference={{ file_b }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "chgrp_verbose" -%}
+<tool>{"name":"chgrp","arguments":{"args":["-v","{{ group }}","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- endif -%}

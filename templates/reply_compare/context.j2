@@ -1,0 +1,39 @@
+{%- if kind == "cmp_basic" -%}
+<reply><stdout>{{ file_a }} {{ file_b }} differ: byte 9, line 1</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cmp_identical" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cmp_list" -%}
+<reply><stdout>       9  141  142
+      10  142  143</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cmp_silent" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cmp_status" -%}
+<reply><stdout></stdout><stderr>1</stderr><code>0</code></reply>
+{%- elif kind == "cmp_skip" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_unified" -%}
+<reply><stdout>--- {{ file_a }}
++++ {{ file_b }}
+@@ -1 +1 @@
+-before
++after</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_identical" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_dirs" -%}
+<reply><stdout>Files {{ dir_a }}/{{ file_a }} and {{ dir_b }}/{{ file_a }} differ
+Only in {{ dir_b }}: {{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_whitespace" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_side_by_side" -%}
+<reply><stdout>before                             |     after</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "diff_missing" -%}
+<reply><stdout></stdout><stderr>diff: {{ file_a }}: No such file or directory</stderr><code>2</code></reply>
+{%- elif kind == "cmp_missing" -%}
+<reply><stdout></stdout><stderr>cmp: {{ file_b }}: No such file or directory</stderr><code>2</code></reply>
+{%- elif kind == "diff_dirs_missing" -%}
+<reply><stdout></stdout><stderr>diff: {{ dir_a }}: No such file or directory</stderr><code>2</code></reply>
+{%- elif kind == "diff_incomplete" -%}
+<reply><stdout></stdout><stderr>diff: missing operand after '{{ file_b }}'</stderr><code>2</code></reply>
+{%- elif kind == "cmp_eof" -%}
+<reply><stdout></stdout><stderr>cmp: EOF on {{ file_a }}</stderr><code>2</code></reply>
+{%- endif -%}

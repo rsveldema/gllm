@@ -62,6 +62,16 @@ def record_tree_sitter_fallback(text: str, exc: Exception) -> str:
     return message
 
 
+def record_context_parse_fallback(field: str, text: str, exc: Exception) -> None:
+    """Record that input text failed to parse and was kept without syntax."""
+    _record_warning(
+        "context_parse_fallback",
+        f"input text [{field}] failed to parse; keeping tokens without syntax: {exc}",
+        text=text,
+        error=str(exc),
+    )
+
+
 def _timeout_source(line: str) -> str:
     match = _SOURCE_LITERAL.search(line)
     if match is None:

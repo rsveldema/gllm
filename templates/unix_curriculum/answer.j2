@@ -1,0 +1,69 @@
+{%- if kind == "curr_branch_show_current" -%}
+<tool>{"name":"git","arguments":{"args":["branch","--show-current"]}}</tool>
+{%- elif kind == "curr_awk_logic_field" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ dir_a }}/{{ file_a }}","field":1}}</tool>
+{%- elif kind == "curr_awk_arithmetic_field" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_a }}","field":2}}</tool>
+{%- elif kind == "curr_curl_fetch" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","curl --fail --silent --show-error --location --max-time 20 https://{{ host }}/"]}}</tool>
+{%- elif kind == "curr_wget_fetch" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","wget --tries=1 --timeout=20 -O - https://{{ host }}/"]}}</tool>
+{%- elif kind == "curr_find_python" -%}
+<tool>{"name":"find","arguments":{"path":".","name":"*.py"}}</tool>
+{%- elif kind == "curr_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "curr_find_bnf" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"*.bnf"}}</tool>
+{%- elif kind == "curr_find_java" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}/{{ dir_b }}","name":"*.java"}}</tool>
+{%- elif kind == "curr_find_jsonl" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"*.jsonl"}}</tool>
+{%- elif kind == "curr_show_latest_commit" -%}
+<tool>{"name":"git","arguments":{"args":["show","--name-only","--oneline","HEAD"]}}</tool>
+{%- elif kind == "curr_grep_classes" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ dir_a }}/{{ file_a }}","pattern":"^class "}}</tool>
+{%- elif kind == "curr_find_logic_datasets" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"{{ prefix }}*.jsonl"}}</tool>
+{%- elif kind == "curr_find_markdown" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}/{{ dir_b }}","name":"*.md"}}</tool>
+{%- elif kind == "curr_py_unique_words" -%}
+with open("{{ file_a }}", encoding="utf-8") as source:
+    text = source.read()
+
+words = "".join(char if char.isalpha() else " " for char in text).split()
+seen = set()
+for word in words:
+    key = word.casefold()
+    if key not in seen:
+        seen.add(key)
+        print(word)
+{%- elif kind == "curr_py_positional_words" -%}
+with open("{{ file_a }}", encoding="utf-8") as source:
+    words = source.read().split()
+
+for label, index in (("first", 0), ("third", 2), ("last", -1)):
+    if -len(words) <= index < len(words):
+        print(label, words[index])
+{%- elif kind == "curr_grep_python_version" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ file_a }}","pattern":"^requires-python\\s*="}}</tool>
+{%- elif kind == "curr_read_fractions" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_a }}"}}</tool>
+{%- elif kind == "curr_read_logic_grammar" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ file_a }}"}}</tool>
+{%- elif kind == "curr_read_manifest" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ file_a }}"}}</tool>
+{%- elif kind == "curr_read_readme" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ file_a }}"}}</tool>
+{%- elif kind == "curr_log_oneline" -%}
+<tool>{"name":"git","arguments":{"args":["log","-n","3","--oneline"]}}</tool>
+{%- elif kind == "curr_grep_script_mentions" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ file_a }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "curr_diff_cached_names" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--cached","--name-only"]}}</tool>
+{%- elif kind == "curr_grep_batch_size" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ dir_a }}/{{ file_a }}","pattern":"\"batch_size\""}}</tool>
+{%- elif kind == "curr_diff_stat" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--stat"]}}</tool>
+{%- elif kind == "curr_ls_files_others" -%}
+<tool>{"name":"git","arguments":{"args":["ls-files","--others","--exclude-standard"]}}</tool>
+{%- endif -%}

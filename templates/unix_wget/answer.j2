@@ -1,0 +1,15 @@
+{%- if kind == "wget_save_page" -%}
+<tool>{"name":"wget","arguments":{"args":["--tries=2","-O","{{ file_a }}","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_spider" -%}
+<tool>{"name":"wget","arguments":{"args":["--spider","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_stdout" -%}
+<tool>{"name":"wget","arguments":{"args":["--quiet","-O","-","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_landing" -%}
+<tool>{"name":"wget","arguments":{"args":["--tries=1","--timeout=10","--output-document={{ file_a }}","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_spider_headers" -%}
+<tool>{"name":"wget","arguments":{"args":["--spider","--server-response","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_rate_limit" -%}
+<tool>{"name":"wget","arguments":{"args":["--limit-rate=100k","-O","{{ file_a }}","https://{{ host_a }}/"]}}</tool>
+{%- elif kind == "wget_output_option" -%}
+Use `-O` followed by the filename.
+{%- endif -%}

@@ -1,0 +1,49 @@
+{%- if kind == "id_user" -%}
+The effective user of the current shell is {{ user_a }}.
+{%- elif kind == "sudo_default" -%}
+sudo would run the command as {{ user_a }}.
+{%- elif kind == "sudo_user" -%}
+sudo -u {{ user_a }} runs commands as the {{ user_a }} account.
+{%- elif kind == "write_user" -%}
+{{ file_a }} now holds the current user name.
+{%- elif kind == "which_full" -%}
+{{ cmd_a }} is available.
+{%- elif kind == "which_all" -%}
+One {{ cmd_a }} program was found.
+{%- elif kind == "which_no_alias" -%}
+{{ cmd_a }} is available.
+{%- elif kind == "which_two" -%}
+{{ cmd_a }} is available. {{ cmd_b }} is not installed.
+{%- elif kind == "xargs_wc" -%}
+{{ file_b }} has 12 lines. {{ file_c }} has 8 lines. The total is 20 lines.
+{%- elif kind == "xargs_echo" -%}
+The names are ana, bob, and zoe.
+{%- elif kind == "xargs_convert" -%}
+convert failed because the command is missing an output filename, so none of the images in {{ file_a }} were converted.
+{%- elif kind == "xargs_url" -%}
+Every URL listed in {{ file_a }} was downloaded into a file named after the URL.
+{%- elif kind == "yq_services" -%}
+{{ file_a }} defines two services, one using the image nginx:1.27 and the other redis:7.
+{%- elif kind == "yq_set_image" -%}
+The image of the app service in {{ file_a }} is now nginx:1.27.
+{%- elif kind == "yq_json" -%}
+{{ file_a }} converted to a JSON object whose server key holds the port 8080.
+{%- elif kind == "yq_null" -%}
+{{ file_a }} has no key server.port; yq returned null.
+{%- elif kind == "dbus_system" -%}
+The system bus provides three services: NetworkManager, systemd1, and login1.
+{%- elif kind == "dbus_user" -%}
+There is no user session bus available in this environment, so busctl could not list any services.
+{%- elif kind == "dbus_tree" -%}
+The tree has a Manager object and a unit subtree.
+{%- elif kind == "dbus_introspect" -%}
+The Manager object exposes the StartUnit and ListUnits methods and a Version property whose value is 255.
+{%- elif kind == "dbus_missing" -%}
+busctl is not installed, so the D-Bus services could not be listed.
+{%- elif kind == "dbus_unknown" -%}
+The object path is not available.
+{%- elif kind == "dbus_denied" -%}
+The connection to the system bus was refused for lack of privileges, so the list is empty.
+{%- elif kind == "yq_error" -%}
+yq rejected the expression, so nothing was printed; check the query syntax.
+{%- endif -%}

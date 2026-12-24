@@ -5,6 +5,7 @@
   "epochs": 10,
   "batch_size": 16,
   "learning_rate": 0.0001,
+  "optimizer": "adamw",
   "dropout": 0.1,
   "patience": 3,
   "checkpoint_interval_seconds": 300,
@@ -18,214 +19,224 @@
   "answer_memory_slots": 32,
   "pause_tokens": 4,
   "max_generated_tokens": 8192,
+  "num_alternatives": 3,
+  "beam_width": 4,
   "skip_unparseable": true,
   "data_extensions": [
     ".jsonl"
   ],
   "data": [
     {
-      "path": "curriculum_qa/tool_routing.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_routing_nl2bash.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_routing_linux_readonly.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_routing_generalization.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_routing_synthetic.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_history.jsonl",
-      "priority": 0,
-      "split": "random",
-      "grammar": "general"
-    },
-    {
-      "path": "curriculum_qa/tool_sequences.jsonl",
-      "priority": 0,
-      "split": "train",
-      "grammar": "general"
-    },
-    {
       "path": "curriculum_qa/knowledge_fork_qa.jsonl",
       "priority": 0,
       "split": "random",
       "grammar": "general"
+    }
+  ],
+  "epoch_generators": [
+    {
+      "name": "unix_routing",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_python.jsonl",
+      "name": "unix_routing_nl2bash",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_ruby.jsonl",
+      "name": "routing_linux_readonly",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 66
     },
     {
-      "path": "curriculum_qa/tool_bash.jsonl",
+      "name": "routing_generalization",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_compilation.jsonl",
+      "name": "routing_synthetic",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_curl.jsonl",
+      "name": "unix_history",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_wget.jsonl",
+      "name": "unix_sequences",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_hf_nl2bash_1.jsonl",
+      "name": "unix_python",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_hf_nl2bash_2.jsonl",
+      "name": "unix_ruby",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_hf_nl2bash_regex.jsonl",
+      "name": "unix_bash",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_text.jsonl",
+      "name": "unix_compilation",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_compare.jsonl",
+      "name": "unix_curl",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_archive.jsonl",
+      "name": "unix_wget",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_files.jsonl",
+      "name": "unix_text",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_shell.jsonl",
+      "name": "unix_compare",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_unix_system.jsonl",
+      "name": "unix_archive",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_basics.jsonl",
+      "name": "unix_files",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_text.jsonl",
+      "name": "unix_shell",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_shell.jsonl",
+      "name": "unix_system",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_system.jsonl",
+      "name": "reply_basics",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_compare.jsonl",
+      "name": "reply_text",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_archive.jsonl",
+      "name": "reply_shell",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_build.jsonl",
+      "name": "reply_system",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_network.jsonl",
+      "name": "reply_compare",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_reply_workspace.jsonl",
+      "name": "reply_archive",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tools_practice.jsonl",
+      "name": "reply_build",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
     },
     {
-      "path": "curriculum_qa/tool_curriculum.jsonl",
+      "name": "reply_network",
       "priority": 0,
-      "split": "random",
-      "grammar": "general"
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "reply_workspace",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "tools_practice",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "unix_curriculum",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "hf_nl2bash_1",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "hf_nl2bash_2",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "hf_nl2bash_regex",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 1
+    },
+    {
+      "name": "wikipedia",
+      "priority": 0,
+      "grammar": "general",
+      "variants": 8
     }
   ]
 }

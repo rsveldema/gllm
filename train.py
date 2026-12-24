@@ -41,6 +41,9 @@ import generate_coding_python_arithmetic
 import generate_coding_sorting
 import generate_design_patterns
 import generate_file_io
+import generate_hf_nl2bash_1
+import generate_hf_nl2bash_2
+import generate_hf_nl2bash_regex
 import generate_logic_chain_of_thought
 import generate_logic_expert
 import generate_math_practice
@@ -51,15 +54,50 @@ import generate_math_statistics
 import generate_measurement_file_physics
 import generate_networking
 import generate_physics_expert
+import generate_physics_mechanics
 import generate_physics_narrative
+import generate_physics_predictions
+import generate_physics_practice
 import generate_python_exceptions
+import generate_reply_archive
+import generate_reply_basics
+import generate_reply_build
+import generate_reply_compare
+import generate_reply_network
+import generate_reply_shell
+import generate_reply_system
+import generate_reply_text
+import generate_reply_workspace
+import generate_routing_generalization
+import generate_routing_linux_readonly
 import generate_stack_trace_fixes
+import generate_tool_routing
+import generate_tools_practice
 import generate_unit_tests
+import generate_unix_archive
+import generate_unix_bash
+import generate_unix_compare
+import generate_unix_compilation
+import generate_unix_curl
+import generate_unix_curriculum
+import generate_unix_files
+import generate_unix_history
+import generate_unix_python
+import generate_unix_routing
+import generate_unix_routing_nl2bash
+import generate_unix_ruby
+import generate_unix_sequences
+import generate_unix_shell
+import generate_unix_system
+import generate_unix_text
+import generate_unix_wget
+import generate_wikipedia
 from gllm import ParseError, RelationalGraphPredictor
 from gllm.bpe import ByteBPE
 from gllm.completion_syntax import (
     CODE_LANGUAGES_BY_SUFFIX,
 )
+from gllm.muon import Muon
 from gllm.parse_warnings import take_parser_warnings
 from gllm.physics_graph import PHYSICS_LABELS, PHYSICS_RELATIONS
 from gllm.prose_graph import PROSE_LABELS, PROSE_RELATIONS
@@ -146,6 +184,12 @@ class EpochGenerator:
     variants: int
 
 
+@dataclass(frozen=True)
+class PreferenceCandidate:
+    example: CompletionExample
+    reward: float
+
+
 EPOCH_GENERATORS = {
     "coding_algorithms": generate_coding_algorithms,
     "coding_basics": generate_coding_basics,
@@ -164,6 +208,9 @@ EPOCH_GENERATORS = {
     "physics_expert": generate_physics_expert,
     "physics_narrative": generate_physics_narrative,
     "physics_file_measurements": generate_measurement_file_physics,
+    "physics_mechanics": generate_physics_mechanics,
+    "physics_predictions": generate_physics_predictions,
+    "physics_practice": generate_physics_practice,
     "code_refactorings": generate_code_refactorings,
     "code_run_requests": generate_code_run_requests,
     "code_translations": generate_code_translations,
@@ -179,6 +226,40 @@ EPOCH_GENERATORS = {
     "coding_python_arithmetic": generate_coding_python_arithmetic,
     "python_exceptions": generate_python_exceptions,
     "cpp_exceptions": generate_cpp_exceptions,
+    "routing_synthetic": generate_tool_routing,
+    "routing_generalization": generate_routing_generalization,
+    "routing_linux_readonly": generate_routing_linux_readonly,
+    "unix_text": generate_unix_text,
+    "unix_compare": generate_unix_compare,
+    "unix_archive": generate_unix_archive,
+    "unix_files": generate_unix_files,
+    "unix_shell": generate_unix_shell,
+    "unix_system": generate_unix_system,
+    "reply_basics": generate_reply_basics,
+    "reply_text": generate_reply_text,
+    "reply_shell": generate_reply_shell,
+    "reply_system": generate_reply_system,
+    "reply_compare": generate_reply_compare,
+    "reply_archive": generate_reply_archive,
+    "reply_build": generate_reply_build,
+    "reply_network": generate_reply_network,
+    "reply_workspace": generate_reply_workspace,
+    "unix_python": generate_unix_python,
+    "unix_ruby": generate_unix_ruby,
+    "unix_bash": generate_unix_bash,
+    "unix_curl": generate_unix_curl,
+    "unix_wget": generate_unix_wget,
+    "unix_compilation": generate_unix_compilation,
+    "unix_history": generate_unix_history,
+    "unix_sequences": generate_unix_sequences,
+    "unix_curriculum": generate_unix_curriculum,
+    "unix_routing": generate_unix_routing,
+    "unix_routing_nl2bash": generate_unix_routing_nl2bash,
+    "tools_practice": generate_tools_practice,
+    "hf_nl2bash_1": generate_hf_nl2bash_1,
+    "hf_nl2bash_2": generate_hf_nl2bash_2,
+    "hf_nl2bash_regex": generate_hf_nl2bash_regex,
+    "wikipedia": generate_wikipedia,
 }
 
 
@@ -268,6 +349,11 @@ def _next_stale_epochs(
     return 0 if training_improved or validation_improved else stale_epochs + 1
 
 
+def _can_early_stop(curriculum_stage: int, priority_levels: Sequence[int]) -> bool:
+    """Only stop after every configured curriculum priority has become active."""
+    return curriculum_stage == len(priority_levels) - 1
+
+
 def _model_metric_values(
     model: RelationalGraphPredictor, args: argparse.Namespace,
 ) -> tuple[int, str, int, int, int]:
@@ -342,7 +428,7 @@ COPY_CONTEXT_LOGIT_SCALE = 10.0
 COPY_CONTEXT_LEARNING_RATE_MULTIPLIER = 300.0
 # Bump whenever graph construction, relation names, or copy-candidate slots change.
 # Checkpoints trained on an earlier layout cannot be loaded or resumed safely.
-TRAINING_FORMAT = "jsonl-qa-byte-bpe-v42"
+TRAINING_FORMAT = "jsonl-qa-byte-bpe-v43"
 CODE_SUFFIXES = frozenset(CODE_LANGUAGES_BY_SUFFIX)
 CANDIDATE_OBJECTIVES = ("cross_entropy", "grpo")
 
@@ -478,6 +564,19 @@ def _generated_example_groups(
     return groups
 
 
+def _generated_answer_tokens(
+    generators: Sequence[EpochGenerator], epochs: int, seed: int, tokenizer: ByteBPE,
+) -> set[int]:
+    """Return target tokens supplied by every configured epoch generator."""
+    tokens: set[int] = set()
+    for epoch in range(1, epochs + 1):
+        for generator in generators:
+            tokens.update(
+                _answer_tokens(_generated_example_groups(generator, epoch, seed), tokenizer)
+            )
+    return tokens
+
+
 def _qa_training_groups(
     paths: list[Path], *, pause_tokens: int = 0,
 ) -> list[list[ParsedGraph]]:
@@ -488,6 +587,56 @@ def _qa_training_groups(
         ]
         for group in _qa_example_groups(paths)
     ]
+
+
+def _preference_groups(
+    path: Path | None,
+) -> list[list[PreferenceCandidate]]:
+    if path is None:
+        return []
+    groups: list[list[PreferenceCandidate]] = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        source = f"{path}:{line_number}"
+        record = json.loads(line)
+        if set(record) != {"context", "question", "output_type", "candidates"}:
+            raise ValueError(f"{source}: invalid GRPO preference record")
+        candidates = record["candidates"]
+        if not isinstance(candidates, list) or len(candidates) < 2:
+            raise ValueError(f"{source}: candidates must contain at least two answers")
+        group: list[PreferenceCandidate] = []
+        for index, candidate in enumerate(candidates, 1):
+            if (
+                not isinstance(candidate, dict)
+                or set(candidate) != {"answer", "reward"}
+                or not isinstance(candidate["answer"], str)
+                or not candidate["answer"]
+                or type(candidate["reward"]) not in (int, float)
+                or not math.isfinite(candidate["reward"])
+            ):
+                raise ValueError(f"{source}: invalid candidate {index}")
+            fields = _parse_qa_record(_qa_jsonl_record(
+                record["context"], record["question"], candidate["answer"],
+                output_type=record["output_type"],
+            ))
+            _validate_answer(
+                fields["question"], fields["answer"],
+                code_hint="code" if fields["output_type"] == "code" else None,
+            )
+            group.append(PreferenceCandidate(
+                CompletionExample(
+                    f"{source}:{index}", fields["context"], fields["question"],
+                    fields["answer"], fields["output_type"], -1,
+                ),
+                float(candidate["reward"]),
+            ))
+        if len({candidate.example.answer for candidate in group}) != len(group):
+            raise ValueError(f"{source}: candidate answers must be distinct")
+        groups.append(group)
+    if not groups:
+        raise ValueError(f"{path}: no GRPO preference groups")
+    return groups
 
 @dataclass(frozen=True)
 class TensorGraph:
@@ -716,6 +865,29 @@ def _candidate_loss(
     )
     log_probs = F.log_softmax(valid_scores, dim=-1)
     return -(advantages * log_probs).sum()
+
+
+def _answer_log_probability(
+    model: RelationalGraphPredictor,
+    graphs: list[TensorGraph],
+    mask_id: int,
+    device: torch.device,
+) -> Tensor:
+    """Teacher-forced mean log probability for one complete candidate answer."""
+    total = torch.zeros((), device=device)
+    targets = 0
+    for graph in graphs:
+        node_ids, edge_index, edge_weights, masked = _move_batch([graph], device)
+        inputs = node_ids.clone()
+        inputs[masked] = mask_id
+        features = model.encode(
+            inputs, edge_index, edge_weights, graph_sizes=[node_ids.numel()],
+        )
+        decoded = _decode_qa(model, features, masked, [graph])
+        log_probs = F.log_softmax(decoded.logits.float(), dim=-1)
+        total = total + log_probs.gather(1, node_ids[masked, None]).sum()
+        targets += masked.numel()
+    return total / max(targets, 1)
 
 
 def _copy_candidate_pairs(
@@ -1196,11 +1368,15 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--answer-memory-slots", type=_nonnegative_int)
     parser.add_argument("--pause-tokens", type=_nonnegative_int)
     parser.add_argument("--max-generated-tokens", type=_positive_int)
+    parser.add_argument("--num-alternatives", type=_positive_int)
+    parser.add_argument("--beam-width", type=_positive_int)
+    parser.add_argument("--grpo-data", type=Path)
     parser.add_argument("--ffn-multiplier", type=_positive_int)
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float)
     parser.add_argument("--learning-rate", type=float)
+    parser.add_argument("--optimizer", choices=("adamw", "muon"))
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
     parser.add_argument("--min-improvement", type=float, default=0.005)
     parser.add_argument("--seed", type=int, default=42)
@@ -1271,6 +1447,11 @@ def _arguments() -> argparse.Namespace:
         parser.error(f"{config_path}: learning_rate must be a finite positive number")
     if args.learning_rate is None:
         args.learning_rate = float(learning_rate)
+    optimizer_name = config.get("optimizer", "adamw")
+    if optimizer_name not in ("adamw", "muon"):
+        parser.error(f"{config_path}: optimizer must be adamw or muon")
+    if args.optimizer is None:
+        args.optimizer = optimizer_name
     dropout = config.get("dropout")
     if (
         type(dropout) not in (int, float)
@@ -1285,13 +1466,15 @@ def _arguments() -> argparse.Namespace:
     for key in (
         "layers", "relation_bases", "answer_history_width", "max_generated_tokens",
         "ffn_multiplier", "hidden_dim", "epochs", "checkpoint_interval_seconds",
-        "batch_size",
+        "batch_size", "num_alternatives", "beam_width",
     ):
         value = config.get(key)
         if type(value) is not int or value <= 0:
             parser.error(f"{config_path}: {key} must be a positive integer")
         if getattr(args, key) is None:
             setattr(args, key, value)
+    if args.beam_width < args.num_alternatives:
+        parser.error("beam_width must be at least num_alternatives")
     answer_memory_slots = config.get("answer_memory_slots")
     if type(answer_memory_slots) is not int or answer_memory_slots < 0:
         parser.error(f"{config_path}: answer_memory_slots must be a nonnegative integer")
@@ -1314,6 +1497,11 @@ def _arguments() -> argparse.Namespace:
     ):
         parser.error(f"{config_path}: bpe_exclude must be a list of file paths")
     args.bpe_exclude = tuple((project_dir / path).resolve() for path in bpe_exclude)
+    grpo_data = config.get("grpo_data")
+    if grpo_data is not None and (not isinstance(grpo_data, str) or not grpo_data.strip()):
+        parser.error(f"{config_path}: grpo_data must be a file path or null")
+    if args.grpo_data is None and grpo_data is not None:
+        args.grpo_data = project_dir / grpo_data
     data = config.get("data")
     if not isinstance(data, list) or not data or any(
         not isinstance(source, dict)
@@ -1605,6 +1793,7 @@ def main() -> None:
     train_only_groups = _qa_example_groups(train_only_paths, show_progress=True, required_grammars=required_grammars)
     validation_only_groups = _qa_example_groups(validation_only_paths, show_progress=True, required_grammars=required_grammars)
     qa_groups = [*regular_groups, *train_only_groups, *validation_only_groups]
+    preference_groups = _preference_groups(args.grpo_data)
     drain_parser_warnings(parser_warnings, "loading data")
     invalid_epochs = sorted({
         example.epoch
@@ -1623,6 +1812,11 @@ def main() -> None:
         corpus.update(json.dumps([asdict(example) for example in group]).encode())
     for generator in args.epoch_generators:
         corpus.update(asdict(generator).__repr__().encode())
+    for group in preference_groups:
+        corpus.update(json.dumps([
+            {"example": asdict(candidate.example), "reward": candidate.reward}
+            for candidate in group
+        ]).encode())
     corpus_digest = corpus.hexdigest()
     STDERR_LOGGER.info("Loaded %d QA groups.", len(qa_groups))
     if args.check_data:
@@ -1706,17 +1900,27 @@ def main() -> None:
             "Phase 1/2: reusing %d BPE merges from %s.",
             len(tokenizer.merges), args.base_checkpoint,
         )
+    generated_answer_tokens = _generated_answer_tokens(
+        args.epoch_generators, args.epochs, args.seed, tokenizer,
+    )
+    preference_answer_tokens = _answer_tokens(
+        [[candidate.example for candidate in group] for group in preference_groups],
+        tokenizer,
+    )
+    known_answer_tokens = (
+        set(base_answer_tokens) | generated_answer_tokens | preference_answer_tokens
+    )
     random_validation_groups = _relocate_uncovered_random_validation_groups(
-        train_qa_groups, random_validation_groups, tokenizer, base_answer_tokens,
+        train_qa_groups, random_validation_groups, tokenizer, known_answer_tokens,
     )
     validation_qa_groups = [*random_validation_groups, *validation_only_groups]
     if not validation_qa_groups:
         raise ValueError("training and validation splits must both contain QA groups")
     _validate_validation_answer_vocabulary(
-        train_qa_groups, validation_qa_groups, tokenizer, base_answer_tokens,
+        train_qa_groups, validation_qa_groups, tokenizer, known_answer_tokens,
     )
     trained_answer_tokens = sorted(
-        set(base_answer_tokens) | _answer_tokens(train_qa_groups, tokenizer)
+        known_answer_tokens | _answer_tokens(train_qa_groups, tokenizer)
     )
     LOGGER.info(
         "Phase 2/2: building grammar graphs with the fitted tokenizer and training the model."
@@ -1803,6 +2007,19 @@ def main() -> None:
     del initial_train_graph_tensors, train_qa_graphs, train_graphs
     validation_graph_tensors = _tensorize_graphs(validation_graphs, label_to_id, relation_to_id)
     validation_tensors = [("qa", graph) for graph in validation_graph_tensors]
+    preference_tensors: list[list[tuple[list[TensorGraph], float]]] = []
+    for group_index, group in enumerate(preference_groups, 1):
+        tensor_group = []
+        for candidate in group:
+            graphs = build_graphs(
+                [[candidate.example]],
+                f"Building GRPO group {group_index}",
+            )
+            tensor_group.append((
+                _tensorize_graphs(graphs, label_to_id, relation_to_id),
+                candidate.reward,
+            ))
+        preference_tensors.append(tensor_group)
 
     model = RelationalGraphPredictor(
         vocab_size=len(label_to_id),
@@ -1837,7 +2054,7 @@ def main() -> None:
     pointer_parameter_ids = {
         id(parameter) for parameter in (*pointer_parameters, *context_parameters)
     }
-    optimizer = torch.optim.AdamW([
+    parameter_groups = [
         {
             "params": [
                 parameter for parameter in model.parameters()
@@ -1856,7 +2073,11 @@ def main() -> None:
             "lr": args.learning_rate * COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
             "lr_multiplier": COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
         },
-    ])
+    ]
+    if args.optimizer == "muon":
+        optimizer = Muon(parameter_groups)
+    else:
+        optimizer = torch.optim.AdamW(parameter_groups)
     scaler = torch.amp.GradScaler("cuda", enabled=mixed_precision)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
@@ -1901,16 +2122,20 @@ def main() -> None:
             "answer_memory_slots": args.answer_memory_slots,
             "pause_tokens": args.pause_tokens,
             "max_generated_tokens": args.max_generated_tokens,
+            "num_alternatives": args.num_alternatives,
+            "beam_width": args.beam_width,
             "ffn_multiplier": args.ffn_multiplier,
             "candidate_loss_weight": args.candidate_loss_weight,
             "candidate_objective": args.candidate_objective,
             "precision": args.precision,
             "learning_rate": args.learning_rate,
+            "optimizer": args.optimizer,
             "validation_fraction": args.validation_fraction,
             "patience": args.patience,
             "min_improvement": args.min_improvement,
             "seed": args.seed,
             "epoch_generators": [asdict(generator) for generator in args.epoch_generators],
+            "grpo_data": str(args.grpo_data) if args.grpo_data is not None else None,
         },
     }
 
@@ -2007,13 +2232,14 @@ def main() -> None:
         epoch_started = monotonic()
         learning_rate = optimizer.param_groups[0]["lr"]
         model.train()
-        active_train_groups = [
+        static_train_groups = [
             [example for example in group if example.epoch in {-1, epoch - 1}]
             for group in train_qa_groups
         ]
-        active_train_groups = [group for group in active_train_groups if group]
+        static_train_groups = [group for group in static_train_groups if group]
+        generated_train_groups: list[list[CompletionExample]] = []
         for generator in args.epoch_generators:
-            active_train_groups.extend(
+            generated_train_groups.extend(
                 _generated_example_groups(generator, epoch, args.seed)
             )
         if args.epoch_generators:
@@ -2021,30 +2247,41 @@ def main() -> None:
                 parser_warnings, f"epoch {epoch} generated data",
             )
         active_train_examples = [
-            example for group in active_train_groups for example in group
-        ]
-        uncached_examples = [
             example
-            for example in active_train_examples
-            if example.source not in cached_train_tensors
+            for group in (*static_train_groups, *generated_train_groups)
+            for example in group
         ]
-        if uncached_examples:
-            uncached_graphs = build_graphs(
-                [[example] for example in uncached_examples],
-                f"Building epoch {epoch - 1} training QA graphs",
-            )
-            epoch_tensors_by_source: dict[str, list[TensorGraph]] = defaultdict(list)
-            for graph in _tensorize_graphs(
-                uncached_graphs, label_to_id, relation_to_id,
-            ):
-                epoch_tensors_by_source[graph.source].append(graph)
-            for example in uncached_examples:
-                if not example.source.startswith("generated:"):
-                    cached_train_tensors[example.source] = epoch_tensors_by_source[
-                        example.source
-                    ]
-        else:
-            epoch_tensors_by_source = {}
+        epoch_tensors_by_source: dict[str, list[TensorGraph]] = defaultdict(list)
+
+        def build_uncached(
+            examples: list[CompletionExample], label: str, *, cache: bool,
+        ) -> None:
+            uncached = [
+                example
+                for example in examples
+                if example.source not in cached_train_tensors
+            ]
+            if not uncached:
+                return
+            graphs = build_graphs([[example] for example in uncached], label)
+            by_source: dict[str, list[TensorGraph]] = defaultdict(list)
+            for graph in _tensorize_graphs(graphs, label_to_id, relation_to_id):
+                by_source[graph.source].append(graph)
+            epoch_tensors_by_source.update(by_source)
+            if cache:
+                for example in uncached:
+                    cached_train_tensors[example.source] = by_source[example.source]
+
+        build_uncached(
+            [example for group in static_train_groups for example in group],
+            f"Building epoch {epoch - 1} training QA graphs",
+            cache=True,
+        )
+        build_uncached(
+            [example for group in generated_train_groups for example in group],
+            f"Building epoch {epoch} generated QA graphs",
+            cache=False,
+        )
         train_qa_tensors = [
             ("qa", graph)
             for example in active_train_examples
@@ -2208,6 +2445,35 @@ def main() -> None:
                 )
                 next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 
+        if preference_tensors:
+            preference_order = list(preference_tensors)
+            rng.shuffle(preference_order)
+            for group in preference_order:
+                rewards = torch.tensor(
+                    [reward for _graphs, reward in group],
+                    dtype=torch.float32, device=device,
+                )
+                advantages = rewards - rewards.mean()
+                std = rewards.std(unbiased=False)
+                if std > 0:
+                    advantages = advantages / std.clamp_min(1e-8)
+                else:
+                    continue
+                optimizer.zero_grad(set_to_none=True)
+                with torch.autocast(
+                    device.type, dtype=torch.float16, enabled=mixed_precision,
+                ):
+                    log_probabilities = torch.stack([
+                        _answer_log_probability(model, graphs, mask_id, device)
+                        for graphs, _reward in group
+                    ])
+                    preference_loss = -(advantages * log_probabilities.float()).mean()
+                scaler.scale(preference_loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                scaler.step(optimizer)
+                scaler.update()
+
         train_totals = dict(zip(WORKLOADS, torch.stack(list(train_loss_sums.values())).tolist()))
         train_loss = sum(train_totals.values()) / sum(train_weight_sums.values())
         train_by_workload = {
@@ -2350,7 +2616,11 @@ def main() -> None:
             train_perplexity, validation_perplexity,
             validation_accuracy, learning_rate,
         )
-        if args.patience is not None and stale_epochs >= args.patience:
+        if (
+            args.patience is not None
+            and stale_epochs >= args.patience
+            and _can_early_stop(curriculum_stage, priority_levels)
+        ):
             plateau_path = args.output.with_suffix(".plateau.json")
             ranked_rules = sorted(
                 (item for item in diagnostics["by_parent_rule"].items() if item[0] != "<ROOT>"),

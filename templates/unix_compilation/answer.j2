@@ -1,0 +1,59 @@
+{%- if kind == "gcc_basic" -%}
+<tool>{"name":"gcc","arguments":{"args":["-std=c17","-Wall","-Wextra","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "cc_object" -%}
+<tool>{"name":"cc","arguments":{"args":["-std=c11","-g","-c","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gcc_optimized" -%}
+<tool>{"name":"gcc","arguments":{"args":["-O2","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "cc_strict_object" -%}
+<tool>{"name":"cc","arguments":{"args":["-std=c17","-Wall","-Wextra","-pedantic","-c","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gcc_c11_optimized" -%}
+<tool>{"name":"gcc","arguments":{"args":["-std=c11","-O1","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "cc_debug" -%}
+<tool>{"name":"cc","arguments":{"args":["-g","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_cpp20_warnings" -%}
+<tool>{"name":"g++","arguments":{"args":["-std=c++20","-Wall","-Wextra","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_cpp17_optimized" -%}
+<tool>{"name":"g++","arguments":{"args":["-std=c++17","-O2","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_compile_only" -%}
+<tool>{"name":"g++","arguments":{"args":["-std=c++20","-Wall","-Wextra","-c","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_nested_paths" -%}
+<tool>{"name":"g++","arguments":{"args":["-std=c++17","-c","{{ dir_a }}/{{ dir_b }}/{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_nested_optimized" -%}
+<tool>{"name":"g++","arguments":{"args":["-O2","-c","{{ dir_a }}/{{ dir_b }}/{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "gpp_cpp20_build" -%}
+<tool>{"name":"g++","arguments":{"args":["-std=c++20","-Wall","-Wextra","{{ file_a }}","-o","{{ file_b }}"]}}</tool>
+{%- elif kind == "make_default" -%}
+<tool>{"name":"make","arguments":{"args":[]}}</tool>
+{%- elif kind == "make_test" -%}
+<tool>{"name":"make","arguments":{"args":["test"]}}</tool>
+{%- elif kind == "cmake_configure" -%}
+<tool>{"name":"cmake","arguments":{"args":["-S",".","-B","{{ dir_a }}"]}}</tool>
+{%- elif kind == "cmake_build" -%}
+<tool>{"name":"cmake","arguments":{"args":["--build","{{ dir_a }}","--parallel","4"]}}</tool>
+{%- elif kind == "cmake_release" -%}
+<tool>{"name":"cmake","arguments":{"args":["-S",".","-B","{{ dir_a }}","-DCMAKE_BUILD_TYPE=Release"]}}</tool>
+{%- elif kind == "bison_basic" -%}
+<tool>{"name":"bison","arguments":{"args":["-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "bison_named_outputs" -%}
+<tool>{"name":"bison","arguments":{"args":["-o","{{ file_b }}","--defines={{ file_c }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "bison_report" -%}
+<tool>{"name":"bison","arguments":{"args":["-v","-o","{{ file_b }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "bison_long_options" -%}
+<tool>{"name":"bison","arguments":{"args":["--output={{ file_b }}","--defines={{ file_c }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "yacc_header" -%}
+<tool>{"name":"yacc","arguments":{"args":["-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "yacc_report" -%}
+<tool>{"name":"yacc","arguments":{"args":["-v","-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "yacc_prefix" -%}
+<tool>{"name":"yacc","arguments":{"args":["-b","{{ file_b }}","-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "yacc_basic" -%}
+<tool>{"name":"yacc","arguments":{"args":["-d","{{ file_a }}"]}}</tool>
+{%- elif kind == "clang_format_in_place" -%}
+<tool>{"name":"clang-format","arguments":{"args":["-i","{{ file_a }}"]}}</tool>
+{%- elif kind == "clang_format_check" -%}
+<tool>{"name":"clang-format","arguments":{"args":["--dry-run","--Werror","{{ file_a }}"]}}</tool>
+{%- elif kind == "clang_format_lines" -%}
+<tool>{"name":"clang-format","arguments":{"args":["-i","--lines=40:80","{{ file_a }}"]}}</tool>
+{%- elif kind == "clang_format_llvm" -%}
+<tool>{"name":"clang-format","arguments":{"args":["--style=LLVM","{{ file_a }}"]}}</tool>
+{%- endif -%}

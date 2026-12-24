@@ -1,0 +1,61 @@
+{%- if kind == "hist_clean_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_unstaged_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_short_untracked" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_clean_branch" -%}
+<tool>{"name":"git","arguments":{"args":["branch"]}}</tool>
+{%- elif kind == "hist_branches_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_hello_unstaged_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "hist_hello_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_howareyou_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_clean_hello_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_hello_unstaged_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_clean_unstaged_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_clean_branch_prose" -%}
+I am well, thank you.
+{%- elif kind == "hist_branches_status_2" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_branches_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_branches_hello_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "hist_diffstat_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_diffstat_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_diffstat_hello_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "hist_notes_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_notes_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_notes_hello_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "hist_rust_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "hist_rust_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "hist_rust_hello_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "cubed_untracked_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "cubed_untracked_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "cubed_untracked_hello_prose" -%}
+Hello, how can I help you?
+{%- elif kind == "triangle_mass_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "triangle_mass_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "triangle_mass_hello_prose" -%}
+Hello, how can I help you?
+{%- endif -%}

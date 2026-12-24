@@ -1,0 +1,29 @@
+{%- if kind == "zip_create_dir" -%}
+{{ archive }} was created. It contains the directory {{ dir }} and the file {{ dir }}/{{ file }}.
+{%- elif kind == "zip_add_file" -%}
+{{ file }} was added to {{ archive }}.
+{%- elif kind == "zip_dir_max" -%}
+{{ dir }}.zip was created with maximum compression and holds {{ dir }}/{{ file }}.
+{%- elif kind == "zip_exclude" -%}
+{{ archive }} was created from {{ dir }}.
+{%- elif kind == "zip_missing_dir" -%}
+The {{ dir }} directory does not exist, so zip did not create {{ archive }}.
+{%- elif kind == "zip_list" -%}
+{{ archive }} holds two files: {{ file_a }} at 1024 bytes and {{ file_b }} at 512 bytes.
+{%- elif kind == "zip_extract_dir" -%}
+{{ archive }} was extracted into {{ dir }}, which now contains {{ file }}.
+{%- elif kind == "zip_extract_overwrite" -%}
+{{ archive }} was extracted and the existing {{ file }} was overwritten.
+{%- elif kind == "zip_extract_missing" -%}
+{{ archive }} has no entry named {{ dir }}/{{ file }}, so nothing was extracted.
+{%- elif kind == "zcat_print" -%}
+{{ gzip }} contains the two lines start and stop.
+{%- elif kind == "zcat_no_suffix" -%}
+The output is old entry.
+{%- elif kind == "gzip_list" -%}
+{{ gzip }} stores one entry, {{ entry }}, which is 1024 bytes uncompressed and compressed by 88.3 percent.
+{%- elif kind == "gzip_test_ok" -%}
+{{ gzip }} passed the integrity test, so it is a valid gzip file.
+{%- elif kind == "gzip_test_bad" -%}
+{{ gzip }} is not in gzip format, so it is corrupt or was never compressed.
+{%- endif -%}

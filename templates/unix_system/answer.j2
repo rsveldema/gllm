@@ -1,0 +1,41 @@
+{%- if kind == "whoami_current" -%}
+<tool>{"name":"whoami","arguments":{"args":[]}}</tool>
+{%- elif kind == "sudo_whoami" -%}
+<tool>{"name":"sudo","arguments":{"args":["whoami"]}}</tool>
+{%- elif kind == "sudo_user" -%}
+<tool>{"name":"sudo","arguments":{"args":["-u","{{ user }}","whoami"]}}</tool>
+{%- elif kind == "sudo_redirect" -%}
+<tool>{"name":"bash","arguments":{"args":["-c","whoami > {{ file_a }}"]}}</tool>
+{%- elif kind == "which_one" -%}
+<tool>{"name":"which","arguments":{"args":["{{ cmd_a }}"]}}</tool>
+{%- elif kind == "which_all" -%}
+<tool>{"name":"which","arguments":{"args":["-a","{{ cmd_a }}"]}}</tool>
+{%- elif kind == "which_two" -%}
+<tool>{"name":"which","arguments":{"args":["{{ cmd_a }}","{{ cmd_b }}"]}}</tool>
+{%- elif kind == "which_skip_alias" -%}
+<tool>{"name":"which","arguments":{"args":["--skip-alias","{{ cmd_a }}"]}}</tool>
+{%- elif kind == "xargs_batch" -%}
+<tool>{"name":"xargs","arguments":{"args":["-a","{{ file_a }}","wc","-l"]}}</tool>
+{%- elif kind == "xargs_once" -%}
+<tool>{"name":"xargs","arguments":{"args":["-n","1","-a","{{ file_a }}","echo"]}}</tool>
+{%- elif kind == "xargs_parallel" -%}
+<tool>{"name":"xargs","arguments":{"args":["-P","4","-n","1","-a","{{ file_a }}","convert"]}}</tool>
+{%- elif kind == "xargs_replace" -%}
+<tool>{"name":"xargs","arguments":{"args":["-I","{}","-a","{{ file_a }}","curl","--fail","--output","{}"]}}</tool>
+{%- elif kind == "yq_key" -%}
+<tool>{"name":"yq","arguments":{"args":[".{{ key_a }}.{{ key_b }}","{{ file_a }}"]}}</tool>
+{%- elif kind == "yq_mapping" -%}
+<tool>{"name":"yq","arguments":{"args":[".{{ key_a }}[]","{{ file_a }}"]}}</tool>
+{%- elif kind == "yq_set_image" -%}
+<tool>{"name":"yq","arguments":{"args":[".{{ key_a }}.{{ key_b }}.{{ key_c }} = \"nginx:1.27\"","{{ file_a }}"]}}</tool>
+{%- elif kind == "yq_to_json" -%}
+<tool>{"name":"yq","arguments":{"args":["-o=json",".","{{ file_a }}"]}}</tool>
+{%- elif kind == "busctl_list_system" -%}
+<tool>{"name":"busctl","arguments":{"args":["list"]}}</tool>
+{%- elif kind == "busctl_list_user" -%}
+<tool>{"name":"busctl","arguments":{"args":["--user","list"]}}</tool>
+{%- elif kind == "busctl_tree" -%}
+<tool>{"name":"busctl","arguments":{"args":["tree","{{ service }}"]}}</tool>
+{%- elif kind == "busctl_introspect" -%}
+<tool>{"name":"busctl","arguments":{"args":["introspect","{{ service }}","{{ path }}"]}}</tool>
+{%- endif -%}

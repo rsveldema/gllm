@@ -26,6 +26,18 @@ class ParseError(ValueError):
         self.expected_at_eof = expected_at_eof
 
 
+# Mirrors text_answer_graph.ANSWER_TOKEN_PREFIX; kept local to avoid a
+# circular import. Parsers must only ever receive raw text, never the
+# token-label strings used for graph nodes.
+_TOKEN_LABEL_PREFIX = "answer_token:"
+
+
+def _assert_raw_text(source: str) -> None:
+    assert _TOKEN_LABEL_PREFIX not in source, (
+        f"parser received token-label text instead of raw text: {source[:80]!r}"
+    )
+
+
 @dataclass(frozen=True)
 class Symbol:
     name: str
@@ -737,6 +749,7 @@ class GrammarParser:
         return cls(combined, comment_parser=comment_parser)
 
     def parse(self, source: str) -> ParseForest:
+        _assert_raw_text(source)
         return self._parse(source)
 
     def prepare(self) -> Path:
@@ -750,6 +763,7 @@ class GrammarParser:
         """Parse C or C++ source with explicit recovery nodes."""
         from .cpp_recovery import recover_cpp_tree
 
+        _assert_raw_text(source)
         tree = recover_cpp_tree(source, self._comment_parser, language=language)
         return _annotate_tree(tree, source)
 
@@ -757,6 +771,7 @@ class GrammarParser:
         """Parse Python or Rust source into a Tree-sitter syntax tree."""
         from .tree_sitter_recovery import recover_source_tree
 
+        _assert_raw_text(source)
         return recover_source_tree(source, language=language)
 
     def _parse(self, source: str) -> ParseForest:

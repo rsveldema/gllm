@@ -1,0 +1,25 @@
+{%- if kind == "seq_release_find" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ file_a }}"}}</tool>
+{%- elif kind == "seq_release_status" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_b }}"}}</tool>
+{%- elif kind == "seq_release_report" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_c }}"}}</tool>
+{%- elif kind == "seq_release_done" -%}
+The {{ dir_b_title }} release is approved for staging.
+{%- elif kind == "seq_dataset_find" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir_a }}","name":"{{ file_a }}"}}</tool>
+{%- elif kind == "seq_dataset_read" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_a }}"}}</tool>
+{%- elif kind == "seq_dataset_count" -%}
+<tool>{"name":"wc","arguments":{"args":["-l","{{ dir_c }}/{{ dir_d }}/{{ file_b }}"]}}</tool>
+{%- elif kind == "seq_dataset_done" -%}
+The active dataset, {{ dir_c }}/{{ dir_d }}/{{ file_b }}, has 48 lines.
+{%- elif kind == "seq_handoff_find" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ dir_a }}/{{ file_a }}","pattern":"^HANDOFF "}}</tool>
+{%- elif kind == "seq_handoff_read" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ dir_a }}/{{ dir_b }}/{{ file_b }}"}}</tool>
+{%- elif kind == "seq_handoff_checklist" -%}
+<tool>{"name":"head","arguments":{"args":["-n","2","{{ dir_a }}/{{ dir_b }}/{{ file_c }}"]}}</tool>
+{%- elif kind == "seq_handoff_done" -%}
+The first line confirms that the queue is empty. The second line records the final tally.
+{%- endif -%}

@@ -1,0 +1,29 @@
+{%- if kind == "cat_read" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_contain" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_show" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "cat_print" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ path }}"}}</tool>
+{%- elif kind == "awk_extract" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":{{ field }}}}</tool>
+{%- elif kind == "awk_column" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":{{ field }}}}</tool>
+{%- elif kind == "awk_position" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ path }}","field":{{ field }}}}</tool>
+{%- elif kind == "grep_find" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "grep_search" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "grep_show" -%}
+<tool>{"name":"grep","arguments":{"path":"{{ path }}","pattern":"{{ pattern }}"}}</tool>
+{%- elif kind == "find_search" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"{{ name }}"}}</tool>
+{%- elif kind == "find_named" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"{{ name }}"}}</tool>
+{%- elif kind == "find_list" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"{{ name }}"}}</tool>
+{%- elif kind == "find_in" -%}
+<tool>{"name":"find","arguments":{"path":"{{ dir }}","name":"{{ name }}"}}</tool>
+{%- endif -%}

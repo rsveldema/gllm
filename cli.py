@@ -9,6 +9,7 @@ import re
 import sys
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from pickle import UnpicklingError
 from time import perf_counter
@@ -68,6 +69,17 @@ DENIED_COMMANDS: tuple[tuple[str, ...], ...] = (("git", "restore"), ("rm", "-rf"
 
 _TOOL_BLOCK = re.compile(r"<tool>.*?</tool>", re.DOTALL)
 _TRACE = logging.getLogger("gllm.cli.trace")
+
+
+@dataclass
+class _Beam:
+    generated: list[int]
+    history: list[int]
+    memory: list[tuple[int, float]]
+    chunk_memory: list[tuple[int, float]]
+    utf8_tail: bytes
+    log_probability: float
+    finished: bool = False
 
 
 def _trace(event: str, **data: object) -> None:
@@ -308,6 +320,10 @@ class NextWordPredictor:
     answer_memory_slots = ANSWER_MEMORY_SLOTS
     pause_tokens = 0
     max_generated_tokens = MAX_GENERATED_TOKENS
+    # Uninitialized test/dry-run instances stay on the single-answer path;
+    # loaded checkpoints replace these with their explicit configuration.
+    num_alternatives = 1
+    beam_width = 1
 
     def __init__(
         self, checkpoint_path: Path, *, device: str = "auto",
@@ -329,6 +345,8 @@ class NextWordPredictor:
         self.answer_memory_slots = config["answer_memory_slots"]
         self.pause_tokens = config["pause_tokens"]
         self.max_generated_tokens = config["max_generated_tokens"]
+        self.num_alternatives = config["num_alternatives"]
+        self.beam_width = config["beam_width"]
         progress(f"3/6 initializing model on {_format_device(self.device)}")
         self.model = RelationalGraphPredictor(
             vocab_size=len(self.vocabulary),
@@ -473,6 +491,54 @@ class NextWordPredictor:
         return complete(turn_context, question, 0)
 
     @torch.inference_mode()
+    def alternatives(
+        self, question: str, source: str | None = None, *,
+        source_type: str = "text", history: list[ContextEntry] | None = None,
+        policy: ToolPolicy | None = None, output_type: str = "prose",
+        max_generated_tokens: int | None = None,
+        num_alternatives: int | None = None, beam_width: int | None = None,
+    ) -> list[str]:
+        """Return the most likely distinct direct completions."""
+        count = self.num_alternatives if num_alternatives is None else num_alternatives
+        width = self.beam_width if beam_width is None else beam_width
+        if type(count) is not int or count <= 0:
+            raise ValueError("num_alternatives must be a positive integer")
+        if type(width) is not int or width <= 0:
+            raise ValueError("beam_width must be a positive integer")
+        if width < count:
+            raise ValueError("beam_width must be at least num_alternatives")
+        if count == 1:
+            return [self.answer(
+                question, source, source_type=source_type, history=history,
+                policy=policy, output_type=output_type,
+                max_generated_tokens=max_generated_tokens,
+            )]
+        stripped = question.strip().lstrip()
+        if stripped.startswith(("Traceback (most recent call last):", 'File "')):
+            return [self.answer(
+                question, source, source_type=source_type, history=history,
+                policy=policy, output_type=output_type,
+                max_generated_tokens=max_generated_tokens,
+            )]
+        limit = self.max_generated_tokens if max_generated_tokens is None else max_generated_tokens
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("max_generated_tokens must be a positive integer")
+        context = [{"type": source_type, "text": source}] if source is not None else []
+        context.extend(history or [])
+        completions = self._generate_completions(
+            context, question.strip(), "", limit, output_type=output_type,
+            num_alternatives=count, beam_width=width,
+        )
+        primary = completions[0]
+        if _generated_tool_block(primary) is not None or _fork_questions(primary):
+            return [self.answer(
+                question, source, source_type=source_type, history=history,
+                policy=policy, output_type=output_type,
+                max_generated_tokens=max_generated_tokens,
+            )]
+        return completions
+
+    @torch.inference_mode()
     def _generate_completion(
         self, context: list[ContextEntry], question: str, prefix: str, limit: int,
         *, output_type: str = "prose",
@@ -516,7 +582,9 @@ class NextWordPredictor:
                     visible = self.tokenizer.decode(tokens, errors="replace")
                     _trace(
                         "model.sent", step=step,
-                        record=json.loads(_qa_jsonl_record(context, question, visible)),
+                        record=json.loads(_qa_jsonl_record(
+                            context, question, visible, output_type=output_type,
+                        )),
                         answer_tokens=tokens,
                     )
                 parse_started = perf_counter()
@@ -619,6 +687,143 @@ class NextWordPredictor:
                 total_seconds=total_seconds,
             )
 
+    @torch.inference_mode()
+    def _generate_completions(
+        self, context: list[ContextEntry], question: str, prefix: str, limit: int,
+        *, output_type: str, num_alternatives: int, beam_width: int,
+    ) -> list[str]:
+        token_prefix = ANSWER_TOKEN_PREFIX
+        labels = [
+            label for label in self.vocabulary
+            if label == ANSWER_END or label.startswith(token_prefix)
+        ]
+        if len(labels) < 2:
+            raise ValueError("checkpoint has no answer tokens")
+        label_ids = torch.tensor(
+            [self.vocabulary[label] for label in labels], device=self.device,
+        )
+        token_ids = [
+            None if label == ANSWER_END
+            else self.tokenizer.token_id(label.removeprefix(token_prefix))
+            for label in labels
+        ]
+        initial_history = self.tokenizer.encode(prefix)[-TEXT_COMPLETION_WINDOW:]
+        beams = [_Beam([], initial_history, [], [], b"", 0.0)]
+
+        def rank(beam: _Beam) -> float:
+            length = max(1, len(beam.generated))
+            return beam.log_probability / (length ** 0.7)
+
+        for step in range(1, limit + 1):
+            candidates: list[_Beam] = [beam for beam in beams if beam.finished]
+            for beam in (item for item in beams if not item.finished):
+                tokens = beam.history[-TEXT_COMPLETION_WINDOW:]
+                record = _qa_jsonl_record(
+                    context, question, "", output_type=output_type,
+                )
+                graph = _text_answer_graph(
+                    "<completion>", record, complete_answer=False,
+                    tokenizer=self.tokenizer, answer_tokens=tokens,
+                    answer_memory_tokens=(
+                        [token for token, _score in beam.chunk_memory]
+                        if beam.chunk_memory else None
+                    ),
+                    answer_history_width=self.answer_history_width,
+                    pause_tokens=self.pause_tokens,
+                )
+                (inputs,) = _tensorize_graphs(
+                    [graph], self.vocabulary, self.relations,
+                )
+                inputs.node_ids[list(graph.target_nodes)] = self.vocabulary[MASK_LABEL]
+                node_ids, edge_index, edge_weights = _move_graph(inputs, self.device)
+                features = self.model.encode(node_ids, edge_index, edge_weights)
+                decoded = _decode_qa(
+                    self.model, features,
+                    torch.tensor(graph.target_nodes[-1:], device=self.device),
+                    [inputs], last_only=True,
+                )
+                scores = decoded.logits[0, label_ids]
+                tails = [
+                    (b"" if not beam.utf8_tail else None) if token is None
+                    else self.tokenizer.utf8_tail(beam.utf8_tail, token)
+                    for token in token_ids
+                ]
+                allowed = [
+                    tail is not None and (step < limit or not tail)
+                    for tail in tails
+                ]
+                if not any(allowed):
+                    continue
+                scores = scores.masked_fill(
+                    ~torch.tensor(allowed, device=scores.device), -torch.inf,
+                )
+                log_probabilities = torch.log_softmax(scores.float(), dim=0)
+                branch_count = min(beam_width, int(torch.isfinite(log_probabilities).sum()))
+                values, choices = torch.topk(log_probabilities, branch_count)
+                memory_score = (
+                    float(decoded.memory_scores.reshape(-1)[0].item())
+                    if decoded.memory_scores is not None and decoded.memory_scores.numel()
+                    else None
+                )
+                for value, choice_tensor in zip(values.tolist(), choices.tolist()):
+                    choice = int(choice_tensor)
+                    token = token_ids[choice]
+                    if token is None:
+                        candidates.append(_Beam(
+                            list(beam.generated), list(beam.history),
+                            list(beam.memory), list(beam.chunk_memory),
+                            beam.utf8_tail, beam.log_probability + value, True,
+                        ))
+                        continue
+                    tail = tails[choice]
+                    assert tail is not None
+                    generated = [*beam.generated, token]
+                    history = [*beam.history, token]
+                    memory = list(beam.memory)
+                    if memory_score is not None:
+                        memory = _update_answer_memory(
+                            memory, token, memory_score,
+                            self.answer_memory_slots, self.tokenizer,
+                        )
+                    chunk_memory = (
+                        list(memory)
+                        if len(generated) % TEXT_COMPLETION_WINDOW == 0
+                        else list(beam.chunk_memory)
+                    )
+                    candidates.append(_Beam(
+                        generated, history, memory, chunk_memory, tail,
+                        beam.log_probability + value,
+                    ))
+            if not candidates:
+                raise ValueError("model has no valid UTF-8 continuation")
+            beams = sorted(candidates, key=rank, reverse=True)[:beam_width]
+            if all(beam.finished for beam in beams):
+                break
+
+        completed: list[tuple[float, str]] = []
+        seen: set[str] = set()
+        for beam in sorted(beams, key=rank, reverse=True):
+            if not beam.finished or beam.utf8_tail:
+                continue
+            completion = self.tokenizer.decode(beam.generated)
+            answer = prefix + completion
+            if not prefix and (block := _generated_tool_block(answer)) is not None:
+                answer = block
+            try:
+                _validate_answer(question, answer)
+            except (ParseError, ValueError):
+                continue
+            if completion not in seen:
+                seen.add(completion)
+                completed.append((rank(beam), completion))
+            if len(completed) == num_alternatives:
+                break
+        if not completed:
+            raise ValueError("beam search produced no valid completed answer")
+        results = [completion for _score, completion in completed]
+        _trace("model.alternatives", completions=results, beam_width=beam_width)
+        return results
+
 def _positive_int(value: str) -> int:
     number = int(value)
     if number <= 0:
@@ -645,6 +850,14 @@ def main() -> None:
     arguments.add_argument(
         "--max-generated-tokens", type=_positive_int,
         help="Maximum answer tokens to generate (default: checkpoint max_generated_tokens).",
+    )
+    arguments.add_argument(
+        "--num-alternatives", type=_positive_int,
+        help="Number of likely answers (default: checkpoint num_alternatives).",
+    )
+    arguments.add_argument(
+        "--beam-width", type=_positive_int,
+        help="Number of answer branches retained (default: checkpoint beam_width).",
     )
     arguments.add_argument(
         "--device", choices=("auto", "cpu", "cuda"), default="auto",
@@ -674,6 +887,27 @@ def main() -> None:
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, EOFError, UnpicklingError) as exc:
         arguments.exit(1, f"Could not load checkpoint: {exc}\n")
     policy = ToolPolicy(execute=not args.no_execute, calculator_only=args.calculator_only)
+    configured_count = getattr(predictor, "num_alternatives", 1)
+    configured_width = getattr(predictor, "beam_width", 1)
+    alternative_count = (
+        args.num_alternatives if args.num_alternatives is not None
+        else configured_count if type(configured_count) is int else 1
+    )
+    beam_width = (
+        args.beam_width if args.beam_width is not None
+        else configured_width if type(configured_width) is int else 1
+    )
+    if beam_width < alternative_count:
+        arguments.error("--beam-width must be at least --num-alternatives")
+
+    def print_answers(answers: list[str]) -> None:
+        if len(answers) == 1:
+            answer = answers[0]
+            print(answer, end="" if answer.endswith("\n") else "\n")
+            return
+        for index, answer in enumerate(answers, 1):
+            print(f"Alternative {index}:")
+            print(answer, end="" if answer.endswith("\n") else "\n")
     context = None
     typed_context = None
     source_type = "text"
@@ -700,12 +934,20 @@ def main() -> None:
                 {} if args.max_generated_tokens is None
                 else {"max_generated_tokens": args.max_generated_tokens}
             )
-            answer = predictor.answer(
-                args.question, context, source_type=source_type, history=typed_context,
-                policy=policy, output_type=args.output_type, **answer_options,
-            )
+            if alternative_count == 1:
+                answers = [predictor.answer(
+                    args.question, context, source_type=source_type, history=typed_context,
+                    policy=policy, output_type=args.output_type, **answer_options,
+                )]
+            else:
+                answers = predictor.alternatives(
+                    args.question, context, source_type=source_type, history=typed_context,
+                    policy=policy, output_type=args.output_type,
+                    num_alternatives=alternative_count, beam_width=beam_width,
+                    **answer_options,
+                )
             progress("6/6 returning result and exiting")
-            print(answer, end="" if answer.endswith("\n") else "\n")
+            print_answers(answers)
         except ValueError as exc:
             progress("6/6 reporting failure and exiting")
             arguments.exit(1, f"Could not answer question: {exc}\n")
@@ -739,16 +981,23 @@ def main() -> None:
                 {} if args.max_generated_tokens is None
                 else {"max_generated_tokens": args.max_generated_tokens}
             )
-            answer = predictor.answer(
-                prefix, context, source_type=source_type, history=exchanges, policy=policy,
-                output_type=args.output_type, **answer_options,
-            )
+            if alternative_count == 1:
+                answers = [predictor.answer(
+                    prefix, context, source_type=source_type, history=exchanges, policy=policy,
+                    output_type=args.output_type, **answer_options,
+                )]
+            else:
+                answers = predictor.alternatives(
+                    prefix, context, source_type=source_type, history=exchanges, policy=policy,
+                    output_type=args.output_type, num_alternatives=alternative_count,
+                    beam_width=beam_width, **answer_options,
+                )
         except ValueError as exc:
             print(f"Could not answer question: {exc}", file=sys.stderr)
             continue
-        print(answer, end="" if answer.endswith("\n") else "\n")
-        if answer:
-            exchanges.append({"type": "exchange", "question": prefix, "answer": answer})
+        print_answers(answers)
+        if answers[0]:
+            exchanges.append({"type": "exchange", "question": prefix, "answer": answers[0]})
 
 
 if __name__ == "__main__":

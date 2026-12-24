@@ -1,0 +1,139 @@
+{%- if kind == "cat_00_readme_md" -%}
+Show me the project overview by reading {{ path }} verbatim.
+{%- elif kind == "awk_01_readme_md" -%}
+From {{ path }}, return field 3 on every line with fields split at whitespace.
+{%- elif kind == "grep_02_readme_md" -%}
+Use a regex search in {{ path }} to show lines matching ^## .
+{%- elif kind == "find_03_curriculum_math" -%}
+Under {{ dir }}, list only paths whose filenames match the glob *equations.md.
+{%- elif kind == "git_04_plain" -%}
+List four recent commits in one-line form with reference decorations.
+{%- elif kind == "cat_05_docs_design_md" -%}
+Show me the design notes by reading {{ path }} verbatim.
+{%- elif kind == "awk_06_docs_design_md" -%}
+From {{ path }}, return field 4 on every line with fields split at whitespace.
+{%- elif kind == "grep_07_docs_design_md" -%}
+Use a regex search in {{ path }} to show lines matching ^### .
+{%- elif kind == "find_08_curriculum_qa" -%}
+Under {{ dir }}, list only paths whose filenames match the glob logic_folio_*.jsonl.
+{%- elif kind == "git_09_plain" -%}
+Show staged path names together with their change status.
+{%- elif kind == "cat_10_pyproject_toml" -%}
+Show me the package metadata by reading {{ path }} verbatim.
+{%- elif kind == "awk_11_pyproject_toml" -%}
+From {{ path }}, return field 2 on every line with fields split at whitespace.
+{%- elif kind == "grep_12_pyproject_toml" -%}
+Use a regex search in {{ path }} to show lines matching ^dependencies\s*=.
+{%- elif kind == "find_13_curriculum_qa" -%}
+Under {{ dir }}, list only paths whose filenames match the glob math_gsm*.jsonl.
+{%- elif kind == "git_14_plain" -%}
+Check the unstaged Git diff for whitespace errors.
+{%- elif kind == "cat_15_configs_focused_learning_example_json" -%}
+Show me the focused training manifest by reading {{ path }} verbatim.
+{%- elif kind == "awk_16_configs_focused_learning_example_json" -%}
+From {{ path }}, return field 3 on every line with fields split at whitespace.
+{%- elif kind == "grep_17_configs_focused_learning_example_json" -%}
+Search `{{ path }}` with the pattern `"name"\s*:`.
+{%- elif kind == "find_18_grammars" -%}
+Under {{ dir }}, list only paths whose filenames match the glob *question.bnf.
+{%- elif kind == "git_19_configs" -%}
+Show short Git status with branch information, scoped to {{ dir }}.
+{%- elif kind == "cat_20_configs_train_config_json" -%}
+Show me the default trainer settings by reading {{ path }} verbatim.
+{%- elif kind == "awk_21_configs_train_config_json" -%}
+From {{ path }}, return field 2 on every line with fields split at whitespace.
+{%- elif kind == "grep_22_configs_train_config_json" -%}
+Search `{{ path }}` with the pattern `"batch_size"\s*:`.
+{%- elif kind == "find_23_configs" -%}
+Under {{ dir }}, list only paths whose filenames match the glob focused*.json.
+{%- elif kind == "git_24_plain" -%}
+List the local Git branches.
+{%- elif kind == "cat_25_grammars_logic_bnf" -%}
+Show me the logic grammar by reading {{ path }} verbatim.
+{%- elif kind == "awk_26_grammars_logic_bnf" -%}
+From {{ path }}, return field 4 on every line with fields split at whitespace.
+{%- elif kind == "grep_27_grammars_logic_bnf" -%}
+Use a regex search in {{ path }} to show lines matching ^logic_universal\b.
+{%- elif kind == "find_28_src_gllm" -%}
+Under {{ dir }}, list only paths whose filenames match the glob *bison*.py.
+{%- elif kind == "git_29_plain" -%}
+Show the Git index entries with their stage information.
+{%- elif kind == "find_30_tests" -%}
+Under {{ dir }}, list only paths whose filenames match the glob score_*.jsonl.
+{%- elif kind == "git_31_plain" -%}
+List tracked files with unstaged modifications using Git.
+{%- elif kind == "find_32_curriculum_algos" -%}
+Under {{ dir }}, list only paths whose filenames match the glob *Sort.java.
+{%- elif kind == "git_33_plain" -%}
+Show the file change summary for the commit before HEAD.
+{%- elif kind == "cat_34_curriculum_math_fractions_md" -%}
+Show me the fractions lesson by reading {{ path }} verbatim.
+{%- elif kind == "awk_35_curriculum_math_fractions_md" -%}
+From {{ path }}, return field 2 on every line with fields split at whitespace.
+{%- elif kind == "grep_36_curriculum_math_fractions_md" -%}
+Use a regex search in {{ path }} to show lines matching ^To subtract.
+{%- elif kind == "find_37_curriculum_tools" -%}
+Find files in `{{ dir }}` matching `fetch-*.md`.
+{%- elif kind == "git_38_plain" -%}
+Show a six-commit one-line Git history with the branch graph.
+{%- elif kind == "cat_39_curriculum_math_averages_md" -%}
+Show me the averages lesson by reading {{ path }} verbatim.
+{%- elif kind == "awk_40_curriculum_math_averages_md" -%}
+From {{ path }}, return field 4 on every line with fields split at whitespace.
+{%- elif kind == "grep_41_curriculum_math_averages_md" -%}
+Search `{{ path }}` with the pattern `^#`.
+{%- elif kind == "find_42_curriculum_syntax" -%}
+Under {{ dir }}, list only paths whose filenames match the glob *call*.cpp.
+{%- elif kind == "git_43_grammars" -%}
+Show porcelain Git status for the {{ dir }} directory.
+{%- elif kind == "cat_44_src_gllm_bpe_py" -%}
+Open {{ path }} and print the file contents.
+{%- elif kind == "cat_45_tests_test_cli_py" -%}
+Show me the CLI tests stored in {{ path }}.
+{%- elif kind == "cat_46_score_sh" -%}
+Display {{ path }} exactly as it is in the workspace.
+{%- elif kind == "cat_47_curriculum_qa_tool_curriculum_jsonl" -%}
+I need to read the converted tool-use curriculum at {{ path }}.
+{%- elif kind == "awk_48_readme_md" -%}
+For each {{ path }} line, return whitespace-separated column two.
+{%- elif kind == "awk_49_src_gllm_bpe_py" -%}
+Extract field 4 from every line of {{ path }}, using whitespace as the separator.
+{%- elif kind == "awk_50_configs_train_config_json" -%}
+Print the first whitespace-delimited item on every line in {{ path }}.
+{%- elif kind == "awk_51_curriculum_math_averages_md" -%}
+In {{ path }}, show the fifth token from each line.
+{%- elif kind == "awk_52_tests_test_cli_py" -%}
+Output column three of {{ path }}, splitting each line on whitespace.
+{%- elif kind == "grep_53_pyproject_toml" -%}
+Find lines in {{ path }} containing the text requires-python.
+{%- elif kind == "grep_54_train_py" -%}
+In {{ path }}, search for lines that begin with `def ` using the regex ^def .
+{%- elif kind == "grep_55_readme_md" -%}
+Show Markdown heading lines from {{ path }} by matching ^#+ .
+{%- elif kind == "grep_56_cli_py" -%}
+Search {{ path }} for occurrences of the literal _workspace_request.
+{%- elif kind == "grep_57_tests_test_train_py" -%}
+Look for TODO in {{ path }}.
+{%- elif kind == "find_58_tests" -%}
+Under {{ dir }}, locate files whose names match test_*.py.
+{%- elif kind == "find_59_src_gllm" -%}
+Find files ending in _recovery.py anywhere beneath {{ dir }}.
+{%- elif kind == "find_60_curriculum_tools" -%}
+Find files in `{{ dir }}` matching `read-*.md`.
+{%- elif kind == "find_61_configs" -%}
+Locate the exact file train-qa.json inside {{ dir }}.
+{%- elif kind == "find_62_curriculum_qa" -%}
+List all JSONL files under {{ dir }}.
+{%- elif kind == "git_63_plain" -%}
+Use Git to show the working-tree status in porcelain format version 1.
+{%- elif kind == "git_64_plain" -%}
+Report the current branch and short status, including untracked files.
+{%- elif kind == "git_65_plain" -%}
+Give me a one-line summary of each of the three newest commits.
+{%- elif kind == "git_66_plain" -%}
+Summarize the unstaged patch by file and change size.
+{%- elif kind == "git_67_plain" -%}
+Show the staged paths and their change types.
+{%- elif kind == "git_68_plain" -%}
+Which branch is checked out? Ask Git for its current branch name.
+{%- endif -%}

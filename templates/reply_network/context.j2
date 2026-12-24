@@ -1,0 +1,41 @@
+{%- if kind == "curl_save_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "curl_save_404" -%}
+<reply><stdout></stdout><stderr>curl: (22) The requested URL returned error: 404</stderr><code>22</code></reply>
+{%- elif kind == "curl_save_dns" -%}
+<reply><stdout></stdout><stderr>curl: (6) Could not resolve host: {{ host }}</stderr><code>6</code></reply>
+{%- elif kind == "curl_headers" -%}
+<reply><stdout>HTTP/2 200
+content-type: text/html; charset=utf-8
+cache-control: max-age=604800</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "curl_headers_body" -%}
+<reply><stdout>HTTP/2 200
+content-type: text/html
+
+Example Domain</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "curl_timeout" -%}
+<reply><stdout></stdout><stderr>curl: (28) Operation timed out after 10000 milliseconds</stderr><code>28</code></reply>
+{%- elif kind == "curl_urlencode" -%}
+<reply><stdout>Example Domain</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "curl_redirect" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wget_save" -%}
+<reply><stdout>Connecting to {{ host }} ({{ host }})|93.184.216.34|:443... connected.
+HTTP request sent, awaiting response... 200 OK
+Length: 1256 (1.2K) [text/html]
+{{ out }} saved</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wget_spider_ok" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wget_spider_404" -%}
+<reply><stdout></stdout><stderr>HTTP error 404 Not Found</stderr><code>8</code></reply>
+{%- elif kind == "wget_body" -%}
+<reply><stdout><!doctype html><html></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wget_timeout" -%}
+<reply><stdout></stdout><stderr>Connection timed out.</stderr><code>4</code></reply>
+{%- elif kind == "wget_headers" -%}
+<reply><stdout>HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "wget_rate" -%}
+<reply><stdout>Length: 1256 (1.2K) [text/html]
+saved [1256/1256]</stdout><stderr></stderr><code>0</code></reply>
+{%- endif -%}

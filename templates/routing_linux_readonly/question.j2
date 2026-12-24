@@ -1,0 +1,29 @@
+{%- if kind == "cat_read" -%}
+Read {{ path }} and display its contents.
+{%- elif kind == "cat_contain" -%}
+What does {{ path }} contain?
+{%- elif kind == "cat_show" -%}
+Show me the text in {{ path }}.
+{%- elif kind == "cat_print" -%}
+Print the contents of {{ path }}.
+{%- elif kind == "awk_extract" -%}
+Extract whitespace-separated field {{ field }} from each line of {{ path }}.
+{%- elif kind == "awk_column" -%}
+Print column {{ field }} of {{ path }}, splitting lines on whitespace.
+{%- elif kind == "awk_position" -%}
+For every line in {{ path }}, show the token in position {{ field }}, counting from one.
+{%- elif kind == "grep_find" -%}
+Find lines in {{ path }} that match the regex `{{ pattern }}`.
+{%- elif kind == "grep_search" -%}
+Search {{ path }} for matches to the regular expression `{{ pattern }}`.
+{%- elif kind == "grep_show" -%}
+Show matching lines from {{ path }} using `{{ pattern }}` as the regex.
+{%- elif kind == "find_search" -%}
+Search {{ dir }} recursively for filenames matching `{{ name }}`.
+{%- elif kind == "find_named" -%}
+Find files named `{{ name }}` under {{ dir }}.
+{%- elif kind == "find_list" -%}
+List files under {{ dir }} whose names match the glob `{{ name }}`.
+{%- elif kind == "find_in" -%}
+Find files in `{{ dir }}` matching `{{ name }}`.
+{%- endif -%}

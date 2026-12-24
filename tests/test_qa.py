@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 
@@ -47,3 +48,22 @@ class OpenMPQuestionTests(unittest.TestCase):
         context = self.cpp.parse(source).to_annotated_tree(resolve_ambiguity=True)
         with self.assertRaisesRegex(ValueError, "no supported elementwise loop"):
             question_tree("Parallelize foo using OpenMP", context, self.questions)
+
+    def test_curriculum_answers_contain_parallelized_code(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "curriculum_qa" / "openmp.jsonl"
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(records), 8)
+        for record in records:
+            with self.subTest(question=record["question"]):
+                source = record["context"][0]["text"]
+                context = self.cpp.parse(source).to_annotated_tree(resolve_ambiguity=True)
+                graph = question_tree(record["question"], context, self.questions)
+                loops = [
+                    edge.target for edge in graph.meta.relations
+                    if edge.name == OPENMP_ELIGIBLE
+                ]
+                self.assertEqual(len(loops), 1)
+                self.assertEqual(
+                    record["answer"], insert_openmp_directive(source, loops[0].start_pos)
+                )
+                self.assertEqual(record["output_type"], "code")

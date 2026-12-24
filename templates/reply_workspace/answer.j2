@@ -1,0 +1,61 @@
+{%- if kind == "cat_two_lines" -%}
+{{ file }} contains two lines: first line and second line.
+{%- elif kind == "cat_missing" -%}
+{{ file }} does not exist in the workspace, so there is nothing to read.
+{%- elif kind == "cat_directory" -%}
+{{ dir }} is a directory, not a file. Name one of the files inside it instead.
+{%- elif kind == "cat_too_large" -%}
+{{ file }} is too large to read in one request; show only part of it, for example with head or tail.
+{%- elif kind == "sed_replace_ok" -%}
+{{ file }} was edited and every occurrence of http is now https.
+{%- elif kind == "sed_no_match" -%}
+The edit made no changes: {{ file }} does not contain the text http.
+{%- elif kind == "sed_missing" -%}
+{{ file }} does not exist, so it could not be edited.
+{%- elif kind == "awk_fields" -%}
+The second field of the three rows in {{ file }} is alpha, beta, and gamma.
+{%- elif kind == "awk_empty" -%}
+awk printed nothing, so {{ file }} has no rows with a second field.
+{%- elif kind == "awk_missing" -%}
+{{ file }} does not exist, so awk could not read any rows.
+{%- elif kind == "awk_field5" -%}
+The first row of {{ file }} has alpha in field 5, the second row has nothing there, and the third row has beta.
+{%- elif kind == "grep_errors" -%}
+Two error lines were found.
+{%- elif kind == "grep_none" -%}
+No line in the workspace contains the word error.
+{%- elif kind == "find_named" -%}
+There is one file named {{ file }}: {{ dir }}/{{ file }}.
+{%- elif kind == "find_pattern" -%}
+No backup files were found.
+{%- elif kind == "python_hello_ok" -%}
+{{ script }} printed hello and finished successfully.
+{%- elif kind == "python_hello_err" -%}
+{{ script }} failed with a NameError on line 1: hello is not defined.
+{%- elif kind == "python_missing" -%}
+{{ script }} is not in the workspace, so Python could not run it.
+{%- elif kind == "python_count" -%}
+{{ script }} printed 128, which is the number of lines it counted.
+{%- elif kind == "git_status_clean" -%}
+The repository is on branch {{ branch }} and the working tree is clean; there is nothing to commit.
+{%- elif kind == "git_status_dirty" -%}
+{{ file_a }} has unstaged changes and {{ file_b }} is untracked; nothing is staged for commit.
+{%- elif kind == "git_status_compact" -%}
+{{ file_a }} is modified but unstaged and {{ file_b }} is untracked.
+{%- elif kind == "git_branch" -%}
+The current branch is {{ branch }}.
+{%- elif kind == "git_branch_list" -%}
+The repository has two local branches and one remote branch.
+{%- elif kind == "git_untracked" -%}
+{{ file_a }} and {{ dir }}/{{ file_b }} are untracked and not covered by ignore rules.
+{%- elif kind == "git_modified" -%}
+{{ file_a }} and {{ file_b }} are tracked and have unstaged modifications.
+{%- elif kind == "git_diff_empty" -%}
+There is no unstaged patch; every tracked file matches the index.
+{%- elif kind == "git_staged" -%}
+The staged change adds the tool call section to {{ file }}.
+{%- elif kind == "git_not_repo" -%}
+The current directory is not a Git repository, so there is no branch to report.
+{%- elif kind == "git_log" -%}
+Two recent commits were found.
+{%- endif -%}

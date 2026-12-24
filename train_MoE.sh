@@ -10,6 +10,8 @@ usage() {
   printf '                    topic name or its checkpoint name, so "math" and\n'
   printf '                    "focused-math.pt" both select the math expert. The existing\n'
   printf '                    base checkpoint is reused, never retrained.\n'
+  printf '  --grpo, --gpro  After --expert training, generate Bubblewrap-scored answer\n'
+  printf '                    groups and post-train checkpoints/focused-<expert>-grpo.pt.\n'
   printf '  --skip-training  Merge the existing expert checkpoints without training.\n'
   printf '  --resume         Resume stages with training snapshots, reuse completed stages,\n'
   printf '                    and continue with stages that have not started.\n'
@@ -24,7 +26,7 @@ for argument in "$@"; do
 done
 
 if [[ $# -eq 0 ]]; then
-  set -- "$project_dir/configs/focused-learning.example.json"
+  set -- "$project_dir/configs/focused-learning-MoE.json"
 fi
 
 if [[ -x "$project_dir/.venv/bin/python" ]]; then

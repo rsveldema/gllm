@@ -1,0 +1,73 @@
+{%- if kind == "route_git_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_git_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "route_show_git_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_what_is_git_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_working_tree_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_show_git_status_short" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "route_what_is_short_status" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short"]}}</tool>
+{%- elif kind == "route_pytorch_grep" -%}
+<tool>{"name":"grep","arguments":{"pattern":"PyTorch","path":"."}}</tool>
+{%- elif kind == "route_tree_sitter_grep" -%}
+<tool>{"name":"grep","arguments":{"pattern":"Tree-sitter","path":"."}}</tool>
+{%- elif kind == "route_java_find" -%}
+<tool>{"name":"find","arguments":{"name":"*.java","path":"."}}</tool>
+{%- elif kind == "route_python_find" -%}
+<tool>{"name":"find","arguments":{"name":"*.py","path":"."}}</tool>
+{%- elif kind == "route_rust_find" -%}
+<tool>{"name":"find","arguments":{"name":"*.rs","path":"."}}</tool>
+{%- elif kind == "route_is_git_repo" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_show_file" -%}
+<tool>{"name":"cat","arguments":{"path":"{{ file_a }}"}}</tool>
+{%- elif kind == "route_grep_foo" -%}
+<tool>{"name":"grep","arguments":{"pattern":"{{ word }}","path":"."}}</tool>
+{%- elif kind == "route_sed_foo_bar" -%}
+<tool>{"name":"sed","arguments":{"path":"{{ file_a }}","old":"{{ word_a }}","new":"{{ word_b }}"}}</tool>
+{%- elif kind == "route_awk_column" -%}
+<tool>{"name":"awk","arguments":{"path":"{{ file_a }}","field":2}}</tool>
+{%- elif kind == "route_status_file" -%}
+<tool>{"name":"git","arguments":{"args":["status","--","{{ file_a }}"]}}</tool>
+{%- elif kind == "route_git_log" -%}
+<tool>{"name":"git","arguments":{"args":["log"]}}</tool>
+{%- elif kind == "route_full_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_status_no_abbrev" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_current_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_ordinary_status" -%}
+<tool>{"name":"git","arguments":{"args":["status"]}}</tool>
+{%- elif kind == "route_status_s" -%}
+<tool>{"name":"git","arguments":{"args":["status","-s"]}}</tool>
+{%- elif kind == "route_status_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--branch"]}}</tool>
+{%- elif kind == "route_status_short_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch"]}}</tool>
+{%- elif kind == "route_show_short_branch" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--branch"]}}</tool>
+{%- elif kind == "route_status_porcelain" -%}
+<tool>{"name":"git","arguments":{"args":["status","--porcelain"]}}</tool>
+{%- elif kind == "route_status_porcelain_v1" -%}
+<tool>{"name":"git","arguments":{"args":["status","--porcelain=v1"]}}</tool>
+{%- elif kind == "route_status_readme" -%}
+<tool>{"name":"git","arguments":{"args":["status","--","{{ file_a }}"]}}</tool>
+{%- elif kind == "route_status_short_readme" -%}
+<tool>{"name":"git","arguments":{"args":["status","--short","--","{{ file_a }}"]}}</tool>
+{%- elif kind == "route_status_two_files" -%}
+<tool>{"name":"git","arguments":{"args":["status","--","{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "route_git_diff" -%}
+<tool>{"name":"git","arguments":{"args":["diff"]}}</tool>
+{%- elif kind == "route_git_diff_stat" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--stat"]}}</tool>
+{%- elif kind == "route_git_diff_cached_stat" -%}
+<tool>{"name":"git","arguments":{"args":["diff","--cached","--stat"]}}</tool>
+{%- elif kind == "route_git_branch" -%}
+<tool>{"name":"git","arguments":{"args":["branch"]}}</tool>
+{%- endif -%}

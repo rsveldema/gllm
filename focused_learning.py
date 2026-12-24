@@ -106,9 +106,15 @@ def main() -> None:
         "--expert", metavar="NAME",
         help="train only this expert, reusing the existing base checkpoint and skipping the merge",
     )
+    parser.add_argument(
+        "--grpo", "--gpro", dest="grpo", action="store_true",
+        help="post-train the selected expert on Bubblewrap-scored answer groups",
+    )
     args = parser.parse_args()
     if args.expert and args.skip_training:
         parser.error("--expert cannot be combined with --skip-training")
+    if args.grpo and not args.expert:
+        parser.error("--grpo requires --expert NAME")
     if args.resume and args.skip_training:
         parser.error("--resume cannot be combined with --skip-training")
     manifest_path = args.manifest.resolve()
@@ -209,6 +215,28 @@ def main() -> None:
         # The config name matches the full run's 1-based "topic-N" naming so a
         # single-expert run reuses the same generated config file.
         train(f"topic-{index + 1}", topic_data(topic), outputs[index], stage_settings(topic), base)
+        if args.grpo:
+            expert_output = outputs[index]
+            preferences = expert_output.with_name(f"{expert_output.stem}-grpo-groups.jsonl")
+            topic_config = config_dir / f"topic-{index + 1}.json"
+            subprocess.run([
+                sys.executable, "-u", str(ROOT / "generate_grpo_preferences.py"),
+                "--checkpoint", str(expert_output), "--config", str(topic_config),
+                "--output", str(preferences),
+                "--groups", str(manifest.get("grpo_groups", 512)),
+            ], cwd=ROOT, check=True)
+            grpo_output = expert_output.with_name(f"{expert_output.stem}-grpo.pt")
+            grpo_settings = {
+                **stage_settings(topic),
+                **manifest.get("grpo_training", {}),
+                "grpo_data": str(preferences),
+            }
+            train(
+                f"topic-{index + 1}-grpo", topic_data(topic), grpo_output,
+                grpo_settings, expert_output,
+            )
+            print(f"GRPO expert checkpoint: {grpo_output}")
+            return
         print(f"expert checkpoint: {outputs[index]}")
         return
 

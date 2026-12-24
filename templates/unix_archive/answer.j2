@@ -1,0 +1,25 @@
+{%- if kind == "zip_directory" -%}
+<tool>{"name":"zip","arguments":{"args":["-r","{{ file_a }}","{{ dir_a }}"]}}</tool>
+{%- elif kind == "zip_add_file" -%}
+<tool>{"name":"zip","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "zip_compress" -%}
+<tool>{"name":"zip","arguments":{"args":["-r","-9","{{ file_a }}","{{ dir_a }}"]}}</tool>
+{%- elif kind == "zip_exclude" -%}
+<tool>{"name":"zip","arguments":{"args":["-r","-q","{{ file_a }}","{{ dir_a }}","-x","*.pyc"]}}</tool>
+{%- elif kind == "unzip_list" -%}
+<tool>{"name":"unzip","arguments":{"args":["-l","{{ file_a }}"]}}</tool>
+{%- elif kind == "unzip_directory" -%}
+<tool>{"name":"unzip","arguments":{"args":["{{ file_a }}","-d","{{ dir }}"]}}</tool>
+{%- elif kind == "unzip_overwrite" -%}
+<tool>{"name":"unzip","arguments":{"args":["-o","{{ file_a }}"]}}</tool>
+{%- elif kind == "unzip_member" -%}
+<tool>{"name":"unzip","arguments":{"args":["{{ file_a }}","{{ file_b }}"]}}</tool>
+{%- elif kind == "zcat_plain" -%}
+<tool>{"name":"zcat","arguments":{"args":["{{ file_a }}"]}}</tool>
+{%- elif kind == "zcat_forced" -%}
+<tool>{"name":"zcat","arguments":{"args":["-f","{{ file_a }}"]}}</tool>
+{%- elif kind == "zcat_list" -%}
+<tool>{"name":"zcat","arguments":{"args":["-l","{{ file_a }}"]}}</tool>
+{%- elif kind == "zcat_test" -%}
+<tool>{"name":"zcat","arguments":{"args":["-t","{{ file_a }}"]}}</tool>
+{%- endif -%}

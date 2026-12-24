@@ -1,0 +1,61 @@
+{%- if kind == "hist_clean_status" -%}
+[{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}]
+{%- elif kind == "hist_unstaged_status" -%}
+[{"type": "exchange", "question": "git status", "answer": "{{ file_a }} has unstaged changes on branch main."}]
+{%- elif kind == "hist_short_untracked" -%}
+[{"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+{%- elif kind == "hist_clean_branch" -%}
+[{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}]
+{%- elif kind == "hist_branches_status" -%}
+[{"type": "exchange", "question": "git branch", "answer": "* main\n  release"}]
+{%- elif kind == "hist_hello_unstaged_prose" -%}
+[{"type": "exchange", "question": "git status", "answer": "{{ file_a }} has unstaged changes on branch main."}]
+{%- elif kind == "hist_hello_status" -%}
+[{"type": "exchange", "question": "Hello?", "answer": "Hello, how can I help you?"}]
+{%- elif kind == "hist_howareyou_status_short" -%}
+[{"type": "exchange", "question": "How are you?", "answer": "I am well, thank you."}]
+{%- elif kind == "hist_clean_hello_status" -%}
+[{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}, {"type": "exchange", "question": "Hello?", "answer": "Hello, how can I help you?"}]
+{%- elif kind == "hist_hello_unstaged_status" -%}
+[{"type": "exchange", "question": "Hello?", "answer": "Hello, how can I help you?"}, {"type": "exchange", "question": "git status", "answer": "{{ file_a }} has unstaged changes on branch main."}]
+{%- elif kind == "hist_clean_unstaged_status" -%}
+[{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}, {"type": "exchange", "question": "git status", "answer": "{{ file_a }} has unstaged changes on branch main."}]
+{%- elif kind == "hist_clean_branch_prose" -%}
+[{"type": "exchange", "question": "git status", "answer": "On branch main\n\nnothing to commit, working tree clean"}, {"type": "exchange", "question": "git branch", "answer": "* main"}]
+{%- elif kind == "hist_branches_status_2" -%}
+[{"type": "exchange", "question": "git branch", "answer": "* main\n  release"}]
+{%- elif kind == "hist_branches_status_short" -%}
+[{"type": "exchange", "question": "git branch", "answer": "* main\n  release"}]
+{%- elif kind == "hist_branches_hello_prose" -%}
+[{"type": "exchange", "question": "git branch", "answer": "* main\n  release"}]
+{%- elif kind == "hist_diffstat_status" -%}
+[{"type": "exchange", "question": "git diff --stat", "answer": "{{ dir_a }}/{{ file_a }} | 4 +++-\n1 file changed, 3 insertions, 1 deletion"}]
+{%- elif kind == "hist_diffstat_status_short" -%}
+[{"type": "exchange", "question": "git diff --stat", "answer": "{{ dir_a }}/{{ file_a }} | 4 +++-\n1 file changed, 3 insertions, 1 deletion"}]
+{%- elif kind == "hist_diffstat_hello_prose" -%}
+[{"type": "exchange", "question": "git diff --stat", "answer": "{{ dir_a }}/{{ file_a }} | 4 +++-\n1 file changed, 3 insertions, 1 deletion"}]
+{%- elif kind == "hist_notes_status" -%}
+[{"type": "exchange", "question": "Show {{ file_a }}.", "answer": "The meeting starts at noon."}]
+{%- elif kind == "hist_notes_status_short" -%}
+[{"type": "exchange", "question": "Show {{ file_a }}.", "answer": "The meeting starts at noon."}]
+{%- elif kind == "hist_notes_hello_prose" -%}
+[{"type": "exchange", "question": "Show {{ file_a }}.", "answer": "The meeting starts at noon."}]
+{%- elif kind == "hist_rust_status" -%}
+[{"type": "exchange", "question": "Does the project contain Rust code?", "answer": "{{ dir_a }}/{{ file_a }}\n{{ dir_a }}/{{ file_b }}"}, {"type": "exchange", "question": "What is 4 squared?", "answer": "16"}]
+{%- elif kind == "hist_rust_status_short" -%}
+[{"type": "exchange", "question": "Does the project contain Rust code?", "answer": "{{ dir_a }}/{{ file_a }}\n{{ dir_a }}/{{ file_b }}"}, {"type": "exchange", "question": "What is 4 squared?", "answer": "16"}]
+{%- elif kind == "hist_rust_hello_prose" -%}
+[{"type": "exchange", "question": "Does the project contain Rust code?", "answer": "{{ dir_a }}/{{ file_a }}\n{{ dir_a }}/{{ file_b }}"}, {"type": "exchange", "question": "What is 4 squared?", "answer": "16"}]
+{%- elif kind == "cubed_untracked_status" -%}
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+{%- elif kind == "cubed_untracked_status_short" -%}
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+{%- elif kind == "cubed_untracked_hello_prose" -%}
+[{"type": "exchange", "question": "What is 4 cubed?", "answer": "64"}, {"type": "exchange", "question": "git status --short", "answer": " M {{ file_a }}\n?? {{ file_b }}"}]
+{%- elif kind == "triangle_mass_status" -%}
+[{"type": "exchange", "question": "How many sides does a triangle have?", "answer": "3"}, {"type": "exchange", "question": "Which unit measures mass?", "answer": "kilogram"}]
+{%- elif kind == "triangle_mass_status_short" -%}
+[{"type": "exchange", "question": "How many sides does a triangle have?", "answer": "3"}, {"type": "exchange", "question": "Which unit measures mass?", "answer": "kilogram"}]
+{%- elif kind == "triangle_mass_hello_prose" -%}
+[{"type": "exchange", "question": "How many sides does a triangle have?", "answer": "3"}, {"type": "exchange", "question": "Which unit measures mass?", "answer": "kilogram"}]
+{%- endif -%}

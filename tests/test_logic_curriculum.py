@@ -42,13 +42,6 @@ class LogicCurriculumTests(unittest.TestCase):
         node = next(implication.find_data("logic_implication"))
         self.assertIn("logic_implies", {edge.name for edge in node.meta.relations})
 
-    def test_logic_curriculum_samples_parse(self) -> None:
-        path = ROOT / "curriculum" / "logic.txt"
-        samples = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        for sample in samples:
-            with self.subTest(sample=sample):
-                self.parser.parse(sample)
-
     def test_natural_two_hop_predicates_form_one_connected_graph(self) -> None:
         cases = (
             (

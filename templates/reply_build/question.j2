@@ -1,0 +1,45 @@
+{%- if kind == "build_hello_ok" -%}
+Build {{ src }} as an executable named {{ exe }} and tell me whether it worked.
+{%- elif kind == "build_hello_error" -%}
+Build {{ src }} as an executable named {{ exe }} and tell me whether it worked.
+{%- elif kind == "build_hello_warn" -%}
+Build {{ src }} as an executable named {{ exe }} and tell me whether it worked.
+{%- elif kind == "compile_obj_debug" -%}
+Compile {{ src }} into an object file called {{ obj }}.
+{%- elif kind == "compile_strict_err" -%}
+Compile {{ src }} without linking, with strict warnings, into {{ obj }}.
+{%- elif kind == "build_optimized" -%}
+Build {{ src }} with optimization and name the executable {{ exe }}.
+{%- elif kind == "build_missing_src" -%}
+Build {{ src }} with debug information.
+{%- elif kind == "build_cpp20" -%}
+Build {{ src }} as C++20 with warnings.
+{%- elif kind == "compile_cpp_warn" -%}
+Compile {{ src }} as C++20 into the object file {{ obj }}.
+{%- elif kind == "compile_obj_nolink" -%}
+Compile {{ src }} into an object named {{ obj }}.
+{%- elif kind == "make_default_build" -%}
+Build the project's default target with Make.
+{%- elif kind == "make_no_makefile" -%}
+Build the project's default target with Make.
+{%- elif kind == "make_up_to_date" -%}
+Build the project's default target with Make.
+{%- elif kind == "make_test_pass" -%}
+Run the test target with Make.
+{%- elif kind == "make_test_fail" -%}
+Run the test target with Make.
+{%- elif kind == "cmake_config_ok" -%}
+Configure the build directory.
+{%- elif kind == "cmake_no_lists" -%}
+Configure the build directory.
+{%- elif kind == "cmake_build_parallel" -%}
+Build the configured CMake project. Use four parallel jobs.
+{%- elif kind == "clangformat_inplace" -%}
+Reformat {{ src }} in place with clang-format.
+{%- elif kind == "clangformat_check_fail" -%}
+Check whether clang-format would change {{ src }}.
+{%- elif kind == "clangformat_check_ok" -%}
+Check whether clang-format would change {{ src }}.
+{%- elif kind == "clangformat_stdout" -%}
+Format {{ src }} to standard output using the LLVM style.
+{%- endif -%}

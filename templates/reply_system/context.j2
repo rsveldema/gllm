@@ -1,0 +1,63 @@
+{%- if kind == "id_user" -%}
+<reply><stdout>{{ user_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sudo_default" -%}
+<reply><stdout>{{ user_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sudo_user" -%}
+<reply><stdout>{{ user_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "write_user" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "which_full" -%}
+<reply><stdout>/{{ dir_a }}/{{ user_a }}/{{ dir_b }}/{{ dir_c }}/{{ dir_d }}/{{ dir_e }}/{{ cmd_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "which_all" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ cmd_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "which_no_alias" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ cmd_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "which_two" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ dir_c }}/{{ cmd_a }}</stdout><stderr>which: no {{ cmd_b }} in (/{{ dir_a }}/{{ dir_b }}/{{ dir_c }}:/{{ dir_a }}/{{ dir_c }})</stderr><code>1</code></reply>
+{%- elif kind == "xargs_wc" -%}
+<reply><stdout>  12 {{ file_b }}
+   8 {{ file_c }}
+  20 total</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "xargs_echo" -%}
+<reply><stdout>ana
+bob
+zoe</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "xargs_convert" -%}
+<reply><stdout></stdout><stderr>convert: missing an image filename '{{ file_b }}'</stderr><code>1</code></reply>
+{%- elif kind == "xargs_url" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "yq_services" -%}
+<reply><stdout>image: nginx:1.27
+image: redis:7</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "yq_set_image" -%}
+<reply><stdout>services:
+  app:
+    image: nginx:1.27</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "yq_json" -%}
+<reply><stdout>{"server": {"port": 8080}}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "yq_null" -%}
+<reply><stdout>null</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "dbus_system" -%}
+<reply><stdout>org.freedesktop.NetworkManager
+org.freedesktop.systemd1
+org.freedesktop.login1</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "dbus_user" -%}
+<reply><stdout></stdout><stderr>Bus n/a: cannot open the user bus: No such file or directory</stderr><code>1</code></reply>
+{%- elif kind == "dbus_tree" -%}
+<reply><stdout>org.freedesktop.systemd1
+  /org/freedesktop/systemd1
+    /org/freedesktop/systemd1/unit</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "dbus_introspect" -%}
+<reply><stdout>NAME                                 DESCRIPTION
+StartUnit            method
+ListUnits            method
+Version              property  s "255"</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "dbus_missing" -%}
+<reply><stdout></stdout><stderr>Bus n/a: executing busctl: No such file or directory</stderr><code>127</code></reply>
+{%- elif kind == "dbus_unknown" -%}
+<reply><stdout></stdout><stderr>Unknown object '/org/freedesktop/systemd1'.</stderr><code>1</code></reply>
+{%- elif kind == "dbus_denied" -%}
+<reply><stdout></stdout><stderr>Bus n/a: changing to the system bus: Authentication failed</stderr><code>1</code></reply>
+{%- elif kind == "yq_error" -%}
+<reply><stdout></stdout><stderr>yq: error: bad expression</stderr><code>1</code></reply>
+{%- endif -%}

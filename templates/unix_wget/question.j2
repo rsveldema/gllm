@@ -1,0 +1,15 @@
+{%- if kind == "wget_save_page" -%}
+Give a wget command that saves the public {{ host_a }} page as {{ file_a }} and limits retries to two total attempts.
+{%- elif kind == "wget_spider" -%}
+Give a wget command that checks whether the public {{ host_a }} page exists without downloading its body.
+{%- elif kind == "wget_stdout" -%}
+Write the {{ host_a }} response body to standard output without progress messages.
+{%- elif kind == "wget_landing" -%}
+Download {{ host_a }} to {{ file_a }}, use at most one attempt, and set a ten-second timeout.
+{%- elif kind == "wget_spider_headers" -%}
+Check {{ host_a }} with wget and print the server response headers without downloading the page.
+{%- elif kind == "wget_rate_limit" -%}
+Save the page as {{ file_a }}. Limit the rate to 100 kilobytes per second.
+{%- elif kind == "wget_output_option" -%}
+What wget option chooses the exact filename for a downloaded page?
+{%- endif -%}

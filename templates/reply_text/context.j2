@@ -1,0 +1,67 @@
+{%- if kind == "echo_hello" -%}
+<reply><stdout>hello world</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "echo_lines" -%}
+<reply><stdout>first
+second</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "echo_no_newline" -%}
+<reply><stdout>done</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "echo_no_expand" -%}
+<reply><stdout>path with * and $ not expanded</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "printf_zero_pad" -%}
+<reply><stdout>000042</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "printf_float" -%}
+<reply><stdout>total 7.50</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "printf_files" -%}
+<reply><stdout>{{ file_a }}
+{{ file_b }}
+{{ file_c }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "printf_header" -%}
+<reply><stdout>name	size	path</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "strings_binary" -%}
+<reply><stdout>GNU C17 12.2.0
+main
+GLIBC_2.2.5</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "strings_min_length" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "strings_offsets" -%}
+<reply><stdout>1a2c init
+3f40 finish</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "strings_utf16" -%}
+<reply><stdout>secret
+login</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "locate_name" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ file_a }}
+/{{ dir_a }}/{{ dir_b }}/{{ file_a }}.dpkg-old</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "locate_ignore_case" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ file_a }}
+/{{ dir_c }}/{{ dir_d }}/{{ dir_e }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "locate_limit" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}/{{ name_a }}3
+/{{ dir_a }}/{{ dir_c }}/{{ name_a }}3.h</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "locate_regex" -%}
+<reply><stdout></stdout><stderr>locate: the database is outdated; run updatedb</stderr><code>1</code></reply>
+{%- elif kind == "uniq_consecutive" -%}
+<reply><stdout>ana
+bob
+bob
+zoe</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "uniq_count" -%}
+<reply><stdout>      2 ana
+      1 bob
+      3 zoe</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "uniq_repeated" -%}
+<reply><stdout>ana
+zoe</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "uniq_unique" -%}
+<reply><stdout>bob</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tee_make" -%}
+<reply><stdout>gcc -c {{ file_b }}
+gcc -o {{ file_d }} {{ file_c }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tee_append" -%}
+<reply><stdout>reviewed</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tee_df" -%}
+<reply><stdout>Filesystem  Size  Used  Avail  Use%  Mounted on
+/{{ dir_a }}/{{ file_c }}   40G   12G     26G   32%  /</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "tee_signal" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- endif -%}

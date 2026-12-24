@@ -1,0 +1,25 @@
+{%- if kind == "seq_release_find" -%}
+[]
+{%- elif kind == "seq_release_status" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_release_report" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_c }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_release_done" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_c }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>Status: approved for staging.</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_dataset_find" -%}
+[]
+{%- elif kind == "seq_dataset_read" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_a }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_dataset_count" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_a }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_c }}/{{ dir_d }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_dataset_done" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_a }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_c }}/{{ dir_d }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>48 {{ dir_c }}/{{ dir_d }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_handoff_find" -%}
+[]
+{%- elif kind == "seq_handoff_read" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>HANDOFF {{ dir_a }}/{{ dir_b }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_handoff_checklist" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>HANDOFF {{ dir_a }}/{{ dir_b }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_c }}</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- elif kind == "seq_handoff_done" -%}
+[{"type": "tool_reply", "text": "<reply><stdout>HANDOFF {{ dir_a }}/{{ dir_b }}/{{ file_b }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>{{ dir_a }}/{{ dir_b }}/{{ file_c }}</stdout><stderr></stderr><code>0</code></reply>"}, {"type": "tool_reply", "text": "<reply><stdout>Confirm the queue is empty.\nRecord the final tally.</stdout><stderr></stderr><code>0</code></reply>"}]
+{%- endif -%}

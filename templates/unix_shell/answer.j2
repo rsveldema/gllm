@@ -1,0 +1,65 @@
+{%- if kind == "shopt_set_dotglob" -%}
+<tool>{"name":"shopt","arguments":{"args":["-s","dotglob"]}}</tool>
+{%- elif kind == "shopt_query_nullglob" -%}
+<tool>{"name":"shopt","arguments":{"args":["nullglob"]}}</tool>
+{%- elif kind == "shopt_unset_histappend" -%}
+<tool>{"name":"shopt","arguments":{"args":["-u","histappend"]}}</tool>
+{%- elif kind == "shopt_print_extglob" -%}
+<tool>{"name":"shopt","arguments":{"args":["-p","extglob"]}}</tool>
+{%- elif kind == "type_ls" -%}
+<tool>{"name":"type","arguments":{"args":["ls"]}}</tool>
+{%- elif kind == "type_kind_cd" -%}
+<tool>{"name":"type","arguments":{"args":["-t","cd"]}}</tool>
+{%- elif kind == "type_all_python" -%}
+<tool>{"name":"type","arguments":{"args":["-a","python3"]}}</tool>
+{%- elif kind == "type_path_git" -%}
+<tool>{"name":"type","arguments":{"args":["-p","git"]}}</tool>
+{%- elif kind == "trap_sigint" -%}
+<tool>{"name":"trap","arguments":{"args":["echo interrupted","INT"]}}</tool>
+{%- elif kind == "trap_exit" -%}
+<tool>{"name":"trap","arguments":{"args":["cleanup","EXIT"]}}</tool>
+{%- elif kind == "trap_remove_term" -%}
+<tool>{"name":"trap","arguments":{"args":["-","TERM"]}}</tool>
+{%- elif kind == "trap_list" -%}
+<tool>{"name":"trap","arguments":{"args":["-p"]}}</tool>
+{%- elif kind == "ulimit_open_files" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-n"]}}</tool>
+{%- elif kind == "ulimit_raise" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-n","4096"]}}</tool>
+{%- elif kind == "ulimit_hard_stack" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-Hs"]}}</tool>
+{%- elif kind == "ulimit_all" -%}
+<tool>{"name":"ulimit","arguments":{"args":["-a"]}}</tool>
+{%- elif kind == "cd_directory" -%}
+<tool>{"name":"cd","arguments":{"args":["{{ dir }}"]}}</tool>
+{%- elif kind == "cd_previous" -%}
+<tool>{"name":"cd","arguments":{"args":["-"]}}</tool>
+{%- elif kind == "cd_dash_directory" -%}
+<tool>{"name":"cd","arguments":{"args":["--","-{{ dir }}"]}}</tool>
+{%- elif kind == "cd_physical" -%}
+<tool>{"name":"cd","arguments":{"args":["-P","{{ path }}"]}}</tool>
+{%- elif kind == "time_make" -%}
+<tool>{"name":"time","arguments":{"args":["make","-j4"]}}</tool>
+{%- elif kind == "time_posix" -%}
+<tool>{"name":"time","arguments":{"args":["-p","make","-j4"]}}</tool>
+{%- elif kind == "time_pipeline" -%}
+<tool>{"name":"time","arguments":{"args":["bash","-c","grep error {{ file_a }} | sort | uniq -c"]}}</tool>
+{%- elif kind == "time_output" -%}
+<tool>{"name":"time","arguments":{"args":["-o","{{ file_a }}","make","-j4"]}}</tool>
+{%- elif kind == "sleep_seconds" -%}
+<tool>{"name":"sleep","arguments":{"args":["30"]}}</tool>
+{%- elif kind == "sleep_minutes" -%}
+<tool>{"name":"sleep","arguments":{"args":["15m"]}}</tool>
+{%- elif kind == "sleep_fraction" -%}
+<tool>{"name":"sleep","arguments":{"args":["0.5"]}}</tool>
+{%- elif kind == "sleep_hour_minute" -%}
+<tool>{"name":"sleep","arguments":{"args":["1h20m"]}}</tool>
+{%- elif kind == "usleep_ms" -%}
+<tool>{"name":"usleep","arguments":{"args":["250000"]}}</tool>
+{%- elif kind == "usleep_two_seconds" -%}
+<tool>{"name":"usleep","arguments":{"args":["2000000"]}}</tool>
+{%- elif kind == "usleep_microseconds" -%}
+<tool>{"name":"usleep","arguments":{"args":["10"]}}</tool>
+{%- elif kind == "usleep_second" -%}
+<tool>{"name":"usleep","arguments":{"args":["1000000"]}}</tool>
+{%- endif -%}

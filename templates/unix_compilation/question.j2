@@ -1,0 +1,59 @@
+{%- if kind == "gcc_basic" -%}
+Use gcc to build {{ file_a }} as an executable named {{ file_b }}, with C17 and common warnings enabled.
+{%- elif kind == "cc_object" -%}
+Compile {{ file_a }} with cc in C11 mode, include debug symbols, and write an object file called {{ file_b }}.
+{%- elif kind == "gcc_optimized" -%}
+Build {{ file_a }} with optimization. Name the executable {{ file_b }}.
+{%- elif kind == "cc_strict_object" -%}
+Use cc to compile {{ file_a }} without linking, with strict warnings, into {{ file_b }}.
+{%- elif kind == "gcc_c11_optimized" -%}
+Compile {{ file_a }} with gcc using C11, optimization level 1, and output the executable {{ file_b }}.
+{%- elif kind == "cc_debug" -%}
+Build {{ file_a }} with debug information. Name the executable {{ file_b }}.
+{%- elif kind == "gpp_cpp20_warnings" -%}
+Use C++20. Enable warnings. Build {{ file_a }}. Name the executable {{ file_b }}.
+{%- elif kind == "gpp_cpp17_optimized" -%}
+Use C++17. Enable optimization. Build {{ file_a }}. Name the executable {{ file_b }}.
+{%- elif kind == "gpp_compile_only" -%}
+Use C++20. Enable warnings. Compile {{ file_a }} into {{ file_b }}. Do not link.
+{%- elif kind == "gpp_nested_paths" -%}
+Compile {{ dir_a }}/{{ dir_b }}/{{ file_a }} into {{ file_b }}. Do not link.
+{%- elif kind == "gpp_nested_optimized" -%}
+Enable optimization. Compile {{ dir_a }}/{{ dir_b }}/{{ file_a }} into {{ file_b }}.
+{%- elif kind == "gpp_cpp20_build" -%}
+Use C++20. Enable warnings. Build {{ file_a }}. Name the executable {{ file_b }}.
+{%- elif kind == "make_default" -%}
+Build the project's default target with Make from the current directory.
+{%- elif kind == "make_test" -%}
+Ask Make to run the test target.
+{%- elif kind == "cmake_configure" -%}
+Configure the {{ dir_a }} directory.
+{%- elif kind == "cmake_build" -%}
+Build the configured CMake project. Use four parallel jobs.
+{%- elif kind == "cmake_release" -%}
+Configure a separate Release build with CMake in the {{ dir_a }} directory.
+{%- elif kind == "bison_basic" -%}
+Use Bison to generate a parser source and header from {{ file_a }}.
+{%- elif kind == "bison_named_outputs" -%}
+Generate parser source and a header with Bison from {{ file_a }}, naming the outputs {{ file_b }} and {{ file_c }}.
+{%- elif kind == "bison_report" -%}
+Run Bison on {{ file_a }}, write {{ file_b }}, and also produce the parser report.
+{%- elif kind == "bison_long_options" -%}
+Use Bison to generate {{ file_b }} and {{ file_c }} from {{ file_a }}.
+{%- elif kind == "yacc_header" -%}
+Run yacc with header generation enabled on {{ file_a }}.
+{%- elif kind == "yacc_report" -%}
+Generate a parser and report from {{ file_a }} using yacc.
+{%- elif kind == "yacc_prefix" -%}
+Use yacc to process {{ file_a }} and set the output file prefix to {{ file_b }}.
+{%- elif kind == "yacc_basic" -%}
+Generate parser source and header files from {{ file_a }} with yacc.
+{%- elif kind == "clang_format_in_place" -%}
+Format {{ file_a }} in place. Use the nearest configuration.
+{%- elif kind == "clang_format_check" -%}
+Check the format of {{ file_a }}. Fail if the file would change.
+{%- elif kind == "clang_format_lines" -%}
+Format lines 40 through 80 of {{ file_a }}.
+{%- elif kind == "clang_format_llvm" -%}
+Format {{ file_a }} to standard output using the LLVM style instead of a configuration file.
+{%- endif -%}

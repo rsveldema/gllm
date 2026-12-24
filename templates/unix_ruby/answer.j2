@@ -1,0 +1,17 @@
+{%- if kind == "ruby_get_status" -%}
+```bash
+ruby -rnet/http -ruri -e 'uri = URI("https://{{ host_a }}/"); puts Net::HTTP.get_response(uri).code'
+```
+{%- elif kind == "ruby_head_status" -%}
+```bash
+ruby -rnet/http -ruri -e 'uri = URI("https://{{ host_a }}/"); puts Net::HTTP.head(uri).code'
+```
+{%- elif kind == "ruby_timeouts" -%}
+```bash
+ruby -rnet/http -ruri -e 'uri = URI("https://{{ host_a }}/"); Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 10) { |http| puts http.get(uri.request_uri).code }'
+```
+{%- elif kind == "ruby_urlencode" -%}
+```bash
+ruby -rnet/http -ruri -e 'uri = URI("https://{{ host_a }}/"); uri.query = URI.encode_www_form(q: "hello world"); puts Net::HTTP.get_response(uri).code'
+```
+{%- endif -%}

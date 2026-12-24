@@ -1,0 +1,82 @@
+{%- if kind == "shopt_dotglob" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "shopt_nullglob_on" -%}
+<reply><stdout>nullglob	on</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "shopt_nullglob_off" -%}
+<reply><stdout>nullglob	off</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "shopt_histappend_off" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "type_full" -%}
+<reply><stdout>{{ cmd_a }} is /{{ dir_a }}/{{ dir_b }}/{{ cmd_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "type_quiet" -%}
+<reply><stdout>file</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "type_all" -%}
+<reply><stdout>{{ cmd_a }} is a function
+{{ cmd_a }} is /{{ dir_a }}/{{ dir_b }}/{{ cmd_a }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "type_missing" -%}
+<reply><stdout></stdout><stderr>type: {{ cmd_a }}: not found</stderr><code>1</code></reply>
+{%- elif kind == "trap_sigint" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "trap_set" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "trap_remove" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "trap_list" -%}
+<reply><stdout>trap -- '{{ cmd_a }}' EXIT</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "trap_list_empty" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "ulimit_show" -%}
+<reply><stdout>1024</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "ulimit_raise" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "ulimit_denied" -%}
+<reply><stdout></stdout><stderr>bash: ulimit: open files: cannot modify limit: Operation not permitted</stderr><code>1</code></reply>
+{%- elif kind == "ulimit_stack" -%}
+<reply><stdout>8192</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "ulimit_all" -%}
+<reply><stdout>core file size          (blocks, -c) 0
+file size               (blocks, -f) unlimited
+open files                      (-n) 1024
+stack size              (-s) 8192</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cd_basic" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cd_missing" -%}
+<reply><stdout></stdout><stderr>bash: cd: {{ dir_a }}: No such file or directory</stderr><code>1</code></reply>
+{%- elif kind == "cd_back" -%}
+<reply><stdout>/{{ dir_a }}/{{ user_a }}/{{ dir_b }}/{{ dir_c }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cd_dash" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "cd_physical" -%}
+<reply><stdout>/{{ dir_a }}/{{ dir_b }}</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "time_real" -%}
+<reply><stdout>real	0m4.21s
+user	0m12.02s
+sys	0m1.10s</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "time_posix" -%}
+<reply><stdout>real 4.21
+user 12.02
+sys 1.10</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "time_pipeline" -%}
+<reply><stdout>      3 {{ file_a }}:error
+total	0m0.12s</stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "time_external" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sleep_30" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sleep_15m" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sleep_half" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sleep_hm" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "sleep_invalid" -%}
+<reply><stdout></stdout><stderr>sleep: invalid time interval '30x'</stderr><code>1</code></reply>
+{%- elif kind == "usleep_ms" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "usleep_two" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "usleep_us" -%}
+<reply><stdout></stdout><stderr></stderr><code>0</code></reply>
+{%- elif kind == "usleep_invalid" -%}
+<reply><stdout></stdout><stderr>usleep: invalid time interval 1000000x</stderr><code>1</code></reply>
+{%- endif -%}
