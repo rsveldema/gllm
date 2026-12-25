@@ -19,7 +19,7 @@
   "max_generated_tokens": 8192,
   "num_alternatives": 3,
   "beam_width": 4,
-  "candidate_loss_weight": 0.0,
+  "candidate_loss_weight": 1.0,
   "candidate_objective": "cross_entropy",
   "checkpoint_activations_to_cpu": false,
   "output": "checkpoints/all-in-one.pt",

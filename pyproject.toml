@@ -19,7 +19,7 @@ dependencies = [
 gui = ["PyQt6"]
 
 [dependency-groups]
-dev = ["jsonschema>=4.18", "pytest>=8.4"]
+dev = ["jsonschema>=4.18", "pytest>=8.4", "pytest-html>=4.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -32,3 +32,4 @@ markers = [
   "comprehensive: heavy tests that build grammars, graphs, or train models",
   "math: tests for the math curriculum, generators, and arithmetic tool use",
 ]
+generate_report_on_test = true

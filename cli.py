@@ -21,6 +21,7 @@ from gllm.bpe import ByteBPE
 from gllm.logic_graph import logic_choice_options
 from gllm.profiling import write_profile
 from gllm.tool_call import ToolReply, parse_tool_call
+from gllm.text_answer_graph import parse_fork_request
 from gllm.workspace_tools import run_workspace_tool
 from train import (
     ANSWER_END,
@@ -248,7 +249,7 @@ def _generated_tool_block(answer: str) -> str | None:
 
 
 
-def _fork_questions(answer: str) -> list[tuple[list[ContextEntry], str]]:
+def _fork_questions(answer: str) -> list[tuple[list[ContextEntry], str, str]]:
     if not _FORK_TAG.search(answer):
         return []
     plan, join, trailing = answer.strip().partition("<join>")
@@ -272,10 +273,8 @@ def _fork_questions(answer: str) -> list[tuple[list[ContextEntry], str]]:
         raise ValueError(f"expected 1 to {MAX_FORKS} fork blocks followed by <join>, or one fork followed by a tool call")
     requests = []
     for payload in questions:
-        record = _parse_qa_record(payload)
-        if record["answer"] != "" or record["epoch"] != -1:
-            raise ValueError("fork QA records require an empty answer and epoch -1")
-        requests.append((record["context"], record["question"]))
+        record = parse_fork_request(payload)
+        requests.append((record["context"], record["question"], record["output_type"]))
     return requests
 
 
@@ -364,6 +363,9 @@ class NextWordPredictor:
             ],
             relation_bases=config["relation_bases"],
             ffn_multiplier=config["ffn_multiplier"],
+            layer_loop=(
+                tuple(config["layer_loop"]) if config.get("layer_loop") is not None else None
+            ),
         )
         progress("4/6 preparing inference state")
         self.model.load_state_dict(checkpoint["model_state_dict"])
@@ -419,11 +421,11 @@ class NextWordPredictor:
                 return call.name, None
             return call.name, _workspace_request(call.name, call.arguments, Path(__file__).resolve().parent)
 
-        def complete(qa_context: list[ContextEntry], prompt: str, depth: int) -> str:
+        def complete(qa_context: list[ContextEntry], prompt: str, depth: int, requested_type: str) -> str:
             nonlocal remaining_forks
             result = self._generate_completion(
                 list(qa_context), prompt, "", generation_limit,
-                output_type=output_type,
+                output_type=requested_type,
             )
             tool_rounds = 0
             if pending := _fork_questions(result):
@@ -439,9 +441,9 @@ class NextWordPredictor:
                             raise ValueError(f"fork worker tool request was denied: {name}")
                         return block
                     tool_rounds += 1
-                def run_child(item: tuple[list[ContextEntry], str]) -> ContextEntry:
-                    extra_context, subquestion = item
-                    subanswer = complete([*qa_context, *extra_context], subquestion, depth + 1)
+                def run_child(item: tuple[list[ContextEntry], str, str]) -> ContextEntry:
+                    extra_context, subquestion, worker_type = item
+                    subanswer = complete([*qa_context, *extra_context], subquestion, depth + 1, worker_type)
                     return {"type": "exchange", "question": subquestion, "answer": subanswer}
 
                 with concurrent.futures.ThreadPoolExecutor(max_workers=len(pending)) as executor:
@@ -452,7 +454,7 @@ class NextWordPredictor:
                     qa_context.append({"type": "tool_reply", "text": parent_reply.envelope()})
                 result = self._generate_completion(
                     list(qa_context), prompt, "", generation_limit,
-                    output_type=output_type,
+                    output_type=requested_type,
                 )
                 if _fork_questions(result):
                     raise ValueError("model requested a second fork plan after joining")
@@ -485,10 +487,10 @@ class NextWordPredictor:
                     return terminal
                 result = self._generate_completion(
                     list(qa_context), prompt, "", generation_limit,
-                    output_type=output_type,
+                    output_type=requested_type,
                 )
 
-        return complete(turn_context, question, 0)
+        return complete(turn_context, question, 0, output_type)
 
     @torch.inference_mode()
     def alternatives(

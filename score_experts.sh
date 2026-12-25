@@ -84,6 +84,7 @@ score_expert() {
   printf '\nScoring %s (%s)\n' "$suite" "$checkpoint"
   ./score.sh "$checkpoint" --tb=short -s -q \
     --junitxml="checkpoints/score-$suite.junit.xml" \
+    --html="checkpoints/score-$suite.html" \
     --score-log="checkpoints/score-$suite.trace.jsonl" "$@" || status=1
 }
 

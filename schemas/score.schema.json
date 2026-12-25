@@ -8,6 +8,8 @@
     "question": {"type": "string", "pattern": "\\S"},
     "answer": {"type": "string", "minLength": 1},
     "context": {"$ref": "urn:gllm:schema:qa#/$defs/qa/properties/context"},
+    "output_type": {"$ref": "urn:gllm:schema:qa#/$defs/qa/properties/output_type"},
+    "epoch": {"$ref": "urn:gllm:schema:qa#/$defs/qa/properties/epoch"},
     "fork_depth": {"type": "integer", "minimum": 0, "maximum": 4}
   }
 }

@@ -46,7 +46,12 @@ _DIRS: dict[str, list[str]] | None = None
 
 
 def _repo_index() -> tuple[list[str], dict[str, list[str]]]:
-    """Cached relative file paths and directory-to-file-name mapping."""
+    """Cached relative file paths and directory-to-file-name mapping.
+
+    Root-level files stay out of the directory mapping: their parent renders
+    as ".", which the find templates turn into "under .." (directory dot plus
+    sentence period) or split mid-sentence, and the prose grammar rejects it.
+    """
     global _FILES, _DIRS
     if _FILES is None:
         files: list[str] = []
@@ -60,7 +65,9 @@ def _repo_index() -> tuple[list[str], dict[str, list[str]]]:
             if path.suffix == ".pyc":
                 continue
             files.append(relative.as_posix())
-            dirs.setdefault(relative.parent.as_posix(), []).append(path.name)
+            parent = relative.parent.as_posix()
+            if parent != ".":
+                dirs.setdefault(parent, []).append(path.name)
         _FILES = files
         _DIRS = dirs
     return _FILES, _DIRS

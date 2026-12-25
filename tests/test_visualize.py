@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +12,9 @@ from matplotlib.figure import Figure
 from matplotlib.widgets import Button
 
 from visualize import (
-    find_expert_metrics,
+    find_expert_configs,
+    load_model_config,
+    metric_series,
     parser_warning,
     plot_expert_metrics,
     plot_metrics,
@@ -44,25 +47,37 @@ class VisualizeTests(unittest.TestCase):
             row["parse_timeout_warnings"] = parse_timeout_warnings
             writer.writerow(row)
 
+        path.with_name(path.name.removesuffix(".metrics.csv") + ".config.json").write_text(
+            json.dumps({"metrics": path.name, "layers": 12, "hidden_dim": 1536,
+                        "optimizer": "adamw", "ffn_multiplier": 2,
+                        "max_generated_tokens": 8192, "num_alternatives": 3}),
+            encoding="utf-8",
+        )
+
     def test_all_experts_discovers_and_plots_each_expert(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            self.write_metrics(root / "focused-tools.metrics.csv", 1)
+            self.write_metrics(root / "focused-agents.metrics.csv", 1)
             self.write_metrics(root / "focused-math.metrics.csv", 2)
             self.write_metrics(root / "focused-base-basic-prose.metrics.csv", 3)
             self.write_metrics(root / "focused-base-tool-backed-mathematics.metrics.csv", 4)
             self.write_metrics(root / "focused-base-logic-dispatch-tools.metrics.csv", 5)
             self.write_metrics(root / "curriculum.metrics.csv", 4)
 
-            paths = find_expert_metrics(root)
+            loaded = {name: load_model_config(path) for name, path in find_expert_configs(root).items()}
+            paths = {name: info[0] for name, info in loaded.items()}
+            self.assertIn("Layers: 12", loaded["base"][1])
+            self.assertIn("Hidden dim: 1536", loaded["base"][1])
+            self.assertIn("Optimizer: adamw", loaded["base"][1])
+            self.assertIn("FFN multiplier: 2", loaded["base"][1])
+            self.assertIn("Max generated tokens: 8192", loaded["base"][1])
+            self.assertIn("Alternatives: 3", loaded["base"][1])
             self.assertEqual(
                 list(paths),
                 [
-                    "base · basic prose",
-                    "base · logic dispatch tools",
-                    "base · tool backed mathematics",
+                    "base",
+                    "agents",
                     "math",
-                    "tools",
                 ],
             )
             output = root / "experts.png"
@@ -71,28 +86,47 @@ class VisualizeTests(unittest.TestCase):
                 "epoch",
                 output,
                 "Experts",
+                summaries={name: info[1] for name, info in loaded.items()},
             )
 
             self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
-    def test_all_experts_requires_at_least_one_expert_log(self) -> None:
-        with (
-            TemporaryDirectory() as directory,
-            self.assertRaisesRegex(ValueError, "no focused training metrics"),
-        ):
-            find_expert_metrics(Path(directory))
+    def test_all_experts_can_wait_for_first_log(self) -> None:
+        with TemporaryDirectory() as directory:
+            self.assertEqual(find_expert_configs(Path(directory)), {})
+            self.assertEqual(read_completed_metrics({}, allow_empty=True), ({}, {}))
+
+    def test_timed_metrics_show_training_before_validation(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "model.metrics.csv"
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=self.columns)
+                writer.writeheader()
+                partial = dict.fromkeys(self.columns, 1)
+                partial.update(epoch=0.5, elapsed_seconds=30)
+                for column in self.columns:
+                    if column.startswith("validation_"):
+                        partial[column] = None
+                writer.writerow(partial)
+                writer.writerow(dict.fromkeys(self.columns, 2))
+            rows = read_metrics(path)
+            self.assertEqual(metric_series(rows, "epoch", "train_loss"), ([0.5, 2], [1, 2]))
+            self.assertEqual(metric_series(rows, "epoch", "validation_loss"), ([2], [2]))
 
     def test_all_experts_skips_logs_without_completed_epochs(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
             self.write_metrics(root / "focused-base-basic-prose.metrics.csv", 1)
             empty = root / "focused-agents.metrics.csv"
+            self.write_metrics(empty, 1)
             empty.write_text(",".join(self.columns) + "\n", encoding="utf-8")
 
-            rows, paths = read_completed_metrics(find_expert_metrics(root))
+            rows, paths = read_completed_metrics({
+                name: load_model_config(path)[0] for name, path in find_expert_configs(root).items()
+            })
 
-            self.assertEqual(list(rows), ["base · basic prose"])
-            self.assertEqual(list(paths), ["base · basic prose"])
+            self.assertEqual(list(rows), ["base"])
+            self.assertEqual(list(paths), ["base"])
 
     def test_all_experts_reload_button_refreshes_every_log(self) -> None:
         with TemporaryDirectory() as directory:
@@ -135,6 +169,59 @@ class VisualizeTests(unittest.TestCase):
 
             self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 3])
             self.assertEqual(list(figure.axes[0].lines[0].get_xdata()), [2, 3])
+
+            timer = figure._reload_timer
+            self.assertEqual(timer.interval, 10_000)
+            with path.open("a", encoding="utf-8", newline="") as stream:
+                csv.DictWriter(stream, fieldnames=self.columns).writerow(dict.fromkeys(self.columns, 4))
+            timer._on_timer()
+            self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 3, 4])
+
+            path.write_text("incomplete CSV", encoding="utf-8")
+            with patch("sys.stderr"):
+                timer._on_timer()
+            self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 3, 4])
+            self.write_metrics(path, 5)
+            timer._on_timer()
+            self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [5])
+
+    def test_all_experts_discovers_new_logs_during_refresh(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            figure = Figure(figsize=(15, 5), layout="constrained")
+            canvas = FigureCanvasAgg(figure)
+            canvas.required_interactive_framework = "qt"
+            canvas.manager = type("Manager", (), {
+                "set_window_title": lambda self, title: None,
+                "resize": lambda self, width, height: None,
+            })()
+            with (
+                patch("matplotlib.pyplot.figure", return_value=figure),
+                patch("matplotlib.pyplot.show"),
+            ):
+                plot_expert_metrics({}, "epoch", None, "Experts", reload_paths={},
+                                    summaries={}, discovery_directory=root)
+
+            timer = figure._reload_timer
+            base = root / "focused-base-basic-prose.metrics.csv"
+            self.write_metrics(base, 1)
+            timer._on_timer()
+            self.assertEqual(len(figure.axes), 5)
+            self.assertTrue(any(ax.get_ylabel().startswith("base\n") for ax in figure.axes))
+
+            expert = root / "focused-agents.metrics.csv"
+            self.write_metrics(expert, 2)
+            expert.write_text(",".join(self.columns) + "\n", encoding="utf-8")
+            timer._on_timer()
+            self.assertEqual(len(figure.axes), 5)
+
+            self.write_metrics(expert, 3)
+            self.write_metrics(base, 4)
+            timer._on_timer()
+            self.assertEqual(len(figure.axes), 9)
+            labels = {ax.get_ylabel().split("\n")[0]: ax for ax in figure.axes if ax.get_ylabel()}
+            self.assertEqual(list(labels["base"].lines[0].get_ydata()), [4])
+            self.assertEqual(list(labels["agents"].lines[0].get_ydata()), [3])
 
     def test_visualizer_warns_when_metrics_report_tree_sitter_fallbacks(self) -> None:
         with TemporaryDirectory() as directory:
@@ -198,7 +285,7 @@ class VisualizeTests(unittest.TestCase):
                     reload_path=metrics_path,
                 )
 
-            self.assertEqual(len(figure.axes), 7)
+            self.assertEqual(len(figure.axes), 5)
             self.assertEqual(figure.axes[1].get_yscale(), "log")
             with metrics_path.open("w", encoding="utf-8", newline="") as stream:
                 writer = csv.DictWriter(stream, fieldnames=columns)
@@ -249,10 +336,8 @@ class VisualizeTests(unittest.TestCase):
 
             self.assertEqual(list(figure.axes[0].lines[0].get_ydata()), [2, 1])
             self.assertEqual(list(figure.axes[0].lines[0].get_xdata()), [1, 2])
-            self.assertEqual(list(figure.axes[2].lines[0].get_ydata()), [1.5, 0.5])
-            self.assertEqual(list(figure.axes[2].lines[1].get_ydata()), [2.5, 1.5])
-            self.assertEqual(list(figure.axes[3].lines[0].get_ydata()), [0.25, 0.5])
-            self.assertEqual(list(figure.axes[4].lines[0].get_ydata()), [0.1, 0.05])
+            self.assertEqual(list(figure.axes[2].lines[0].get_ydata()), [0.25, 0.5])
+            self.assertEqual(list(figure.axes[3].lines[0].get_ydata()), [0.1, 0.05])
 
 
 if __name__ == "__main__":

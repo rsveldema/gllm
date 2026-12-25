@@ -20,10 +20,13 @@
       }
     },
     "fork": {
-      "$ref": "#/$defs/qa",
+      "type": "object",
+      "required": ["context", "question", "output_type"],
+      "additionalProperties": false,
       "properties": {
-        "answer": {"const": ""},
-        "epoch": {"const": -1}
+        "context": {"type": "array", "items": {"$ref": "#/$defs/contextEntry"}},
+        "question": {"type": "string", "pattern": "\\S"},
+        "output_type": {"enum": ["logic", "code", "prose"]}
       }
     },
     "contextEntry": {

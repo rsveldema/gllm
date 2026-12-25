@@ -455,20 +455,28 @@ def test_checkpoint_tool_call(
     # Scoring compares only the fixed question's requested tool call. The
     # policy never executes anything, so the request comes back as answer text.
     # Reproduction cases may overlap training; dataset tests own leakage checks.
+    # Tool-call behavior is trained under output_type "code" (every tool-call
+    # training record uses it), so the request must be scored under the same
+    # condition; under the default "prose" the model answers directly instead.
     answer = None
     error = None
     try:
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
-            answer = predictor.answer(question, policy=cli.ToolPolicy(execute=False))
+            answer = predictor.answer(
+                question, policy=cli.ToolPolicy(execute=False), output_type="code",
+            )
     except Exception as exc:
+        # Generation failures (e.g. an unparseable completion) are wrong
+        # answers, not scorer crashes: report them as clean assertion
+        # failures like test_checkpoint_answer does, instead of re-raising.
         error = f"{type(exc).__name__}: {exc}"
-        raise
     finally:
         events = [
             json.loads(record.getMessage()) for record in caplog.records
             if record.name == "gllm.cli.trace"
         ]
         trace_case(question, events, answer=answer, error=error, provenance=provenance)
+    assert error is None, f"answering failed: {error}"
     request = _requested_tool(answer)
     assert request is not None, f"Model returned text without a tool call: {answer!r}"
     assert request == (tool, arguments)

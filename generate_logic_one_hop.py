@@ -38,6 +38,7 @@ def main() -> None:
                 row = {"context": [{"type": "text", "text": context}], "question": question, "answer": answer}
                 if not scoring:
                     row["epoch"] = -1
+                row["output_type"] = "logic"
                 rows.append(row)
         with (ROOT / path).open("w", encoding="utf-8") as stream:
             for row in rows:

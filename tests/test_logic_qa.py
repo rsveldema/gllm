@@ -67,7 +67,7 @@ class LogicQuestionTests(unittest.TestCase):
         ], strict=True):
             row = json.loads(line)
             graph = _text_answer_graph("logic", _qa_jsonl_record(
-                row["context"], row["question"], row["answer"],
+                row["context"], row["question"], row["answer"], output_type=row["output_type"],
             ))
             with self.subTest(question=row["question"]):
                 self.assertIn(relation, {edge[0] for edge in graph.edges})
@@ -75,7 +75,7 @@ class LogicQuestionTests(unittest.TestCase):
     def test_real_world_boolean_score_requires_multihop_agents(self) -> None:
         row = json.loads((GRAMMARS.parent / "tests" / "score_logic.jsonl").read_text().splitlines()[-1])
         graph = _text_answer_graph("logic", _qa_jsonl_record(
-            row["context"], row["question"], row["answer"],
+            row["context"], row["question"], row["answer"], output_type=row["output_type"],
         ))
         relations = [name for name, *_ in graph.edges]
         self.assertEqual(row["fork_depth"], 2)
@@ -83,3 +83,10 @@ class LogicQuestionTests(unittest.TestCase):
             "logic_conjunction", "logic_disjunction", "logic_negation",
         }.issubset(relations))
         self.assertEqual(relations.count("logic_consequent"), 3)
+
+    def test_scoring_records_match_training_output_types(self) -> None:
+        for path in sorted((GRAMMARS.parent / "tests").glob("score_logic*.jsonl")):
+            for line_number, line in enumerate(path.read_text().splitlines(), 1):
+                row = json.loads(line)
+                with self.subTest(path=path.name, line=line_number):
+                    self.assertEqual(row["output_type"], "logic")

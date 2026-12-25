@@ -10,19 +10,19 @@ from torch import Tensor
 def zeropower_via_newtonschulz5(
     gradient: Tensor, steps: int = 5, eps: float = 1e-7,
 ) -> Tensor:
-    """Orthogonalize a 2D matrix with a Newton-Schulz iteration.
+    """Orthogonalize matrices independently over their last two dimensions.
 
     Produces an approximately orthogonal update whose singular values are
     pushed towards 1, which is the core of the Muon optimizer.
     """
-    if gradient.ndim != 2:
-        raise ValueError(f"expected a 2D matrix, got {gradient.ndim}D")
+    if gradient.ndim < 2:
+        raise ValueError(f"expected matrix dimensions, got {gradient.ndim}D")
     a, b, c = (3.4445, -4.7750, 2.0315)
-    transposed = gradient.size(0) > gradient.size(1)
+    transposed = gradient.size(-2) > gradient.size(-1)
     x = gradient.float()
     if transposed:
         x = x.mT
-    x = x / (x.norm() + eps)
+    x = x / (torch.linalg.vector_norm(x, dim=(-2, -1), keepdim=True) + eps)
     for _ in range(steps):
         a_matrix = x @ x.mT
         b_matrix = b * a_matrix + c * a_matrix @ a_matrix
@@ -35,13 +35,10 @@ def zeropower_via_newtonschulz5(
 class Muon(torch.optim.Optimizer):
     """Muon optimizer (MomentUm Orthogonalized by Newton-Schulz).
 
-    Every parameter keeps only a momentum buffer; no AdamW-style first or
-    second moment state is allocated. Parameters with two or more dimensions
-    (weight matrices, embeddings) additionally get a Newton-Schulz
-    orthogonalization of the update. Vector and scalar parameters (biases,
-    scales) cannot be orthogonalized and use the plain momentum update.
-    Param groups may carry extra keys such as ``lr_multiplier``; they are
-    ignored by the update itself.
+    Hidden transformation matrices use momentum and Newton-Schulz updates.
+    Groups with ``use_muon=False`` use AdamW for embeddings, heads, and
+    other parameters. Both updates share the optimizer state and learning
+    rate groups exposed to the scheduler.
     """
 
     def __init__(
@@ -59,8 +56,22 @@ class Muon(torch.optim.Optimizer):
             momentum=momentum,
             nesterov=nesterov,
             ns_steps=ns_steps,
+            use_muon=True,
         )
         super().__init__(params, defaults)
+        adamw_groups = [group for group in self.param_groups if not group["use_muon"]]
+        self._adamw = torch.optim.AdamW(adamw_groups) if adamw_groups else None
+        if self._adamw is not None:
+            for group, adamw_group in zip(adamw_groups, self._adamw.param_groups, strict=True):
+                group.update(adamw_group)
+
+    def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+        saved_groups = state_dict["param_groups"]
+        if [group.get("use_muon") for group in saved_groups] != [
+            group["use_muon"] for group in self.param_groups
+        ]:
+            raise ValueError("Incompatible Muon optimizer layout; start a fresh training run.")
+        super().load_state_dict(state_dict)
 
     @torch.no_grad()
     def step(self, closure: Any = None) -> Any:
@@ -69,10 +80,18 @@ class Muon(torch.optim.Optimizer):
             with torch.enable_grad():
                 loss = closure()
         for group in self.param_groups:
+            if not group["use_muon"]:
+                continue
             for parameter in group["params"]:
                 if parameter.grad is None:
                     continue
                 self._muon_update(parameter, parameter.grad, group)
+        if self._adamw is not None:
+            # Use the outer optimizer's current groups and state, including
+            # learning rate changes and state restored from a snapshot.
+            self._adamw.param_groups = [group for group in self.param_groups if not group["use_muon"]]
+            self._adamw.state = self.state
+            self._adamw.step()
         return loss
 
     def _muon_update(
@@ -90,11 +109,6 @@ class Muon(torch.optim.Optimizer):
             gradient.lerp(buffer, group["momentum"])
             if group["nesterov"] else buffer
         )
-        if update.ndim < 2:
-            parameter.add_(update, alpha=-group["lr"])
-            return
-        matrix = update.reshape(update.size(0), -1)
-        update = zeropower_via_newtonschulz5(matrix, steps=group["ns_steps"])
-        update = update.reshape_as(gradient)
-        scale = max(1.0, matrix.size(0) / matrix.size(1)) ** 0.5
+        update = zeropower_via_newtonschulz5(update, steps=group["ns_steps"])
+        scale = max(1.0, update.size(-2) / update.size(-1)) ** 0.5
         parameter.add_(update, alpha=-group["lr"] * scale)

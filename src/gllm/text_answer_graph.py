@@ -180,10 +180,27 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
         raise ValueError(
             "JSONL records require exactly context, question, answer, output_type, and epoch"
         )
-    if not isinstance(fields["question"], str) or not fields["question"].strip():
-        raise ValueError("question must be a nonempty string")
     if not isinstance(fields["answer"], str):
         raise TypeError("answer must be a string")
+    if type(fields["epoch"]) is not int or fields["epoch"] < -1:
+        raise ValueError("epoch must be -1 or a nonnegative integer")
+    _validate_question_context(fields)
+    fields["answer"] = _patch_python_indentation(fields["answer"])
+    return fields
+
+
+def parse_fork_request(payload: str) -> dict[str, Any]:
+    parse_tree(payload, "json")
+    fields = json.loads(payload)
+    if not isinstance(fields, dict) or fields.keys() != {"context", "question", "output_type"}:
+        raise ValueError("fork requests require exactly context, question, and output_type")
+    _validate_question_context(fields)
+    return fields
+
+
+def _validate_question_context(fields: dict[str, Any]) -> None:
+    if not isinstance(fields["question"], str) or not fields["question"].strip():
+        raise ValueError("question must be a nonempty string")
     if fields["output_type"] not in {"logic", "code", "prose"}:
         raise ValueError("output_type must be logic, code, or prose")
     fields["output_type"] = requested_output_type(
@@ -191,8 +208,6 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
     )
     if not isinstance(fields["context"], list):
         raise TypeError("context must be an array of typed entries")
-    if type(fields["epoch"]) is not int or fields["epoch"] < -1:
-        raise ValueError("epoch must be -1 or a nonnegative integer")
     for entry in fields["context"]:
         if not isinstance(entry, dict) or not all(isinstance(value, str) for value in entry.values()):
             raise ValueError("context entries must be objects with string fields")
@@ -210,7 +225,6 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
             "a tool request, or a tool reply"
         )
     fields["question"] = _patch_python_indentation(fields["question"])
-    fields["answer"] = _patch_python_indentation(fields["answer"])
     for entry in fields["context"]:
         kind = entry["type"]
         if kind == "exchange":
@@ -220,7 +234,6 @@ def _parse_qa_record(record: str) -> dict[str, Any]:
             entry["text"] = normalize_indentation(entry["text"])
         elif kind in {"code", "text"}:
             entry["text"] = _patch_python_indentation(entry["text"])
-    return fields
 
 
 def _production_symbol(symbol: Symbol) -> str:
@@ -1007,5 +1020,8 @@ def _text_answer_graph(
 def _validate_answer(question: str, answer: str, *, code_hint: str | None = None) -> None:
     try:
         syntax_trees(answer, language=code_hint or answer_language(question, answer))
+        if answer.lstrip().startswith("<fork>"):
+            for payload in re.findall(r"<fork>(.*?)</fork>", answer, re.DOTALL):
+                parse_fork_request(payload)
     except ParseError as exc:
         raise ParseError(f"answer: {exc}\nInvalid answer string: {answer!r}") from exc

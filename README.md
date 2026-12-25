@@ -284,7 +284,9 @@ validation loss at the stopping epoch and includes sample counts and
 high-loss examples.
 
 Training also writes a `*.metrics.csv` log next to the checkpoint and adds a row
-after each completed epoch. It records elapsed time, epoch duration, loss,
+after each timed checkpoint and completed epoch. Timed checkpoints record the
+running training metrics at a fractional epoch position, with validation fields
+empty until the validation pass. It records elapsed time, epoch duration, loss,
 answer-token perplexity, validation accuracy, the learning rate used for that
 epoch, and cumulative `parser_warnings`, `tree_sitter_fallbacks`, and
 `parse_timeout_warnings` counts. It also records model statistics: `layers`,
@@ -300,6 +302,8 @@ The trainer saves `<output filename>.resume-<UTC timestamp>.pt` snapshots
 after each validation pass and after a completed batch when the checkpoint
 interval expires. The default interval is 60 seconds. The trainer keeps the
 three newest snapshots for each configured output filename.
+Each timed checkpoint logs epoch progress, elapsed time, and the estimated
+remaining training time until validation.
 
 Run `./continue_curriculum.sh` (with the same `--config`, if used) to
 resume from the latest snapshot. It restores the optimizer, scheduler,
@@ -309,23 +313,37 @@ corpus, device type, and model and training settings must match. You can
 change the epoch limit, patience, and checkpoint interval. Older weights-only
 checkpoints can still be scored, but lack the state required to resume.
 
+Run `./validate_checkpoint.sh` to check model parameters in every `.pt` file
+in `checkpoints/`, including resume snapshots, for NaN and infinity. It also
+checks every graph layer for independent, nonzero relation bases, near-collinear
+basis pairs (absolute cosine similarity of 0.999 or greater), and full numerical
+rank of the relation coefficient matrix. The report includes the maximum absolute
+basis cosine and the smallest-to-largest coefficient singular value ratio for
+each layer. To check a specific file, use `.venv/bin/python validate_checkpoint.py PATH`.
+The validator exits nonzero if any checkpoint fails.
+
 ```bash
-python visualize.py checkpoints/curriculum.metrics.csv
+python visualize.py checkpoints/curriculum.config.json
 ```
 
+Training writes a `.config.json` file beside each model with its effective model
+configuration and metrics CSV filename. The visualizer loads that file and shows
+the layers, hidden dimension, optimizer, FFN multiplier, generation limit and
+number of alternatives.
 This opens the Matplotlib report in a desktop window with QA training and
 validation loss, perplexity, answer-token accuracy, and learning rate.
 If your Python has no
 GUI toolkit, install the project's Qt extra with `python -m pip install -e '.[gui]'`.
 Pass `--output checkpoints/curriculum.metrics.png` to export the plot on a
 headless machine, or `--x-axis elapsed_seconds` to plot against elapsed time.
-Use `python visualize.py --all-experts` to discover
-`checkpoints/focused-*.metrics.csv` and show one row of metric charts for each
-content-named base stage and each expert. Pass another directory as
-the positional argument when the logs are elsewhere. The interactive dashboard reloads every log together
-when you click **Reload**. Use `--output checkpoints/experts.png` for a static
+Use `python visualize.py --all-experts` to discover the shared base and expert
+metric logs specified by `configs/focused-learning-MoE.json` and show one row of
+metric charts per checkpoint. Pass another directory as
+the positional argument when the logs are elsewhere. The interactive dashboard discovers new
+expert logs and reloads existing logs automatically every 10 seconds or when you click **Reload**.
+It adds a row as soon as a new log has metric samples. Use `--output checkpoints/experts.png` for a static
 dashboard image.
-For the starter examples, pass `checkpoints/english-demo.metrics.csv` instead.
+For the starter examples, pass `checkpoints/english-demo.config.json` instead.
 
 To try next-word prediction with a saved checkpoint, run:
 
@@ -932,6 +950,22 @@ scores grammar-identified candidate nodes and supplies a weighted summary
 to the answer slots. Exact candidate answers provide an auxiliary training
 label. The model still generates the answer with its token decoder.
 
+The all-in-one configuration enables the candidate head with loss weight `1.0`.
+To add the head to an existing trained model, initialize a separate run from
+that checkpoint. All existing model weights are reused, the candidate head is
+initialized separately, and its feedback is initially zero. The new run starts
+with fresh optimizer and epoch state. For example:
+
+```bash
+uv run --no-sync python train.py --config configs/train-all-in-one.json \
+  --base-checkpoint checkpoints/all-in-one.pt \
+  --output checkpoints/all-in-one-candidate.pt
+```
+
+To resume this new run, repeat the command with `--resume` and the same base
+and output paths. The original head-disabled run cannot be directly resumed
+with the candidate head enabled.
+
 `candidate_objective` in the training config selects how the candidate head is
 trained. `cross_entropy` (the default) trains directly on the exact candidate
 label. `grpo` treats the candidates for one question as a group: each candidate
@@ -978,7 +1012,7 @@ uv run python validate_jsonl.py score tests/score_*.jsonl
 ```
 
 The checker reports the file and line for invalid records and checks embedded
-fork QA payloads as well. Use the trainer's `--check-data` for grammar and
+fork requests as well. Use the trainer's `--check-data` for grammar and
 training-configuration checks.
 Before graph construction, training also verifies once that every token used by
 a validation answer occurs as a target in at least one training answer. This
@@ -999,9 +1033,10 @@ The question itself overrides the declared type: asking to "answer in code",
 `<OUTPUT_LOGIC>`.
 
 The model can delegate independent deductions with a response such as
-`<fork>{"context":[],"question":"Does X follow?","answer":"","output_type":"logic","epoch":-1}</fork><join>`.
-Each fork contains a QA record with an empty answer. Its context entries
-are appended to the parent's context for that worker. The CLI pushes up to
+`<fork>{"context":[],"question":"Does X follow?","output_type":"logic"}</fork><join>`.
+Each fork contains a request with exactly `context`, `question`, and `output_type`.
+The worker receives its declared output type, and its context entries
+are appended to the parent's context. The CLI pushes up to
 four questions onto a per-turn
 stack. The tokenizer reserves one token each for `<fork>`, `</fork>`, and
 `<join>`.
@@ -1011,6 +1046,9 @@ the CLI adds their question–answer exchanges in plan order and asks the model
 to answer the original question. A worker can fork its own questions, which
 must finish before it returns to its parent. Each question can open one fork
 round, with up to four levels and 32 forked questions per turn.
+Fork episodes retain their intended answer type throughout the exchange:
+`logic` for deductions and `prose` for knowledge questions. The structured
+fork request identifies the action independently of that output type.
 `logic_practice.jsonl` includes examples for planning, answering worker
 questions, and combining their answers.
 Workers can also request tools through the same CLI policy as the parent.
@@ -1286,14 +1324,12 @@ run:
 
 ### Focused topic learning and merging
 
-`focused_learning.py` first trains the shared base as an ordered curriculum. The default manifest
-learns two-hop logic, basic fork/join dispatch, and basic tool calls first; continues that checkpoint
-on tool-backed basic mathematics; and finally continues it on basic prose, context recall, and
-reading. Every stage has an explicit, content-named output such as
-`focused-base-logic-dispatch-tools.pt` or `focused-base-basic-prose.pt`.
-Later base stages initialize from the preceding stage.
+`focused_learning.py` first trains one shared base checkpoint. The default manifest combines
+two-hop logic, basic fork/join dispatch, basic tool calls, tool-backed basic mathematics, basic
+prose, context recall, reading, and coding foundations in that single training run, which writes
+`focused-base-basic-prose.pt`.
 
-Only after the final base stage does the workflow initialize independent experts from
+Only after the base run does the workflow initialize independent experts from
 `focused-base-basic-prose.pt`. The default experts cover advanced agent/tool orchestration, combined higher
 mathematics and physics, higher logic, coding, and prose. Their task vectors are merged with MergeKit; no expert trains on
 top of another expert. Each topic's `base_replay` list selects only its relevant prerequisite data:
@@ -1325,11 +1361,11 @@ Networking and unit-test names are held out in
 `coding_networking_validation.jsonl` and `coding_unit_tests_validation.jsonl`.
 To run the workflow:
 
-Base stages use an initial learning rate of `1e-3`. Experts inherit the lower
+The base run uses a learning rate of `3e-4`. Experts inherit the lower
 `1e-4` rate from the manifest's shared training settings, limiting destructive
 changes to the shared graph representation and keeping merged task vectors smaller.
-Experts stop after three validation checks without sufficient improvement; base
-stages explicitly disable early stopping and complete their six curriculum epochs.
+Experts stop after three validation checks without sufficient improvement. The base run uses the
+same patience and runs for at most 12 epochs.
 
 ```bash
 uv sync
@@ -1343,13 +1379,13 @@ reuses existing outputs without snapshots, and trains later targets that have no
 performs the merge normally. The manifest and training settings must remain compatible with the
 snapshots under the same restrictions as `train.py --resume`.
 
-The optional `base_stages` array supplies the ordered base curriculum. Each stage has a name, an
-explicit output checkpoint, data, and optional training overrides. The final stage output must equal
-`base_checkpoint`. Each topic must explicitly list the relevant stage paths under `base_replay`;
+The default `base_stages` array contains one shared base run with a name, output checkpoint, data,
+and training overrides. Its output must equal `base_checkpoint`. Each topic must explicitly list
+the relevant base paths under `base_replay`;
 an empty list disables replay for that expert. A replay path that is not part of a base stage is
 rejected. The default merge is
-TIES with the final base checkpoint as its base. The manifest's `training` object applies to every
-base stage and topic; stage- or topic-specific `training` objects override it. A stage or topic
+TIES with the base checkpoint as its base. The manifest's `training` object applies to every
+base run and topic; run- or topic-specific `training` objects override it. A base run or topic
 may also declare `epoch_generators`, which is forwarded to its generated training config. Paths in the
 manifest are relative to the manifest. Generated, fully resolved training configs are retained in
 `<merged output directory>/.focused-configs/` for reproducibility. To repeat only the merge after
@@ -1387,10 +1423,12 @@ Every training config explicitly declares its initial `learning_rate`.
 `--learning-rate` overrides that value for a single run; otherwise the trainer
 uses the merged config value and records it in the checkpoint and metrics log.
 Every training config also declares its `optimizer`: `adamw` (the default) or
-`muon`. Muon keeps only a momentum buffer per parameter — no AdamW moment
-state is allocated — and applies a Newton-Schulz orthogonalization to
-matrix parameters; vector and scalar parameters use the plain momentum
-update; `--optimizer` overrides the config value for a single run.
+`muon`. Muon uses momentum and Newton-Schulz orthogonalization for hidden
+transformation matrices, treating each relation basis independently. Embeddings,
+relation coefficients, readout heads, biases and normalization parameters use
+AdamW, preserving the configured learning-rate multipliers for copy heads.
+The hybrid optimizer requires a fresh run after changing from the previous
+Muon optimizer layout. `--optimizer` overrides the config value for a single run.
 Every training config also sets `pause_tokens` to the number of masked
 `<PAUSE>` tokens inserted at the end of each question.
 Training runs for the configured number of epochs by default and saves the

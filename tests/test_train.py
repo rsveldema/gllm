@@ -92,6 +92,7 @@ from train import (
     _tensorize_graphs,
     _text_answer_graph,
     _validate_validation_answer_vocabulary,
+    initialize_base_weights,
     requested_output_type,
 )
 
@@ -102,6 +103,36 @@ pytestmark = pytest.mark.comprehensive
 
 
 class TrainingScriptTests(unittest.TestCase):
+    def test_candidate_head_warm_start_preserves_existing_weights_and_logits(self) -> None:
+        settings = {"vocab_size": 16, "hidden_dim": 8, "num_relations": 4,
+                    "num_layers": 2, "max_copy_contexts": 16, "max_copy_candidates": 8}
+        base = RelationalGraphPredictor(**settings)
+        model = RelationalGraphPredictor(**settings, qa_enabled=True)
+        checkpoint = {"config": {"candidate_loss_weight": 0.0}, "model_state_dict": base.state_dict()}
+        initialize_base_weights(model, checkpoint)
+        for name, value in base.state_dict().items():
+            torch.testing.assert_close(model.state_dict()[name], value)
+
+        features = torch.randn(4, 8)
+        predictions = torch.tensor([2, 3])
+        choices = torch.tensor([[0, 1]])
+        logits, scores = model.decode_answers(features, predictions, choices, torch.tensor([0]), torch.tensor([0]))
+        torch.testing.assert_close(logits, base.output_projection(features[predictions]))
+        self.assertIsNotNone(scores)
+        _candidate_loss(scores, torch.tensor([1]), "cross_entropy").backward()
+        self.assertGreater(model.answer_projection.weight.grad.abs().sum().item(), 0)
+
+    def test_warm_start_paths_can_be_overridden_without_overwriting_base(self) -> None:
+        with patch("sys.argv", [
+            "train.py", "--config", str(ROOT / "configs/train-all-in-one.json"),
+            "--base-checkpoint", "checkpoints/all-in-one.pt", "--output", "checkpoints/all-in-one-candidate.pt",
+        ]):
+            args = _arguments()
+        self.assertEqual(args.candidate_loss_weight, 1.0)
+        self.assertEqual(args.base_checkpoint, ROOT / "checkpoints/all-in-one.pt")
+        self.assertEqual(args.output, ROOT / "checkpoints/all-in-one-candidate.pt")
+        self.assertEqual(args.omitted_log, ROOT / "checkpoints/all-in-one-candidate-omitted.log")
+
     def test_validation_answer_tokens_must_be_training_targets(self) -> None:
         tokenizer = ByteBPE.fit(["Amber.", "Blue."])
         training = [[SimpleNamespace(answer="Amber.", source="train:1")]]
@@ -293,6 +324,35 @@ class TrainingScriptTests(unittest.TestCase):
                 "--optimizer", "muon", "--check-data",
             ]):
                 self.assertEqual(_arguments().optimizer, "muon")
+
+    def test_layer_loop_comes_from_config_and_is_validated(self) -> None:
+        with TemporaryDirectory() as directory:
+            directory_path = Path(directory)
+            cases = (
+                ({}, None, None),
+                ({"layer_loop": None}, None, None),
+                ({"layer_loop": {"start": 4, "end": 8, "passes": 3}}, None, (4, 8, 3)),
+                ({"layer_loop": {"start": 1, "end": 12, "passes": 2}}, None, (1, 12, 2)),
+                ({"layer_loop": {"start": 8, "end": 4, "passes": 3}}, "layer_loop must satisfy", None),
+                ({"layer_loop": {"start": 1, "end": 13, "passes": 2}}, "layer_loop must satisfy", None),
+                ({"layer_loop": {"start": 0, "end": 4, "passes": 2}}, "layer_loop must satisfy", None),
+                ({"layer_loop": {"start": 4, "end": 8, "passes": 0}}, "passes must be a positive integer", None),
+                ({"layer_loop": {"start": 4, "end": 8}}, "layer_loop must be null or an object", None),
+                ({"layer_loop": "yes"}, "layer_loop must be null or an object", None),
+                ({"layer_loop": {"start": 4, "end": 8, "passes": 2, "extra": 1}}, "layer_loop must be null or an object", None),
+            )
+            for index, (values, error, expected) in enumerate(cases):
+                config = directory_path / f"layer-loop-{index}.json"
+                config.write_text(json.dumps(values), encoding="utf-8")
+                arguments = ["train.py", "--config", str(config), "--check-data"]
+                with self.subTest(values=values), patch("sys.argv", arguments):
+                    if error is None:
+                        self.assertEqual(_arguments().layer_loop, expected)
+                    else:
+                        stderr = io.StringIO()
+                        with self.assertRaises(SystemExit), patch("sys.stderr", stderr):
+                            _arguments()
+                        self.assertIn(error, stderr.getvalue())
 
     def test_grpo_candidate_loss_uses_group_relative_advantage(self) -> None:
         scores = torch.tensor([[0.0, 0.0]], requires_grad=True)
@@ -3132,8 +3192,11 @@ int use() {
                 float(epoch["validation_perplexity"]), math.exp(float(epoch["validation_loss"])),
             )
             plot = metrics.with_suffix(".png")
+            model_config = checkpoint.with_suffix(".config.json")
+            saved_config = json.loads(model_config.read_text(encoding="utf-8"))
+            self.assertEqual(saved_config, {**payload["config"], "metrics": metrics.name})
             subprocess.run(
-                [sys.executable, str(ROOT / "visualize.py"), str(metrics), "--output", str(plot)],
+                [sys.executable, str(ROOT / "visualize.py"), str(model_config), "--output", str(plot)],
                 check=True, capture_output=True, text=True,
             )
             self.assertEqual(plot.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")

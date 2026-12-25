@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from gllm.bpe import ByteBPE, PAUSE_TOKEN_LABEL
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.smoke
 
 class ByteBPETests(unittest.TestCase):
     def test_fork_and_join_markers_are_reserved_tokens(self) -> None:
-        payload = _qa_jsonl_record([], "Does X follow?", "")
+        payload = json.dumps({"context": [], "question": "Does X follow?", "output_type": "logic"})
         plan = f"<fork>{payload}</fork><fork>{payload}</fork><join>"
         for tokenizer in (ByteBPE(), ByteBPE.fit([plan, plan])):
             expected = []

@@ -18,13 +18,10 @@ htmlcov/
 dist/
 
 # Training output
-/checkpoints/
+/checkpoints*/
 cli.log
 whitelist.json
 denylist.json
-
-# Local model checkpoints and training output
-/checkpoints/
 
 uv.lock
 *.log

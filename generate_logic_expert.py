@@ -61,7 +61,8 @@ def exchange(question, answer):
 
 
 def fork(question):
-    return "<fork>" + json.dumps(record([], question, ""), separators=(",", ":")) + "</fork>"
+    request = {"context": [], "question": question, "output_type": "logic"}
+    return "<fork>" + json.dumps(request, separators=(",", ":")) + "</fork>"
 
 
 def worked(steps, conclusion):

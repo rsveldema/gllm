@@ -471,6 +471,35 @@ class RelationalGraphLayer(nn.Module):
         return hidden + self.ffn_residual_scale * self.dropout(ffn_output)
 
 
+def _layer_schedule(
+    num_layers: int, layer_loop: tuple[int, int, int] | None,
+) -> tuple[int, ...]:
+    """Expand a loop spec into the 0-based layer indices ``encode`` applies.
+
+    ``layer_loop`` is ``(start, end, passes)`` with 1-based inclusive layer
+    numbers: layers start..end run ``passes`` times in total and every other
+    layer runs once, re-using the same module weights on each pass. ``None``
+    runs every layer exactly once.
+    """
+    if layer_loop is None:
+        return tuple(range(num_layers))
+    if (
+        not isinstance(layer_loop, (tuple, list))
+        or len(layer_loop) != 3
+        or any(type(value) is not int for value in layer_loop)
+    ):
+        raise ValueError("layer_loop must be (start, end, passes) integers or None")
+    start, end, passes = layer_loop
+    if not 1 <= start <= end <= num_layers:
+        raise ValueError(
+            f"layer_loop must satisfy 1 <= start <= end <= num_layers ({num_layers})"
+        )
+    if passes <= 0:
+        raise ValueError("layer_loop passes must be a positive integer")
+    block = tuple(range(start - 1, end))
+    return (*range(start - 1), *block * passes, *range(end, num_layers))
+
+
 class RelationalGraphPredictor(nn.Module):
     """Predicts a vocabulary item at each node after relational message passing."""
 
@@ -489,6 +518,7 @@ class RelationalGraphPredictor(nn.Module):
         checkpoint_activations_to_cpu: bool = False,
         max_copy_candidates: int = 128,
         max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
+        layer_loop: tuple[int, int, int] | None = None,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -512,6 +542,7 @@ class RelationalGraphPredictor(nn.Module):
             )
             for _ in range(num_layers)
         )
+        self.layer_schedule = _layer_schedule(num_layers, layer_loop)
         # Residual streams grow with depth; normalize the readout so every
         # layer count presents the heads with the same feature scale.
         self.output_normalization = nn.RMSNorm(hidden_dim, elementwise_affine=False)
@@ -566,7 +597,8 @@ class RelationalGraphPredictor(nn.Module):
             list(edge_index_by_relation), dtype=torch.long, device=features.device,
         )
         checkpoint_layers = self.checkpoint_activations_to_cpu and self.training and torch.is_grad_enabled()
-        for layer in self.layers:
+        for index in self.layer_schedule:
+            layer = self.layers[index]
             if checkpoint_layers:
                 offload = (
                     torch.autograd.graph.save_on_cpu(pin_memory=True)

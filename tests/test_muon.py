@@ -1,8 +1,11 @@
+import copy
 import unittest
 
 import torch
 
 from gllm.muon import Muon, zeropower_via_newtonschulz5
+from gllm.model import RelationalGraphPredictor
+from train import build_optimizer
 import pytest
 
 pytestmark = pytest.mark.smoke
@@ -24,6 +27,11 @@ class ZeropowerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             zeropower_via_newtonschulz5(torch.randn(4))
 
+    def test_relation_bases_are_orthogonalized_independently(self) -> None:
+        gradients = torch.stack([torch.randn(8, 8), 0.01 * torch.randn(8, 8), torch.zeros(8, 8)])
+        expected = torch.stack([zeropower_via_newtonschulz5(matrix) for matrix in gradients])
+        torch.testing.assert_close(zeropower_via_newtonschulz5(gradients), expected)
+
 
 class MuonTests(unittest.TestCase):
     def test_matrix_parameters_get_orthogonalized_momentum_updates(self) -> None:
@@ -35,17 +43,17 @@ class MuonTests(unittest.TestCase):
         self.assertFalse(torch.allclose(before, parameter.detach()))
         self.assertIn("momentum_buffer", optimizer.state[parameter])
 
-    def test_vector_parameters_use_plain_momentum_without_adamw_state(self) -> None:
+    def test_vector_parameters_use_adamw_state(self) -> None:
         parameter = torch.nn.Parameter(torch.randn(8))
-        optimizer = Muon([parameter], lr=0.1)
+        optimizer = Muon([{"params": [parameter], "use_muon": False}], lr=0.1)
         parameter.grad = torch.randn(8)
         before = parameter.detach().clone()
         optimizer.step()
         self.assertFalse(torch.allclose(before, parameter.detach()))
-        self.assertEqual(set(optimizer.state[parameter]), {"momentum_buffer"})
+        self.assertEqual(set(optimizer.state[parameter]), {"step", "exp_avg", "exp_avg_sq"})
 
-    def test_no_adamw_only_state_is_allocated_for_any_parameter(self) -> None:
-        layer = torch.nn.Linear(8, 4)
+    def test_no_adamw_state_is_allocated_for_hidden_matrix(self) -> None:
+        layer = torch.nn.Linear(8, 4, bias=False)
         optimizer = Muon(layer.parameters(), lr=0.1)
         layer(torch.randn(2, 8)).sum().backward()
         optimizer.step()
@@ -80,6 +88,61 @@ class MuonTests(unittest.TestCase):
         parameter.grad = torch.randn(4, 4)
         optimizer.step()
         self.assertEqual(optimizer.param_groups[0]["lr_multiplier"], 10.0)
+
+    def test_graph_optimizer_routes_copy_embeddings_and_heads_to_adamw(self) -> None:
+        model = RelationalGraphPredictor(vocab_size=32, hidden_dim=8, num_relations=4,
+                                         num_layers=2, max_copy_candidates=8, max_copy_contexts=512)
+        optimizer = build_optimizer(model, "muon", 0.0003)
+        groups = {id(parameter): group for group in optimizer.param_groups for parameter in group["params"]}
+        self.assertEqual(len(groups), len(list(model.parameters())))
+        for name, parameter in model.named_parameters():
+            expected_muon = name.startswith("layers.") and parameter.ndim >= 2 and not name.endswith(".relation_coefficients")
+            self.assertEqual(groups[id(parameter)]["use_muon"], expected_muon, name)
+
+        context = model.copy_context_head.weight
+        reference = torch.nn.Parameter(context.detach().clone())
+        adamw = torch.optim.AdamW([reference], lr=0.09)
+        context.grad = torch.zeros_like(context)
+        context.grad[7, 2] = 0.01
+        reference.grad = context.grad.clone()
+        optimizer.step()
+        adamw.step()
+        torch.testing.assert_close(context, reference)
+        self.assertLess(float(context.detach().abs().max()), 0.1)
+
+    def test_hybrid_state_and_scheduler_resume(self) -> None:
+        matrix = torch.nn.Parameter(torch.randn(8, 8))
+        vector = torch.nn.Parameter(torch.randn(8))
+
+        def optimizer_for(matrix, vector):
+            return Muon([{"params": [matrix]}, {"params": [vector], "use_muon": False}], lr=0.01)
+
+        optimizer = optimizer_for(matrix, vector)
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=0, factor=0.5)
+        for parameter in (matrix, vector):
+            parameter.grad = torch.ones_like(parameter)
+        optimizer.step()
+        scheduler.step(1.0)
+        scheduler.step(2.0)
+        resumed_matrix = torch.nn.Parameter(matrix.detach().clone())
+        resumed_vector = torch.nn.Parameter(vector.detach().clone())
+        resumed = optimizer_for(resumed_matrix, resumed_vector)
+        resumed.load_state_dict(copy.deepcopy(optimizer.state_dict()))
+        self.assertEqual([group["lr"] for group in resumed.param_groups], [0.005, 0.005])
+        for parameter in (matrix, vector, resumed_matrix, resumed_vector):
+            parameter.grad = torch.ones_like(parameter)
+        optimizer.step()
+        resumed.step()
+        torch.testing.assert_close(matrix, resumed_matrix)
+        torch.testing.assert_close(vector, resumed_vector)
+
+    def test_old_muon_optimizer_layout_is_rejected(self) -> None:
+        parameter = torch.nn.Parameter(torch.randn(8, 8))
+        optimizer = Muon([parameter])
+        old_state = optimizer.state_dict()
+        del old_state["param_groups"][0]["use_muon"]
+        with self.assertRaisesRegex(ValueError, "Incompatible Muon optimizer layout"):
+            optimizer.load_state_dict(old_state)
 
 
 if __name__ == "__main__":

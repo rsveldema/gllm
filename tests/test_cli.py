@@ -26,10 +26,15 @@ from train import (
     UNKNOWN_RELATION,
     _qa_jsonl_record,
     _text_answer_graph,
+    _validate_answer,
 )
 import pytest
 
 pytestmark = pytest.mark.smoke
+
+
+def fork_payload(context, question, output_type="prose"):
+    return json.dumps({"context": context, "question": question, "output_type": output_type})
 
 
 class AutoregressiveGenerationTests(unittest.TestCase):
@@ -311,12 +316,12 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         processed = []
 
-        def complete(context, question, prefix, limit):
+        def complete(context, question, prefix, limit, *, output_type):
             if question == "Is X or Y true?":
                 if not context:
                     return (
-                        f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>."
-                        f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>"
+                        f"<fork>{fork_payload([], 'Check X.', 'logic')}</fork>."
+                        f"<fork>{fork_payload([], 'Check Y.', 'code')}</fork><join>"
                     )
                 self.assertEqual(set(processed), {"Check X.", "Check Y."})
                 self.assertEqual(context, [
@@ -325,6 +330,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
                 ])
                 return "X is true and Y is false."
             self.assertEqual(context, [])
+            self.assertEqual(output_type, {"Check X.": "logic", "Check Y.": "code"}[question])
             processed.append(question)
             return {"Check X.": "X is true.", "Check Y.": "Y is false."}[question]
 
@@ -336,22 +342,24 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         extra_context = [{"type": "text", "text": "Z is given as true."}]
         calls = []
 
-        def generate(context, question, prefix, limit):
+        def generate(context, question, prefix, limit, *, output_type):
             calls.append((list(context), question))
             if question == "Check both.":
                 if context:
                     return "Only Y is true."
                 return (
-                    f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork>"
-                    f"<fork>{_qa_jsonl_record([], 'Check Y.', '')}</fork><join>"
+                    f"<fork>{fork_payload([], 'Check X.')}</fork>"
+                    f"<fork>{fork_payload([], 'Check Y.', 'logic')}</fork><join>"
                 )
             if question == "Check X.":
                 return "X is false."
             if question == "Check Y.":
+                self.assertEqual(output_type, "logic")
                 if context:
                     return "Y is true."
-                return f"<fork>{_qa_jsonl_record(extra_context, 'Check Z.', '')}</fork><join>"
+                return f"<fork>{fork_payload(extra_context, 'Check Z.', 'code')}</fork><join>"
             if question == "Check Z.":
+                self.assertEqual(output_type, "code")
                 return "Z is true."
             self.fail(question)
 
@@ -363,10 +371,17 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         parent_join = next(context for context, question in calls if question == "Check both." and context)
         self.assertEqual([entry["question"] for entry in parent_join], ["Check X.", "Check Y."])
 
-    def test_fork_requires_a_qa_record_with_an_empty_answer(self) -> None:
-        for body in ("Check X.", _qa_jsonl_record([], "Check X.", "X is true.")):
+    def test_fork_requires_exactly_the_three_request_fields(self) -> None:
+        self.assertEqual(cli._fork_questions(f"<fork>{fork_payload([], 'Check X.', 'logic')}</fork><join>"),
+                         [([], "Check X.", "logic")])
+        for body in ("Check X.", _qa_jsonl_record([], "Check X.", ""),
+                     json.dumps({"context": [], "question": "Check X."}),
+                     fork_payload([], "Check X.", "invalid")):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 cli._fork_questions(f"<fork>{body}</fork><join>")
+        _validate_answer("Check both.", f"<fork>{fork_payload([], 'Check X.')}</fork><join>")
+        with self.assertRaisesRegex(ValueError, "fork requests require exactly"):
+            _validate_answer("Check both.", f"<fork>{_qa_jsonl_record([], 'Check X.', '')}</fork><join>")
 
     def test_fork_workers_fetch_separate_evidence_before_joining(self) -> None:
         predictor = NextWordPredictor.__new__(NextWordPredictor)
@@ -375,7 +390,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             row for row in map(json.loads, path.read_text(encoding="utf-8").splitlines())
             if row["context"][0]["text"].startswith("Use two independent mock evidence feeds.")
         ]
-        def complete(context, question, prefix, limit):
+        def complete(context, question, prefix, limit, *, output_type):
             if question == rows[0]["question"]:
                 row = rows[0] if len(context) == 1 else rows[5]
             elif question == rows[1]["question"]:
@@ -385,6 +400,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             else:
                 self.fail(question)
             self.assertEqual(context, row["context"])
+            self.assertEqual(output_type, row["output_type"])
             return row["answer"]
 
         def run_tool(name, arguments, workspace):
@@ -399,7 +415,8 @@ class AutoregressiveGenerationTests(unittest.TestCase):
             patch.object(policy, "authorize", return_value=True) as authorize,
             patch("cli.run_workspace_tool", side_effect=run_tool) as run,
         ):
-            result = predictor.answer(rows[0]["question"], rows[0]["context"][0]["text"], policy=policy)
+            result = predictor.answer(rows[0]["question"], rows[0]["context"][0]["text"],
+                                      policy=policy, output_type=rows[0]["output_type"])
         self.assertEqual(result, rows[-1]["answer"])
         self.assertEqual(authorize.call_count, 2)
         self.assertEqual({call.args[1]["args"][-1] for call in run.call_args_list}, {
@@ -410,7 +427,7 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         predictor = NextWordPredictor.__new__(NextWordPredictor)
         policy = cli.ToolPolicy()
         plan = (
-            f"<fork>{_qa_jsonl_record([], 'Check archive.', '')}</fork>"
+            f"<fork>{fork_payload([], 'Check archive.')}</fork>"
             '<tool>{"name":"curl","arguments":{"args":["https://evidence.example.org/ferry"]}}</tool>'
         )
         reply = ToolReply("ferry=cancelled", "", 0)

@@ -12,7 +12,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -1384,6 +1384,8 @@ def _arguments() -> argparse.Namespace:
     )
     parser.add_argument("--config", type=Path, help="JSON file overriding the default training configuration")
     parser.add_argument("--resume", action="store_true", help="continue from the latest training snapshot")
+    parser.add_argument("--base-checkpoint", type=Path, help="initialize weights from an existing checkpoint")
+    parser.add_argument("--output", type=Path, help="override the output checkpoint path")
     parser.add_argument("--epochs", type=_positive_int)
     parser.add_argument("--hidden-dim", type=_positive_int)
     parser.add_argument("--layers", type=_positive_int)
@@ -1499,6 +1501,27 @@ def _arguments() -> argparse.Namespace:
             setattr(args, key, value)
     if args.beam_width < args.num_alternatives:
         parser.error("beam_width must be at least num_alternatives")
+    layer_loop = config.get("layer_loop")
+    if layer_loop is None:
+        args.layer_loop = None
+    else:
+        if (
+            not isinstance(layer_loop, dict)
+            or set(layer_loop) != {"start", "end", "passes"}
+            or any(type(layer_loop[key]) is not int for key in ("start", "end", "passes"))
+        ):
+            parser.error(
+                f"{config_path}: layer_loop must be null or an object with integer "
+                "start, end, and passes"
+            )
+        if not 1 <= layer_loop["start"] <= layer_loop["end"] <= args.layers:
+            parser.error(
+                f"{config_path}: layer_loop must satisfy 1 <= start <= end <= layers "
+                f"({args.layers})"
+            )
+        if layer_loop["passes"] <= 0:
+            parser.error(f"{config_path}: layer_loop passes must be a positive integer")
+        args.layer_loop = (layer_loop["start"], layer_loop["end"], layer_loop["passes"])
     answer_memory_slots = config.get("answer_memory_slots")
     if type(answer_memory_slots) is not int or answer_memory_slots < 0:
         parser.error(f"{config_path}: answer_memory_slots must be a nonnegative integer")
@@ -1576,17 +1599,25 @@ def _arguments() -> argparse.Namespace:
     output = config.get("output")
     if not isinstance(output, str) or not output.strip():
         parser.error(f"{config_path}: output must be a checkpoint path")
-    args.output = project_dir / output
+    output_override = args.output
+    args.output = project_dir / (output_override if output_override is not None else output)
     base_checkpoint = config.get("base_checkpoint")
     if base_checkpoint is not None and (
         not isinstance(base_checkpoint, str) or not base_checkpoint.strip()
     ):
         parser.error(f"{config_path}: base_checkpoint must be a checkpoint path or null")
-    args.base_checkpoint = project_dir / base_checkpoint if base_checkpoint is not None else None
+    if args.base_checkpoint is not None:
+        args.base_checkpoint = project_dir / args.base_checkpoint
+    elif base_checkpoint is not None:
+        args.base_checkpoint = project_dir / base_checkpoint
+    if args.base_checkpoint is not None and args.base_checkpoint.resolve() == args.output.resolve():
+        parser.error("base_checkpoint and output must be different files")
     omitted_log = config.get("omitted_log")
     if omitted_log is not None and (not isinstance(omitted_log, str) or not omitted_log.strip()):
         parser.error(f"{config_path}: omitted_log must be a file path or null")
     args.omitted_log = project_dir / omitted_log if omitted_log is not None else None
+    if output_override is not None and args.omitted_log is not None:
+        args.omitted_log = args.output.with_name(f"{args.output.stem}-omitted.log")
     if args.omitted_log is not None and args.omitted_log.resolve() == args.output.resolve():
         parser.error(f"{config_path}: output and omitted_log must be different files")
     return args
@@ -1761,6 +1792,61 @@ def _configure_logging() -> None:
         handler = logging.StreamHandler(stream)
         handler.setFormatter(formatter)
         logger.addHandler(handler)
+
+
+def initialize_base_weights(model: RelationalGraphPredictor, checkpoint: dict[str, Any]) -> None:
+    base_has_candidates = bool(checkpoint["config"]["candidate_loss_weight"])
+    if model.answer_projection is not None and not base_has_candidates:
+        # A new auxiliary head may be trained on top of existing graph weights.
+        # Zero feedback initially leaves the original token logits intact.
+        expected = {"answer_projection.weight", "answer_projection.bias", "candidate_feedback.weight"}
+        missing, unexpected = model.load_state_dict(checkpoint["model_state_dict"], strict=False)
+        if set(missing) != expected or unexpected:
+            raise ValueError(f"incompatible candidate-head initialization: missing={missing}, unexpected={unexpected}")
+        assert model.candidate_feedback is not None
+        torch.nn.init.zeros_(model.candidate_feedback.weight)
+        LOGGER.info("initialized a new candidate head with zero feedback into the token decoder")
+    else:
+        model.load_state_dict(checkpoint["model_state_dict"])
+
+
+def build_optimizer(model: RelationalGraphPredictor, name: str, learning_rate: float) -> torch.optim.Optimizer:
+    pointer_parameters = []
+    context_parameters = []
+    hidden_matrices = []
+    other_parameters = []
+    for parameter_name, parameter in model.named_parameters():
+        if parameter_name.startswith(("copy_start_head.", "copy_continuation_head.")):
+            pointer_parameters.append(parameter)
+        elif parameter_name.startswith("copy_context_head."):
+            context_parameters.append(parameter)
+        elif (
+            name == "muon"
+            and parameter_name.startswith("layers.")
+            and parameter.ndim >= 2
+            and not parameter_name.endswith(".relation_coefficients")
+        ):
+            hidden_matrices.append(parameter)
+        else:
+            other_parameters.append(parameter)
+
+    parameter_groups = [
+        {"params": parameters, "lr": learning_rate * multiplier, "lr_multiplier": multiplier}
+        for parameters, multiplier in (
+            (other_parameters, 1.0),
+            (pointer_parameters, COPY_POINTER_LEARNING_RATE_MULTIPLIER),
+            (context_parameters, COPY_CONTEXT_LEARNING_RATE_MULTIPLIER),
+        )
+    ]
+    if name == "muon":
+        for group in parameter_groups:
+            group["use_muon"] = False
+        parameter_groups.insert(0, {
+            "params": hidden_matrices, "lr": learning_rate,
+            "lr_multiplier": 1.0, "use_muon": True,
+        })
+        return Muon(parameter_groups)
+    return torch.optim.AdamW(parameter_groups)
 
 
 def main() -> None:
@@ -2026,12 +2112,15 @@ def main() -> None:
         base_config = base_checkpoint["config"]
         if args.relation_bases != base_config["relation_bases"]:
             raise ValueError("base checkpoint and training configuration must have the same relation_bases")
-        if bool(args.candidate_loss_weight) != bool(base_config["candidate_loss_weight"]):
-            raise ValueError("base checkpoint and training configuration must agree on enabling the candidate head")
+        if not args.candidate_loss_weight and base_config["candidate_loss_weight"]:
+            raise ValueError("cannot disable the candidate head when initializing from a checkpoint that has one")
         if args.answer_memory_slots != base_config["answer_memory_slots"]:
             raise ValueError("base checkpoint and training configuration must have the same answer_memory_slots")
         if args.pause_tokens != base_config["pause_tokens"]:
             raise ValueError("base checkpoint and training configuration must have the same pause_tokens")
+        base_layer_loop = base_config.get("layer_loop")
+        if args.layer_loop != (tuple(base_layer_loop) if base_layer_loop is not None else None):
+            raise ValueError("base checkpoint and training configuration must have the same layer_loop")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
         args.ffn_multiplier = base_config["ffn_multiplier"]
@@ -2075,46 +2164,13 @@ def main() -> None:
         relation_bases=args.relation_bases,
         ffn_multiplier=args.ffn_multiplier,
         checkpoint_activations_to_cpu=args.checkpoint_activations_to_cpu,
+        layer_loop=args.layer_loop,
     ).to(device)
     if base_checkpoint is not None:
-        model.load_state_dict(base_checkpoint["model_state_dict"])
+        initialize_base_weights(model, base_checkpoint)
         LOGGER.info("initialized model weights from %s", args.base_checkpoint)
     model_metrics = _model_metric_values(model, args)
-    pointer_parameters = [
-        parameter for name, parameter in model.named_parameters()
-        if name.startswith(("copy_start_head.", "copy_continuation_head."))
-    ]
-    context_parameters = [
-        parameter for name, parameter in model.named_parameters()
-        if name.startswith("copy_context_head.")
-    ]
-    pointer_parameter_ids = {
-        id(parameter) for parameter in (*pointer_parameters, *context_parameters)
-    }
-    parameter_groups = [
-        {
-            "params": [
-                parameter for parameter in model.parameters()
-                if id(parameter) not in pointer_parameter_ids
-            ],
-            "lr": args.learning_rate,
-            "lr_multiplier": 1.0,
-        },
-        {
-            "params": pointer_parameters,
-            "lr": args.learning_rate * COPY_POINTER_LEARNING_RATE_MULTIPLIER,
-            "lr_multiplier": COPY_POINTER_LEARNING_RATE_MULTIPLIER,
-        },
-        {
-            "params": context_parameters,
-            "lr": args.learning_rate * COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
-            "lr_multiplier": COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
-        },
-    ]
-    if args.optimizer == "muon":
-        optimizer = Muon(parameter_groups)
-    else:
-        optimizer = torch.optim.AdamW(parameter_groups)
+    optimizer = build_optimizer(model, args.optimizer, args.learning_rate)
     scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
@@ -2150,6 +2206,7 @@ def main() -> None:
         "config": {
             "hidden_dim": args.hidden_dim,
             "layers": args.layers,
+            "layer_loop": list(args.layer_loop) if args.layer_loop is not None else None,
             "epochs": args.epochs,
             "checkpoint_interval_seconds": args.checkpoint_interval_seconds,
             "batch_size": args.batch_size,
@@ -2196,7 +2253,7 @@ def main() -> None:
             or any(snapshot[key] != checkpoint_metadata[key]
                    for key in ("bpe_merges", "vocabulary", "relations",
                                "trained_answer_tokens"))
-            or any(snapshot["config"][key] != value
+            or any(snapshot["config"].get(key) != value
                    for key, value in checkpoint_metadata["config"].items()
                    if key not in allowed_changes)
         ):
@@ -2231,6 +2288,11 @@ def main() -> None:
         writer.writerow(METRIC_COLUMNS)
         writer.writerows(metric_rows)
     LOGGER.info("training metrics: %s", metrics_path)
+    config_path = args.output.with_suffix(".config.json")
+    config_path.write_text(json.dumps({
+        **checkpoint_metadata["config"],
+        "metrics": metrics_path.name,
+    }, indent=2) + "\n", encoding="utf-8")
 
     training_started = monotonic() - elapsed_before_resume
     next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
@@ -2442,6 +2504,29 @@ def main() -> None:
                 train_target_counts[workload] += count
                 offset += count
             if monotonic() >= next_checkpoint_at:
+                now = monotonic()
+                graphs_done = start + len(batch)
+                graphs_total = len(shuffled_graphs)
+                epoch_elapsed = now - epoch_started
+                remaining_seconds = epoch_elapsed * (graphs_total - graphs_done) / graphs_done
+                train_totals = {
+                    name: value.item() for name, value in train_loss_sums.items()
+                }
+                partial_loss = sum(train_totals.values()) / sum(train_weight_sums.values())
+                metric_row = (
+                    epoch - 1 + graphs_done / (graphs_total + 1),
+                    now - training_started, epoch_elapsed,
+                    partial_loss, None, _perplexity(partial_loss), None, None, learning_rate,
+                    len(parser_warnings),
+                    sum(warning.get("kind") == "tree_sitter_fallback" for warning in parser_warnings),
+                    sum(warning.get("kind") == "parse_timeout" for warning in parser_warnings),
+                    *(value for name in WORKLOADS for value in (
+                        train_totals[name] / train_weight_sums[name] if train_weight_sums[name] else None,
+                        train_target_counts[name], None, None, None,
+                    )),
+                    *model_metrics,
+                )
+                metric_rows.append(metric_row)
                 write_diagnostics(
                     diagnostics_path,
                     epoch=epoch,
@@ -2466,10 +2551,7 @@ def main() -> None:
                     {
                         "epoch_shuffle_rng": epoch_shuffle_rng,
                         "step": step,
-                        "loss_sums": {
-                            name: value.item()
-                            for name, value in train_loss_sums.items()
-                        },
+                        "loss_sums": train_totals,
                         "weight_sums": train_weight_sums,
                         "target_counts": train_target_counts,
                         "elapsed_seconds": monotonic() - epoch_started,
@@ -2489,6 +2571,14 @@ def main() -> None:
                     gpu_memory_samples=gpu_memory_samples,
                     metric_rows=metric_rows,
                     training_started=training_started,
+                )
+                with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
+                    csv.writer(metrics_file).writerow(metric_row)
+                LOGGER.info(
+                    "epoch=%d training progress %d/%d graphs (%.1f%%), elapsed %s, ETA %s until validation",
+                    epoch, graphs_done, graphs_total, 100 * graphs_done / graphs_total,
+                    timedelta(seconds=int(epoch_elapsed)),
+                    timedelta(seconds=math.ceil(remaining_seconds)),
                 )
                 next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
 

@@ -33,6 +33,18 @@ class SelectTopicTests(TestCase):
 
 
 class ExpertTrainingTests(TestCase):
+    def test_default_manifest_has_one_base_checkpoint(self) -> None:
+        manifest = json.loads(
+            (focused_learning.ROOT / "configs/focused-learning-MoE.json").read_text(
+                encoding="utf-8"
+            )
+        )
+
+        self.assertEqual(len(manifest["base_stages"]), 1)
+        self.assertEqual(
+            manifest["base_stages"][0]["output"], manifest["base_checkpoint"]
+        )
+
     def manifest(self, root: Path) -> Path:
         (root / "checkpoints").mkdir()
         manifest = {

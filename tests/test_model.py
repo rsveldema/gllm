@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
-from gllm.model import _build_edge_plan, _RelationWeights, _rotate_messages
+from gllm.model import _build_edge_plan, _layer_schedule, _RelationWeights, _rotate_messages
 import pytest
 
 pytestmark = pytest.mark.comprehensive
@@ -266,6 +266,86 @@ class RelationalGraphPredictorTests(unittest.TestCase):
                          [{0, 2}, {0, 2}])
         with self.assertRaisesRegex(ValueError, "must be in range"):
             RelationalGraphLayer(hidden_dim=2, num_relations=1, rotary_relation_ids=[1])
+
+
+class LayerLoopTests(unittest.TestCase):
+    def test_schedule_defaults_to_single_pass(self) -> None:
+        self.assertEqual(_layer_schedule(4, None), (0, 1, 2, 3))
+        self.assertEqual(_layer_schedule(4, (1, 4, 1)), (0, 1, 2, 3))
+
+    def test_schedule_repeats_the_looped_block(self) -> None:
+        self.assertEqual(
+            _layer_schedule(5, (2, 4, 3)),
+            (0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 4),
+        )
+        self.assertEqual(_layer_schedule(3, (1, 3, 2)), (0, 1, 2, 0, 1, 2))
+
+    def test_schedule_rejects_invalid_specs(self) -> None:
+        for spec in ((0, 2, 1), (3, 2, 1), (1, 5, 1), (1, 2, 0), (1, 2), "loop", (1, 2, 1.5)):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                _layer_schedule(4, spec)
+
+    def _graph(self) -> tuple[torch.Tensor, dict[int, torch.Tensor]]:
+        nodes = torch.tensor([1, 2, 0, 3])
+        edges = {0: torch.tensor([[0, 1, 2], [1, 2, 3]])}
+        return nodes, edges
+
+    def test_encode_applies_layers_according_to_schedule(self) -> None:
+        model = RelationalGraphPredictor(
+            8, 8, 1, num_layers=4, dropout=0.0, layer_loop=(2, 3, 2),
+        )
+        calls = [0] * 4
+        handles = [
+            layer.register_forward_hook(
+                lambda *args, index=index: calls.__setitem__(index, calls[index] + 1)
+            )
+            for index, layer in enumerate(model.layers)
+        ]
+        try:
+            model(*self._graph())
+        finally:
+            for handle in handles:
+                handle.remove()
+        self.assertEqual(calls, [1, 2, 2, 1])
+
+    def test_loop_shares_weights_and_preserves_state_dict(self) -> None:
+        plain = RelationalGraphPredictor(8, 8, 1, num_layers=4, dropout=0.0)
+        looped = RelationalGraphPredictor(
+            8, 8, 1, num_layers=4, dropout=0.0, layer_loop=(2, 3, 2),
+        )
+        looped.load_state_dict(plain.state_dict())
+        self.assertEqual(set(looped.state_dict()), set(plain.state_dict()))
+        self.assertEqual(
+            sum(parameter.numel() for parameter in looped.parameters()),
+            sum(parameter.numel() for parameter in plain.parameters()),
+        )
+        plain.eval()
+        looped.eval()
+        with torch.no_grad():
+            plain_output = plain(*self._graph())
+            looped_output = looped(*self._graph())
+        self.assertEqual(plain_output.shape, looped_output.shape)
+        self.assertFalse(torch.allclose(plain_output, looped_output))
+
+    def test_single_pass_loop_matches_no_loop(self) -> None:
+        plain = RelationalGraphPredictor(8, 8, 1, num_layers=4, dropout=0.0)
+        looped = RelationalGraphPredictor(
+            8, 8, 1, num_layers=4, dropout=0.0, layer_loop=(2, 3, 1),
+        )
+        looped.load_state_dict(plain.state_dict())
+        plain.eval()
+        looped.eval()
+        with torch.no_grad():
+            torch.testing.assert_close(plain(*self._graph()), looped(*self._graph()))
+
+    def test_looped_model_backpropagates_into_shared_layers(self) -> None:
+        torch.manual_seed(0)
+        model = RelationalGraphPredictor(
+            8, 8, 1, num_layers=3, dropout=0.0, layer_loop=(2, 2, 3),
+        )
+        model(*self._graph()).sum().backward()
+        for layer in model.layers:
+            self.assertIsNotNone(layer.graph_residual_scale.grad)
 
 
 if __name__ == "__main__":
