@@ -1794,20 +1794,78 @@ def _configure_logging() -> None:
         logger.addHandler(handler)
 
 
+def _expand_copy_head_state(
+    model: RelationalGraphPredictor, state: dict[str, Any],
+) -> dict[str, Any]:
+    """Widen copy-head weights from a narrower base checkpoint.
+
+    Leading rows (leading columns for the context embedding) keep the learned
+    base weights; the new slots start at zero and learn during fine-tuning.
+    Raises when the base is wider than the model or shapes otherwise clash.
+    """
+    expanded = dict(state)
+    widened_any = False
+    for name in ("copy_start_head", "copy_continuation_head"):
+        head = getattr(model, name, None)
+        if head is None:
+            continue
+        for suffix in ("weight", "bias"):
+            key = f"{name}.{suffix}"
+            old = state.get(key)
+            new = getattr(head, suffix)
+            if old is None or old.shape == new.shape:
+                continue
+            if (
+                old.dim() != new.dim()
+                or old.shape[1:] != new.shape[1:]
+                or old.shape[0] > new.shape[0]
+            ):
+                raise ValueError(
+                    f"incompatible copy head shape for {key}: "
+                    f"{tuple(old.shape)} vs {tuple(new.shape)}"
+                )
+            widened = torch.zeros_like(new)
+            widened[: old.shape[0]] = old
+            expanded[key] = widened
+            widened_any = True
+    key = "copy_context_head.weight"
+    old = state.get(key)
+    if old is not None and model.copy_context_head is not None:
+        new = model.copy_context_head.weight
+        if old.shape != new.shape:
+            if old.dim() != 2 or old.shape[0] != new.shape[0] or old.shape[1] > new.shape[1]:
+                raise ValueError(
+                    f"incompatible copy context head shape for {key}: "
+                    f"{tuple(old.shape)} vs {tuple(new.shape)}"
+                )
+            widened = torch.zeros_like(new)
+            widened[:, : old.shape[1]] = old
+            expanded[key] = widened
+            widened_any = True
+    if widened_any and model.copy_start_head is not None:
+        LOGGER.info(
+            "expanded copy candidate heads to %d slots", model.copy_start_head.out_features,
+        )
+    return expanded
+
+
 def initialize_base_weights(model: RelationalGraphPredictor, checkpoint: dict[str, Any]) -> None:
+    state = checkpoint["model_state_dict"]
+    if model.copy_start_head is not None:
+        state = _expand_copy_head_state(model, state)
     base_has_candidates = bool(checkpoint["config"]["candidate_loss_weight"])
     if model.answer_projection is not None and not base_has_candidates:
         # A new auxiliary head may be trained on top of existing graph weights.
         # Zero feedback initially leaves the original token logits intact.
         expected = {"answer_projection.weight", "answer_projection.bias", "candidate_feedback.weight"}
-        missing, unexpected = model.load_state_dict(checkpoint["model_state_dict"], strict=False)
+        missing, unexpected = model.load_state_dict(state, strict=False)
         if set(missing) != expected or unexpected:
             raise ValueError(f"incompatible candidate-head initialization: missing={missing}, unexpected={unexpected}")
         assert model.candidate_feedback is not None
         torch.nn.init.zeros_(model.candidate_feedback.weight)
         LOGGER.info("initialized a new candidate head with zero feedback into the token decoder")
     else:
-        model.load_state_dict(checkpoint["model_state_dict"])
+        model.load_state_dict(state)
 
 
 def build_optimizer(model: RelationalGraphPredictor, name: str, learning_rate: float) -> torch.optim.Optimizer:

@@ -1,3 +1,7 @@
+- pull in the parser as a python library instead of a subprocess
+  This would reduce start/stop time and get rid of json serialization and copying
+
+
 - leaned cache of output tokens sofar:
   --> learned cache selection is feasible, and it can fit the architecture without turning into attention.
 A workable design is a hybrid cache:

@@ -516,7 +516,7 @@ class RelationalGraphPredictor(nn.Module):
         relation_bases: int = 8,
         ffn_multiplier: int = 2,
         checkpoint_activations_to_cpu: bool = False,
-        max_copy_candidates: int = 128,
+        max_copy_candidates: int = 256,
         max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
         layer_loop: tuple[int, int, int] | None = None,
     ) -> None:

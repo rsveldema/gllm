@@ -72,6 +72,61 @@ def record_context_parse_fallback(field: str, text: str, exc: Exception) -> None
     )
 
 
+_OVERFLOW_LOGGED_SOURCES: set[str] = set()
+
+
+def _overflow_log_path() -> Path:
+    override = os.environ.get("GLLM_COPY_OVERFLOW_LOG")
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parents[2] / "copy_identifier_overflow.log"
+
+
+def record_copy_candidate_overflow(
+    source: str, limit: int,
+    identifiers: list[tuple[str, int, bytes, bool]] | None = None,
+) -> None:
+    """Record that the context identifier list hit its copy-candidate slot limit.
+
+    When the full scanned identifier list is given, append it once per source
+    to the overflow log (JSON lines) for post-mortem analysis: each entry
+    carries its stream label, byte offset, text, and slot (null when dropped).
+    """
+    _record_warning(
+        "copy_candidate_overflow",
+        f"{source}: context identifier list is full ({limit} copy candidate slots); "
+        "remaining identifiers are dropped from copy candidates",
+    )
+    if not identifiers or source in _OVERFLOW_LOGGED_SOURCES:
+        return
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "kind": "copy_candidate_overflow",
+        "source": source,
+        "limit": limit,
+        "total": len(identifiers),
+        "kept": sum(1 for _stream, _offset, _text, kept in identifiers if kept),
+        "dropped": sum(1 for _stream, _offset, _text, kept in identifiers if not kept),
+        "identifiers": [
+            {
+                "slot": index if kept else None,
+                "stream": stream,
+                "offset": offset,
+                "text": text.decode("utf-8", errors="replace"),
+            }
+            for index, (stream, offset, text, kept) in enumerate(identifiers)
+        ],
+    }
+    try:
+        path = _overflow_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    except OSError:
+        return
+    _OVERFLOW_LOGGED_SOURCES.add(source)
+
+
 def _timeout_source(line: str) -> str:
     match = _SOURCE_LITERAL.search(line)
     if match is None:

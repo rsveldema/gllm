@@ -65,7 +65,7 @@ def _mentions(text: str) -> list[tuple[str, str]]:
     while index < len(words):
         word = words[index]
         lowered = word.lower()
-        if lowered in _PRONOUNS:
+        if lowered in _PRONOUNS and not (len(word) > 1 and word.isupper()):
             mentions.append(("pronoun", lowered))
             index += 1
             continue
@@ -89,6 +89,7 @@ def _mentions(text: str) -> list[tuple[str, str]]:
 
 def prose_graph(
     premises: list[str], question: str, tokenizer: ByteBPE,
+    *, mention_nodes: list[tuple[str, int]] | None = None,
 ) -> tuple[list[str], list[tuple[str, int, int, float]], int] | None:
     """Build the cross-sentence entity graph, or None when it has no bridges.
 
@@ -98,7 +99,9 @@ def prose_graph(
     node with bridge edges from every context occurrence it repeats.
     Returns None for records that are not prose QA — tool envelopes, code
     completion, or questions sharing no entity with the context — so grounded
-    domains keep their purpose-built subgraphs.
+    domains keep their purpose-built subgraphs. When ``mention_nodes`` is
+    given, each context mention's (key, node) pair is appended to it in text
+    order, so callers can resolve coreference for text they generate later.
     """
     if _NON_ENTITY.search(question):
         return None
@@ -146,6 +149,8 @@ def prose_graph(
                     edge("coreference", last_mention, mention, 0.8)
             else:
                 context_nodes.setdefault(key, []).append(mention)
+                if mention_nodes is not None:
+                    mention_nodes.append((key, mention))
                 last_mention = mention
 
     question_nodes: dict[str, int] = {}

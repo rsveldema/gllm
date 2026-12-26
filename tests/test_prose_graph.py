@@ -1,11 +1,17 @@
 """Tests for the cross-sentence prose graph and strict English parsing."""
 
 import json
+import os
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import torch
 
 from gllm import ParseError
 from gllm.english_syntax import english_spans, english_syntax
+import gllm.parse_warnings
+from gllm.parse_warnings import take_parser_warnings
 from gllm.prose_graph import PROSE_RELATIONS, prose_graph
 from train import BYTE_TOKENIZER, _qa_jsonl_record, _text_answer_graph
 
@@ -112,6 +118,217 @@ class ProseGraphWiringTests(unittest.TestCase):
         for name, source, target, _weight in graph.edges:
             if name in PROSE_RELATIONS:
                 self.assertLess(source, target)
+
+    def test_full_context_identifier_list_records_a_warning(self) -> None:
+        take_parser_warnings()
+        # Content words only: stopwords are blacklisted for prose and would
+        # not consume copy candidate slots.
+        passage = " ".join(["Mary student garden book read."] * 60)
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": passage}],
+            "Who is Mary?",
+            "Mary.",
+        )
+        with TemporaryDirectory() as directory:
+            log_path = Path(directory) / "overflow.jsonl"
+            os.environ["GLLM_COPY_OVERFLOW_LOG"] = str(log_path)
+            gllm.parse_warnings._OVERFLOW_LOGGED_SOURCES.clear()
+            try:
+                _text_answer_graph("prose", record)
+                # A second build of the same source must not duplicate the dump.
+                _text_answer_graph("prose", record)
+            finally:
+                del os.environ["GLLM_COPY_OVERFLOW_LOG"]
+            warnings = take_parser_warnings()
+            overflow = [w for w in warnings if w["kind"] == "copy_candidate_overflow"]
+            self.assertEqual(len(overflow), 2)
+            self.assertIn("256", overflow[0]["message"])
+            lines = log_path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            dumped = json.loads(lines[0])
+            self.assertEqual(dumped["source"], "prose")
+            self.assertEqual(dumped["limit"], 256)
+            self.assertEqual(dumped["total"], 301)
+            self.assertEqual(dumped["kept"], 256)
+            self.assertEqual(dumped["dropped"], 45)
+            identifiers = dumped["identifiers"]
+            self.assertEqual(len(identifiers), 301)
+            self.assertEqual(
+                [entry["slot"] for entry in identifiers[:256]],
+                list(range(256)),
+            )
+            self.assertTrue(all(
+                entry["slot"] is None for entry in identifiers[256:]
+            ))
+            self.assertEqual(identifiers[0]["stream"], "question")
+            self.assertEqual(identifiers[0]["text"], "Mary")
+            self.assertEqual(identifiers[0]["offset"], 7)
+            self.assertEqual(identifiers[0]["slot"], 0)
+            self.assertEqual(identifiers[1]["stream"], "context text")
+            self.assertEqual(identifiers[1]["slot"], 1)
+            # Scanning backwards gives the question the first slots; the
+            # context tail absorbs the truncation, so no question identifier
+            # is ever dropped.
+            self.assertTrue(all(
+                entry["stream"] == "context text"
+                for entry in identifiers[256:]
+            ))
+            self.assertIsNone(identifiers[-1]["slot"])
+
+    def test_base_checkpoint_copy_heads_expand_to_wider_model(self) -> None:
+        from gllm.model import RelationalGraphPredictor
+        from train import initialize_base_weights
+
+        def build(slots: int) -> RelationalGraphPredictor:
+            return RelationalGraphPredictor(
+                vocab_size=16, hidden_dim=8, num_relations=2, num_layers=1,
+                max_copy_candidates=slots,
+            )
+
+        base = build(128)
+        checkpoint = {
+            "config": {"candidate_loss_weight": 1.0},
+            "model_state_dict": base.state_dict(),
+        }
+        wide = build(256)
+        initialize_base_weights(wide, checkpoint)
+        for name in ("copy_start_head", "copy_continuation_head"):
+            old_weight = getattr(base, name).weight.detach()
+            new_weight = getattr(wide, name).weight.detach()
+            self.assertEqual(new_weight.shape[0], 256)
+            self.assertTrue(torch.equal(new_weight[:128], old_weight))
+            self.assertTrue(torch.equal(new_weight[128:], torch.zeros_like(new_weight[128:])))
+            old_bias = getattr(base, name).bias.detach()
+            new_bias = getattr(wide, name).bias.detach()
+            self.assertTrue(torch.equal(new_bias[:128], old_bias))
+            self.assertTrue(torch.equal(new_bias[128:], torch.zeros_like(new_bias[128:])))
+        old_context = base.copy_context_head.weight.detach()
+        new_context = wide.copy_context_head.weight.detach()
+        self.assertTrue(torch.equal(new_context[:, :128], old_context))
+        self.assertTrue(torch.equal(new_context[:, 128:], torch.zeros_like(new_context[:, 128:])))
+        # Non-copy weights load unchanged.
+        self.assertTrue(torch.equal(
+            wide.node_embedding.weight.detach(), base.node_embedding.weight.detach(),
+        ))
+
+    def test_prose_stopwords_do_not_consume_copy_candidate_slots(self) -> None:
+        take_parser_warnings()
+        # 403 raw word occurrences, but only 201 survive the stopword
+        # blacklist, so the 256-slot list no longer overflows.
+        passage = " ".join(["Mary is a student."] * 100)
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": passage}],
+            "Who is Mary?",
+            "Mary.",
+        )
+        _text_answer_graph("prose", record)
+        kinds = [w["kind"] for w in take_parser_warnings()]
+        self.assertNotIn("copy_candidate_overflow", kinds)
+
+    def test_prose_symbol_copy_skips_stopword_boundaries(self) -> None:
+        answer = "Mary is tall."
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": "Mary is a student. She is tall."}],
+            "Who is Mary?",
+            answer,
+        )
+        graph = _text_answer_graph("prose", record)
+        copy_targets = {
+            target
+            for name, _source, target, _weight in graph.edges
+            if name == "symbol_copy"
+        }
+        # "Mary " and the final "tall." copy; the stopword boundary "is "
+        # fires nothing even though "is" appears in the context.
+        self.assertEqual(
+            copy_targets,
+            {graph.target_nodes[answer.index("is")], graph.target_nodes[-1]},
+        )
+
+    def test_short_context_identifier_list_records_no_overflow_warning(self) -> None:
+        take_parser_warnings()
+        _text_answer_graph("prose", _prose_record("Who is Mary?"))
+        kinds = [warning["kind"] for warning in take_parser_warnings()]
+        self.assertNotIn("copy_candidate_overflow", kinds)
+
+    def test_symbol_copy_edges_link_context_words_to_prose_answer_slots(self) -> None:
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": "Mary is a student. She reads a book in the garden."}],
+            "Who is Mary?",
+            "Mary.",
+        )
+        graph = _text_answer_graph("prose", record)
+        copy_edges = [
+            (source, target)
+            for name, source, target, _weight in graph.edges
+            if name == "symbol_copy"
+        ]
+        self.assertTrue(copy_edges)
+        self.assertTrue(all(source < target for source, target in copy_edges))
+        # "Mary." only reaches a terminator at the very end, so every copy
+        # edge targets the final <ANSWER_END> slot.
+        self.assertEqual(
+            {target for _source, target in copy_edges},
+            {graph.target_nodes[-1]},
+        )
+
+    def test_symbol_copy_skips_mid_word_prefixes_in_prose(self) -> None:
+        answer = "She does. Sheila wins."
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": "Sheila works hard."}],
+            "Who works hard?",
+            answer,
+        )
+        graph = _text_answer_graph("prose", record)
+        copy_targets = {
+            target
+            for name, _source, target, _weight in graph.edges
+            if name == "symbol_copy"
+        }
+        # Mid-word prefixes ("S", "Sh", "She", "Sheil") never fire, and the
+        # boundary word "She" does not match the longer context word "Sheila".
+        # Only the complete word "Sheila" followed by a space copies, into the
+        # slot that predicts the next token after it.
+        self.assertEqual(
+            copy_targets,
+            {graph.target_nodes[answer.index("wins")]},
+        )
+
+    def test_all_caps_abbreviation_is_not_a_pronoun(self) -> None:
+        labels, edges, _root = prose_graph(
+            ["Both Sheila and John work in IT."], "Does Sheila work in IT?",
+            BYTE_TOKENIZER,
+        )
+        self.assertNotIn("prose:pronoun", labels)
+        self.assertIn("prose:mention", labels)
+        self.assertFalse(any(name == "prose_coreference" for name, *_ in edges))
+
+    def test_sentence_initial_it_remains_a_pronoun(self) -> None:
+        labels, edges, _root = prose_graph(
+            ["The dog barked. It was loud."], "Why was the dog loud?",
+            BYTE_TOKENIZER,
+        )
+        self.assertIn("prose:pronoun", labels)
+        self.assertTrue(any(name == "prose_coreference" for name, *_ in edges))
+
+    def test_answer_pronoun_coreference_reaches_answer_slots(self) -> None:
+        record = _qa_jsonl_record(
+            [{"type": "text", "text": "Both Sheila and John work in IT."}],
+            "Does Sheila work in IT?",
+            "She does. She works hard.",
+        )
+        graph = _text_answer_graph("prose", record)
+        first_target = graph.target_nodes[0]
+        coref = [
+            (source, target)
+            for name, source, target, _weight in graph.edges
+            if name == "prose_coreference"
+        ]
+        answer_coref = [(s, t) for s, t in coref if t >= first_target]
+        self.assertTrue(answer_coref)
+        self.assertTrue(all(s < t for s, t in answer_coref))
+        # The context mention nodes are the antecedent sources.
+        self.assertTrue(all(s < first_target for s, _t in answer_coref))
 
     def test_successful_tool_reply_is_grounded_as_prose(self) -> None:
         record = _qa_jsonl_record(

@@ -26,9 +26,12 @@ from gllm.logic_graph import logic_choice_options, logic_graph
 from gllm.member_resolution import resolve_members
 from gllm.model import COPY_CONTEXT_BUCKETS
 from gllm.output_frontier import OutputFrontier
-from gllm.parse_warnings import record_context_parse_fallback
+from gllm.parse_warnings import (
+    record_context_parse_fallback,
+    record_copy_candidate_overflow,
+)
 from gllm.physics_graph import physics_graph
-from gllm.prose_graph import prose_graph
+from gllm.prose_graph import _STOPWORDS, _mentions, prose_graph
 from gllm.tool_call import parse_tool_call, parse_tool_reply
 
 
@@ -68,7 +71,7 @@ QUESTION_SYNTAX_TOKEN_RELATION = "question_syntax_token"
 ANSWER_SYNTAX_TOKEN_RELATION = "answer_syntax_token"
 SAME_SYMBOL_RELATION = "same_symbol"
 SYMBOL_COPY_RELATION = "symbol_copy"
-COPY_CANDIDATE_SLOTS = 128
+COPY_CANDIDATE_SLOTS = 256
 SYNTAX_RELATION_FORWARD_RELATION = "syntax_relation_forward"
 SYNTAX_RELATION_BACKWARD_RELATION = "syntax_relation_backward"
 QUESTION_SEQUENCE_FORWARD_RELATION = "question_sequence_forward"
@@ -106,6 +109,10 @@ _IDENTIFIER_BYTE = re.compile(rb"[A-Za-z0-9_]")
 _IDENTIFIER_SUFFIX = re.compile(
     rb"(?:0[xX][0-9a-fA-F]*|0[bB][01]*|0[oO][0-7]*|[0-9]+(?:\.[0-9]*)?|[A-Za-z_][A-Za-z0-9_]*)$"
 )
+_LAST_WORD_AT_BOUNDARY = re.compile(rb"([A-Za-z0-9_]+)[^A-Za-z0-9_]+$")
+_PROSE_IDENTIFIER_BLACKLIST = frozenset(
+    word.encode("utf-8") for word in _STOPWORDS
+)
 _IDENTIFIER_SCAN = re.compile(
     rb"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*"
 )
@@ -127,6 +134,7 @@ class _TextAnswerGraphState:
     source_token_streams: list[tuple[bytes, list[int], list[tuple[int, int]], list[int]]] = field(
         default_factory=list,
     )
+    source_stream_labels: list[str] = field(default_factory=list)
     question_shape: bytes = b""
     source_identifiers: list[
         tuple[int, bytes, int, list[int], dict[int, int], dict[int, int], list[int]]
@@ -374,6 +382,7 @@ def append_text(
         spans,
         list(tokens),
     ))
+    state.source_stream_labels.append(field)
     roots = []
     syntax_tokens: list[tuple[int, str]] = []
     for tree in trees:
@@ -440,6 +449,24 @@ def answer_memory_keep_targets(
 
 
 def _append_symbol_copy_edges(state: _TextAnswerGraphState, target: int) -> None:
+    if not state.add_code_relations:
+        # Prose copies whole words only: fire once a terminator byte (space,
+        # punctuation, ...) ends the word, matching the complete word against
+        # context identifiers. Mid-word prefixes like "She" never link to
+        # "Sheila".
+        boundary_match = _LAST_WORD_AT_BOUNDARY.search(state.visible_bytes)
+        if boundary_match is None:
+            return
+        word = boundary_match.group(1)
+        for _slot, identifier, start, source_nodes, _start_to_index, end_to_index, _source_tokens in state.source_identifiers:
+            if identifier != word:
+                continue
+            last_index = end_to_index.get(start + len(word))
+            if last_index is not None:
+                state.edges.append((
+                    SYMBOL_COPY_RELATION, source_nodes[last_index], target, 1.0,
+                ))
+        return
     prefix_match = _IDENTIFIER_SUFFIX.search(state.visible_bytes)
     if prefix_match is None:
         return
@@ -575,6 +602,38 @@ def _context_member_resolution(
             restricted_surface[surface_node] = allowed
         groups.extend(local_groups)
     return groups, restricted_surface
+
+
+def _scan_identifier_list(
+    state: _TextAnswerGraphState,
+) -> list[tuple[str, int, bytes, bool]]:
+    """Full identifier scan for overflow post-mortem logs.
+
+    Returns (stream label, byte offset, identifier, kept) for every identifier
+    occurrence in scan order; kept marks the first COPY_CANDIDATE_SLOTS ones.
+    Mirrors the copy-candidate scan: streams backwards (current question
+    first), prose stopword blacklist applied.
+    """
+    scanned: list[tuple[str, int, bytes, bool]] = []
+    prose_mode = not state.add_code_relations
+    streams = state.source_token_streams
+    labels = state.source_stream_labels
+    for stream_index in range(len(streams) - 1, -1, -1):
+        source_bytes, _nodes, _spans, _tokens = streams[stream_index]
+        stream = (
+            labels[stream_index]
+            if stream_index < len(labels)
+            else f"stream[{stream_index}]"
+        )
+        for match in _IDENTIFIER_SCAN.finditer(source_bytes):
+            identifier = match.group(0)
+            if prose_mode and identifier.lower() in _PROSE_IDENTIFIER_BLACKLIST:
+                continue
+            scanned.append((
+                stream, match.start(), identifier,
+                len(scanned) < COPY_CANDIDATE_SLOTS,
+            ))
+    return scanned
 
 
 def _text_answer_graph(
@@ -716,6 +775,8 @@ def _text_answer_graph(
         )
         question_syntax.append(offset + physics_root)
     prose = None
+    context_mention_nodes: list[tuple[str, int]] = []
+    mention_nodes: list[tuple[str, int]] = []
     if logic is None and physics is None:
         prose_premises = []
         for entry in fields["context"]:
@@ -727,7 +788,9 @@ def _text_answer_graph(
                 reply = parse_tool_reply(entry["text"])
                 if reply.return_code == 0 and reply.stdout.strip():
                     prose_premises.append(reply.stdout.strip())
-        prose = prose_graph(prose_premises, question, tokenizer)
+        prose = prose_graph(
+            prose_premises, question, tokenizer, mention_nodes=mention_nodes,
+        )
     if prose is not None:
         prose_labels, prose_edges, prose_root = prose
         offset = len(labels)
@@ -737,10 +800,21 @@ def _text_answer_graph(
             for relation, source, target, weight in prose_edges
         )
         question_syntax.append(offset + prose_root)
+        context_mention_nodes = [
+            (key, offset + node) for key, node in mention_nodes
+        ]
     source_identifiers: list[
         tuple[int, bytes, int, list[int], dict[int, int], dict[int, int], list[int]]
     ] = []
-    for source_bytes, source_nodes, source_spans, source_tokens in state.source_token_streams:
+    identifier_overflow = False
+    prose_mode = not state.add_code_relations
+    # Scan streams backwards: the current question (appended last) gets the
+    # first copy slots, then the latest history answer, the question before
+    # that, and so on down to the oldest context. Recent streams starve last
+    # when the copy-candidate slot list overflows.
+    streams = state.source_token_streams
+    for stream_index in range(len(streams) - 1, -1, -1):
+        source_bytes, source_nodes, source_spans, source_tokens = streams[stream_index]
         start_to_index = {
             start: index for index, (start, _end) in enumerate(source_spans)
         }
@@ -748,12 +822,19 @@ def _text_answer_graph(
             end: index for index, (_start, end) in enumerate(source_spans)
         }
         for match in _IDENTIFIER_SCAN.finditer(source_bytes):
+            if prose_mode and match.group(0).lower() in _PROSE_IDENTIFIER_BLACKLIST:
+                continue
             if len(source_identifiers) >= COPY_CANDIDATE_SLOTS:
+                identifier_overflow = True
                 break
             source_identifiers.append((
                 len(source_identifiers), match.group(0), match.start(),
                 source_nodes, start_to_index, end_to_index, source_tokens,
             ))
+    if identifier_overflow:
+        record_copy_candidate_overflow(
+            source, COPY_CANDIDATE_SLOTS, _scan_identifier_list(state),
+        )
     copy_start_candidates = [
         (slot, source_nodes[first_index])
         for slot, _identifier, start, source_nodes, start_to_index, _end_to_index, _source_tokens
@@ -820,6 +901,62 @@ def _text_answer_graph(
     def token_label(token: int) -> str:
         return f"{ANSWER_TOKEN_PREFIX}{tokenizer.token_label(token)}"
 
+    answer_mention_nodes: dict[tuple[str, int], int] = {}
+    answer_coreference_sources: list[tuple[int, float]] = []
+
+    def lexicalized_answer_node(label: str, text: str) -> int:
+        """Create a mention node that receives its own lexical content."""
+        sources = []
+        for token in tokenizer.encode(text):
+            sources.append(len(labels))
+            labels.append(token_label(token))
+        result = len(labels)
+        labels.append(label)
+        edges.extend(("prose_lexeme", source, result, 1.0) for source in sources)
+        return result
+
+    def update_answer_coreference(fragment: str) -> None:
+        """Rewire coreference sources from the visible answer fragment.
+
+        Pronouns in the generated answer resolve against context mentions and
+        earlier answer mentions. Every candidate antecedent is wired into the
+        following prediction slots with a distance-decayed weight, so message
+        passing learns which antecedent each pronoun refers to. Training and
+        inference derive identical sources from identical visible prefixes.
+        """
+        nonlocal answer_coreference_sources
+        if prose is None:
+            return
+        occurrence: dict[str, int] = {}
+        stream: list[tuple[str, int, str]] = [
+            (key, node, "mention") for key, node in context_mention_nodes
+        ]
+        for kind, key in _mentions(fragment):
+            if kind == "pronoun":
+                stream.append((key, -1, kind))
+                continue
+            index = occurrence.get(key, 0)
+            occurrence[key] = index + 1
+            node = answer_mention_nodes.get((key, index))
+            if node is None:
+                node = lexicalized_answer_node("prose:mention", key)
+                answer_mention_nodes[(key, index)] = node
+            stream.append((key, node, kind))
+        sources: list[tuple[int, float]] = []
+        for position, (_key, _node, kind) in enumerate(stream):
+            if kind != "pronoun":
+                continue
+            distance = 0
+            for candidate in range(position - 1, -1, -1):
+                _candidate_key, candidate_node, candidate_kind = stream[candidate]
+                if candidate_kind != "mention":
+                    continue
+                sources.append((candidate_node, 0.8 * 0.7 ** distance))
+                distance += 1
+                if distance >= 6:
+                    break
+        answer_coreference_sources = sources
+
     def consume_answer_token(token: int, node: int, position: int) -> None:
         nonlocal syntax_roots, answer_syntax_tokens
         piece = tokenizer.pieces[token]
@@ -858,6 +995,10 @@ def _text_answer_graph(
                     node for _, tokens_found in parsed
                     for node, _ in tokens_found
                 ]
+            if fragment and not _IDENTIFIER_BYTE.fullmatch(state.visible_bytes[-1:]):
+                # Only resolve coreference at word boundaries, so partial
+                # words cannot create spurious mention nodes.
+                update_answer_coreference(fragment)
 
     for position, token in enumerate(prefix_tokens):
         advance_frontier(state)
@@ -878,8 +1019,11 @@ def _text_answer_graph(
             (ANSWER_SYNTAX_TOKEN_RELATION, node, target, 1.0)
             for node in answer_syntax_tokens
         )
-        if add_code_relations:
-            _append_symbol_copy_edges(state, target)
+        _append_symbol_copy_edges(state, target)
+        edges.extend(
+            ("prose_coreference", source, target, weight)
+            for source, weight in answer_coreference_sources
+        )
         labels.extend((label, label))
         node = target + 1
         state.visible_tokens.append(node)
@@ -894,8 +1038,11 @@ def _text_answer_graph(
             (ANSWER_SYNTAX_TOKEN_RELATION, node, end_target, 1.0)
             for node in answer_syntax_tokens
         )
-        if add_code_relations:
-            _append_symbol_copy_edges(state, end_target)
+        _append_symbol_copy_edges(state, end_target)
+        edges.extend(
+            ("prose_coreference", source, end_target, weight)
+            for source, weight in answer_coreference_sources
+        )
         labels.append(ANSWER_END)
 
     # Every prediction slot comes before its visible token. Answer edges flow

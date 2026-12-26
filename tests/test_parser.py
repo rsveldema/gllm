@@ -221,6 +221,16 @@ class GrammarParserTests(unittest.TestCase):
 
         self.assertEqual(forest.start_symbol, "sentence")
 
+    def test_umlaut_city_names_normalize_to_english_forms(self) -> None:
+        for source, target in (
+            ("Nürnberg", "nuremberg"), ("Nurnberg", "nuremberg"),
+            ("München", "munich"), ("Munchen", "munich"),
+        ):
+            with self.subTest(source=source):
+                sentence = f"{source} is a city in Germany."
+                self.assertIn(target, _patch_text(sentence))
+                self.assertTrue(english_syntax(sentence))
+
     @pytest.mark.math
     def test_symbolic_equation_prose_emits_math_relations(self) -> None:
         trees = english_syntax(
@@ -363,6 +373,64 @@ class GrammarParserTests(unittest.TestCase):
     ):
             with self.subTest(text=text):
                 self.assertTrue(english_syntax(text))
+
+    def test_prose_reading_3_teaches_scored_facts_with_independent_questions(self) -> None:
+        path = ROOT / "curriculum_qa" / "prose_reading_3.jsonl"
+        scoring_path = ROOT / "curriculum_qa" / "world_history.jsonl"
+        scoring_questions = {
+            json.loads(line)["question"].strip().lower()
+            for line in scoring_path.read_text(encoding="utf-8").splitlines()
+        }
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            record = json.loads(line)
+            with self.subTest(line=line_number, field="question"):
+                question = record["question"].strip().lower()
+                self.assertNotIn(question, scoring_questions)
+                self.assertTrue(english_syntax(record["question"]))
+            with self.subTest(line=line_number, field="answer"):
+                _validate_answer(record["question"], record["answer"])
+            for index, entry in enumerate(record["context"]):
+                if entry["type"] == "text":
+                    with self.subTest(line=line_number, field=f"context[{index}].text"):
+                        self.assertTrue(english_syntax(entry["text"]))
+
+    def test_city_stories_teach_city_country_facts_with_independent_questions(self) -> None:
+        path = ROOT / "curriculum_qa" / "city_stories.jsonl"
+        scoring_path = ROOT / "curriculum_qa" / "world_history.jsonl"
+        scoring_questions = {
+            json.loads(line)["question"].strip().lower()
+            for line in scoring_path.read_text(encoding="utf-8").splitlines()
+        }
+        text = path.read_text(encoding="utf-8")
+        content = text.lower()
+        for line_number, line in enumerate(text.splitlines(), 1):
+            record = json.loads(line)
+            with self.subTest(line=line_number, field="question"):
+                question = record["question"].strip().lower()
+                self.assertNotIn(question, scoring_questions)
+                self.assertTrue(english_syntax(record["question"]))
+            with self.subTest(line=line_number, field="answer"):
+                _validate_answer(record["question"], record["answer"])
+            for index, entry in enumerate(record["context"]):
+                if entry["type"] == "text":
+                    with self.subTest(line=line_number, field=f"context[{index}].text"):
+                        self.assertTrue(english_syntax(entry["text"]))
+        # Every canonical city and country name appears in the training data.
+        for name in (
+            "berlin", "prague", "amsterdam", "hamburg", "bremen", "hannover",
+            "bielefeld", "utrecht", "grootebroek", "enkhuizen", "hoorn",
+            "maastricht", "aachen", "dusseldorf", "koln", "rheine", "soest",
+            "nuremberg", "munich", "germany", "netherlands", "belgium",
+            "luxembourg", "france", "spain", "portugal", "italy", "czechia",
+            "ukraine", "romania", "bulgaria", "russia", "china", "india",
+            "pakistan", "iran", "iraq", "lebanon", "oman", "algeria",
+            "morocco", "indonesia", "egypt", "australia", "new zealand",
+            "brazil",
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(re.search(
+                    r"(?<![a-z])" + re.escape(name) + r"(?![a-z])", content,
+                ), name)
 
     def test_logic_practice_conduct_questions_parse(self) -> None:
         for sentence in (

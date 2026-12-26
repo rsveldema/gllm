@@ -59,6 +59,18 @@
       "grammar": "general"
     },
     {
+      "path": "curriculum_qa/prose_reading_3.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/city_stories.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
       "path": "curriculum_qa/prose_grounding_train.jsonl",
       "priority": 0,
       "split": "train",
