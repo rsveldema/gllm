@@ -94,17 +94,18 @@ sentence ::= main:clause "as" subordinate:clause { edge($subordinate.predicate, 
 ```python
 from pathlib import Path
 from gllm import GrammarParser
+from gllm.english_syntax import english_spans
 
 english = GrammarParser.from_file("grammars/simple_english.bnf")
 forest = english.parse(
-    Path("tests/examples/english_relations.txt").read_text(encoding="utf-8")
+    english_spans(Path("tests/examples/english_relations.txt").read_text(encoding="utf-8"))[0]
 )
-edges = forest.to_relations()
+edges = forest.to_relations(resolve_ambiguity=True)
 ```
 
 For an ambiguous grammar, pass `resolve_ambiguity=True` to `to_relations()` to
 use one resolved parse. In the example, the English grammar emits weighted
-candidate readings `reading(book, John, 0.9)` and `reading(book, dog, 0.1)`.
+candidate readings `reading(book, john, 0.9)` and `reading(book, dog, 0.1)`.
 These fixed weights demonstrate how to express ambiguity; they are not inferred
 from the sentence.
 
@@ -127,6 +128,10 @@ dependency order. The generated parser embeds the grammar's literal and regex
 terminal tables and tokenizes each input into grammar terminal tokens before
 parsing over that token list; Python consumes a JSON forest from each process
 and attaches the grammar attributes and relations.
+Word-like terminals cannot end inside an alphanumeric or underscore-delimited
+word. Ambiguity resolution first requires a derivation that supplies the
+attributes referenced by its grammar annotations, then prefers recognized
+grammatical categories over open-vocabulary fallback categories.
 When no parse action accepts the next recognized token, the generated parser
 deletes that token and continues from the following lattice position. Recovered
 parses expose the deleted tokens as `ParseForest.errors` and as

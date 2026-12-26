@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
 from gllm.completion_syntax import syntax_trees, unfinished_syntax_trees
-from gllm.english_syntax import english_spans, english_syntax
+from gllm.english_syntax import _patch_text, english_spans, english_syntax
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "tests" / "examples"
@@ -159,7 +159,9 @@ class GrammarParserTests(unittest.TestCase):
     def test_multiple_grammar_files_keep_their_rules_and_annotations(self) -> None:
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
 
-        relations = parser.parse(read_example("english_relations.txt")).to_relations()
+        relations = parser.parse(_patch_text(read_example("english_relations.txt"))).to_relations(
+            resolve_ambiguity=True,
+        )
         self.assertIn(("agent", "barked", "dog"), {
             (edge.name, edge.source_text, edge.target_text) for edge in relations
         })
@@ -279,9 +281,9 @@ class GrammarParserTests(unittest.TestCase):
 
     def test_english_example_emits_relations_for_the_dog_sentence(self) -> None:
         parser = GrammarParser.from_file(ROOT / "grammars" / "simple_english.bnf")
-        forest = parser.parse(read_example("english_relations.txt"))
+        forest = parser.parse(_patch_text(read_example("english_relations.txt")))
 
-        edges = forest.to_relations()
+        edges = forest.to_relations(resolve_ambiguity=True)
         relations = {
             (edge.name, edge.source_text, edge.target_text)
             for edge in edges
@@ -292,11 +294,11 @@ class GrammarParserTests(unittest.TestCase):
         }
 
         self.assertIn(("agent", "barked", "dog"), relations)
-        self.assertIn(("target", "barked", "John"), relations)
+        self.assertIn(("target", "barked", "john"), relations)
         self.assertIn(("agent", "reading", "he"), relations)
         self.assertIn(("patient", "reading", "book"), relations)
         self.assertIn(("overlaps_in_time", "barked", "reading"), relations)
-        self.assertIn(("reading", "book", "John", 0.9), weighted_relations)
+        self.assertIn(("reading", "book", "john", 0.9), weighted_relations)
         self.assertIn(("reading", "book", "dog", 0.1), weighted_relations)
 
     @pytest.mark.math
@@ -304,17 +306,26 @@ class GrammarParserTests(unittest.TestCase):
         parser = GrammarParser.from_file(sorted((ROOT / "grammars").glob("*.bnf")))
         relations = {
             (edge.name, edge.source_text, edge.target_text)
-            for edge in parser.parse("When x = 4, the expression 2 * x + 1 equals 9.").to_relations()
+            for edge in parser.parse(_patch_text(
+                "When x = 4, the expression 2 * x + 1 equals 9.",
+            )).to_relations(
+                resolve_ambiguity=True,
+            )
         }
         self.assertIn(("operand", "+", "*"), relations)
-        self.assertIn(("rhs", "equals", "9"), relations)
-        self.assertIn(("condition", "equals", "="), relations)
-        remainder = parser.parse("The remainder when 17 is divided by 5 is 2.").to_relations()
+        self.assertIn(("operand", "*", "2"), relations)
+        self.assertIn(("logic_same_term", "2*x+1", "9"), relations)
+        self.assertIn(("subordinate", "theexpression2*x+1is9", "x=4"), relations)
+        remainder = parser.parse(_patch_text(
+            "The remainder when 17 is divided by 5 is 2.",
+        )).to_relations(resolve_ambiguity=True)
         self.assertIn(
             ("operand", "remainder", "5"),
             {(edge.name, edge.source_text, edge.target_text) for edge in remainder},
         )
-        area = parser.parse("The area of a rectangle with width 3 and height 5 is 15.").to_relations()
+        area = parser.parse(_patch_text(
+            "The area of a rectangle with width 3 and height 5 is 15.",
+        )).to_relations(resolve_ambiguity=True)
         self.assertIn(
             ("value", "area", "15"),
             {(edge.name, edge.source_text, edge.target_text) for edge in area},

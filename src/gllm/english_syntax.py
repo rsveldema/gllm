@@ -454,6 +454,8 @@ def english_syntax(text: str) -> tuple[Tree, ...]:
     for span in english_spans(text):
         try:
             forest = _english_parser().parse(span)
+            if forest.errors:
+                raise ParseError("prose required token deletion")
         except ParseError as exc:
             raise ParseError(f"English prose does not match the grammar: {span!r}") from exc
         trees.append(forest.to_annotated_tree(resolve_ambiguity=True))

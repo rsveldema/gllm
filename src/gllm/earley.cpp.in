@@ -56,7 +56,7 @@ constexpr long long kRegexDepthLimit = 10000;
 const int kProdOrig[kProductions] = { @@PROD_ORIG@@ };
 const int kProdLhs[kProductions] = { @@PROD_LHS@@ };
 const int kProdOffset[kProductions + 1] = { @@PROD_OFFSET@@ };
-const int kProdSyms[@@PROD_SYM_COUNT@@] = { @@PROD_SYMS@@ };
+const int kProdSyms[] = { @@PROD_SYMS@@ };
 
 const int kTerminalIsRegex[kTerminals > 0 ? kTerminals : 1] = { @@TERM_IS_REGEX@@ };
 const int kTerminalTextOffset[kTerminals + 1] = { @@TERM_TEXT_OFFSET@@ };
@@ -74,8 +74,8 @@ const int kLrActionCount[@@LR_ACTION_TERM_COUNT@@] = { @@LR_ACTION_COUNT@@ };
 const int kLrActionValue[@@LR_ACTION_VALUE_COUNT@@] = { @@LR_ACTION_VALUE@@ };
 const int kLrTermOffset[kLrStates + 1] = { @@LR_TERM_OFFSET@@ };
 const int kLrGotoOffset[kLrStates + 1] = { @@LR_GOTO_OFFSET@@ };
-const int kLrGotoSym[@@LR_GOTO_COUNT@@] = { @@LR_GOTO_SYM@@ };
-const int kLrGotoTarget[@@LR_GOTO_COUNT@@] = { @@LR_GOTO_TARGET@@ };
+const int kLrGotoSym[] = { @@LR_GOTO_SYM@@ };
+const int kLrGotoTarget[] = { @@LR_GOTO_TARGET@@ };
 
 struct VectorHash {
     size_t operator()(const std::vector<int>& values) const {
@@ -278,7 +278,13 @@ TokenizedInput tokenize_input(const std::u32string& source, const TerminalMatche
         int match_end;
     };
     std::vector<RawMatch> matches;
+    auto word_character = [](char32_t c) {
+        return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z')
+            || (c >= U'0' && c <= U'9') || c == U'_';
+    };
     auto record = [&](int terminal, int start, int match_end) {
+        if (match_end < source_length && word_character(source[match_end - 1])
+            && word_character(source[match_end])) return;
         int end = skip_whitespace(match_end);
         matches.push_back({terminal, start, end, match_end});
         if (seen.insert(end).second) pending.push_back(end);
@@ -692,11 +698,10 @@ class ParseEngine {
 
         std::vector<LrShift> shifts;
         std::vector<int> reduces;
-        for (int current = level; current <= length && root_e < 0; ++current) {
+        for (int current = level; current <= length; ++current) {
             tick();
             std::vector<int>& queue = level_queue[current];
             for (size_t qi = 0; qi < queue.size(); ++qi) {
-                if (root_e >= 0) break;
                 tick();
                 int u = queue[qi];
                 int state = gss_nodes[u].state;
@@ -746,7 +751,6 @@ class ParseEngine {
                         int w = gss_get(target, span_start);
                         if (gss_add_edge(w, base, e)) level_queue[current].push_back(w);
                     }
-                    if (root_e >= 0) break;
                 }
             }
         }

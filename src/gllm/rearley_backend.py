@@ -16,7 +16,9 @@ import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from fcntl import LOCK_EX, flock
+from functools import cache
 from hashlib import sha256
+from math import inf
 from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING
@@ -281,6 +283,8 @@ class RearleyBackend:
     def tree(
         self, record: dict, source: str, resolve_ambiguity: bool,
     ) -> Tree:
+        from .parser import AttributeReference, ParseError
+
         nodes = record["nodes"]
 
         def choices(index: int):
@@ -291,7 +295,55 @@ class RearleyBackend:
             else:
                 yield index
 
-        def build(index: int) -> Tree | Token:
+        @cache
+        def child_requirements(production: int, required: frozenset[str]):
+            rule = self.grammar.productions[production]
+            requirements = [set() for _ in rule.rhs]
+            assigned = {assignment.name for assignment in rule.attributes}
+            missing = required - assigned
+            if missing:
+                # Attribute evaluation inherits the head of unary productions.
+                if missing != {"head"} or len(rule.rhs) != 1:
+                    return None
+                requirements[0].add("head")
+            positions = {
+                symbol.alias or symbol.name: index
+                for index, symbol in enumerate(rule.rhs)
+                if not symbol.terminal
+            }
+            references = [assignment.value for assignment in rule.attributes]
+            for relation in rule.relations:
+                references.extend((relation.source, relation.target))
+                if isinstance(relation.name, AttributeReference):
+                    references.append(relation.name)
+            for reference in references:
+                if reference.attribute is not None:
+                    requirements[positions[reference.child]].add(reference.attribute)
+            return tuple(frozenset(names) for names in requirements)
+
+        @cache
+        def generic_cost(index: int, required: frozenset[str]) -> float:
+            kind, *data = nodes[index]
+            if kind == 0:
+                return 0 if required <= {"head"} else inf
+            if kind == 2:
+                return min(generic_cost(child, required) for child in data)
+            production, *children = data
+            rule = self.grammar.productions[production]
+            requirements = child_requirements(production, required)
+            if requirements is None:
+                return inf
+            # Prefer recognized grammatical categories over open vocabulary
+            # fallbacks when both can explain the same span.
+            generic = rule.lhs in {
+                "unknown_noun", "identifier_word", "predicate_identifier",
+                "finite_predicate_identifier", "modifier_identifier",
+            }
+            return int(generic) + sum(
+                generic_cost(child, names) for child, names in zip(children, requirements)
+            )
+
+        def build(index: int, required: frozenset[str] = frozenset()) -> Tree | Token:
             kind, *data = nodes[index]
             if kind == 0:
                 terminal, start_pos, end_pos = data
@@ -299,7 +351,14 @@ class RearleyBackend:
             if kind == 2:
                 alternatives = sorted(dict.fromkeys(choices(index)), key=lambda choice: nodes[choice][1])
                 if resolve_ambiguity:
-                    return build(alternatives[0])
+                    chosen = min(alternatives, key=lambda choice: (
+                        generic_cost(choice, required),
+                        -len(self.grammar.productions[nodes[choice][1]].relations)
+                        if nodes[choice][0] == 1 else 0,
+                    ))
+                    if generic_cost(chosen, required) == inf:
+                        raise ParseError("no parse alternative satisfies grammar attributes")
+                    return build(chosen, required)
                 trees = [build(choice) for choice in alternatives]
                 unique = []
                 for tree in trees:
@@ -308,7 +367,15 @@ class RearleyBackend:
                 return unique[0] if len(unique) == 1 else Tree("_ambig", unique)
             production, *children = data
             rule = self.grammar.productions[production]
-            tree = Tree(rule.lhs, [build(child) for child in children])
+            requirements = (
+                child_requirements(production, required) if resolve_ambiguity
+                else tuple(frozenset() for _ in children)
+            )
+            if requirements is None:
+                raise ParseError(f"production {rule.lhs!r} lacks required grammar attributes")
+            tree = Tree(rule.lhs, [
+                build(child, names) for child, names in zip(children, requirements)
+            ])
             tree.meta.production = rule
             return tree
 

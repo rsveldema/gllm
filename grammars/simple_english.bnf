@@ -1051,9 +1051,9 @@ embedded_clause ::= "that" clause { head=clause.head }
 # "identifies w as the chemical symbol for tungsten."
 verb_phrase ::= verb:transitive_verb object:noun_phrase "as" role:noun_phrase { head=verb.head; object=role.head; target=verb.head; edge(complement, verb.head, role.head); edge(patient, verb.head, object.head) }
 # resultative adjective complement: "the local database returned not found."
-verb_phrase ::= verb:transitive_verb complement:adjective_phrase { head=verb.head; target=verb.head; edge(complement, verb.head, complement.head) }
+verb_phrase ::= verb:transitive_verb complement:adjective_phrase { head=verb.head; object=complement.head; target=verb.head; edge(complement, verb.head, complement.head) }
 # verb + pp + embedded clause: "evaluate from the supplied local context whether this can be answered"
-verb_phrase ::= verb:transitive_verb source:preposition_phrase complement:embedded_clause { head=verb.head; target=verb.head; edge(source, verb.head, source.object); edge(preposition, source.object, source.head); edge(complement, verb.head, complement.head) }
+verb_phrase ::= verb:transitive_verb source:preposition_phrase complement:embedded_clause { head=verb.head; object=complement.head; target=verb.head; edge(source, verb.head, source.object); edge(preposition, source.object, source.head); edge(complement, verb.head, complement.head) }
 # instruction colon: "use wikipedia to research this question: what is the capital of burkina faso?"
 sentence ::= instruction:imperative ":" asked:question "?" { head=asked.head; edge(purpose, asked.head, instruction.head) }
 # clause coordination without a comma: "terms are undefined or local evidence is unavailable."
@@ -1416,7 +1416,7 @@ passive_phrase ::= auxiliary:copula verb:participle particle:verb_particle { hea
 # passive with a frequency adverb: "mitochondria are often described as the powerhouses of the cell"
 passive_phrase ::= auxiliary:copula modifier:frequency_adverb verb:participle { head=verb.head; edge(auxiliary, verb.head, auxiliary.head); edge(frequency, verb.head, modifier.head) }
 # "reflects sunlight rather than making its own light"
-verb_phrase ::= predicate:verb_phrase "rather" "than" alternative:gerund_phrase { head=predicate.head; edge(contrast, predicate.head, alternative.head) }
+verb_phrase ::= predicate:verb_phrase "rather" "than" alternative:gerund_phrase { head=predicate.head; object=predicate.object; target=predicate.target; edge(contrast, predicate.head, alternative.head) }
 # object-control gerund: "letting its water vapor condense"
 gerund_phrase ::= verb:gerund_verb object:noun_phrase action:predicate_identifier { head=verb.head; edge(patient, verb.head, object.head); edge(complement, verb.head, action.head); edge(agent, action.head, object.head) }
 # "animal cells do not" — negated do-support with an elided predicate
@@ -1549,7 +1549,6 @@ noun_atom_base ::= determiner modifier:adjective_phrase first:noun head:noun cal
 # argument list as one token: per-argument tokens are unreliable because the
 # exact "a"/"the" determiner terminals shadow identifier scans in the parens
 function_call ::= name:identifier_word args:argument_list { head=name.head; edge(complement, name.head, args.head) }
-function_call ::= name:identifier_word { head=name.head }
 argument_list ::= /[(][^()]*[)]/
 identifier_word ::= /[a-z_][a-z0-9_]*/
 # list literal and index expression in coding questions: "[14, 21, 28][0]"
@@ -1574,22 +1573,30 @@ math_variable ::= /(?<![a-z0-9])[a-z](?![a-z0-9])/
 compact_math_equation ::= /(?<![a-z0-9])[0-9a-z()+\-*\/ ]+=[0-9a-z()+\-*\/ ]+(?![a-z0-9])/
 sentence ::= "solve" "for" variable:math_variable ":" equation:compact_math_equation end_mark { head=equation; edge(agent, equation, variable) }
 sentence ::= "solve" equation:compact_math_equation end_mark { head=equation }
-arithmetic_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
-arithmetic_expression ::= operand:arithmetic_operand { head=operand.head }
-arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand { head=next.head; edge(conjunction, next.head, operator.head) }
-arithmetic_expression_tail ::= operator:arithmetic_operator next:arithmetic_operand tail:arithmetic_expression_tail { head=next.head; edge(conjunction, tail.head, next.head); edge(conjunction, next.head, operator.head) }
-arithmetic_operator ::= "+" | "-" | "*" | "/" | "^"
+arithmetic_expression ::= left:arithmetic_expression operator:additive_operator right:arithmetic_product { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+arithmetic_expression ::= arithmetic_product { head=arithmetic_product.head }
+arithmetic_product ::= left:arithmetic_product operator:multiplicative_operator right:arithmetic_power { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+arithmetic_product ::= arithmetic_power { head=arithmetic_power.head }
+arithmetic_power ::= left:arithmetic_operand operator:power_operator right:arithmetic_power { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+arithmetic_power ::= arithmetic_operand { head=arithmetic_operand.head }
+additive_operator ::= "+" | "-"
+multiplicative_operator ::= "*" | "/"
+power_operator ::= "^"
 arithmetic_operand ::= number
 arithmetic_operand ::= /[A-Za-z][A-Za-z0-9_]{0,2}(?![A-Za-z0-9_-])/
 # Structured symbolic equations in prose: "a * a + b * b = c * c."
 math_equation ::= left:arithmetic_expression "=" right:arithmetic_expression { head=left.head; edge(logic_same_term, left, right) }
+math_equation ::= "the" "expression" left:arithmetic_expression "is" right:arithmetic_expression { head=left.head; edge(logic_same_term, left, right) }
 # Products and chains as noun phrases: "the sum of a * a and b * b is c * c."
-math_compound_expression ::= operand:arithmetic_operand rest:arithmetic_expression_tail { head=operand.head; edge(conjunction, rest.head, operand.head) }
+math_compound_expression ::= left:arithmetic_expression operator:additive_operator right:arithmetic_product { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+math_compound_expression ::= left:arithmetic_product operator:multiplicative_operator right:arithmetic_power { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
+math_compound_expression ::= left:arithmetic_operand operator:power_operator right:arithmetic_power { head=operator.head; edge(operand, operator.head, left.head); edge(operand, operator.head, right.head) }
 noun_atom_base ::= expression:math_compound_expression { head=expression.head }
 # Bare equations and conditional equations in prose.
 sentence ::= equation:math_equation end_mark { head=equation.head }
 sentence ::= marker:sentence_adverb equation:math_equation end_mark { head=equation.head; edge(modifier, equation.head, marker.head) }
 sentence ::= prefix:initial_subordinator premise:math_equation "," "then" conclusion:math_equation end_mark { head=conclusion.head; edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix) }
+sentence ::= prefix:initial_subordinator premise:math_equation "," conclusion:math_equation end_mark { head=conclusion.head; edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix) }
 sentence ::= prefix:initial_subordinator premise:math_equation "then" conclusion:math_equation end_mark { head=conclusion.head; edge(subordinate, conclusion, premise); edge(connective, conclusion, prefix) }
 # Equations under a justification: "by commutativity, if x + y = z, then y + x = z."
 commutativity_phrase ::= "by" "commutativity"
@@ -1816,6 +1823,24 @@ noun_atom ::= antecedent:noun_atom marker:quantifier { head=antecedent.head; edg
 noun_phrase ::= amount:fraction object:noun_phrase { head=object.head; edge(quantity, object.head, amount.head) }
 # Unit-rate phrase: "pumpkin pie is $5 a slice".
 noun_phrase ::= amount:noun_phrase "a" unit:noun { head=amount.head; edge(ratio, amount.head, unit.head) }
+
+# Coordination, symbolic apposition and fronted question context.
+noun_phrase ::= first:noun_phrase "," linker:coordinator last:noun_atom { head=first.head; edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+noun_atom_base ::= determiner count:number head:noun first:math_variable linker:coordinator last:math_variable { head=head.head; edge(determiner, head.head, determiner.head); edge(quantity, head.head, count.head); edge(example, head.head, first.head); edge(example, head.head, last.head); edge(conjunction, first.head, last.head); edge(connective, last.head, linker.head) }
+sentence ::= context:preposition_phrase "," query:question "?" { head=query.head; edge(context, query.head, context.object); edge(preposition, context.object, context.head) }
+transitive_verb ::= "create" | "climbs" | "climb"
+participle ::= "verified" | "synthesized" | "answered"
+adverb ::= "locally"
+adjective_phrase ::= marker:negation state:participle { head=state.head; edge(negation, state.head, marker.head) }
+verb_phrase ::= first:verb_phrase linker:coordinator marker:negation state:participle { head=first.head; object=first.object; target=first.target; edge(conjunction, first.head, state.head); edge(connective, state.head, linker.head); edge(negation, state.head, marker.head) }
+
+# Named arithmetic results and geometric measurements.
+sentence ::= determiner result:arithmetic_result "when" first:number auxiliary:copula operation:arithmetic_participle "by" second:number equality:copula value:number end_mark { head=result.head; edge(operand, result.head, first.head); edge(operand, result.head, second.head); edge(operation, result.head, operation.head); edge(value, result.head, value.head) }
+arithmetic_result ::= "remainder" | "quotient" | "product" | "sum" | "difference"
+arithmetic_participle ::= "divided" | "multiplied"
+sentence ::= determiner result:measurement_property "of" entity:noun_atom "with" first:measured_dimension linker:coordinator second:measured_dimension copula value:number end_mark { head=result.head; edge(property, entity.head, result.head); edge(property, entity.head, first.head); edge(property, entity.head, second.head); edge(conjunction, first.head, second.head); edge(value, result.head, value.head) }
+measurement_property ::= "area" | "perimeter" | "volume" | "surface area"
+measured_dimension ::= dimension:noun count:number { head=dimension.head; edge(value, dimension.head, count.head) }
 # Per-interval frequency: "160 words every 3 minutes".
 time_phrase ::= marker:quantifier count:number unit:noun { head=unit.head; edge(quantity, unit.head, count.head); edge(frequency, unit.head, marker.head) }
 # Conditional questions: "if A, how many B?", "if A, and B, how many C?"
