@@ -19,6 +19,7 @@ from gllm.completion_syntax import (
     code_language,
     parse_tree,
     syntax_trees,
+    unfinished_syntax_trees,
 )
 from gllm.english_syntax import normalize_indentation
 from gllm.logic_graph import logic_choice_options, logic_graph
@@ -784,7 +785,10 @@ def _text_answer_graph(
     targets = state.targets
     state.pending_node = boundary
     state.line_break_node = boundary
-    state.language = code_hint or answer_language(fields["question"], "")
+    state.language = code_hint or (
+        "code" if fields["output_type"] == "code"
+        else answer_language(fields["question"], "")
+    )
     state.frontier = OutputFrontier(state.language)
     pending: list[int] = []
     syntax_roots: list[int] = []
@@ -829,18 +833,20 @@ def _text_answer_graph(
         unit_ended = (
             b"\n" in piece
             or piece in {b".", b"!", b"?", b";", b"}"}
-            or len(pending) >= 16
         )
-        if unit_ended or (position < 8 and not piece.isspace()):
+        parse_due = (
+            unit_ended
+            or (position < 8 and not piece.isspace())
+            or len(pending) % 16 == 0
+        )
+        if parse_due:
             try:
                 fragment = tokenizer.decode(pending)
             except UnicodeDecodeError:
-                if unit_ended and len(pending) > 19:
-                    pending.clear()
                 return
             state.language = code_hint or code_language(fragment) or state.language
             try:
-                trees = syntax_trees(fragment, language=state.language)
+                trees = unfinished_syntax_trees(fragment, language=state.language)
             except ParseError:
                 # This view is a prefix or window of an answer. Keep the
                 # last confirmed syntax until another fragment parses.
@@ -852,8 +858,6 @@ def _text_answer_graph(
                     node for _, tokens_found in parsed
                     for node, _ in tokens_found
                 ]
-            if unit_ended:
-                pending.clear()
 
     for position, token in enumerate(prefix_tokens):
         advance_frontier(state)

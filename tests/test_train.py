@@ -31,6 +31,7 @@ import generate_design_patterns
 import generate_file_io
 import generate_networking
 import generate_prose_grounding
+import generate_prose_explanations
 import generate_python_exceptions
 import generate_stack_trace_fixes
 import generate_tool_routing
@@ -240,6 +241,39 @@ class TrainingScriptTests(unittest.TestCase):
         _validate_validation_answer_vocabulary(
             groups["train"], groups["validation"], tokenizer,
         )
+
+    def test_all_in_one_preserves_prose_training_and_validation_splits(self) -> None:
+        config = json.loads((ROOT / "configs/train-all-in-one.json").read_text(encoding="utf-8"))
+        sources = {source["path"]: source for source in config["data"]}
+        for name in ("context_recall", "squad_reading", "prose_reading_1", "prose_reading_2",
+                     "prose_grounding_train", "prose_bridges_train", "prose_explanations_train"):
+            self.assertEqual(sources[f"curriculum_qa/{name}.jsonl"]["split"], "train")
+        for name in ("prose_grounding_validation", "prose_bridges_validation", "prose_explanations_validation"):
+            self.assertEqual(sources[f"curriculum_qa/{name}.jsonl"]["split"], "validation")
+        self.assertNotIn("curriculum_qa/world_history.jsonl", sources)
+
+    def test_prose_explanations_are_long_grounded_and_held_out(self) -> None:
+        train, validation = generate_prose_explanations.records()
+        self.assertEqual((len(train), len(validation)), (1464, 252))
+        for split, rows in (("train", train), ("validation", validation)):
+            path = ROOT / "curriculum_qa" / f"prose_explanations_{split}.jsonl"
+            self.assertEqual(rows, [json.loads(line) for line in path.read_text().splitlines()])
+            self.assertTrue(all(len(row["answer"].split()) >= 8 for row in rows))
+            self.assertTrue(all(row["output_type"] == "prose" for row in rows))
+        train_contexts = {json.dumps(row["context"], sort_keys=True) for row in train}
+        validation_contexts = {json.dumps(row["context"], sort_keys=True) for row in validation}
+        self.assertTrue(train_contexts.isdisjoint(validation_contexts))
+        score_rows = [json.loads(line) for line in (ROOT / "curriculum_qa/world_history.jsonl").read_text().splitlines()]
+        self.assertTrue({row["question"] for row in score_rows}.isdisjoint(row["question"] for row in train))
+        answers_by_question = {}
+        for row in train:
+            answers_by_question.setdefault(row["question"], set()).add(row["answer"])
+        self.assertTrue(any(len(answers) > 1 for answers in answers_by_question.values()))
+        example = train[0]
+        graph = _text_answer_graph("explanatory-prose", _qa_jsonl_record(
+            example["context"], example["question"], example["answer"], output_type="prose",
+        ))
+        self.assertIn("prose_bridge", {edge[0] for edge in graph.edges})
 
     def test_focused_coding_config_has_complete_validation_target_coverage(self) -> None:
         config = json.loads(

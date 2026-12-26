@@ -400,11 +400,20 @@ the predicates and answer-bearing words from each relevant sentence rather
 than only a generic entity-match signal. It stays absent when the question
 shares no entity with the context. A complete
 context entry, question, or answer that cannot be parsed raises an error.
-The standalone basic-prose configuration also uses the generated
+The standalone basic-prose and all-in-one configurations also use the generated
 `prose_grounding_{train,validation}.jsonl` corpus. Validation entities and
 labels do not occur in training, so it tests whether the prose graph retrieves
 unseen values through its relations instead of memorizing passages. Regenerate
 the fixed 3,000/450 record splits with `python generate_prose_grounding.py`.
+The all-in-one configuration includes the context-recall, SQuAD reading, prose
+reading, grounding, and prose-bridge corpora, with fixed grounding and bridge
+validation splits. World-history scoring questions remain held out.
+`generate_prose_explanations.py` adds 1,464 full-sentence training answers and
+252 held-out answers. Paired fictional project reports describe different
+causes, methods, and outcomes for competing places, so graph-based entity
+matching must select the relevant evidence. Additional questions over existing
+history and science passages practice longer explanatory answers. The reading
+validation questions use only the held-out prose-bridge passages.
 While an answer is still being generated, only successfully parsed portions
 contribute syntax features.
 In an interactive session, each completed question and answer is included
@@ -525,7 +534,11 @@ Score a checkpoint on fixed QA and tool calling with:
 
 By default, the pytest scorer uses `checkpoints/curriculum.pt` and scores the
 first ten fixed questions in `curriculum_qa/world_history.jsonl`, which is not
-included in the training or validation configuration. The focused math scoring
+included in the training or validation configuration. The training corpus should
+teach the underlying facts queried by these questions through independent
+examples, including facts required by the expected answer that are absent from
+the supplied context. The score questions themselves remain held out.
+The focused math scoring
 script scores all fourteen questions in `tests/score_questions.jsonl`, including
 four held-out percentage questions using both `%` and `percent`. Use
 `--checkpoint`, `--count`, or `--questions` to change those defaults. Each

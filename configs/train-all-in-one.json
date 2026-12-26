@@ -35,6 +35,66 @@
   ],
   "data": [
     {
+      "path": "curriculum_qa/context_recall.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/squad_reading.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_reading_1.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_reading_2.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_grounding_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_grounding_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_bridges_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_bridges_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_explanations_train.jsonl",
+      "priority": 0,
+      "split": "train",
+      "grammar": "general"
+    },
+    {
+      "path": "curriculum_qa/prose_explanations_validation.jsonl",
+      "priority": 0,
+      "split": "validation",
+      "grammar": "general"
+    },
+    {
       "path": "curriculum_qa/programming_fundamentals.jsonl",
       "priority": 0,
       "split": "random",

@@ -10,7 +10,7 @@ from pathlib import Path
 from lark import Token, Tree
 from tree_sitter import Language, Node, Parser
 
-from .english_syntax import english_syntax
+from .english_syntax import english_syntax, unfinished_english_syntax
 from .parse_warnings import record_tree_sitter_fallback
 from .parser import GrammarParser, ParseError
 from .stack_trace import parse_stack_trace_tree
@@ -321,6 +321,37 @@ def syntax_trees(text: str, *, language: str | None = None) -> tuple[Tree, ...]:
                 return routed
             raise
     return (_syntax_node(parse_tree(text, language), language, text),)
+
+
+@lru_cache(maxsize=2048)
+def unfinished_syntax_trees(
+    text: str, *, language: str | None = None,
+) -> tuple[Tree, ...]:
+    """Parse a generated prefix, allowing only its final construct to be open."""
+    if not text.strip():
+        return ()
+    selected = language
+    if selected in {None, "prose"}:
+        return unfinished_english_syntax(text)
+    if selected == "code":
+        selected = code_language(text)
+        if selected is None:
+            # Early code prefixes can be too short to identify.  Python's
+            # recovery grammar gives identifiers and expressions useful
+            # structure until a stronger language signal appears.
+            selected = "python"
+    if selected in {"cpp", "c", "cpp_bnf", "cpp_excerpt", "c_excerpt"}:
+        return (_cpp_parser().parse_cpp_excerpt(
+            text, language="c" if selected in {"c", "c_excerpt"} else "cpp",
+        ),)
+    if selected in {"python", "rust"}:
+        return (_cpp_parser().parse_source_excerpt(text, language=selected),)
+    if selected in _CODE_LANGUAGES:
+        root = Parser(_language(selected)).parse(text.encode("utf-8")).root_node
+        return (_syntax_node(root, selected, text),)
+    # JSON and structured envelopes must stay strict: accepting a partial tool
+    # request could turn incomplete output into an executable action.
+    return syntax_trees(text, language=selected)
 
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")

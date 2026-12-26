@@ -5,7 +5,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from lark import Tree
+from lark import Token, Tree
 
 from .parser import GrammarParser, ParseError
 
@@ -457,4 +457,52 @@ def english_syntax(text: str) -> tuple[Tree, ...]:
         except ParseError as exc:
             raise ParseError(f"English prose does not match the grammar: {span!r}") from exc
         trees.append(forest.to_annotated_tree(resolve_ambiguity=True))
+    return tuple(trees)
+
+
+@lru_cache(maxsize=16384)
+def unfinished_english_syntax(text: str) -> tuple[Tree, ...]:
+    """Parse prose being generated, retaining syntax before an unfinished tail.
+
+    Completed spans remain strict.  For the last span, generation may have
+    stopped anywhere inside a sentence, so retain the longest prefix accepted
+    by the prose grammar and represent only the unparsed suffix as a recovery
+    token.  This exposes relations from the accepted prefix without inventing
+    words that the model has not generated.
+    """
+    spans = english_spans(text)
+    trees: list[Tree] = []
+    for span_index, span in enumerate(spans):
+        try:
+            trees.append(
+                _english_parser().parse(span).to_annotated_tree(resolve_ambiguity=True)
+            )
+            continue
+        except ParseError:
+            if span_index != len(spans) - 1:
+                raise ParseError(f"English prose does not match the grammar: {span!r}")
+
+        boundaries = [match.start() for match in re.finditer(r"\s+|[,;:]", span)]
+        for boundary in reversed(boundaries):
+            prefix = span[:boundary].rstrip()
+            if not prefix:
+                continue
+            try:
+                tree = _english_parser().parse(prefix).to_annotated_tree(
+                    resolve_ambiguity=True,
+                )
+            except ParseError:
+                continue
+            suffix_start = len(prefix)
+            suffix = span[suffix_start:]
+            recovery = Token(
+                "PROSE_UNFINISHED", suffix,
+                start_pos=suffix_start, end_pos=len(span),
+            )
+            trees.append(Tree("prose_unfinished", [tree, recovery]))
+            break
+        else:
+            trees.append(Tree("prose_unfinished", [Token(
+                "PROSE_UNFINISHED", span, start_pos=0, end_pos=len(span),
+            )]))
     return tuple(trees)

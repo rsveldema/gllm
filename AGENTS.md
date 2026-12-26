@@ -6,6 +6,8 @@ The model must answer user questions. Do not add hardcoded answers, prompt-speci
 
 When addressing overfitting or poor generalization, prioritize the graph-based LLM architecture and design training data alongside it. Investigate how graph construction, node and edge representations, and message passing affect the observed failures. Use training and held-out examples that test the intended architectural improvement. Treat checkpoint selection and early stopping as supporting controls.
 
+Ensure the training corpus includes the factual knowledge queried by the scorer, especially facts required by the expected answer that are not supplied in the question context. Train on those facts using independent questions and explanations, while keeping the scoring questions themselves held out. For reasoning and compositional tests, train the underlying operations and relationships while holding out specific instances and combinations.
+
 The project explores whether a grammar-driven graph architecture can improve on Transformers. Use grammars to define structure and relationships for graph computation. Do not introduce query/key/value (Q/K/V) attention.
 
 Normalize recognized contractions, informal surface forms, and synonyms with the CSV-backed prose patcher before parsing. Extend `grammars/prose_normalizations.csv` for lexical equivalence; reserve grammar productions for structural language relationships.

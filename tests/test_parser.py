@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gllm import GrammarParser, ParseError
-from gllm.completion_syntax import syntax_trees
+from gllm.completion_syntax import syntax_trees, unfinished_syntax_trees
 from gllm.english_syntax import english_spans, english_syntax
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +20,32 @@ def read_example(name: str) -> str:
 
 
 class GrammarParserTests(unittest.TestCase):
+    def test_unfinished_prose_retains_relations_from_grammatical_prefix(self) -> None:
+        (tree,) = unfinished_syntax_trees("This means that the", language="prose")
+        self.assertEqual(tree.data, "prose_unfinished")
+        self.assertTrue(list(tree.find_data("sentence")))
+        self.assertTrue(list(tree.scan_values(
+            lambda node: getattr(node, "type", None) == "PROSE_UNFINISHED"
+        )))
+
+    def test_unfinished_code_uses_recovery_syntax(self) -> None:
+        (python,) = unfinished_syntax_trees(
+            "def add(value):\n    return value +", language="code",
+        )
+        self.assertEqual(python.data, "python_module")
+        self.assertTrue(list(python.find_data("python_error")))
+        relations = [
+            edge.name for node in python.iter_subtrees()
+            for edge in getattr(node.meta, "relations", ())
+        ]
+        self.assertIn("takes_parameters", relations)
+
+        (cpp,) = unfinished_syntax_trees(
+            "int add(int value) { return value +", language="cpp",
+        )
+        self.assertEqual(cpp.data, "translation_unit")
+        self.assertTrue(list(cpp.find_data("cpp_error")))
+
     def test_terminal_regex_matching_runs_in_the_cpp_parser(self) -> None:
         with TemporaryDirectory() as directory:
             grammar_path = Path(directory) / "regex_test.bnf"

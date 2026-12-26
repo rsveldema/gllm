@@ -157,6 +157,36 @@ class ProseGraphWiringTests(unittest.TestCase):
         answer_edges = [e for e in graph.edges if e[0] == "answer_syntax"]
         self.assertTrue(answer_edges)
 
+    def test_unfinished_generated_answer_relations_reach_later_predictions(self) -> None:
+        fragment = "This means that the"
+        graph = _text_answer_graph(
+            "prose",
+            _qa_jsonl_record([], "Explain this.", "", output_type="prose"),
+            complete_answer=False,
+            answer_tokens=BYTE_TOKENIZER.encode(fragment),
+            include_answer_end=False,
+        )
+        relation_nodes = {
+            index for index, label in enumerate(graph.labels)
+            if label.startswith("grammar_relation:")
+        }
+        syntax_roots = {
+            source for name, source, _target, _weight in graph.edges
+            if name == "answer_syntax"
+        }
+        self.assertTrue(relation_nodes)
+        self.assertTrue(syntax_roots)
+        relation_parents = {
+            target for name, source, target, _weight in graph.edges
+            if name == "grammar_relation" and source in relation_nodes
+        }
+        self.assertTrue(relation_parents)
+        syntax_parents = {
+            target for name, source, target, _weight in graph.edges
+            if name == "syntax_parent" and source in relation_parents
+        }
+        self.assertTrue(relation_parents & syntax_roots or syntax_parents)
+
     def test_physics_records_do_not_receive_a_prose_graph(self) -> None:
         path = ROOT / "curriculum_qa" / "physics_narrative_validation.jsonl"
         with open(path, encoding="utf-8") as handle:
