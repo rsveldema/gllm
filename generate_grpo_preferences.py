@@ -6,9 +6,32 @@ import argparse
 import json
 from pathlib import Path
 
+from gllm import ParseError
+from gllm.text_answer_graph import _validate_answer
 from cli import NextWordPredictor, ToolPolicy
-from grpo_rewards import answer_reward
-from train import EpochGenerator, _generated_example_groups, _qa_example_groups
+from grpo_rewards import REWARD_STRATEGIES, answer_reward
+from train import (
+    EpochGenerator,
+    _generated_example_groups,
+    _parse_qa_record,
+    _qa_example_groups,
+    _qa_jsonl_record,
+)
+
+
+def _loadable(context, question: str, answer: str, output_type: str) -> bool:
+    """Mirror train._preference_groups validation so written groups always load."""
+    try:
+        fields = _parse_qa_record(_qa_jsonl_record(
+            context, question, answer, output_type=output_type,
+        ))
+        _validate_answer(
+            fields["question"], fields["answer"],
+            code_hint="code" if fields["output_type"] == "code" else None,
+        )
+    except (ParseError, TypeError, ValueError):
+        return False
+    return True
 
 
 def main() -> None:
@@ -17,6 +40,11 @@ def main() -> None:
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--groups", type=int, default=512)
+    parser.add_argument(
+        "--reward-strategy",
+        choices=REWARD_STRATEGIES,
+        default="prefer_correct_and_shortest_answer",
+    )
     args = parser.parse_args()
     if args.groups <= 0:
         parser.error("--groups must be positive")
@@ -64,7 +92,13 @@ def main() -> None:
             )
         except ValueError:
             continue
-        answers = list(dict.fromkeys([example.answer, *alternatives]))
+        answers = [
+            answer
+            for answer in dict.fromkeys([example.answer, *alternatives])
+            if _loadable(
+                example.context, example.question, answer, example.output_type,
+            )
+        ]
         if len(answers) < 2:
             continue
         candidates = [
@@ -72,6 +106,7 @@ def main() -> None:
                 "answer": answer,
                 "reward": answer_reward(
                     example.question, answer, example.answer, example.output_type,
+                    strategy=args.reward_strategy,
                 ),
             }
             for answer in answers
