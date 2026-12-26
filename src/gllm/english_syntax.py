@@ -13,7 +13,7 @@ _TYPO_CSV = Path(__file__).resolve().parents[2] / "grammars" / "typo_fixes.csv"
 _WORD_FORMS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "word_forms.csv"
 _NORMALIZATIONS_CSV = Path(__file__).resolve().parents[2] / "grammars" / "prose_normalizations.csv"
 _CLOCK_ABBREVIATION = re.compile(r"(?i)\b([ap])\.m\.")
-_TITLE_ABBREVIATION = re.compile(r"(?i)\b(mrs|ms)\.(?=\s|$)")
+_TITLE_ABBREVIATION = re.compile(r"(?i)\b(mr|mrs|ms)\.(?=\s|$)")
 _LEADING_INDENTATION = re.compile(r"(?m)^[ \t]+")
 
 

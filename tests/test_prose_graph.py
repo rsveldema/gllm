@@ -282,6 +282,33 @@ class StrictEnglishSpanTests(unittest.TestCase):
                     ["sentence"],
                 )
 
+    def test_generated_instruction_questions_keep_grammar_relations(self) -> None:
+        examples = (
+            "Rename the Python class Ocean to Harbor and rename its uses, leaving class Reef and its uses unchanged.",
+            "Change the global C++ raw pointer active_item to a shared pointer.",
+            "Given the JSON string '[4,-2,8]', write Python code that deserializes it and prints the contained list data.",
+            "Answer the following question by reasoning step-by-step: the store had 40 apples and they used 12 for lunch and bought 6 more, how many apples do they have?",
+            "A cart with mass 13 kilograms has acceleration 5 meters per second squared.",
+            "Compare 'first.bin' with 'second.bin' 1 byte at a time.",
+            "Read the fraction lesson so its worked examples can be explained.",
+        )
+        for question in examples:
+            with self.subTest(question=question):
+                trees = english_syntax(question)
+                self.assertTrue(any(
+                    getattr(node.meta, "relations", ())
+                    for tree in trees for node in tree.iter_subtrees()
+                ))
+                graph = _text_answer_graph(
+                    "generated-question",
+                    _qa_jsonl_record([], question, ""),
+                    complete_answer=False,
+                )
+                self.assertTrue(any(
+                    name == "question_syntax" and graph.labels[source].startswith("syntax:")
+                    for name, source, _target, _weight in graph.edges
+                ))
+
     def test_cpp_language_name_is_normalized_for_prose(self) -> None:
         self.assertEqual(
             english_spans("Create a C++ class that contains a list of strings."),

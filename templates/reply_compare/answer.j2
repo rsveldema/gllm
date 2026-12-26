@@ -11,7 +11,7 @@ cmp found a difference. The exit status was 1 and the output was empty.
 {%- elif kind == "cmp_skip" -%}
 After skipping the first 16 bytes, {{ file_a }} and {{ file_b }} are identical.
 {%- elif kind == "diff_unified" -%}
-The only change is on line 1, where before became after.
+The only change is on line 1, where 'before' became 'after'.
 {%- elif kind == "diff_identical" -%}
 {{ file_a }} and {{ file_b }} are identical, so diff produced no patch.
 {%- elif kind == "diff_dirs" -%}
@@ -19,7 +19,7 @@ The only change is on line 1, where before became after.
 {%- elif kind == "diff_whitespace" -%}
 Ignoring whitespace and blank lines the two files are identical, so the only differences are spacing.
 {%- elif kind == "diff_side_by_side" -%}
-The side-by-side view shows that the single differing line changed from before to after.
+The side-by-side view shows that the single differing line changed from 'before' to 'after'.
 {%- elif kind == "diff_missing" -%}
 {{ file_a }} does not exist. The files were not compared.
 {%- elif kind == "cmp_missing" -%}

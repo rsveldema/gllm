@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from gllm import GrammarParser, ParseError
 from gllm.completion_syntax import syntax_trees, unfinished_syntax_trees
 from gllm.english_syntax import _patch_text, english_spans, english_syntax
+from gllm.text_answer_graph import _validate_answer
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "tests" / "examples"
@@ -83,6 +84,11 @@ class GrammarParserTests(unittest.TestCase):
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             record = json.loads(line)
             assert_full_parse(record["question"], line_number, "question")
+            with self.subTest(line=line_number, field="answer"):
+                _validate_answer(
+                    record["question"], record["answer"],
+                    code_hint="code" if record["output_type"] == "code" else None,
+                )
             for index, entry in enumerate(record["context"]):
                 if entry["type"] == "text":
                     assert_full_parse(entry["text"], line_number, f"context[{index}].text")
@@ -258,6 +264,106 @@ class GrammarParserTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertTrue(english_syntax(sentence))
 
+    def test_gsm8k_validation_texts_parse(self) -> None:
+        # Verbatim question, answer, and context texts from math_gsm8k.jsonl and
+        # prose_explanations_validation.jsonl that previously failed to parse.
+        for text in (
+        'Stefan goes to a restaurant to eat dinner with his family. They order an appetizer that costs $10 and 4 entrees that are $20 each. If they tip 20% of the total for the waiter, what is the total amount of money that they spend at the restaurant?',
+        "Out of 804 senior high school students, 75% passed their exams and so got their degree. The rest failed. How many didn't pass their exams?",
+        'A pack of pretzels costs $4, while a pack of chips is 75% more expensive. Maciek went and bought two packets of chips and two packets of pretzels. How much did he pay for his purchases?',
+        'Tom opens an amusement park. It cost $100,000 to open initially. It also cost 1% of that to run per day. He sells 150 tickets per day for $10 each. How long will it take to make back his money?',
+        'Mr. and Mrs. McPherson have to renew their rent by the end of the year. They agreed that Mrs. McPherson would raise 30% of the money. If their rent is $1200 per year, how much does Mr. McPherson need to raise to complete the rent?',
+        'Bronson decides to collect Oak Leaves from around his Neighborhood. He collects 12 on Thursday and 13 on Friday. 20% are Brown and 20% are Green. The rest are yellow. How many yellow leaves does he collect?',
+        'Darla needs to pay $4/watt of electricity for 300 watts of electricity, and a $150 late fee. How much does she pay in total?',
+        'Brady will make $450 more in a year than Dwayne. If Dwayne makes $1,500 in a year, how much will Brady and Dwayne make combined in a year?',
+        'Ivan had $10 and spent 1/5 of it on cupcakes. He then spent some money on a milkshake and had only $3 left. How much is the milkshake?',
+        "John decides to buy a month's supply of dog treats. He gives his dog 2 treats a day and they cost $.1 each. How much does he spend on the treats if the month is 30 days long?",
+        'One necklace is worth $34. Bob decided to buy one for his wife. But, he also bought a book, which is $5 more expensive than the necklace. Before he went shopping, Bob set a limit and decided not to spend more than $70. How many dollars over the "limit" did Bob spend?',
+        'Tom plays an online trading card game. His deck has 19 rare cards, 11 uncommon, and 30 commons. The rare cards cost $1, the uncommon are $.50, and the commons are $.25 each. How much did his deck cost?',
+        'A convenience store sells 180 gallons of soda a week. They buy syrup boxes that can make 30 gallons of soda, and each box costs $40. How much do they pay for syrup a week?',
+        'An aqua park charges $12 admission and $6 for a tour. A group of 10 people goes to the aquarium and takes the tour. A group of 5 people only goes to the aquarium. How much does the aqua park earn?',
+        'A housewife goes to the market. She spent 2/3 of her $150. How much does she have left?',
+        'Ice cream costs $2.00 and toppings cost $0.50 per topping. How much does a sundae with 10 toppings cost?',
+        'There have been 15 Where Is Waldo books published. Each book has 30 puzzles to find Waldo. The average person takes 3 minutes to find Waldo in a puzzle. How long would it take to find every Waldo?',
+        'Aunt May milks her cows twice each day. This morning she got 365 gallons of milk. This evening she got 380 gallons. She sold 612 gallons to the local ice cream factory. She had 15 gallons left over from yesterday. How many gallons of milk does she have left?',
+        'Bob is tilling a plot of his garden. The plot is 110 feet wide by 120 feet long. His tiller digs a swath two feet wide, and he can till 1 foot of ground in about 2 seconds. How long will it take him to till this plot of land, in minutes?',
+        'A store owner repacked his oils into 200 mL bottles. He was able to make 20 bottles. How many liters of oil did the store owner have?',
+        '36 liters of diesel fuel is worth €18. The tank of this pickup truck can hold 64 liters. How much does a full tank of diesel fuel cost?',
+        'Nine members of the crafts club are making 2 necklaces each. It takes 50 beads to make each necklace. How many beads will they need in all?',
+        'Beth had 150 students in her 10th-grade class. The following year 30 more students join. In her final year, 15 students left. How many students did Beth have in her class at the end of her final year?',
+        'Chad sandwiches 2 crackers with a scoop of peanut butter. He has 5 of these crackers a night before bed. A box of crackers has 4 sleeves with each sleeve holding 28 crackers. How many nights will 5 boxes of crackers last him?',
+        'There were sweets on the table. Jack came and took half of all the candies and 4 more candies. Then Paul came and took the remaining 7 sweets. How many sweets were on the table at first?',
+        'Alison bought some storage tubs for her garage. She bought 3 large ones and 6 small ones, for $48 total. If the large tubs cost $6, how much do the small ones cost?',
+        'John builds a model rocket that can travel 500 ft in the air.  He builds a second rocket that can travel twice as high.  What is the combined height of the two rockets?',
+        'Annabelle collected a weekly allowance of $30. She spent a third of it buying junk food, then spent another $8 on sweets. Out of guilt she decides to save the rest. How much did she save?',
+        'John has taken 10 pictures every day for the past 3 years.  He saves them in raw format so each memory card can store 50 images.  Each memory card costs $60.  How much does he spend on memory cards?',
+        'A pelican caught 13 fish and a kingfisher caught 7 more fish than the pelican. If a fisherman caught 3 times the total amount of fish the pelican and kingfisher caught, how many more fish did the fisherman catch than the pelican?',
+        'In a triangle with angles A, B, and C, A is 60 degrees, and B is two times as big as C. Calculate the angle of B.',
+        "Stacy went to a store to buy some pairs of shorts. Each pair normally cost $10, but there's a discount of 10% on the total cost for people who purchase 3 or more pairs at once. How much can she save by buying 3 pairs at once as opposed to purchasing them individually at different times?",
+        'Jed’s family wants to buy 6 different board games. Each board game costs $15 and Jed paid using a $100 bill. If the cashier gave Jed only $5 bills for his change, how many bills did Jed receive?',
+        'Eduardo is a teacher. He taught 3 classes last week while his colleague Frankie taught double what Eduardo teaches. How many classes did Eduardo and Frankie teach in total?',
+        'Mary brought 50 stickers to class. She gave 4 stickers to each of her 5 friends. She gave everyone else in class two stickers each. If she has 8 stickers left over, how many students are in the class, including Mary?',
+        'Betsy won 5 games of Monopoly.  Helen won twice as many as Betsy and Susan won three times as many as Betsy.  Between them, how many games have they won?',
+        'Three years ago, Rosie purchased an art piece for $4000. The same art piece will be three times as much in another three years. How much money will the art piece have increased by?',
+        "Milo's parents tell him that he can win cash rewards for good grades. He will get $5 times the average grade he gets. He gets three 2s, four 3s, a 4, and a 5. How much cash does he get?",
+        'Zane purchases 2 polo shirts from the 40% off rack at the men’s store.  The polo shirts are $50 each at the regular price.  How much did he pay for the shirts?',
+        'Roy spends 2 hours on sports activities in school every day. He goes to school 5 days a week. If he missed 2 days within a week, how many hours did he spend on sports in school that week?',
+        'Don throws 3 darts.  One is a bullseye worth 50 points.  One completely missed the target, so received no points. The third was worth half the points of the bullseye.  What is the final score from these 3 throws?',
+        'Michael buys his suit for $430 and shoes for $190. So, if he gets a $100 discount, what was the amount that he paid to the seller?',
+        'Running for 2 hours, Jonah burnt 30 calories every hour. How many more calories would he have lost if he would have run for five hours?',
+        'Each month, Diego deposits his $5,000 paycheck into a bank account, which he then uses for all of his expenses, which amount to $4,600 per month. How much, in dollars, does Diego save over the course of a year?',
+        'Johnny buys 15 packs of colored pencils for his class. Each pack has a red, yellow, and green pencil inside. When he gets home he notices that 3 of the packs have two extra red pencils inside. How many red colored pencils did Johnny buy?',
+        "On Monday Elisa paints 30 square feet of her house's walls. On Tuesday she paints twice that amount. On Wednesday she finishes up by painting half as many square feet as she painted on Monday. How many square feet total does Elisa paint in her house?",
+        "Lauren's social media channel makes $0.50 for every commercial that's viewed and $1.00 for every person who subscribes.  On Tuesday, 100 people watched commercials before viewing her content and 27 people subscribed.  How much money did she make?",
+        "Jason waits on a customer whose check comes to $15.00. Jason's state applies a 20% tax to restaurant sales. If the customer gives Jason a $20 bill and tells him to keep the change, how much is Jason's tip?",
+        'An opera house has 150 rows; each row has ten seats. The ticket costs $10 per show. How much did the opera house earn from one of the shows if 20% of the seats were not taken?',
+        'Seven parrots and some crows are perched on a tree branch. There was a noise and the same number of parrots and crows flew away. If only 2 parrots and 1 crow are left on the tree branch now, how many birds were perched on the branch to begin with?',
+        'Amara had 100 pieces of clothing but started donating her clothes to others. She donated 5 to one orphanage home and triple that to another orphanage home. If she decides to throw away 15 of her old clothes, how many pieces of clothing does she have remaining?',
+        'Janice has been working part-time at a convenience store 5 days a week. She can earn $30 per day and can earn $15 more when she works a 2 hour overtime shift. If she works three overtime shifts this week, how much will she earn this week?',
+        'Vicente bought 5 kilograms of rice and 3 pounds of meat. Each kilogram of rice is $2 and a pound of meat is $5. How much did Vicente spend in total?',
+        'A boy squirrel gathers 6 walnuts and carries them to his burrow in the tree, adding to the 12 already there, and dropping 1 on the way. The girl squirrel brings 5 more walnuts to their burrow and eats 2.  How many walnuts are left?',
+        'How does a harpist play the strings and what can a pedal harp do?',
+        'What material is the saxophone made from and what kind of music is it known for?',
+        'How were stained glass windows assembled and why were they used in medieval cathedrals?',
+        'Fountains began as practical sources of drinking water. Roman aqueducts fed public fountains throughout the city. Baroque architects later staged fountains with sculptures. The Trevi Fountain in Rome draws millions of coins a year in wishes.',
+        'How is a darts board arranged and how do players keep score?',
+    ):
+            with self.subTest(text=text):
+                self.assertTrue(english_syntax(text))
+
+    def test_training_corpus_texts_parse(self) -> None:
+        # Verbatim question, answer, and context texts from context_recall.jsonl,
+        # prose_reading_1.jsonl, prose_reading_2.jsonl, and
+        # coding_python_arithmetic.jsonl that previously failed to parse.
+        for text in (
+        'Rain is expected near the coast this afternoon.',
+        'A bright lamp illuminates the reading corner.',
+        'The baker prepared 18 loaves before sunrise.',
+        'Assume that X is A.',
+        'A',
+        'The weather forecast mentions light snow.',
+        'The gardener trimmed the rose bushes.',
+        'Antibiotics are medicines that kill bacteria or stop them from multiplying. They are useless against viruses, which are not bacteria. Overuse of antibiotics can let bacteria evolve resistance, making infections harder to treat. For this reason, doctors prescribe antibiotics only when a bacterial infection is likely.',
+        'Whales are marine mammals, not fish, and they breathe air with lungs. Blue whales are the largest animals ever known to have lived on Earth. Instead of teeth, baleen whales such as blue whales filter tiny krill from the water through plates of baleen. Whales give birth to live young and nurse them with milk.',
+        'Frogs are amphibians that live both in water and on land. They hatch from eggs as tadpoles, which breathe through gills and swim with tails. Over weeks or months, tadpoles undergo metamorphosis, growing legs and lungs and losing their tails. Adult frogs breathe partly through their skin as well as their lungs.',
+        'What does water vapor condense into?',
+        'Acids and bases are two classes of chemicals with opposite properties. Acids taste sour, and common examples include vinegar and lemon juice. Bases feel slippery and are found in substances such as soap and baking soda. Mixing an acid with a base can neutralize both, producing a salt and water.',
+        'What must the electrical attraction overcome for lightning to strike?',
+        'Name three countries that the Alps stretch across.',
+        'The Caspian Sea is the largest enclosed inland body of water on Earth, sitting between Europe and Asia. Although it is called a sea, it is technically a huge salty lake. Five countries border it: Russia, Kazakhstan, Turkmenistan, Iran, and Azerbaijan. Its waters have long supported fishing and, more recently, oil and gas production.',
+        'In which country did Gutenberg develop his printing press?',
+        'Which government built the Berlin Wall, and when?',
+        'Holi is a Hindu festival that welcomes spring, celebrated across India and Nepal. Its most famous tradition involves people throwing colored powder and water at one another. The night before, bonfires are lit to symbolize the burning away of evil. The joyful celebration temporarily dissolves social boundaries, as everyone joins in together in the streets.',
+        'When and where were the modern Olympic Games first held?',
+        'What other items besides produce might vendors sell?',
+        'Write a Python function difference_and_print(a, b, c) to subtract b and then c from a, then print the result.',
+        'Write a Python function difference_and_log(a, b) to subtract b from a, then log the result as a warning with the standard logging module.',
+        'Write a Python function difference_and_append(a, b, c) to subtract b and then c from a, then append the result to the existing global list results.',
+        'Write a Python function difference_and_remove(a, b) to subtract b from a, then remove the first occurrence of the result from the existing global list results if it is present.',
+    ):
+            with self.subTest(text=text):
+                self.assertTrue(english_syntax(text))
+
     def test_logic_practice_conduct_questions_parse(self) -> None:
         for sentence in (
             "Does key X conduct electricity?",
@@ -270,6 +376,17 @@ class GrammarParserTests(unittest.TestCase):
                     [tree.data for tree in english_syntax(sentence)],
                     ["sentence"] * (2 if "Therefore" in sentence else 1),
                 )
+
+    def test_logic_conditional_and_quantifier_answers_validate(self) -> None:
+        for name in (
+            "logic_conditionals", "logic_quantifiers", "logic_practice",
+            "logic_boolean_multihop_train", "logic_boolean_multihop_validation",
+        ):
+            path = ROOT / "curriculum_qa" / f"{name}.jsonl"
+            for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                record = json.loads(line)
+                with self.subTest(dataset=name, line=line_number):
+                    _validate_answer(record["question"], record["answer"])
 
     def test_command_name_does_not_backtrack_through_plain_prose(self) -> None:
         trees = english_syntax(
