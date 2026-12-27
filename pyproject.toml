@@ -19,7 +19,7 @@ dependencies = [
 gui = ["PyQt6"]
 
 [dependency-groups]
-dev = ["jsonschema>=4.18", "pytest>=8.4", "pytest-html>=4.0"]
+dev = ["jsonschema>=4.18", "pytest>=8.4", "pytest-html>=4.0", "pytest-xdist>=3.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -366,6 +366,7 @@ class NextWordPredictor:
             layer_loop=(
                 tuple(config["layer_loop"]) if config.get("layer_loop") is not None else None
             ),
+            layer_gates=bool(config.get("layer_gates")),
         )
         progress("4/6 preparing inference state")
         self.model.load_state_dict(checkpoint["model_state_dict"])

@@ -83,6 +83,7 @@ def load_checkpoint(path: Path, device: torch.device) -> dict:
         layer_loop=(
             tuple(config["layer_loop"]) if config.get("layer_loop") is not None else None
         ),
+        layer_gates=bool(config.get("layer_gates")),
         max_copy_candidates=infer_copy_width(state_dict),
     )
     model.load_state_dict(state_dict)

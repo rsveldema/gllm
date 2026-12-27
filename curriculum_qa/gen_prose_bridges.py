@@ -216,6 +216,11 @@ TRAIN_DATA = [
       ("What do players throw?", "Small rings."),
       ("What improves control?", "Throwing with a gentle arc."),
       ("What scores a point?", "A ring around the peg.")]),
+    ("The village library opens its doors every afternoon. Children gather among the shelves to listen to stories. Volunteers help them choose books to borrow. The librarian stamps each returned book with a date.",
+     [("When does the village library open its doors?", "Every afternoon."),
+      ("Who gathers among the shelves to listen to stories?", "Children from the village."),
+      ("What do volunteers help them choose?", "Books to borrow."),
+      ("What does the librarian stamp each returned book with?", "A date.")]),
 ]
 
 VALIDATION_DATA = [
@@ -302,7 +307,7 @@ for data, records in ((TRAIN_DATA, records_train), (VALIDATION_DATA, records_val
                 "output_type": "prose",
             })
 
-assert len(records_train) == 165, len(records_train)
+assert len(records_train) == 169, len(records_train)
 assert len(records_validation) == 48, len(records_validation)
 
 for records, name in ((records_train, "prose_bridges_train"), (records_validation, "prose_bridges_validation")):

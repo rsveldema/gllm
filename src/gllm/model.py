@@ -500,6 +500,64 @@ def _layer_schedule(
     return (*range(start - 1), *block * passes, *range(end, num_layers))
 
 
+class _LayerGates(nn.Module):
+    """Per-node learned gates mixing prior step residuals into a step's input.
+
+    History is indexed by execution step rather than layer index, so when
+    ``layer_loop`` repeats a block every iteration occupies its own position
+    and a later step can gate one specific prior iteration. Each (step, prior)
+    pair owns a linear gate over the prior residual; the sigmoid-gated priors
+    are averaged and passed through a zero-initialized output projection, so
+    the path starts as an exact no-op and training grows it from zero.
+    """
+
+    def __init__(self, hidden_dim: int, num_steps: int) -> None:
+        super().__init__()
+        if hidden_dim <= 0:
+            raise ValueError("hidden_dim must be positive")
+        if num_steps <= 0:
+            raise ValueError("num_steps must be positive")
+        self.num_steps = num_steps
+        # Pair (step, prior) with 0 <= prior < step is packed at row
+        # step * (step - 1) // 2 + prior; only the lower triangle exists.
+        pairs = num_steps * (num_steps - 1) // 2
+        self.gate_weight = nn.Parameter(torch.empty(pairs, hidden_dim))
+        self.gate_bias = nn.Parameter(torch.zeros(pairs))
+        self.out_projection = nn.Linear(hidden_dim, hidden_dim)
+        nn.init.normal_(self.gate_weight, std=1 / sqrt(hidden_dim))
+        nn.init.zeros_(self.out_projection.weight)
+        nn.init.zeros_(self.out_projection.bias)
+
+    def forward(self, step: int, history: list[Tensor]) -> Tensor:
+        """Return the gated prior mixture to add to step ``step``'s input.
+
+        ``history`` holds one residual per executed step, starting with the
+        node embedding, so ``history[step]`` is the current sequential input.
+        The gates cover the ``step`` strict priors and exclude that input.
+        """
+        if not 1 <= step < self.num_steps:
+            raise ValueError(f"step {step} has no prior residuals to gate")
+        if len(history) != step + 1:
+            raise ValueError(
+                "history must hold one residual per executed step, "
+                "including the current input",
+            )
+        start = step * (step - 1) // 2
+        priors = history[:step]
+        weight = self.gate_weight[start:start + step]
+        bias = self.gate_bias[start:start + step]
+        logits = torch.stack([
+            prior @ weight[index] + bias[index]
+            for index, prior in enumerate(priors)
+        ], dim=1)
+        gates = torch.sigmoid(logits)
+        mixed = sum(
+            gates[:, index:index + 1] * prior
+            for index, prior in enumerate(priors)
+        ) / step
+        return self.out_projection(mixed)
+
+
 class RelationalGraphPredictor(nn.Module):
     """Predicts a vocabulary item at each node after relational message passing."""
 
@@ -519,6 +577,7 @@ class RelationalGraphPredictor(nn.Module):
         max_copy_candidates: int = 256,
         max_copy_contexts: int = COPY_CONTEXT_BUCKETS,
         layer_loop: tuple[int, int, int] | None = None,
+        layer_gates: bool = False,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -529,6 +588,8 @@ class RelationalGraphPredictor(nn.Module):
             raise ValueError("max_copy_candidates must be positive")
         if max_copy_contexts <= 0:
             raise ValueError("max_copy_contexts must be positive")
+        if type(layer_gates) is not bool:
+            raise ValueError("layer_gates must be a boolean")
         self.checkpoint_activations_to_cpu = checkpoint_activations_to_cpu
 
         self.node_embedding = nn.Embedding(vocab_size, hidden_dim)
@@ -543,6 +604,9 @@ class RelationalGraphPredictor(nn.Module):
             for _ in range(num_layers)
         )
         self.layer_schedule = _layer_schedule(num_layers, layer_loop)
+        self.layer_gates = (
+            _LayerGates(hidden_dim, len(self.layer_schedule)) if layer_gates else None
+        )
         # Residual streams grow with depth; normalize the readout so every
         # layer count presents the heads with the same feature scale.
         self.output_normalization = nn.RMSNorm(hidden_dim, elementwise_affine=False)
@@ -597,24 +661,31 @@ class RelationalGraphPredictor(nn.Module):
             list(edge_index_by_relation), dtype=torch.long, device=features.device,
         )
         checkpoint_layers = self.checkpoint_activations_to_cpu and self.training and torch.is_grad_enabled()
-        for index in self.layer_schedule:
+        # One residual per executed step; looped iterations occupy distinct
+        # positions so the gates can address a specific prior iteration.
+        history = [features]
+        for step, index in enumerate(self.layer_schedule):
             layer = self.layers[index]
+            current = history[-1]
+            if self.layer_gates is not None and step > 0:
+                current = current + self.layer_gates(step, history)
             if checkpoint_layers:
                 offload = (
                     torch.autograd.graph.save_on_cpu(pin_memory=True)
-                    if features.is_cuda else nullcontext()
+                    if current.is_cuda else nullcontext()
                 )
                 with offload:
-                    features = checkpoint(
-                        layer, features, edge_index_by_relation, edge_weight_by_relation,
+                    current = checkpoint(
+                        layer, current, edge_index_by_relation, edge_weight_by_relation,
                         edge_plans, active_relation_ids, use_reentrant=False,
                     )
             else:
-                features = layer(
-                    features, edge_index_by_relation, edge_weight_by_relation,
+                current = layer(
+                    current, edge_index_by_relation, edge_weight_by_relation,
                     edge_plans, active_relation_ids,
                 )
-        return self.output_normalization(features)
+            history.append(current)
+        return self.output_normalization(history[-1])
 
     def forward(
         self,

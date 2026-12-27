@@ -1522,6 +1522,10 @@ def _arguments() -> argparse.Namespace:
         if layer_loop["passes"] <= 0:
             parser.error(f"{config_path}: layer_loop passes must be a positive integer")
         args.layer_loop = (layer_loop["start"], layer_loop["end"], layer_loop["passes"])
+    layer_gates = config.get("layer_gates", False)
+    if type(layer_gates) is not bool:
+        parser.error(f"{config_path}: layer_gates must be a boolean")
+    args.layer_gates = layer_gates
     answer_memory_slots = config.get("answer_memory_slots")
     if type(answer_memory_slots) is not int or answer_memory_slots < 0:
         parser.error(f"{config_path}: answer_memory_slots must be a nonnegative integer")
@@ -2179,6 +2183,8 @@ def main() -> None:
         base_layer_loop = base_config.get("layer_loop")
         if args.layer_loop != (tuple(base_layer_loop) if base_layer_loop is not None else None):
             raise ValueError("base checkpoint and training configuration must have the same layer_loop")
+        if args.layer_gates != bool(base_config.get("layer_gates")):
+            raise ValueError("base checkpoint and training configuration must have the same layer_gates")
         args.hidden_dim = base_config["hidden_dim"]
         args.layers = base_config["layers"]
         args.ffn_multiplier = base_config["ffn_multiplier"]
@@ -2223,10 +2229,16 @@ def main() -> None:
         ffn_multiplier=args.ffn_multiplier,
         checkpoint_activations_to_cpu=args.checkpoint_activations_to_cpu,
         layer_loop=args.layer_loop,
+        layer_gates=args.layer_gates,
     ).to(device)
     if base_checkpoint is not None:
         initialize_base_weights(model, base_checkpoint)
         LOGGER.info("initialized model weights from %s", args.base_checkpoint)
+    if args.layer_gates and args.checkpoint_activations_to_cpu:
+        LOGGER.warning(
+            "layer_gates retains every step residual for gating, so "
+            "checkpoint_activations_to_cpu cannot offload them",
+        )
     model_metrics = _model_metric_values(model, args)
     optimizer = build_optimizer(model, args.optimizer, args.learning_rate)
     scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
@@ -2265,6 +2277,7 @@ def main() -> None:
             "hidden_dim": args.hidden_dim,
             "layers": args.layers,
             "layer_loop": list(args.layer_loop) if args.layer_loop is not None else None,
+            "layer_gates": args.layer_gates,
             "epochs": args.epochs,
             "checkpoint_interval_seconds": args.checkpoint_interval_seconds,
             "batch_size": args.batch_size,

@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import logging
+import os
 from pathlib import Path
 
 import pytest
@@ -283,6 +284,11 @@ def test_checkpoint_stack_trace_fix(predictor, caplog, trace_case) -> None:
 @pytest.fixture(scope="module")
 def score_log(pytestconfig: pytest.Config):
     path = ROOT / pytestconfig.getoption("--score-log")
+    # Under xdist each worker writes its own part file; the controller merges
+    # them into the configured path at session end (see tests/conftest.py).
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if worker is not None:
+        path = path.with_name(f"{path.name}.{worker}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as stream:
         yield stream

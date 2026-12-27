@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 
 from gllm import RelationalGraphLayer, RelationalGraphPredictor
-from gllm.model import _build_edge_plan, _layer_schedule, _RelationWeights, _rotate_messages
+from gllm.model import _build_edge_plan, _layer_schedule, _LayerGates, _RelationWeights, _rotate_messages
 import pytest
 
 pytestmark = pytest.mark.comprehensive
@@ -346,6 +346,159 @@ class LayerLoopTests(unittest.TestCase):
         model(*self._graph()).sum().backward()
         for layer in model.layers:
             self.assertIsNotNone(layer.graph_residual_scale.grad)
+
+
+class LayerGatesTests(unittest.TestCase):
+    def _graph(self) -> tuple[torch.Tensor, dict[int, torch.Tensor]]:
+        nodes = torch.tensor([1, 2, 0, 3])
+        edges = {0: torch.tensor([[0, 1, 2], [1, 2, 3]])}
+        return nodes, edges
+
+    def test_zero_initialized_gates_are_an_exact_no_op(self) -> None:
+        nodes, edges = self._graph()
+        for layer_loop in (None, (2, 3, 2)):
+            with self.subTest(layer_loop=layer_loop):
+                torch.manual_seed(0)
+                plain = RelationalGraphPredictor(
+                    8, 8, 1, num_layers=4, dropout=0.0, layer_loop=layer_loop,
+                )
+                gated = RelationalGraphPredictor(
+                    8, 8, 1, num_layers=4, dropout=0.0,
+                    layer_loop=layer_loop, layer_gates=True,
+                )
+                missing, unexpected = gated.load_state_dict(plain.state_dict(), strict=False)
+                self.assertEqual(unexpected, [])
+                self.assertEqual(set(missing), {
+                    "layer_gates.gate_weight", "layer_gates.gate_bias",
+                    "layer_gates.out_projection.weight", "layer_gates.out_projection.bias",
+                })
+                plain.eval()
+                gated.eval()
+                with torch.no_grad():
+                    torch.testing.assert_close(plain(nodes, edges), gated(nodes, edges))
+
+    def test_gates_match_hand_computed_mixture_and_exclude_current_input(self) -> None:
+        gates = _LayerGates(2, 4)
+        with torch.no_grad():
+            # Packed rows: (1,0), (2,0), (2,1), (3,0), (3,1), (3,2).
+            gates.gate_weight.copy_(torch.tensor([
+                [1.0, 0.0], [0.0, 1.0], [1.0, 1.0],
+                [2.0, 0.0], [0.0, 2.0], [1.0, -1.0],
+            ]))
+            gates.gate_bias.copy_(torch.tensor([0.5, -0.5, 0.25, 1.0, -1.0, 0.0]))
+            gates.out_projection.weight.copy_(torch.eye(2))
+            gates.out_projection.bias.zero_()
+        history = [
+            torch.tensor([[1.0, 2.0], [0.0, 1.0]]),
+            torch.tensor([[3.0, 1.0], [1.0, 0.0]]),
+            torch.tensor([[0.0, 2.0], [2.0, 2.0]]),
+            torch.tensor([[5.0, 5.0], [5.0, 5.0]]),
+        ]
+        output = gates(3, history)
+        # Step 3 reads packed rows 3..5; logits are hand-computed per node.
+        logits = torch.tensor([[3.0, 1.0, -2.0], [1.0, -1.0, 0.0]])
+        expected_gates = torch.sigmoid(logits)
+        expected = (
+            expected_gates[:, 0:1] * history[0]
+            + expected_gates[:, 1:2] * history[1]
+            + expected_gates[:, 2:3] * history[2]
+        ) / 3
+        torch.testing.assert_close(output, expected)
+        # The current sequential input (history[3]) is not gated.
+        changed = gates(3, [*history[:3], torch.full((2, 2), 99.0)])
+        torch.testing.assert_close(output, changed)
+        # Step 1 uses its own packed row (1, 0) = row 0.
+        first = gates(1, history[:2])
+        first_gate = torch.sigmoid(torch.tensor([1.5, 0.5]))
+        torch.testing.assert_close(first, first_gate.unsqueeze(1) * history[0])
+
+    def test_gates_address_a_specific_prior_step(self) -> None:
+        gates = _LayerGates(2, 5)
+        with torch.no_grad():
+            gates.gate_weight.zero_()
+            gates.gate_bias.fill_(-1000.0)
+            gates.gate_bias[8] = 1000.0  # pair (step 4, prior 2)
+            gates.gate_bias[2] = 1000.0  # pair (step 2, prior 1)
+            gates.out_projection.weight.copy_(torch.eye(2))
+            gates.out_projection.bias.zero_()
+        history = [torch.full((3, 2), float(position)) for position in range(5)]
+        # Saturated gates select exactly one prior position; the mean over
+        # priors divides by the step index.
+        torch.testing.assert_close(gates(4, history), history[2] / 4)
+        torch.testing.assert_close(gates(2, history[:3]), history[1] / 2)
+
+    def test_gates_reject_invalid_steps_and_history(self) -> None:
+        gates = _LayerGates(2, 4)
+        history = [torch.zeros(3, 2) for _ in range(4)]
+        with self.assertRaisesRegex(ValueError, "no prior residuals"):
+            gates(0, history[:1])
+        with self.assertRaisesRegex(ValueError, "no prior residuals"):
+            gates(4, history)
+        with self.assertRaisesRegex(ValueError, "one residual per executed step"):
+            gates(2, history)
+
+    def test_looped_schedule_gives_each_iteration_its_own_gates(self) -> None:
+        model = RelationalGraphPredictor(
+            8, 8, 1, num_layers=3, dropout=0.0,
+            layer_loop=(2, 2, 3), layer_gates=True,
+        )
+        # Schedule (0, 1, 1, 1, 2) runs five steps, so the packed lower
+        # triangle holds 5 * 4 / 2 = 10 (step, prior) gate pairs; the three
+        # executions of layer 1 occupy distinct history positions.
+        self.assertEqual(model.layer_schedule, (0, 1, 1, 1, 2))
+        self.assertEqual(tuple(model.layer_gates.gate_weight.shape), (10, 8))
+        model(*self._graph()).sum().backward()
+        self.assertIsNotNone(model.layer_gates.out_projection.weight.grad)
+
+    def test_gates_grow_from_zero_initialization(self) -> None:
+        torch.manual_seed(0)
+        model = RelationalGraphPredictor(
+            8, 8, 1, num_layers=3, dropout=0.0, layer_gates=True,
+        )
+        nodes, edges = self._graph()
+        model(nodes, edges).sum().backward()
+        # The zero-initialized output projection blocks gradient into the
+        # gates until it moves away from zero itself.
+        self.assertGreater(
+            model.layer_gates.out_projection.weight.grad.abs().sum().item(), 0,
+        )
+        self.assertEqual(model.layer_gates.gate_weight.grad.abs().sum().item(), 0)
+        model.zero_grad()
+        with torch.no_grad():
+            model.layer_gates.out_projection.weight.normal_(std=0.1)
+        model(nodes, edges).sum().backward()
+        self.assertGreater(model.layer_gates.gate_weight.grad.abs().sum().item(), 0)
+        self.assertGreater(model.layer_gates.gate_bias.grad.abs().sum().item(), 0)
+
+    def test_gates_preserve_gradients_under_activation_checkpointing(self) -> None:
+        for device in ["cpu", *(["cuda"] if torch.cuda.is_available() else [])]:
+            with self.subTest(device=device):
+                settings = {
+                    "vocab_size": 8, "hidden_dim": 8, "num_relations": 1,
+                    "num_layers": 3, "dropout": 0.1, "layer_gates": True,
+                }
+                regular = RelationalGraphPredictor(**settings).to(device)
+                offloaded = RelationalGraphPredictor(
+                    **settings, checkpoint_activations_to_cpu=True,
+                ).to(device)
+                offloaded.load_state_dict(regular.state_dict())
+                nodes = torch.tensor([1, 2, 0], device=device)
+                edges = {0: torch.tensor([[0, 1], [1, 2]], device=device)}
+                torch.manual_seed(7)
+                expected = regular(nodes, edges)
+                expected.square().sum().backward()
+                torch.manual_seed(7)
+                actual = offloaded(nodes, edges)
+                actual.square().sum().backward()
+                torch.testing.assert_close(actual, expected)
+                for actual_param, expected_param in zip(
+                    offloaded.parameters(), regular.parameters(), strict=True,
+                ):
+                    torch.testing.assert_close(actual_param.grad, expected_param.grad)
+
+    def test_layer_gates_must_be_a_boolean(self) -> None:
+        with self.assertRaisesRegex(ValueError, "layer_gates must be a boolean"):
+            RelationalGraphPredictor(8, 8, 1, layer_gates=1)
 
 
 if __name__ == "__main__":

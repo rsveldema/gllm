@@ -4,12 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() {
-  printf 'usage: %s [--latest] [checkpoint] [pytest options...]\n' "$(basename "$0")"
+  printf 'usage: %s [--latest] [--cpu] [--jobs N] [checkpoint] [pytest options...]\n' "$(basename "$0")"
   printf '\nScore one checkpoint with every scoring test in tests/score_checkpoint.py in a\n'
   printf 'single pytest run, producing one passed/failed/deselected summary and one report.\n'
   printf '\n  --latest     Score the newest resume snapshot (checkpoints/<name>.pt.resume-<timestamp>.pt)\n'
   printf '               instead of a finished checkpoint. With no checkpoint argument, the newest\n'
   printf '               snapshot across all training runs in checkpoints/ is used.\n'
+  printf '  --cpu        Force PyTorch onto the CPU by emptying CUDA_VISIBLE_DEVICES, so device\n'
+  printf '               auto-selection cannot pick a GPU (honored by CUDA and ROCm).\n'
+  printf '  --jobs N     Run scoring with N parallel xdist workers (pytest -n N). Each worker\n'
+  printf '               pins PyTorch to one thread and loads its own model copy, so RAM and\n'
+  printf '               core use scale with N. Trace parts merge into the usual report files.\n'
   printf '  checkpoint   Checkpoint to score (default: checkpoints/curriculum.pt).\n'
   printf '  -h, --help   Show this message.\n'
   printf '\nOptions must come before the checkpoint; remaining arguments pass through to pytest.\n'
@@ -18,16 +23,38 @@ usage() {
 }
 
 latest=0
+cpu=0
+jobs=0
 checkpoint=""
 while (( $# > 0 )); do
   case "$1" in
-    --latest) latest=1; shift ;;
+    --latest) latest=1 ;;
+    --cpu) cpu=1 ;;
+    --jobs)
+      if (( $# < 2 )) || [[ "$2" == -* ]] || [[ ! "$2" =~ ^[1-9][0-9]*$ ]]; then
+        printf '%s\n' '--jobs requires a positive integer' >&2
+        usage >&2
+        exit 2
+      fi
+      jobs="$2"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     -*) break ;;
     *) checkpoint="$1"; shift; break ;;
   esac
+  shift
 done
 pytest_args=("$@")
+if (( jobs > 0 )); then
+  pytest_args=(-n "$jobs" "${pytest_args[@]}")
+fi
+
+if (( cpu )); then
+  # Hide every GPU from PyTorch (CUDA and ROCm both honor this variable), so
+  # the scoring fixtures' device "auto" selection falls back to the CPU.
+  export CUDA_VISIBLE_DEVICES=""
+fi
 
 # Compare fixed-width UTC timestamps independently of model names.
 latest_snapshot() {

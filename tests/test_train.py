@@ -388,6 +388,30 @@ class TrainingScriptTests(unittest.TestCase):
                             _arguments()
                         self.assertIn(error, stderr.getvalue())
 
+    def test_layer_gates_comes_from_config_and_is_validated(self) -> None:
+        with TemporaryDirectory() as directory:
+            directory_path = Path(directory)
+            cases = (
+                ({}, False),
+                ({"layer_gates": False}, False),
+                ({"layer_gates": True}, True),
+                ({"layer_gates": 1}, "layer_gates must be a boolean"),
+                ({"layer_gates": "yes"}, "layer_gates must be a boolean"),
+                ({"layer_gates": None}, "layer_gates must be a boolean"),
+            )
+            for index, (values, expected) in enumerate(cases):
+                config = directory_path / f"layer-gates-{index}.json"
+                config.write_text(json.dumps(values), encoding="utf-8")
+                arguments = ["train.py", "--config", str(config), "--check-data"]
+                with self.subTest(values=values), patch("sys.argv", arguments):
+                    if isinstance(expected, bool):
+                        self.assertEqual(_arguments().layer_gates, expected)
+                    else:
+                        stderr = io.StringIO()
+                        with self.assertRaises(SystemExit), patch("sys.stderr", stderr):
+                            _arguments()
+                        self.assertIn(expected, stderr.getvalue())
+
     def test_grpo_candidate_loss_uses_group_relative_advantage(self) -> None:
         scores = torch.tensor([[0.0, 0.0]], requires_grad=True)
         labels = torch.tensor([0])
