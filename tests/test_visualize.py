@@ -248,6 +248,34 @@ class VisualizeTests(unittest.TestCase):
             self.assertIn("parse timeout", stderr.getvalue())
             self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
+    def test_visualizer_reports_diagnostics_warning_kinds(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "run.metrics.csv"
+            self.write_metrics(path, 1, parser_warnings=2)
+            path.with_name("run.diagnostics.json").write_text(
+                json.dumps({"parser_warnings": [
+                    {"kind": "copy_candidate_overflow", "message": "context identifier list is full"},
+                    {"kind": "context_parse_fallback", "message": "failed to parse"},
+                    {"kind": "copy_candidate_overflow", "message": "context identifier list is full"},
+                ]}),
+                encoding="utf-8",
+            )
+            rows = read_metrics(path)
+            warning = parser_warning(rows, path)
+            self.assertIn("copy candidate slot overflow (2)", warning)
+            self.assertIn("context parse fallback (1)", warning)
+            self.assertIn("run.diagnostics.json", warning)
+            self.assertNotIn("Tree-sitter", warning)
+
+    def test_visualizer_does_not_mislabel_other_warning_kinds(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "metrics.csv"
+            self.write_metrics(path, 1, parser_warnings=2)
+            rows = read_metrics(path)
+            warning = parser_warning(rows)
+            self.assertIn("other kinds", warning)
+            self.assertNotIn("Tree-sitter fallback or parse timeout", warning)
+
     def test_reload_button_refreshes_metrics_from_csv(self) -> None:
         columns = self.columns
         with TemporaryDirectory() as directory:

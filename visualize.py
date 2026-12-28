@@ -106,7 +106,47 @@ def read_completed_metrics(
     return completed, completed_paths
 
 
-def parser_warning(rows: list[dict[str, float | None]]) -> str | None:
+WARNING_KIND_LABELS = {
+    "tree_sitter_fallback": "Tree-sitter fallback",
+    "parse_timeout": "parse timeout",
+    "copy_candidate_overflow": "copy candidate slot overflow",
+    "context_parse_fallback": "context parse fallback",
+    "rearley_warning": "Earley parser warning",
+}
+
+
+def _diagnostics_path(metrics_path: Path) -> Path | None:
+    suffix = ".metrics.csv"
+    if not metrics_path.name.endswith(suffix):
+        return None
+    return metrics_path.with_name(metrics_path.name[:-len(suffix)] + ".diagnostics.json")
+
+
+def _diagnostics_warning_kinds(metrics_path: Path | None) -> tuple[dict[str, int], Path] | None:
+    """Count parser warning kinds from the diagnostics file next to the metrics CSV."""
+    if metrics_path is None:
+        return None
+    path = _diagnostics_path(metrics_path)
+    if path is None or not path.is_file():
+        return None
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    warnings = report.get("parser_warnings")
+    if not isinstance(warnings, list):
+        return None
+    kinds: dict[str, int] = {}
+    for warning in warnings:
+        if isinstance(warning, dict) and isinstance(warning.get("kind"), str):
+            kind = warning["kind"]
+            kinds[kind] = kinds.get(kind, 0) + 1
+    return kinds, path
+
+
+def parser_warning(
+    rows: list[dict[str, float | None]], metrics_path: Path | None = None,
+) -> str | None:
     def maximum(column: str) -> int:
         return max(
             (
@@ -114,6 +154,18 @@ def parser_warning(rows: list[dict[str, float | None]]) -> str | None:
                 if row.get(column) is not None
             ),
             default=0,
+        )
+
+    diagnostics = _diagnostics_warning_kinds(metrics_path)
+    if diagnostics is not None and diagnostics[0]:
+        kinds, path = diagnostics
+        details = ", ".join(
+            f"{WARNING_KIND_LABELS.get(kind, kind)} ({count})"
+            for kind, count in sorted(kinds.items())
+        )
+        return (
+            f"WARNING: parser warnings recorded during training: {details}; "
+            f"see {path.name} for the full messages"
         )
 
     fallbacks = maximum("tree_sitter_fallbacks")
@@ -130,8 +182,8 @@ def parser_warning(rows: list[dict[str, float | None]]) -> str | None:
         )
     if other > 0:
         messages.append(
-            "WARNING: Parser warnings (Tree-sitter fallback or parse timeout) "
-            f"were recorded during training ({other} warnings)"
+            f"WARNING: {other} parser warnings of other kinds were recorded during training "
+            "(see parser_warnings.log or the diagnostics file for kinds and messages)"
         )
     return "\n".join(messages) if messages else None
 
@@ -171,9 +223,10 @@ def plot_metrics(
         figure = Figure(figsize=(11, 9), layout="constrained")
         FigureCanvasAgg(figure)
     figure.suptitle(title)
-    warning_text = _add_warning_text(figure, parser_warning(rows))
-    if warning_text is not None:
-        print(parser_warning(rows), file=sys.stderr)
+    warning = parser_warning(rows, reload_path)
+    warning_text = _add_warning_text(figure, warning)
+    if warning is not None:
+        print(warning, file=sys.stderr)
     axes = figure.subplots(2, 2, sharex=True)
     x_label = "Epoch" if axis == "epoch" else "Elapsed time (s)"
     for subplot, chart in zip(axes.flat, CHARTS):
@@ -211,7 +264,7 @@ def plot_metrics(
                     return
 
                 reload_button.label.set_text("Reload")
-                warning = parser_warning(refreshed_rows)
+                warning = parser_warning(refreshed_rows, reload_path)
                 if warning_text is not None:
                     if warning is None:
                         warning_text.remove()
@@ -267,10 +320,16 @@ def plot_expert_metrics(
         FigureCanvasAgg(figure)
 
     figure.suptitle(title)
+
+    def warning_for(
+        name: str, rows: list[dict[str, float | None]], paths: dict[str, Path] | None,
+    ) -> str | None:
+        return parser_warning(rows, paths.get(name) if paths is not None else None)
+
     warning_message = "\n".join(
         f"{name}: {warning}"
         for name, rows in experts.items()
-        if (warning := parser_warning(rows)) is not None
+        if (warning := warning_for(name, rows, reload_paths)) is not None
     ) or None
     expert_warning_text = _add_warning_text(figure, warning_message)
     if warning_message is not None:
@@ -364,7 +423,7 @@ def plot_expert_metrics(
                 refreshed_warning = "\n".join(
                     f"{expert}: {warning}"
                     for expert, rows in refreshed.items()
-                    if (warning := parser_warning(rows)) is not None
+                    if (warning := warning_for(expert, rows, refreshed_paths)) is not None
                 ) or None
                 if expert_warning_text is not None:
                     if refreshed_warning is None:

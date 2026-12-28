@@ -20,6 +20,7 @@ from time import monotonic
 from typing import Any, TypeVar
 
 import torch
+import torch.profiler
 from torch import Tensor
 from torch.nn import functional as F
 
@@ -1411,6 +1412,11 @@ def _arguments() -> argparse.Namespace:
         action="store_true",
         help="parse and count usable QA groups without training",
     )
+    parser.add_argument(
+        "--profile-steps", type=_positive_int, metavar="N",
+        help="profile N training steps with torch.profiler (CPU and GPU activities), "
+        "print the operator tables, export a Chrome trace, and exit",
+    )
     args = parser.parse_args()
     if args.resume and args.check_data:
         parser.error("--resume and --check-data are mutually exclusive")
@@ -2504,8 +2510,25 @@ def main() -> None:
         LOGGER.info("epoch=%d training %d QA graphs", epoch, len(shuffled_graphs))
         rng.shuffle(shuffled_graphs)
         batches = range(step * args.batch_size, len(shuffled_graphs), args.batch_size)
+        profiler = None
+        profiled_steps = 0
+        loop_steps = 0
+        profile_wall_start = 0.0
         for batch_step, start in enumerate(batches, step + 1):
             step = batch_step
+            loop_steps += 1
+            if args.profile_steps is not None and loop_steps == 3 and profiler is None:
+                # Two warmup steps first: autocast, cuDNN/ROCm autotuning, and
+                # optimizer state initialization would otherwise dominate.
+                profiler = torch.profiler.profile(
+                    activities=[
+                        torch.profiler.ProfilerActivity.CPU,
+                        torch.profiler.ProfilerActivity.CUDA,
+                    ],
+                    record_shapes=True,
+                )
+                profiler.start()
+                profile_wall_start = monotonic()
             batch = shuffled_graphs[start:start + args.batch_size]
             batch_graphs = [graph for _, graph in batch]
             node_ids, edge_index, edge_weights, masked = _move_batch(batch_graphs, device)
@@ -2574,6 +2597,32 @@ def main() -> None:
                 train_weight_sums[workload] += graph_weights.sum().item()
                 train_target_counts[workload] += count
                 offset += count
+            if profiler is not None:
+                profiled_steps += 1
+                profiler.step()
+                if profiled_steps >= args.profile_steps:
+                    profiler.stop()
+                    wall = (monotonic() - profile_wall_start) / profiled_steps
+                    print(
+                        f"profiled {profiled_steps} steps at {wall:.3f} s/step wall",
+                        flush=True,
+                    )
+                    averages = profiler.key_averages()
+                    try:
+                        print(
+                            averages.table(sort_by="self_cuda_time_total", row_limit=30),
+                            flush=True,
+                        )
+                    except (KeyError, ValueError):
+                        pass
+                    print(
+                        averages.table(sort_by="self_cpu_time_total", row_limit=30),
+                        flush=True,
+                    )
+                    trace_path = args.output.with_suffix(".trace.json")
+                    profiler.export_chrome_trace(str(trace_path))
+                    print(f"chrome trace: {trace_path}", flush=True)
+                    raise SystemExit(0)
             if monotonic() >= next_checkpoint_at:
                 now = monotonic()
                 graphs_done = start + len(batch)
