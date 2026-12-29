@@ -96,6 +96,14 @@ class VisualizeTests(unittest.TestCase):
             self.assertEqual(find_expert_configs(Path(directory)), {})
             self.assertEqual(read_completed_metrics({}, allow_empty=True), ({}, {}))
 
+    def test_model_config_reports_path_when_json_is_invalid(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.config.json"
+            path.write_text("", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, f"invalid JSON in model configuration {path}"):
+                load_model_config(path)
+
     def test_timed_metrics_show_training_before_validation(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "model.metrics.csv"

@@ -1196,9 +1196,16 @@ approval policy as other non-read-only tools.
 The read-only `wikipedia` tool takes a natural-language `query`, searches the
 English Wikipedia API, and returns the leading page's title, URL, and a bounded
 plain-text introduction. It runs without a permission prompt, like the
-read-only `calculate` tool. The read-only `local_database` tool searches
-bounded UTF-8 records under `knowledge/` and returns a nonzero reply with
-`<stderr>not found</stderr>` when no record matches. The agent/tool expert uses fork/join episodes in
+read-only `calculate` tool. The read-only `local_database` tool answers fact
+lookups from the graph at `knowledge/graph.jsonl` (regenerate it with
+`build_knowledge_graph.py`): it takes a `subject` and a `relation`, where the
+relation is one of the seven interrogatives `who`, `what`, `when`, `where`,
+`why`, `which`, `how`, and returns the matching triples' objects, or a nonzero
+reply with `<stderr>not found</stderr>` when no triple matches. Subjects match
+case-insensitively, ignoring extra whitespace and a leading “the”. The
+`fact_lookup` generator trains the model to emit these lookups for independently
+phrased fact questions and to restate the reply, so fact questions are answered
+by retrieval rather than recall. The agent/tool expert uses fork/join episodes in
 `curriculum_qa/knowledge_fork_qa.jsonl`: one worker routes the factual question
 to Wikipedia while a second worker independently queries the local database.
 Each worker receives its tool reply before summarizing its evidence. The parent

@@ -28,7 +28,10 @@ SERIES_COLORS = {"Training": "#116a75", "Validation": "#8542ba", "QA": "#8542ba"
 
 
 def load_model_config(path: Path) -> tuple[Path, str]:
-    config = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid JSON in model configuration {path}: {exc}") from exc
     try:
         metrics = path.parent / config["metrics"]
         summary = (

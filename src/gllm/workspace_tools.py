@@ -1,4 +1,4 @@
-"""Workspace tools: bounded file search, Python scripts, and approved commands."""
+"""Workspace tools: graph fact lookups, file search, scripts, and commands."""
 
 from __future__ import annotations
 
@@ -17,6 +17,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from gllm.fact_graph import (
+    GRAPH_RELATIONS,
+    MAX_GRAPH_RELATION_CHARS,
+    MAX_GRAPH_SUBJECT_CHARS,
+)
+from gllm.fact_graph import lookup as graph_lookup
+from gllm.fact_graph import normalize_relation
 from gllm.tool_call import ToolReply
 
 IGNORED_DIRECTORIES = frozenset(
@@ -32,11 +39,12 @@ COMMAND_TIMEOUT_SECONDS = 30
 WIKIPEDIA_TIMEOUT_SECONDS = 15
 MAX_WIKIPEDIA_EXTRACT_CHARS = 8_000
 _PROGRAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-_WORD_QUERY = re.compile(r"[A-Za-z0-9]+")
-_QUERY_STOPWORDS = frozenset({
-    "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
-    "to", "was", "what", "when", "where", "which", "who", "why",
-})
+
+# Relations the local graph database answers. Each relation corresponds to one
+# interrogative word, so a fact question maps to (subject, relation) where the
+# relation is the question's interrogative and the subject is the entity the
+# question asks about. Training data teaches this mapping. Lookups run through
+# the embedded CogDB graph in gllm.fact_graph.
 
 
 def _raise_walk_error(error: OSError) -> None:
@@ -54,8 +62,12 @@ def run_workspace_tool(
         _validate_arguments(arguments, {"query"})
         return _wikipedia(_string_argument(arguments, "query"))
     if name == "local_database":
-        _validate_arguments(arguments, {"query"})
-        return _local_database(workspace, _string_argument(arguments, "query"))
+        _validate_arguments(arguments, {"subject", "relation"})
+        return _local_database(
+            workspace,
+            _string_argument(arguments, "subject"),
+            _string_argument(arguments, "relation"),
+        )
     if name == "awk":
         _validate_arguments(arguments, {"path", "field"})
         path = _resolve_workspace_path(workspace, _string_argument(arguments, "path"))
@@ -357,42 +369,27 @@ def _wikipedia(query: str) -> ToolReply:
     return _text_reply(f"Title: {title}\nURL: {url}\nExtract: {extract}")
 
 
-def _local_database(workspace: Path, query: str) -> ToolReply:
-    """Search bounded UTF-8 records under the workspace's knowledge directory."""
-    if len(query) > 300:
-        raise ValueError("local_database query exceeds 300 characters")
-    root = workspace / "knowledge"
-    if not root.is_dir():
-        return ToolReply("", "not found", 1)
-    terms = {
-        word.lower() for word in _WORD_QUERY.findall(query)
-        if word.lower() not in _QUERY_STOPWORDS
-    }
-    if not terms:
-        return ToolReply("", "not found", 1)
-    matches: list[tuple[int, str]] = []
-    visited = 0
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.is_symlink():
-            continue
-        visited += 1
-        if visited > MAX_SEARCH_FILES:
-            break
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
-            continue
-        for line_number, line in enumerate(text.splitlines(), 1):
-            lowered = line.lower()
-            score = sum(term in lowered for term in terms)
-            if score:
-                excerpt = line if len(line) <= 1000 else line[:997] + "..."
-                relative = path.relative_to(workspace).as_posix()
-                matches.append((score, f"{relative}:{line_number}:{excerpt}"))
+def _local_database(workspace: Path, subject: str, relation: str) -> ToolReply:
+    """Answer a (subject, relation) lookup from the workspace's fact graph.
+
+    The graph is seeded from knowledge/graph.jsonl and queried through the
+    embedded CogDB database (gllm.fact_graph). The relation must be one of
+    GRAPH_RELATIONS; the subject matches case-insensitively, ignoring extra
+    whitespace and a leading "the".
+    """
+    if len(subject) > MAX_GRAPH_SUBJECT_CHARS:
+        raise ValueError("local_database subject exceeds 300 characters")
+    if len(relation) > MAX_GRAPH_RELATION_CHARS:
+        raise ValueError("local_database relation is too long")
+    relation = normalize_relation(relation)
+    if relation not in GRAPH_RELATIONS:
+        raise ValueError(
+            f"local_database relation must be one of: {', '.join(sorted(GRAPH_RELATIONS))}"
+        )
+    matches = graph_lookup(workspace, subject, relation)
     if not matches:
         return ToolReply("", "not found", 1)
-    matches.sort(key=lambda item: (-item[0], item[1]))
-    return _text_reply("\n".join(text for _, text in matches[:20]))
+    return _text_reply("\n".join(matches))
 
 
 def _run_command(workspace: Path, name: str, arguments: dict[str, object]) -> ToolReply:

@@ -2057,3 +2057,14 @@ question ::= first:question_adverb linker:coordinator second:question_adverb ver
 # "supported fishing and, more recently, oil and gas production".
 noun_phrase ::= first:noun_phrase linker:coordinator "," modifier:adverb "," second:noun_phrase { head=first.head; edge(conjunction, first.head, second.head); edge(connective, second.head, linker.head); edge(modifier, second.head, modifier.head) }
 adjective ::= "slippery"
+
+# Fact-lookup corpus coverage (build_knowledge_graph.py phrasings and
+# distractors): verb inventory additions.
+transitive_verb ::= "involved" | "pressured" | "mummify"
+technical_verb ::= "wrote"
+# Roman-numeral names inside noun compounds: "world war i".
+roman_numeral ::= "i" | "ii" | "iii" | "iv" | "v"
+noun_atom_base ::= first:noun second:noun head:roman_numeral { head=head.head; edge(compound_modifier, head.head, first.head); edge(compound_modifier, head.head, second.head) }
+# Stranded preposition after a wh-np do-support question:
+# "which script did the ancient egyptians write with?".
+technical_question ::= query:technical_wh_np auxiliary:technical_modal subject:technical_np predicate:technical_vp preposition:technical_preposition { head=predicate.head; edge(agent, predicate.head, subject.head); edge(auxiliary, predicate.head, auxiliary.head); edge(query, predicate.head, query.head); edge(preposition, query.head, preposition.head) }

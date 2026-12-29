@@ -41,6 +41,7 @@ import generate_coding_functions
 import generate_coding_python_arithmetic
 import generate_coding_sorting
 import generate_design_patterns
+import generate_fact_lookup
 import generate_file_io
 import generate_hf_nl2bash_1
 import generate_hf_nl2bash_2
@@ -200,6 +201,7 @@ EPOCH_GENERATORS = {
     "coding_sorting": generate_coding_sorting,
     "file_io": generate_file_io,
     "design_patterns": generate_design_patterns,
+    "fact_lookup": generate_fact_lookup,
     "code_classes": generate_code_classes,
     "code_composition": generate_code_composition,
     "logic_reasoning": generate_logic_expert,

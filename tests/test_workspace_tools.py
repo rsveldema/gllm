@@ -130,30 +130,59 @@ class WorkspaceToolTests(unittest.TestCase):
         self.assertEqual(result.return_code, 1)
         self.assertIn("no result", result.stderr)
 
-    def test_local_database_searches_knowledge_records_without_permission(self) -> None:
+    def test_local_database_answers_graph_lookups_without_permission(self) -> None:
         knowledge = self.workspace / "knowledge"
         knowledge.mkdir()
-        (knowledge / "people.txt").write_text(
-            "Abraham Lincoln was born on February 12, 1809.\n", encoding="utf-8",
+        (knowledge / "graph.jsonl").write_text(
+            json.dumps({
+                "subject": "Abraham Lincoln",
+                "relation": "when",
+                "object": "Abraham Lincoln was born on February 12, 1809.",
+            }) + "\n",
+            encoding="utf-8",
         )
         policy = cli.ToolPolicy(
             whitelist_path=self.workspace / "missing.json",
             prompt=lambda *_: self.fail("local database requested permission"),
         )
-        result = run_workspace_tool(
-            "local_database", {"query": "Abraham Lincoln birthday"}, self.workspace,
-        )
-        self.assertTrue(policy.authorize(
-            "local_database", {"query": "Abraham Lincoln birthday"},
-        ))
+        arguments = {"subject": "Abraham Lincoln", "relation": "when"}
+        result = run_workspace_tool("local_database", arguments, self.workspace)
+        self.assertTrue(policy.authorize("local_database", arguments))
         self.assertEqual(result.return_code, 0)
         self.assertIn("February 12, 1809", result.stdout)
 
+    def test_local_database_matches_subjects_case_and_article_insensitively(self) -> None:
+        knowledge = self.workspace / "knowledge"
+        knowledge.mkdir()
+        (knowledge / "graph.jsonl").write_text(
+            json.dumps({
+                "subject": "The Great Wall of China",
+                "relation": "why",
+                "object": "It was built to defend against invasions.",
+            }) + "\n",
+            encoding="utf-8",
+        )
+        result = run_workspace_tool(
+            "local_database",
+            {"subject": "great wall of china", "relation": "WHY"},
+            self.workspace,
+        )
+        self.assertEqual(result.return_code, 0)
+        self.assertIn("defend against invasions", result.stdout)
+
     def test_local_database_returns_not_found_reply(self) -> None:
         result = run_workspace_tool(
-            "local_database", {"query": "abc of xyz"}, self.workspace,
+            "local_database", {"subject": "abc of xyz", "relation": "who"}, self.workspace,
         )
         self.assertEqual(result, ToolReply("", "not found", 1))
+
+    def test_local_database_rejects_unknown_relations(self) -> None:
+        with self.assertRaisesRegex(ValueError, "relation must be one of"):
+            run_workspace_tool(
+                "local_database",
+                {"subject": "Abraham Lincoln", "relation": "birthday"},
+                self.workspace,
+            )
 
     def test_awk_prints_selected_field(self) -> None:
         (self.workspace / "foo.txt").write_text("a\tfirst\nb second\nc", encoding="utf-8")
