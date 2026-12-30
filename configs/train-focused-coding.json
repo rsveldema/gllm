@@ -1,6 +1,7 @@
 {
   "base_checkpoint": null,
-  "learning_rate": 0.0003,
+  "adamw_learning_rate": 0.0003,
+  "muon_learning_rate": 0.02,
   "optimizer": "adamw",
   "dropout": 0.1,
   "output": "checkpoints/focused-coding.pt",

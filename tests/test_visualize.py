@@ -30,7 +30,8 @@ class VisualizeTests(unittest.TestCase):
     columns = (
         "epoch", "elapsed_seconds", "train_loss", "validation_loss",
         "train_qa_loss", "validation_qa_loss", "train_perplexity",
-        "validation_perplexity", "validation_qa_accuracy", "learning_rate",
+        "validation_perplexity", "validation_qa_accuracy",
+        "adamw_learning_rate", "muon_learning_rate",
         "parser_warnings", "tree_sitter_fallbacks", "parse_timeout_warnings",
     )
 
@@ -336,7 +337,8 @@ class VisualizeTests(unittest.TestCase):
                     "train_perplexity": 4,
                     "validation_perplexity": 5,
                     "validation_qa_accuracy": 0.25,
-                    "learning_rate": 0.1,
+                    "adamw_learning_rate": 0.1,
+                    "muon_learning_rate": 0.02,
                     "parser_warnings": 0,
                     "tree_sitter_fallbacks": 0,
                     "parse_timeout_warnings": 0,
@@ -351,7 +353,8 @@ class VisualizeTests(unittest.TestCase):
                     "train_perplexity": 3,
                     "validation_perplexity": 4,
                     "validation_qa_accuracy": 0.5,
-                    "learning_rate": 0.05,
+                    "adamw_learning_rate": 0.05,
+                    "muon_learning_rate": 0.01,
                     "parser_warnings": 0,
                     "tree_sitter_fallbacks": 0,
                     "parse_timeout_warnings": 0,

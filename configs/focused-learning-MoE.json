@@ -5,14 +5,16 @@
   "grpo_groups": 512,
   "grpo_training": {
     "epochs": 3,
-    "learning_rate": 1e-05,
+    "adamw_learning_rate": 1e-05,
+    "muon_learning_rate": 0.02,
     "patience": 2
   },
   "training": {
     "checkpoint_interval_seconds": 300,
     "epochs": 20,
     "batch_size": 4,
-    "learning_rate": 0.0001,
+    "adamw_learning_rate": 0.0001,
+    "muon_learning_rate": 0.02,
     "optimizer": "muon",
     "dropout": 0.1,
     "patience": 3,
@@ -151,7 +153,8 @@
       ],
       "training": {
         "epochs": 12,
-        "learning_rate": 0.0003,
+        "adamw_learning_rate": 0.0003,
+        "muon_learning_rate": 0.02,
         "patience": 3
       },
       "epoch_generators": [
@@ -697,7 +700,8 @@
       "training": {
         "batch_size": 4,
         "checkpoint_activations_to_cpu": true,
-        "learning_rate": 0.0001,
+        "adamw_learning_rate": 0.0001,
+        "muon_learning_rate": 0.02,
         "patience": 3
       }
     },

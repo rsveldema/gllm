@@ -22,9 +22,14 @@ CHARTS = (
     {"title": "Validation QA accuracy", "series": {
         "validation_qa_accuracy": "QA",
     }, "percent": True},
-    {"title": "Learning rate", "series": {"learning_rate": "Training"}},
+    {"title": "Learning rate", "series": {
+        "adamw_learning_rate": "AdamW", "muon_learning_rate": "Muon",
+    }},
 )
-SERIES_COLORS = {"Training": "#116a75", "Validation": "#8542ba", "QA": "#8542ba"}
+SERIES_COLORS = {
+    "Training": "#116a75", "Validation": "#8542ba", "QA": "#8542ba",
+    "AdamW": "#116a75", "Muon": "#b00020",
+}
 
 
 def load_model_config(path: Path) -> tuple[Path, str]:
@@ -65,7 +70,10 @@ def read_metrics(path: Path) -> list[dict[str, float | None]]:
         *(key for chart in CHARTS for key in chart["series"]),
     )
     breakdown = ("tree_sitter_fallbacks", "parse_timeout_warnings")
-    nullable = {key for key in required if key.startswith("validation_")}
+    nullable = {
+        key for key in required
+        if key.startswith("validation_") or key == "muon_learning_rate"
+    }
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
         fieldnames = set(reader.fieldnames or ())

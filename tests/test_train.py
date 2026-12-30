@@ -312,21 +312,24 @@ class TrainingScriptTests(unittest.TestCase):
             train_groups, validation_groups, tokenizer,
         )
 
-    def test_initial_learning_rate_comes_from_config_unless_cli_overrides_it(self) -> None:
+    def test_initial_learning_rates_come_from_config_unless_cli_overrides_them(self) -> None:
         cases = (
-            (["train.py", "--check-data"], 0.001),
+            (["train.py", "--check-data"], 0.001, 0.02),
             ([
                 "train.py", "--config", str(ROOT / "configs/train-focused-logic.json"),
                 "--check-data",
-            ], 0.0001),
+            ], 0.0001, 0.02),
             ([
                 "train.py", "--config", str(ROOT / "configs/train-focused-logic.json"),
-                "--learning-rate", "0.0002", "--check-data",
-            ], 0.0002),
+                "--adamw-learning-rate", "0.0002", "--muon-learning-rate", "0.01",
+                "--check-data",
+            ], 0.0002, 0.01),
         )
-        for arguments, expected in cases:
+        for arguments, expected_adamw, expected_muon in cases:
             with self.subTest(arguments=arguments), patch("sys.argv", arguments):
-                self.assertEqual(_arguments().learning_rate, expected)
+                parsed = _arguments()
+                self.assertEqual(parsed.adamw_learning_rate, expected_adamw)
+                self.assertEqual(parsed.muon_learning_rate, expected_muon)
 
     def test_optimizer_comes_from_config_unless_cli_overrides_it(self) -> None:
         with TemporaryDirectory() as directory:

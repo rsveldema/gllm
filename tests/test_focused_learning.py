@@ -51,25 +51,25 @@ class ExpertTrainingTests(TestCase):
             "base_checkpoint": "../checkpoints/focused-base-basic-prose.pt",
             "merged_output": "../checkpoints/focused_merged.pt",
             "base_replay_priority": 20,
-            "training": {"epochs": 6, "batch_size": 4, "learning_rate": 0.0001, "patience": 3},
+            "training": {"epochs": 6, "batch_size": 4, "adamw_learning_rate": 0.0001, "muon_learning_rate": 0.02, "patience": 3},
             "base_stages": [
                 {
                     "name": "prerequisites",
                     "output": "../checkpoints/focused-base-prerequisites.pt",
                     "data": [{"path": "../curriculum_qa/tool_routing.jsonl", "priority": 0, "split": "random", "grammar": "general"}],
-                    "training": {"epochs": 2, "learning_rate": 0.001, "patience": None},
+                    "training": {"epochs": 2, "adamw_learning_rate": 0.001, "muon_learning_rate": 0.02, "patience": None},
                 },
                 {
                     "name": "basic math",
                     "output": "../checkpoints/focused-base-basic-math.pt",
                     "data": [{"path": "../curriculum_qa/math_practice.jsonl", "priority": 10, "split": "random", "grammar": "general"}],
-                    "training": {"epochs": 3, "learning_rate": 0.001, "patience": None},
+                    "training": {"epochs": 3, "adamw_learning_rate": 0.001, "muon_learning_rate": 0.02, "patience": None},
                 },
                 {
                     "name": "basic prose",
                     "output": "../checkpoints/focused-base-basic-prose.pt",
                     "data": [{"path": "../curriculum_qa/greetings.jsonl", "priority": 0, "split": "random", "grammar": "general"}],
-                    "training": {"epochs": 4, "learning_rate": 0.001, "patience": None},
+                    "training": {"epochs": 4, "adamw_learning_rate": 0.001, "muon_learning_rate": 0.02, "patience": None},
                 },
             ],
             "topics": TOPICS,
@@ -111,7 +111,8 @@ class ExpertTrainingTests(TestCase):
             ])
             self.assertEqual(runs[0]["output"], str(root / "checkpoints/focused-math.pt"))
             self.assertEqual(runs[0]["epochs"], 6)
-            self.assertEqual(runs[0]["learning_rate"], 0.0001)
+            self.assertEqual(runs[0]["adamw_learning_rate"], 0.0001)
+            self.assertEqual(runs[0]["muon_learning_rate"], 0.02)
             self.assertEqual(runs[0]["patience"], 3)
 
     def test_expert_requires_the_base_checkpoint(self) -> None:
@@ -149,7 +150,7 @@ class ExpertTrainingTests(TestCase):
             stage_1 = root / "checkpoints/focused-base-prerequisites.pt"
             stage_2 = root / "checkpoints/focused-base-basic-math.pt"
             self.assertEqual(
-                [(run["output"], run["base_checkpoint"], run["epochs"], run["learning_rate"]) for run in runs[:3]],
+                [(run["output"], run["base_checkpoint"], run["epochs"], run["adamw_learning_rate"]) for run in runs[:3]],
                 [
                     (str(stage_1), None, 2, 0.001),
                     (str(stage_2), str(stage_1), 3, 0.001),
@@ -157,7 +158,7 @@ class ExpertTrainingTests(TestCase):
                 ],
             )
             self.assertTrue(all(run["base_checkpoint"] == str(base) for run in runs[3:]))
-            self.assertTrue(all(run["learning_rate"] == 0.0001 for run in runs[3:]))
+            self.assertTrue(all(run["adamw_learning_rate"] == 0.0001 for run in runs[3:]))
             self.assertTrue(all(run["patience"] == 3 for run in runs[3:]))
             self.assertTrue(all(run["patience"] is None for run in runs[:3]))
             self.assertEqual([str(path) for path in merge.call_args.args[1]], [run["output"] for run in runs[3:]])

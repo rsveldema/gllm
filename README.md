@@ -1444,14 +1444,17 @@ validation groups that violate this move into training.
 Set `batch_size` in the training config or pass `--batch-size` to `train.py`
 to control how many graphs share an optimizer step. Each epoch reports
 training graphs per second before validation.
-Every training config explicitly declares its initial `learning_rate`.
-`--learning-rate` overrides that value for a single run; otherwise the trainer
-uses the merged config value and records it in the checkpoint and metrics log.
-Every training config also declares its `optimizer`: `adamw` (the default) or
+Every training config explicitly declares its initial `adamw_learning_rate`
+and `muon_learning_rate`. `--adamw-learning-rate` and `--muon-learning-rate`
+override those values for a single run; otherwise the trainer uses the merged
+config values and records them in the checkpoint and metrics log. Every
+training config also declares its `optimizer`: `adamw` (the default) or
 `muon`. Muon uses momentum and Newton-Schulz orthogonalization for hidden
-transformation matrices, treating each relation basis independently. Embeddings,
-relation coefficients, readout heads, biases and normalization parameters use
-AdamW, preserving the configured learning-rate multipliers for copy heads.
+transformation matrices at `muon_learning_rate`, treating each relation basis
+independently. Embeddings, relation coefficients, readout heads, biases and
+normalization parameters use AdamW at `adamw_learning_rate`, preserving the
+configured learning-rate multipliers for copy heads. The muon rate applies
+only to muon runs; AdamW runs leave the muon metrics column empty.
 The hybrid optimizer requires a fresh run after changing from the previous
 Muon optimizer layout. `--optimizer` overrides the config value for a single run.
 Every training config also sets `pause_tokens` to the number of masked

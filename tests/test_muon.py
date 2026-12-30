@@ -5,7 +5,11 @@ import torch
 
 from gllm.muon import Muon, zeropower_via_newtonschulz5
 from gllm.model import RelationalGraphPredictor
-from train import build_optimizer
+from train import (
+    COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
+    COPY_POINTER_LEARNING_RATE_MULTIPLIER,
+    build_optimizer,
+)
 import pytest
 
 pytestmark = pytest.mark.smoke
@@ -92,12 +96,22 @@ class MuonTests(unittest.TestCase):
     def test_graph_optimizer_routes_copy_embeddings_and_heads_to_adamw(self) -> None:
         model = RelationalGraphPredictor(vocab_size=32, hidden_dim=8, num_relations=4,
                                          num_layers=2, max_copy_candidates=8, max_copy_contexts=512)
-        optimizer = build_optimizer(model, "muon", 0.0003)
+        optimizer = build_optimizer(model, "muon", 0.0003, 0.02)
         groups = {id(parameter): group for group in optimizer.param_groups for parameter in group["params"]}
         self.assertEqual(len(groups), len(list(model.parameters())))
         for name, parameter in model.named_parameters():
             expected_muon = name.startswith("layers.") and parameter.ndim >= 2 and not name.endswith(".relation_coefficients")
             self.assertEqual(groups[id(parameter)]["use_muon"], expected_muon, name)
+        muon_group = next(group for group in optimizer.param_groups if group["use_muon"])
+        self.assertEqual(muon_group["lr"], 0.02)
+        adamw_rates = sorted(
+            group["lr"] for group in optimizer.param_groups if not group["use_muon"]
+        )
+        self.assertEqual(adamw_rates, sorted({
+            0.0003,
+            0.0003 * COPY_POINTER_LEARNING_RATE_MULTIPLIER,
+            0.0003 * COPY_CONTEXT_LEARNING_RATE_MULTIPLIER,
+        }))
 
         context = model.copy_context_head.weight
         reference = torch.nn.Parameter(context.detach().clone())

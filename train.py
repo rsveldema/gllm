@@ -163,7 +163,8 @@ UNKNOWN_RELATION = "<UNK_RELATION>"
 WORKLOADS = ("qa",)
 METRIC_COLUMNS = (
     "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
-    "train_perplexity", "validation_perplexity", "validation_accuracy", "learning_rate",
+    "train_perplexity", "validation_perplexity", "validation_accuracy",
+    "adamw_learning_rate", "muon_learning_rate",
     "parser_warnings", "tree_sitter_fallbacks", "parse_timeout_warnings",
     *(f"{split}_{workload}_{metric}"
       for workload in WORKLOADS
@@ -1404,7 +1405,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=_positive_int)
     parser.add_argument("--checkpoint-interval-seconds", type=_positive_int)
     parser.add_argument("--dropout", type=float)
-    parser.add_argument("--learning-rate", type=float)
+    parser.add_argument("--adamw-learning-rate", type=float)
+    parser.add_argument("--muon-learning-rate", type=float)
     parser.add_argument("--optimizer", choices=("adamw", "muon"))
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
     parser.add_argument("--min-improvement", type=float, default=0.005)
@@ -1472,15 +1474,16 @@ def _arguments() -> argparse.Namespace:
     args.checkpoint_activations_to_cpu = config["checkpoint_activations_to_cpu"]
     if type(args.checkpoint_activations_to_cpu) is not bool:
         parser.error(f"{config_path}: checkpoint_activations_to_cpu must be a boolean")
-    learning_rate = config.get("learning_rate")
-    if (
-        type(learning_rate) not in (int, float)
-        or not math.isfinite(learning_rate)
-        or learning_rate <= 0
-    ):
-        parser.error(f"{config_path}: learning_rate must be a finite positive number")
-    if args.learning_rate is None:
-        args.learning_rate = float(learning_rate)
+    for rate_name in ("adamw_learning_rate", "muon_learning_rate"):
+        rate = config.get(rate_name)
+        if (
+            type(rate) not in (int, float)
+            or not math.isfinite(rate)
+            or rate <= 0
+        ):
+            parser.error(f"{config_path}: {rate_name} must be a finite positive number")
+        if getattr(args, rate_name) is None:
+            setattr(args, rate_name, float(rate))
     optimizer_name = config.get("optimizer", "adamw")
     if optimizer_name not in ("adamw", "muon"):
         parser.error(f"{config_path}: optimizer must be adamw or muon")
@@ -1880,7 +1883,10 @@ def initialize_base_weights(model: RelationalGraphPredictor, checkpoint: dict[st
         model.load_state_dict(state)
 
 
-def build_optimizer(model: RelationalGraphPredictor, name: str, learning_rate: float) -> torch.optim.Optimizer:
+def build_optimizer(
+    model: RelationalGraphPredictor, name: str,
+    adamw_learning_rate: float, muon_learning_rate: float,
+) -> torch.optim.Optimizer:
     pointer_parameters = []
     context_parameters = []
     hidden_matrices = []
@@ -1901,7 +1907,7 @@ def build_optimizer(model: RelationalGraphPredictor, name: str, learning_rate: f
             other_parameters.append(parameter)
 
     parameter_groups = [
-        {"params": parameters, "lr": learning_rate * multiplier, "lr_multiplier": multiplier}
+        {"params": parameters, "lr": adamw_learning_rate * multiplier, "lr_multiplier": multiplier}
         for parameters, multiplier in (
             (other_parameters, 1.0),
             (pointer_parameters, COPY_POINTER_LEARNING_RATE_MULTIPLIER),
@@ -1912,7 +1918,7 @@ def build_optimizer(model: RelationalGraphPredictor, name: str, learning_rate: f
         for group in parameter_groups:
             group["use_muon"] = False
         parameter_groups.insert(0, {
-            "params": hidden_matrices, "lr": learning_rate,
+            "params": hidden_matrices, "lr": muon_learning_rate,
             "lr_multiplier": 1.0, "use_muon": True,
         })
         return Muon(parameter_groups)
@@ -1927,8 +1933,8 @@ def main() -> None:
 
     if not 0.0 <= args.min_improvement < 1.0:
         raise ValueError("--min-improvement must be in [0, 1)")
-    if args.learning_rate <= 0.0:
-        raise ValueError("--learning-rate must be positive")
+    if args.adamw_learning_rate <= 0.0 or args.muon_learning_rate <= 0.0:
+        raise ValueError("--adamw-learning-rate and --muon-learning-rate must be positive")
     if args.device == "cuda":
         if not torch.cuda.is_available():
             raise ValueError(
@@ -2248,7 +2254,9 @@ def main() -> None:
             "checkpoint_activations_to_cpu cannot offload them",
         )
     model_metrics = _model_metric_values(model, args)
-    optimizer = build_optimizer(model, args.optimizer, args.learning_rate)
+    optimizer = build_optimizer(
+        model, args.optimizer, args.adamw_learning_rate, args.muon_learning_rate,
+    )
     scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
@@ -2256,6 +2264,24 @@ def main() -> None:
         factor=0.5,
         patience=2,
     )
+
+    def current_learning_rates() -> tuple[float, float | None]:
+        """Current lr of the base AdamW group and of the muon group, if any.
+
+        Reads the groups at call time so resumed snapshots (which replace the
+        parameter group dicts) are reflected.
+        """
+        adamw_rate: float | None = None
+        muon_rate: float | None = None
+        for group in optimizer.param_groups:
+            if group.get("use_muon"):
+                muon_rate = group["lr"]
+            elif adamw_rate is None and group.get("lr_multiplier") == 1.0:
+                adamw_rate = group["lr"]
+        if adamw_rate is None:
+            raise ValueError("optimizer has no base AdamW parameter group")
+        return adamw_rate, muon_rate
+
     mask_id = label_to_id[MASK_LABEL]
     rng = random.Random(args.seed)
     best_validation_accuracy = -1.0
@@ -2301,7 +2327,8 @@ def main() -> None:
             "candidate_loss_weight": args.candidate_loss_weight,
             "candidate_objective": args.candidate_objective,
             "precision": args.precision,
-            "learning_rate": args.learning_rate,
+            "adamw_learning_rate": args.adamw_learning_rate,
+            "muon_learning_rate": args.muon_learning_rate,
             "optimizer": args.optimizer,
             "validation_fraction": args.validation_fraction,
             "patience": args.patience,
@@ -2408,7 +2435,7 @@ def main() -> None:
     previous_curriculum_stage = None if start_epoch == 1 else stage_for_epoch(start_epoch - 1)
     for epoch in range(start_epoch, args.epochs + 1):
         epoch_started = monotonic()
-        learning_rate = optimizer.param_groups[0]["lr"]
+        adamw_learning_rate, muon_learning_rate = current_learning_rates()
         model.train()
         static_train_groups = [
             [example for example in group if example.epoch in {-1, epoch - 1}]
@@ -2489,9 +2516,12 @@ def main() -> None:
         curriculum_stage = stage_for_epoch(epoch)
         if previous_curriculum_stage is not None and curriculum_stage != previous_curriculum_stage:
             for parameter_group in optimizer.param_groups:
-                parameter_group["lr"] = (
-                    args.learning_rate * parameter_group["lr_multiplier"]
+                base_rate = (
+                    args.muon_learning_rate
+                    if parameter_group.get("use_muon")
+                    else args.adamw_learning_rate
                 )
+                parameter_group["lr"] = base_rate * parameter_group["lr_multiplier"]
             scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
                 optimizer, mode="min", factor=0.5, patience=2,
             )
@@ -2501,7 +2531,7 @@ def main() -> None:
             best_epoch = 0
             stale_epochs = 0
             best_diagnostics = None
-            learning_rate = args.learning_rate
+            adamw_learning_rate, muon_learning_rate = current_learning_rates()
         previous_curriculum_stage = curriculum_stage
         minimum_priority = priority_levels[curriculum_stage]
         shuffled_graphs = [
@@ -2638,7 +2668,8 @@ def main() -> None:
                 metric_row = (
                     epoch - 1 + graphs_done / (graphs_total + 1),
                     now - training_started, epoch_elapsed,
-                    partial_loss, None, _perplexity(partial_loss), None, None, learning_rate,
+                    partial_loss, None, _perplexity(partial_loss), None, None,
+                    adamw_learning_rate, muon_learning_rate,
                     len(parser_warnings),
                     sum(warning.get("kind") == "tree_sitter_fallback" for warning in parser_warnings),
                     sum(warning.get("kind") == "parse_timeout" for warning in parser_warnings),
@@ -2792,7 +2823,7 @@ def main() -> None:
         metric_row = (
                 epoch, finished - training_started, finished - epoch_started,
                 train_loss, validation_loss, train_perplexity, validation_perplexity,
-                validation_accuracy, learning_rate,
+                validation_accuracy, adamw_learning_rate, muon_learning_rate,
                 len(parser_warnings), tree_sitter_fallbacks, parse_timeout_warnings,
                 *(value for name in WORKLOADS for value in (
                     train_by_workload[name]["loss"], train_by_workload[name]["targets"],
@@ -2878,11 +2909,14 @@ def main() -> None:
             "epoch=%d batch_size=%d graphs_per_second=%.1f "
             "train_loss=%.4f validation_loss=%.4f "
             "train_perplexity=%.3f validation_perplexity=%.3f "
-            "validation_accuracy=%.3f learning_rate=%.2e skipped_nonfinite=%d",
+            "validation_accuracy=%.3f adamw_learning_rate=%.2e muon_learning_rate=%s "
+            "skipped_nonfinite=%d",
             epoch, args.batch_size, graphs_per_second,
             train_loss, validation_loss,
             train_perplexity, validation_perplexity,
-            validation_accuracy, learning_rate, skipped_nonfinite,
+            validation_accuracy, adamw_learning_rate,
+            f"{muon_learning_rate:.2e}" if muon_learning_rate is not None else "n/a",
+            skipped_nonfinite,
         )
         if (
             args.patience is not None
