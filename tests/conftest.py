@@ -1,7 +1,15 @@
+import argparse
 import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
 
 
 def pytest_addoption(parser):
@@ -10,6 +18,8 @@ def pytest_addoption(parser):
     group.addoption("--count", type=int, default=10, help="number of scoring questions")
     group.addoption("--questions", default="curriculum_qa/world_history.jsonl", help="fixed scoring questions JSONL")
     group.addoption("--score-log", default="checkpoints/score.trace.jsonl", help="raw model trace JSONL")
+    group.addoption("--threads", type=_positive_int, default=1,
+                    help="PyTorch CPU threads per scoring process (default: 1)")
 
 
 def _is_controller(config) -> bool:

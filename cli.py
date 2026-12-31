@@ -867,6 +867,10 @@ def main() -> None:
         help="Inference device (default: auto).",
     )
     arguments.add_argument(
+        "--threads", type=_positive_int, default=1,
+        help="PyTorch CPU threads for inference (default: 1).",
+    )
+    arguments.add_argument(
         "--score-progress", action="store_true", help=argparse.SUPPRESS,
     )
     request = arguments.add_mutually_exclusive_group()
@@ -877,7 +881,7 @@ def main() -> None:
     if args.typed_context is not None and args.question is None:
         arguments.error("--typed-context requires --question")
 
-    torch.set_num_threads(1)
+    torch.set_num_threads(args.threads)
     def progress(message: str) -> None:
         if args.score_progress:
             print(f"[score] {message}", file=sys.stderr, flush=True)

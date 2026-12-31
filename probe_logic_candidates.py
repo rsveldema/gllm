@@ -98,10 +98,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints/focused-logic-balanced.pt")
     parser.add_argument("--epochs", type=int, default=60)
+    parser.add_argument("--threads", type=int, default=1)
     args = parser.parse_args()
     if args.epochs < 1:
         parser.error("--epochs must be positive")
-    torch.set_num_threads(1)
+    if args.threads < 1:
+        parser.error("--threads must be positive")
+    torch.set_num_threads(args.threads)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     predictor = NextWordPredictor(args.checkpoint)
     predictor.model.to(device)

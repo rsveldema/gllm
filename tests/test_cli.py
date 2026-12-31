@@ -824,6 +824,20 @@ class AutoregressiveGenerationTests(unittest.TestCase):
         self.assertEqual(calls[2][0], [first])
         self.assertEqual(calls[3][0], [first, {"type": "exchange", "question": "Second?", "answer": "Two"}])
 
+    def test_threads_option_sets_torch_thread_count(self) -> None:
+        predictor = NextWordPredictor.__new__(NextWordPredictor)
+        with (
+            patch("cli.NextWordPredictor", return_value=predictor),
+            patch("sys.argv", ["cli.py", "model.pt", "--threads", "4"]),
+            patch("sys.stdout", new_callable=io.StringIO),
+            patch("sys.stderr", new_callable=io.StringIO),
+            patch("cli.torch.set_num_threads") as set_threads,
+            patch("builtins.input", side_effect=["/quit"]),
+        ):
+            main()
+
+        set_threads.assert_called_once_with(4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -313,7 +313,7 @@ def trace_case(score_log, request: pytest.FixtureRequest):
 def predictor(pytestconfig: pytest.Config):
     checkpoint = ROOT / pytestconfig.getoption("--checkpoint")
     previous_threads = torch.get_num_threads()
-    torch.set_num_threads(1)
+    torch.set_num_threads(pytestconfig.getoption("--threads"))
     try:
         yield cli.NextWordPredictor(checkpoint)
     finally:

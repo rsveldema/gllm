@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() {
-  printf 'usage: %s [--latest] [--cpu] [--jobs N] [checkpoint] [pytest options...]\n' "$(basename "$0")"
+  printf 'usage: %s [--latest] [--cpu] [--jobs N] [--threads N] [checkpoint] [pytest options...]\n' "$(basename "$0")"
   printf '\nScore one checkpoint with every scoring test in tests/score_checkpoint.py in a\n'
   printf 'single pytest run, producing one passed/failed/deselected summary and one report.\n'
   printf '\n  --latest     Score the newest resume snapshot (checkpoints/<name>.pt.resume-<timestamp>.pt)\n'
@@ -13,8 +13,10 @@ usage() {
   printf '  --cpu        Force PyTorch onto the CPU by emptying CUDA_VISIBLE_DEVICES, so device\n'
   printf '               auto-selection cannot pick a GPU (honored by CUDA and ROCm).\n'
   printf '  --jobs N     Run scoring with N parallel xdist workers (pytest -n N). Each worker\n'
-  printf '               pins PyTorch to one thread and loads its own model copy, so RAM and\n'
-  printf '               core use scale with N. Trace parts merge into the usual report files.\n'
+  printf '               loads its own model copy, so RAM use scales with N. Trace parts merge\n'
+  printf '               into the usual report files.\n'
+  printf '  --threads N  PyTorch CPU threads per scoring process (default: 1). Multiplies with\n'
+  printf '               --jobs: N workers with M threads each.\n'
   printf '  checkpoint   Checkpoint to score (default: checkpoints/curriculum.pt).\n'
   printf '  -h, --help   Show this message.\n'
   printf '\nOptions must come before the checkpoint; remaining arguments pass through to pytest.\n'
@@ -25,6 +27,7 @@ usage() {
 latest=0
 cpu=0
 jobs=0
+threads=0
 checkpoint=""
 while (( $# > 0 )); do
   case "$1" in
@@ -39,6 +42,15 @@ while (( $# > 0 )); do
       jobs="$2"
       shift
       ;;
+    --threads)
+      if (( $# < 2 )) || [[ "$2" == -* ]] || [[ ! "$2" =~ ^[1-9][0-9]*$ ]]; then
+        printf '%s\n' '--threads requires a positive integer' >&2
+        usage >&2
+        exit 2
+      fi
+      threads="$2"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     -*) break ;;
     *) checkpoint="$1"; shift; break ;;
@@ -48,6 +60,9 @@ done
 pytest_args=("$@")
 if (( jobs > 0 )); then
   pytest_args=(-n "$jobs" "${pytest_args[@]}")
+fi
+if (( threads > 0 )); then
+  pytest_args=(--threads "$threads" "${pytest_args[@]}")
 fi
 
 if (( cpu )); then
