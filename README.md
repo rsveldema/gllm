@@ -299,7 +299,10 @@ configured data type (`dtype`), `hidden_dim`, total `parameters`, and
 `ffn_multiplier`. Perplexity is the exponential of mean answer-token
 cross-entropy. The CSV also records QA training and validation loss, target
 counts, and validation accuracy. Loss is averaged per answer target token.
-`visualize.py` displays a red warning on the chart and prints a warning to
+Each row also records `interval_train_loss`, the mean loss over only the
+targets seen since the previous row: skipped non-finite batches never enter
+the cumulative average, so the interval loss is what exposes a divergence
+within one logging interval. `visualize.py` displays a red warning on the chart and prints a warning to
 stderr when metrics report Tree-sitter fallbacks or parser parse timeout
 warnings.
 
@@ -1465,7 +1468,12 @@ disable early stopping, or set it to a positive integer to stop after that
 many epochs in which neither training loss nor validation metrics improve
 sufficiently. Early stopping is deferred until the final curriculum priority
 stage so prerequisite-only epochs cannot terminate a run before its expert
-data becomes active.
+data becomes active. Training aborts with an error after
+`--max-nonfinite-streak` (default 50) consecutive non-finite losses: skipping
+a diverged batch leaves the weights untouched, so a sustained streak cannot
+recover on its own. An epoch whose validation loss or accuracy is non-finite
+never becomes the best checkpoint, and the plateau scheduler scores it as the
+worst possible loss.
 Related QA variants remain in one split to prevent train/validation leakage.
 The `omitted_log` records skipped input files. Set `device` in the config
 to `auto`, `cpu`, or `cuda`.

@@ -162,7 +162,8 @@ UNKNOWN_LABEL = "<UNK>"
 UNKNOWN_RELATION = "<UNK_RELATION>"
 WORKLOADS = ("qa",)
 METRIC_COLUMNS = (
-    "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "validation_loss",
+    "epoch", "elapsed_seconds", "epoch_seconds", "train_loss", "interval_train_loss",
+    "validation_loss",
     "train_perplexity", "validation_perplexity", "validation_accuracy",
     "adamw_learning_rate", "muon_learning_rate",
     "parser_warnings", "tree_sitter_fallbacks", "parse_timeout_warnings",
@@ -335,8 +336,12 @@ def _checkpoint_improved(
     Selection runs on validation answer-token accuracy: a router that keeps
     answering correctly while its loss drifts up is still the better model,
     which is exactly what a loss-only rule throws away. Loss only breaks ties,
-    so equal accuracy prefers the sharper distribution.
+    so equal accuracy prefers the sharper distribution. Non-finite validation
+    metrics never improve: a diverged epoch must not become the saved
+    checkpoint.
     """
+    if not math.isfinite(validation_accuracy) or not math.isfinite(validation_loss):
+        return False
     if best_epoch == 0:
         return True
     if validation_accuracy > best_validation_accuracy * (1.0 + min_improvement):
@@ -364,6 +369,31 @@ def _can_early_stop(curriculum_stage: int, priority_levels: Sequence[int]) -> bo
     return curriculum_stage == len(priority_levels) - 1
 
 
+class NonfiniteStreakBreaker:
+    """Abort training when non-finite losses persist across consecutive batches.
+
+    Skipping a non-finite batch leaves the diverged weights untouched, so a
+    sustained streak means training cannot recover on its own; continuing would
+    only burn compute on no-op steps.
+    """
+
+    def __init__(self, max_streak: int) -> None:
+        self.max_streak = max_streak
+        self.streak = 0
+
+    def record(self, finite: bool, *, epoch: int, batch: int) -> None:
+        if finite:
+            self.streak = 0
+            return
+        self.streak += 1
+        if self.streak >= self.max_streak:
+            raise RuntimeError(
+                f"epoch={epoch} batch={batch}: {self.streak} consecutive non-finite "
+                f"losses (limit {self.max_streak}); training has diverged. Lower the "
+                f"learning rate or train in a wider precision."
+            )
+
+
 def _model_metric_values(
     model: RelationalGraphPredictor, args: argparse.Namespace,
 ) -> tuple[int, str, int, int, int]:
@@ -381,6 +411,22 @@ def _perplexity(loss: float) -> float:
         return math.exp(loss)
     except OverflowError:
         return math.inf
+
+
+def _interval_loss(
+    loss_sums: dict[str, float], weight_sums: dict[str, float],
+    last_loss_sums: dict[str, float], last_weight_sums: dict[str, float],
+) -> float | None:
+    """Mean loss over the targets seen since the previous metrics row.
+
+    The cumulative average hides divergence because skipped non-finite batches
+    never enter it; the interval loss exposes it within one logging interval.
+    """
+    weight_delta = sum(weight_sums.values()) - sum(last_weight_sums.values())
+    if weight_delta <= 0:
+        return None
+    loss_delta = sum(loss_sums.values()) - sum(last_loss_sums.values())
+    return loss_delta / weight_delta
 
 
 from gllm.input_files import InputFile, _input_files
@@ -1410,6 +1456,10 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--optimizer", choices=("adamw", "muon"))
     parser.add_argument("--validation-fraction", type=_probability, default=0.2)
     parser.add_argument("--min-improvement", type=float, default=0.005)
+    parser.add_argument(
+        "--max-nonfinite-streak", type=_positive_int, default=50, metavar="N",
+        help="abort training after N consecutive non-finite losses (default: 50)",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--check-data",
@@ -2333,6 +2383,7 @@ def main() -> None:
             "validation_fraction": args.validation_fraction,
             "patience": args.patience,
             "min_improvement": args.min_improvement,
+            "max_nonfinite_streak": args.max_nonfinite_streak,
             "seed": args.seed,
             "epoch_generators": [asdict(generator) for generator in args.epoch_generators],
             "grpo_data": str(args.grpo_data) if args.grpo_data is not None else None,
@@ -2433,6 +2484,7 @@ def main() -> None:
         )
 
     previous_curriculum_stage = None if start_epoch == 1 else stage_for_epoch(start_epoch - 1)
+    nonfinite_breaker = NonfiniteStreakBreaker(args.max_nonfinite_streak)
     for epoch in range(start_epoch, args.epochs + 1):
         epoch_started = monotonic()
         adamw_learning_rate, muon_learning_rate = current_learning_rates()
@@ -2511,6 +2563,8 @@ def main() -> None:
             }
             epoch_started -= resume_progress["elapsed_seconds"]
             resume_progress = None
+        last_row_loss_sums = {name: value.item() for name, value in train_loss_sums.items()}
+        last_row_weight_sums = dict(train_weight_sums)
         epoch_shuffle_rng = rng.getstate()
 
         curriculum_stage = stage_for_epoch(epoch)
@@ -2611,7 +2665,9 @@ def main() -> None:
                     "epoch=%d batch=%d skipping non-finite loss (%s)",
                     epoch, batch_step, loss.detach().item(),
                 )
+                nonfinite_breaker.record(False, epoch=epoch, batch=batch_step)
                 continue
+            nonfinite_breaker.record(True, epoch=epoch, batch=batch_step)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -2665,10 +2721,15 @@ def main() -> None:
                     name: value.item() for name, value in train_loss_sums.items()
                 }
                 partial_loss = sum(train_totals.values()) / sum(train_weight_sums.values())
+                interval_loss = _interval_loss(
+                    train_totals, train_weight_sums, last_row_loss_sums, last_row_weight_sums,
+                )
+                last_row_loss_sums = train_totals
+                last_row_weight_sums = dict(train_weight_sums)
                 metric_row = (
                     epoch - 1 + graphs_done / (graphs_total + 1),
                     now - training_started, epoch_elapsed,
-                    partial_loss, None, _perplexity(partial_loss), None, None,
+                    partial_loss, interval_loss, None, _perplexity(partial_loss), None, None,
                     adamw_learning_rate, muon_learning_rate,
                     len(parser_warnings),
                     sum(warning.get("kind") == "tree_sitter_fallback" for warning in parser_warnings),
@@ -2728,9 +2789,11 @@ def main() -> None:
                 with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
                     csv.writer(metrics_file).writerow(metric_row)
                 LOGGER.info(
-                    "epoch=%d training progress %d/%d graphs (%.1f%%), elapsed %s, ETA %s until validation",
+                    "epoch=%d training progress %d/%d graphs (%.1f%%), elapsed %s, "
+                    "interval_loss=%s, ETA %s until validation",
                     epoch, graphs_done, graphs_total, 100 * graphs_done / graphs_total,
                     timedelta(seconds=int(epoch_elapsed)),
+                    f"{interval_loss:.4f}" if interval_loss is not None else "n/a",
                     timedelta(seconds=math.ceil(remaining_seconds)),
                 )
                 next_checkpoint_at = monotonic() + args.checkpoint_interval_seconds
@@ -2820,9 +2883,12 @@ def main() -> None:
         parse_timeout_warnings = sum(
             warning.get("kind") == "parse_timeout" for warning in parser_warnings
         )
+        interval_loss = _interval_loss(
+            train_totals, train_weight_sums, last_row_loss_sums, last_row_weight_sums,
+        )
         metric_row = (
                 epoch, finished - training_started, finished - epoch_started,
-                train_loss, validation_loss, train_perplexity, validation_perplexity,
+                train_loss, interval_loss, validation_loss, train_perplexity, validation_perplexity,
                 validation_accuracy, adamw_learning_rate, muon_learning_rate,
                 len(parser_warnings), tree_sitter_fallbacks, parse_timeout_warnings,
                 *(value for name in WORKLOADS for value in (
@@ -2836,7 +2902,7 @@ def main() -> None:
         metric_rows.append(metric_row)
         with metrics_path.open("a", encoding="utf-8", newline="") as metrics_file:
             csv.writer(metrics_file).writerow(metric_row)
-        scheduler.step(validation_loss)
+        scheduler.step(validation_loss if math.isfinite(validation_loss) else float("inf"))
         validation_improved = _checkpoint_improved(
             best_epoch,
             best_validation_accuracy,

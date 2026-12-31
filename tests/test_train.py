@@ -55,6 +55,7 @@ from train import (
     CONTEXT_INPUT_RELATION,
     INPUT_RELATIONS,
     METRIC_COLUMNS,
+    NonfiniteStreakBreaker,
     OUTPUT_TYPE_INPUT_RELATION,
     QUESTION_INPUT_RELATION,
     QUESTION_SYNTAX_RELATION,
@@ -81,6 +82,7 @@ from train import (
     _copy_pointer_loss,
     _generated_example_groups,
     _generated_answer_tokens,
+    _interval_loss,
     _memory_keep_loss,
     _model_metric_values,
     _move_batch,
@@ -3345,13 +3347,29 @@ class CheckpointSelectionTests(unittest.TestCase):
             )
         )
 
-    def test_first_epoch_is_always_saved(self) -> None:
+    def test_first_epoch_with_finite_metrics_is_saved(self) -> None:
         self.assertTrue(
             _checkpoint_improved(
                 best_epoch=0, best_validation_accuracy=-1.0, best_validation_loss=float("inf"),
-                validation_accuracy=0.0, validation_loss=float("inf"), min_improvement=0.005,
+                validation_accuracy=0.0, validation_loss=1.5, min_improvement=0.005,
             )
         )
+
+    def test_nonfinite_validation_is_never_saved(self) -> None:
+        for best_epoch in (0, 5):
+            common = {
+                "best_epoch": best_epoch, "best_validation_accuracy": 0.90,
+                "best_validation_loss": 0.50, "min_improvement": 0.005,
+            }
+            self.assertFalse(
+                _checkpoint_improved(**common, validation_accuracy=0.95, validation_loss=float("nan"))
+            )
+            self.assertFalse(
+                _checkpoint_improved(**common, validation_accuracy=float("nan"), validation_loss=0.10)
+            )
+            self.assertFalse(
+                _checkpoint_improved(**common, validation_accuracy=0.95, validation_loss=float("inf"))
+            )
 
     def test_training_loss_improves_only_beyond_min_improvement(self) -> None:
         self.assertTrue(_training_improved(float("inf"), 2.0, 0.005))
@@ -3368,6 +3386,46 @@ class CheckpointSelectionTests(unittest.TestCase):
         priorities = (100, 0)
         self.assertFalse(_can_early_stop(0, priorities))
         self.assertTrue(_can_early_stop(1, priorities))
+
+
+class NonfiniteStreakBreakerTests(unittest.TestCase):
+    def test_finite_loss_resets_the_streak(self) -> None:
+        breaker = NonfiniteStreakBreaker(3)
+        breaker.record(False, epoch=1, batch=1)
+        breaker.record(False, epoch=1, batch=2)
+        breaker.record(True, epoch=1, batch=3)
+        breaker.record(False, epoch=1, batch=4)
+        self.assertEqual(breaker.streak, 1)
+
+    def test_streak_at_the_limit_aborts_training(self) -> None:
+        breaker = NonfiniteStreakBreaker(3)
+        breaker.record(False, epoch=1, batch=1)
+        breaker.record(False, epoch=1, batch=2)
+        with self.assertRaises(RuntimeError) as context:
+            breaker.record(False, epoch=2, batch=7)
+        message = str(context.exception)
+        self.assertIn("epoch=2 batch=7", message)
+        self.assertIn("3 consecutive non-finite losses", message)
+
+    def test_streak_below_the_limit_keeps_training(self) -> None:
+        breaker = NonfiniteStreakBreaker(3)
+        breaker.record(False, epoch=1, batch=1)
+        breaker.record(False, epoch=1, batch=2)
+        self.assertEqual(breaker.streak, 2)
+
+
+class IntervalLossTests(unittest.TestCase):
+    def test_interval_loss_covers_only_new_targets(self) -> None:
+        loss = _interval_loss(
+            {"qa": 30.0}, {"qa": 10.0},
+            {"qa": 10.0}, {"qa": 5.0},
+        )
+        self.assertAlmostEqual(loss, 4.0)
+
+    def test_interval_loss_is_none_without_new_targets(self) -> None:
+        self.assertIsNone(
+            _interval_loss({"qa": 10.0}, {"qa": 5.0}, {"qa": 10.0}, {"qa": 5.0})
+        )
 
 
 if __name__ == "__main__":

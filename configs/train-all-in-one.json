@@ -4,7 +4,7 @@
   "epochs": 20,
   "batch_size": 4,
   "adamw_learning_rate": 0.0001,
-  "muon_learning_rate": 0.02,
+  "muon_learning_rate": 0.001,
   "optimizer": "muon",
   "dropout": 0.1,
   "patience": 3,
