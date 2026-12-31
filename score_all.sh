@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() {
-  printf 'usage: %s [--latest] [--cpu] [--jobs N] [--threads N] [checkpoint] [pytest options...]\n' "$(basename "$0")"
+  printf 'usage: %s [--latest] [--cpu] [--jobs N] [--threads N] [--max-generated-tokens N] [checkpoint] [pytest options...]\n' "$(basename "$0")"
   printf '\nScore one checkpoint with every scoring test in tests/score_checkpoint.py in a\n'
   printf 'single pytest run, producing one passed/failed/deselected summary and one report.\n'
   printf '\n  --latest     Score the newest resume snapshot (checkpoints/<name>.pt.resume-<timestamp>.pt)\n'
@@ -17,6 +17,9 @@ usage() {
   printf '               into the usual report files.\n'
   printf '  --threads N  PyTorch CPU threads per scoring process (default: 1). Multiplies with\n'
   printf '               --jobs: N workers with M threads each.\n'
+  printf '  --max-generated-tokens N\n'
+  printf '               Cap generated tokens per answer (default: checkpoint value, 8192).\n'
+  printf '               Tests with their own explicit limit (long generation) are unaffected.\n'
   printf '  checkpoint   Checkpoint to score (default: checkpoints/curriculum.pt).\n'
   printf '  -h, --help   Show this message.\n'
   printf '\nOptions must come before the checkpoint; remaining arguments pass through to pytest.\n'
@@ -28,6 +31,7 @@ latest=0
 cpu=0
 jobs=0
 threads=0
+max_tokens=0
 checkpoint=""
 while (( $# > 0 )); do
   case "$1" in
@@ -51,6 +55,15 @@ while (( $# > 0 )); do
       threads="$2"
       shift
       ;;
+    --max-generated-tokens)
+      if (( $# < 2 )) || [[ "$2" == -* ]] || [[ ! "$2" =~ ^[1-9][0-9]*$ ]]; then
+        printf '%s\n' '--max-generated-tokens requires a positive integer' >&2
+        usage >&2
+        exit 2
+      fi
+      max_tokens="$2"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     -*) break ;;
     *) checkpoint="$1"; shift; break ;;
@@ -63,6 +76,9 @@ if (( jobs > 0 )); then
 fi
 if (( threads > 0 )); then
   pytest_args=(--threads "$threads" "${pytest_args[@]}")
+fi
+if (( max_tokens > 0 )); then
+  pytest_args=(--max-generated-tokens "$max_tokens" "${pytest_args[@]}")
 fi
 
 if (( cpu )); then

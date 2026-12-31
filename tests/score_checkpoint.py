@@ -121,9 +121,18 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     )
 
 
+def _generation_cap(pytestconfig: pytest.Config) -> int | None:
+    """Default generated-token cap for scoring, or None for the checkpoint value.
+
+    Tests that pass their own max_generated_tokens (e.g. the long-generation
+    test) keep their explicit limit; this cap applies everywhere else.
+    """
+    return pytestconfig.getoption("--max-generated-tokens")
+
+
 def test_checkpoint_answer(
     predictor, question: str, expected: str, context: list[ContextEntry], fork_depth: int,
-    output_type: str, caplog, trace_case,
+    output_type: str, caplog, trace_case, pytestconfig: pytest.Config,
 ) -> None:
     history = (
         _parse_qa_record(_qa_jsonl_record(context, question, ""))["context"]
@@ -138,6 +147,7 @@ def test_checkpoint_answer(
                 history=history,
                 policy=cli.ToolPolicy(execute=True, calculator_only=True),
                 output_type=output_type,
+                max_generated_tokens=_generation_cap(pytestconfig),
             )
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
@@ -161,7 +171,7 @@ def test_checkpoint_answer(
     )
 
 
-def test_checkpoint_multiple_answers(predictor, caplog, trace_case) -> None:
+def test_checkpoint_multiple_answers(predictor, caplog, trace_case, pytestconfig: pytest.Config) -> None:
     question = "What is 34 + 56?"
     requested = max(2, getattr(predictor, "num_alternatives", 2))
     beam_width = max(requested, getattr(predictor, "beam_width", requested))
@@ -173,6 +183,7 @@ def test_checkpoint_multiple_answers(predictor, caplog, trace_case) -> None:
                 question,
                 policy=cli.ToolPolicy(execute=True, calculator_only=True),
                 output_type="prose",
+                max_generated_tokens=_generation_cap(pytestconfig),
                 num_alternatives=requested,
                 beam_width=beam_width,
             )
@@ -263,10 +274,11 @@ def test_checkpoint_long_generation(predictor, caplog, trace_case) -> None:
     )
 
 
-def test_checkpoint_stack_trace_fix(predictor, caplog, trace_case) -> None:
+def test_checkpoint_stack_trace_fix(predictor, caplog, trace_case, pytestconfig: pytest.Config) -> None:
     with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
         answer = predictor.answer(
             STACK_TRACE_PROMPT, policy=cli.ToolPolicy(execute=False),
+            max_generated_tokens=_generation_cap(pytestconfig),
         )
     events = [
         json.loads(record.getMessage()) for record in caplog.records
@@ -457,6 +469,7 @@ def _requested_tool(answer: str) -> tuple[str, dict] | None:
 )
 def test_checkpoint_tool_call(
     predictor, provenance, question, tool, arguments, caplog, trace_case,
+    pytestconfig: pytest.Config,
 ) -> None:
     # Scoring compares only the fixed question's requested tool call. The
     # policy never executes anything, so the request comes back as answer text.
@@ -470,6 +483,7 @@ def test_checkpoint_tool_call(
         with caplog.at_level(logging.INFO, logger="gllm.cli.trace"):
             answer = predictor.answer(
                 question, policy=cli.ToolPolicy(execute=False), output_type="code",
+                max_generated_tokens=_generation_cap(pytestconfig),
             )
     except Exception as exc:
         # Generation failures (e.g. an unparseable completion) are wrong

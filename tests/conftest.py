@@ -20,6 +20,8 @@ def pytest_addoption(parser):
     group.addoption("--score-log", default="checkpoints/score.trace.jsonl", help="raw model trace JSONL")
     group.addoption("--threads", type=_positive_int, default=1,
                     help="PyTorch CPU threads per scoring process (default: 1)")
+    group.addoption("--max-generated-tokens", type=_positive_int, default=None,
+                    help="cap generated tokens per answer (default: checkpoint value)")
 
 
 def _is_controller(config) -> bool:
