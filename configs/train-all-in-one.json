@@ -875,7 +875,7 @@
       "name": "fact_lookup",
       "priority": 0,
       "grammar": "general",
-      "variants": 128
+      "variants": 226
     }
   ]
 }
